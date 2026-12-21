@@ -1,17 +1,40 @@
 <script setup lang="ts">
+import { UserPlus } from 'lucide-vue-next'
 import { ApiError } from '#web-core/graphql'
+import { emailProblem, passwordProblem, usernameProblem } from '~/utils/account'
 
 useHead({ title: 'Criar conta — Mangytoons' })
 const { register } = useSession()
 const form = reactive({ email: '', username: '', displayName: '', password: '' })
-const error = ref<unknown>(null)
+type Field = 'email' | 'username' | 'password'
+const errors = reactive<Record<Field, string | null>>({ email: null, username: null, password: null })
+const failure = ref('')
 const busy = ref(false)
+/** field ids, in the order of the form (first invalid gets the focus) */
+const IDS: Record<Field, string> = { email: 'email', username: 'usuario', password: 'senha' }
 
-const fieldError = (f: string) => (error.value instanceof ApiError ? error.value.fieldError(f) : undefined)
+function check(f: Field): string | null {
+  if (f === 'email') return emailProblem(form.email.trim())
+  if (f === 'username') return usernameProblem(form.username.trim())
+  return passwordProblem(form.password)
+}
+
+/** shows a field's problem when leaving it (only once something was typed) */
+function touch(f: Field) {
+  if (form[f]) errors[f] = check(f)
+}
+
+function focusFirstError(): boolean {
+  const first = (Object.keys(IDS) as Field[]).find(f => errors[f])
+  if (first) document.getElementById(IDS[first])?.focus()
+  return !!first
+}
 
 async function submit() {
+  failure.value = ''
+  for (const f of Object.keys(IDS) as Field[]) errors[f] = check(f)
+  if (focusFirstError()) return
   busy.value = true
-  error.value = null
   try {
     await register({
       email: form.email.trim(),
@@ -22,115 +45,132 @@ async function submit() {
     await navigateTo('/')
   }
   catch (e) {
-    error.value = e
+    if (e instanceof ApiError && e.code === 'CONFLICT') {
+      failure.value = 'Esse e-mail ou nome de usuário já está em uso. Já tem conta? Tente entrar.'
+    }
+    else if (e instanceof ApiError && e.code === 'BAD_USER_INPUT') {
+      // the API agrees with the rules above; this covers anything it adds
+      for (const f of Object.keys(IDS) as Field[]) {
+        if (e.fieldError(f)) errors[f] = check(f) ?? 'Valor não aceito. Revise este campo.'
+      }
+      failure.value = 'Revise os campos destacados.'
+      focusFirstError()
+    }
+    else {
+      failure.value = errorMessage(e)
+    }
   }
   finally {
     busy.value = false
   }
 }
-
-const generic = computed(() => {
-  const e = error.value
-  if (!e) return ''
-  if (e instanceof ApiError && e.code === 'CONFLICT') return 'E-mail ou nome de usuário já em uso.'
-  if (e instanceof ApiError && e.code === 'BAD_USER_INPUT') return 'Revise os campos destacados.'
-  return errorMessage(e)
-})
 </script>
 
 <template>
-  <section class="card auth-card">
-    <h1>Criar conta</h1>
+  <AuthShell
+    title="Criar conta"
+    subtitle="Salve obras na biblioteca, marque favoritas e continue a leitura em qualquer aparelho."
+  >
     <div
-      v-if="generic"
+      v-if="failure"
       class="alert alert-error"
       role="alert"
     >
-      {{ generic }}
+      {{ failure }}
     </div>
     <form
+      class="auth-form"
       novalidate
       @submit.prevent="submit"
     >
-      <div class="field">
-        <label for="email">E-mail</label>
-        <input
-          id="email"
+      <UiField
+        id="email"
+        label="E-mail"
+        :error="errors.email"
+      >
+        <UiInput
           v-model="form.email"
-          class="input"
+          aria-required="true"
           type="email"
           autocomplete="email"
-          required
-          :aria-invalid="!!fieldError('email')"
-          aria-describedby="email-erro"
-        >
-        <span
-          id="email-erro"
-          class="field-error"
-        >{{ fieldError('email') }}</span>
-      </div>
-      <div class="field">
-        <label for="usuario">Nome de usuário</label>
-        <input
-          id="usuario"
+          @input="errors.email = null"
+          @blur="touch('email')"
+        />
+      </UiField>
+      <UiField
+        id="usuario"
+        label="Nome de usuário"
+        hint="3 a 32 caracteres: letras sem acento, números, _, . ou -."
+        :error="errors.username"
+      >
+        <UiInput
           v-model="form.username"
-          class="input"
+          aria-required="true"
           autocomplete="username"
-          minlength="3"
+          autocapitalize="off"
+          spellcheck="false"
           maxlength="32"
-          required
-          :aria-invalid="!!fieldError('username')"
-          aria-describedby="usuario-dica usuario-erro"
-        >
-        <span
-          id="usuario-dica"
-          class="hint"
-        >3 a 32 caracteres: letras, números, _ ou -.</span>
-        <span
-          id="usuario-erro"
-          class="field-error"
-        >{{ fieldError('username') }}</span>
-      </div>
-      <div class="field">
-        <label for="nome">Nome de exibição (opcional)</label>
-        <input
-          id="nome"
+          @input="errors.username = null"
+          @blur="touch('username')"
+        />
+      </UiField>
+      <UiField
+        id="nome"
+        label="Nome de exibição (opcional)"
+        hint="Como você aparece no site. Se ficar vazio, usamos o nome de usuário."
+      >
+        <UiInput
           v-model="form.displayName"
-          class="input"
           autocomplete="nickname"
           maxlength="64"
-        >
-      </div>
-      <div class="field">
-        <label for="senha">Senha</label>
-        <input
-          id="senha"
-          v-model="form.password"
-          class="input"
-          type="password"
-          autocomplete="new-password"
-          minlength="10"
-          required
-          :aria-invalid="!!fieldError('password')"
-          aria-describedby="senha-dica senha-erro"
-        >
-        <span
-          id="senha-dica"
-          class="hint"
-        >Mínimo de 10 caracteres, com letras e números ou símbolos.</span>
-        <span
-          id="senha-erro"
-          class="field-error"
-        >{{ fieldError('password') }}</span>
-      </div>
-      <button
-        class="btn btn-primary"
-        type="submit"
-        :disabled="busy"
+        />
+      </UiField>
+      <UiField
+        id="senha"
+        label="Senha"
+        :error="errors.password"
       >
-        {{ busy ? 'Criando…' : 'Criar conta' }}
-      </button>
+        <PasswordInput
+          v-model="form.password"
+          aria-required="true"
+          autocomplete="new-password"
+          also-described-by="senha-forca"
+          @input="errors.password = null"
+          @blur="touch('password')"
+        />
+        <PasswordStrength
+          id="senha-forca"
+          :password="form.password"
+        />
+      </UiField>
+      <UiButton
+        type="submit"
+        variant="primary"
+        size="lg"
+        block
+        :icon="UserPlus"
+        :loading="busy"
+      >
+        Criar conta
+      </UiButton>
+      <p class="terms">
+        Ao criar a conta você concorda com os
+        <NuxtLink to="/termos">Termos de uso</NuxtLink>.
+      </p>
     </form>
-    <p>Já tem conta? <NuxtLink to="/entrar">Entrar</NuxtLink></p>
-  </section>
+    <template #footer>
+      Já tem conta? <NuxtLink to="/entrar">
+        Entrar
+      </NuxtLink>
+    </template>
+  </AuthShell>
 </template>
+
+<style scoped>
+.terms {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  text-align: center;
+}
+</style>

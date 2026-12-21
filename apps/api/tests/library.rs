@@ -149,6 +149,82 @@ async fn library_and_favorites_are_private_and_idempotent(pool: PgPool) {
     assert_eq!(d["myLibrary"]["totalCount"], 0);
 }
 
+/// Titles of one library page and its end cursor.
+async fn library_page(
+    app: &TestApp,
+    s: &Session,
+    sort: &str,
+    after: Value,
+) -> (Vec<String>, Value) {
+    let q = "query($s: LibrarySort, $a: String) { myLibrary(sort: $s, first: 2, after: $a) { pageInfo { endCursor } nodes { work { title } } } }";
+    let d = data(app.as_user(s, q, json!({ "s": sort, "a": after })).await);
+    let titles = d["myLibrary"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["work"]["title"].as_str().unwrap().to_owned())
+        .collect();
+    (titles, d["myLibrary"]["pageInfo"]["endCursor"].clone())
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn library_sorts_and_paginates(pool: PgPool) {
+    let app = app_with_pages(pool).await;
+    let s = app.register("sorter").await;
+    let set = "mutation($w: ID!) { setLibraryStatus(workId: $w, status: READING) { status } }";
+    for n in [503, 501, 504, 502] {
+        let w = format!("0193f000-0000-7000-8000-000000000{n}");
+        data(app.as_user(&s, set, json!({ "w": w })).await);
+    }
+    // a fixed order of the newest chapters: 502, 504, 501, 503 (never)
+    sqlx::query(
+        "UPDATE works SET last_chapter_at = CASE id::text \
+           WHEN '0193f000-0000-7000-8000-000000000502' THEN now() - interval '1 hour' \
+           WHEN '0193f000-0000-7000-8000-000000000504' THEN now() - interval '2 hours' \
+           WHEN '0193f000-0000-7000-8000-000000000501' THEN now() - interval '3 hours' \
+           ELSE NULL END",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+
+    let (first, cursor) = library_page(&app, &s, "TITLE_ASC", Value::Null).await;
+    let (second, _) = library_page(&app, &s, "TITLE_ASC", cursor.clone()).await;
+    assert_eq!(
+        [first, second].concat(),
+        [
+            "A Lâmina do Crepúsculo",
+            "Café na Lua",
+            "Jardim de Neon",
+            "O Último Dragão de Jade"
+        ]
+    );
+
+    // the default is the most recently changed entry first
+    let (recent, _) = library_page(&app, &s, "UPDATED_DESC", Value::Null).await;
+    assert_eq!(recent, ["Jardim de Neon", "Café na Lua"]);
+
+    let (first, next) = library_page(&app, &s, "LATEST_CHAPTER", Value::Null).await;
+    let (second, _) = library_page(&app, &s, "LATEST_CHAPTER", next).await;
+    assert_eq!(
+        [first, second].concat(),
+        [
+            "Jardim de Neon",
+            "Café na Lua",
+            "A Lâmina do Crepúsculo",
+            "O Último Dragão de Jade"
+        ]
+    );
+
+    // a cursor from another order is rejected
+    let q =
+        "query($a: String) { myLibrary(sort: LATEST_CHAPTER, first: 2, after: $a) { totalCount } }";
+    assert_eq!(
+        error_code(&app.as_user(&s, q, json!({ "a": cursor })).await),
+        "BAD_USER_INPUT"
+    );
+}
+
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]
 async fn progress_is_idempotent_and_last_writer_wins(pool: PgPool) {
     let app = app_with_pages(pool).await;

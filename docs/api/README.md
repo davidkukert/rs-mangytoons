@@ -211,7 +211,7 @@ Sem token: `UNAUTHENTICATED`. Obras/capítulos que deixam de ser públicos somem
 
 | Consulta | Descrição |
 |----------|-----------|
-| `myLibrary(status, first, after)` | entradas da biblioteca (mais recentes primeiro) |
+| `myLibrary(status, sort, first, after)` | entradas da biblioteca; `sort`: `UPDATED_DESC` (padrão, mudadas por último primeiro), `LATEST_CHAPTER` ou `TITLE_ASC` |
 | `myFavorites(first, after)` | favoritos |
 | `myReadingHistory(workId, first, after)` | capítulos lidos, por última leitura |
 | `continueReading(limit)` | obras em andamento com capítulo/página atuais |

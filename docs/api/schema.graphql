@@ -317,6 +317,21 @@ type LibraryEntryConnection {
 	totalCount: Int!
 }
 
+"""
+Library ordering.
+"""
+enum LibrarySort {
+	"""
+	Most recently changed first (default).
+	"""
+	UPDATED_DESC
+	TITLE_ASC
+	"""
+	Newest published chapter first.
+	"""
+	LATEST_CHAPTER
+}
+
 enum LibraryStatus {
 	READING
 	PLAN_TO_READ
@@ -589,9 +604,9 @@ type Query {
 	"""
 	chapter(id: ID!): Chapter
 	"""
-	Library entries, most recently changed first.
+	Library entries (most recently changed first by default).
 	"""
-	myLibrary(status: LibraryStatus, first: Int, after: String): LibraryEntryConnection!
+	myLibrary(status: LibraryStatus, sort: LibrarySort! = UPDATED_DESC, first: Int, after: String): LibraryEntryConnection!
 	myFavorites(first: Int, after: String): FavoriteConnection!
 	"""
 	Chapters read, most recent first (optionally of one work).

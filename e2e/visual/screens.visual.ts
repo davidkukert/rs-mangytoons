@@ -106,3 +106,22 @@ for (const theme of ['light', 'dark'] as const) {
     expect(missing, 'requests without a recording').toEqual([])
   })
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`reader account screens ${theme}`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('mt.theme', t), theme)
+    const { missing } = await replay(page, 'reader')
+    await page.goto(`${READER_URL}/entrar`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Entrar' })).toBeVisible()
+    await shot(page, `reader-sign-in-${theme}`, false)
+    // sign up with field errors and the strength meter
+    await page.goto(`${READER_URL}/cadastro`)
+    await page.getByLabel('E-mail').fill('ana@')
+    await page.getByLabel('Senha', { exact: true }).fill('lua-cheia-2026')
+    await page.getByRole('button', { name: 'Criar conta' }).click()
+    await expect(page.getByText('Força da senha: Boa')).toBeVisible()
+    await page.mouse.move(0, 0)
+    await shot(page, `reader-sign-up-${theme}`, true)
+    expect(missing, 'requests without a recording').toEqual([])
+  })
+}

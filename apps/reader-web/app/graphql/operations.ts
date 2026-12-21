@@ -83,11 +83,17 @@ export const REMOVE_LIBRARY = `mutation RemoveLibrary($w: ID!) { removeFromLibra
 export const ADD_FAVORITE = `mutation AddFavorite($w: ID!) { addFavorite(workId: $w) { createdAt } }`
 export const REMOVE_FAVORITE = `mutation RemoveFavorite($w: ID!) { removeFavorite(workId: $w) }`
 
-export const MY_LIBRARY = `query MyLibrary($status: LibraryStatus, $after: String) {
-  myLibrary(status: $status, first: 24, after: $after) {
+export const MY_LIBRARY = `query MyLibrary($status: LibraryStatus, $sort: LibrarySort, $after: String) {
+  myLibrary(status: $status, sort: $sort, first: 24, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
-    nodes { status updatedAt work { ${WORK_CARD} viewer { progress { pageNumber chapter { ${CHAPTER_REF} } } } } }
+    nodes { status updatedAt work { ${WORK_CARD} viewer { progress { pageNumber completed chapter { ${CHAPTER_REF} pageCount } } } } }
   }
+}`
+
+/** Counts for the library sections and status filters. */
+export const LIBRARY_COUNTS = `query LibraryCounts {
+  myReadingStats { favorites library { total reading planToRead completed onHold dropped } }
+  myReadingHistory(first: 1) { totalCount }
 }`
 
 export const MY_FAVORITES = `query MyFavorites($after: String) {

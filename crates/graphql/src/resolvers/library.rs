@@ -6,7 +6,7 @@ use crate::{
     error::{GqlResult, ResultExt},
     scalars::{parse_id, DateTime},
     types::{
-        enums::LibraryStatus,
+        enums::{LibrarySort, LibraryStatus},
         library::{
             FavoriteNode, HistoryEntryNode, LibraryEntryNode, ProgressPayload, ReadingProgressNode,
             ReadingStatsNode,
@@ -23,12 +23,13 @@ pub struct LibraryQuery;
 /// authentication (`UNAUTHENTICATED` otherwise).
 #[Object]
 impl LibraryQuery {
-    /// Library entries, most recently changed first.
+    /// Library entries (most recently changed first by default).
     #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
     async fn my_library(
         &self,
         ctx: &Context<'_>,
         status: Option<LibraryStatus>,
+        #[graphql(default)] sort: LibrarySort,
         first: Option<i32>,
         after: Option<String>,
     ) -> GqlResult<Connection<LibraryEntryNode>> {
@@ -37,6 +38,7 @@ impl LibraryQuery {
             .my_library(
                 ctx.actor(),
                 status.map(Into::into),
+                sort.into(),
                 PageRequest::new(first, after),
             )
             .await

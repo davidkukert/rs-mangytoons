@@ -14,9 +14,13 @@
   }
 }
 
-.auth-card {
-  width: min(420px, 100%);
-  margin: var(--space-12) auto;
+.auth-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.auth-form .field {
+  margin: 0;
 }
 
 .section {

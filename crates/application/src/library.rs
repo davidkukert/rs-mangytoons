@@ -20,13 +20,21 @@ use crate::{
     Actor, App, AppError, AppResult,
 };
 
-pub use infrastructure::repos::library::ReadingStats;
+pub use infrastructure::repos::library::{LibrarySort, ReadingStats};
 
 /// Client clocks may run ahead; updates further in the future are clamped.
 const MAX_CLOCK_SKEW_SECS: i64 = 300;
 
 #[derive(Serialize, Deserialize)]
 struct TimeCursor(Timestamp, Uuid);
+
+/// Library cursor: the sort it belongs to, the sort key and the work id.
+#[derive(Serialize, Deserialize)]
+struct LibraryCursor {
+    s: String,
+    v: String,
+    id: Uuid,
+}
 
 #[derive(Debug, Clone)]
 pub struct ProgressInput {
@@ -89,19 +97,37 @@ impl App {
         &self,
         actor: &Actor,
         status: Option<LibraryStatus>,
+        sort: LibrarySort,
         page: PageRequest,
     ) -> AppResult<Page<LibraryEntry>> {
         let user = actor.require_user()?;
         let size = page.size()?;
-        let after = page.cursor::<TimeCursor>()?.map(|c| (c.0, c.1));
-        let rows = repos::library::list_entries(&self.db, user, status, after, size + 1).await?;
+        let tag = format!("{sort:?}");
+        let after = match page.cursor::<LibraryCursor>()? {
+            Some(c) if c.s != tag => {
+                return Err(AppError::validation(
+                    "after",
+                    "cursor does not match sort order",
+                ))
+            }
+            Some(c) => Some((c.v, c.id)),
+            None => None,
+        };
+        let rows =
+            repos::library::list_entries(&self.db, user, status, sort, after, size + 1).await?;
         let total = repos::library::count_entries(&self.db, user, status).await?;
         Ok(Page::from_rows(
             rows,
             size,
             total,
-            |e| encode_cursor(&TimeCursor(e.updated_at, e.work_id)),
-            |e| e,
+            |r| {
+                encode_cursor(&LibraryCursor {
+                    s: tag.clone(),
+                    v: r.sort_key.clone(),
+                    id: r.entry.work_id,
+                })
+            },
+            |r| r.entry,
         ))
     }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { initials } from '~/utils/account'
 import { BookMarked, LogOut, Monitor, Moon, Palette, Search, Sun, User } from 'lucide-vue-next'
 
 /**
@@ -35,10 +36,7 @@ const userItems = computed<UiMenuEntry[]>(() => [
   { label: 'Sair', icon: LogOut, danger: true, separated: true, onSelect: signOut },
 ])
 
-const initials = computed(() => {
-  const words = (user.value?.displayName ?? '').trim().split(/\s+/).filter(Boolean)
-  return ((words[0]?.[0] ?? '') + (words.length > 1 ? words[words.length - 1]![0] : '')).toUpperCase() || '?'
-})
+const userInitials = computed(() => initials(user.value?.displayName))
 
 const signInLink = computed(() => ({ path: '/entrar', query: route.path !== '/' && route.path !== '/entrar' ? { next: route.fullPath } : {} }))
 
@@ -91,19 +89,19 @@ async function signOut() {
           :title="user?.displayName"
         >
           <template #trigger>
+            <!-- the name is the visible text (screen-reader only on narrow
+                 screens); the initials are drawn by CSS, outside the name -->
             <button
               type="button"
               class="account"
-              :aria-label="`Conta de ${user?.displayName}`"
             >
               <span
                 class="avatar"
+                :data-initials="userInitials"
                 aria-hidden="true"
-              >{{ initials }}</span>
-              <span
-                class="account-name wide-only"
-                aria-hidden="true"
-              >{{ user?.displayName }}</span>
+              />
+              <span class="sr-only">Conta de </span>
+              <span class="account-name">{{ user?.displayName }}</span>
             </button>
           </template>
         </UiMenu>
@@ -249,6 +247,10 @@ async function signOut() {
   white-space: nowrap;
 }
 
+.avatar::before {
+  content: attr(data-initials);
+}
+
 .avatar {
   display: grid;
   place-items: center;
@@ -272,6 +274,16 @@ async function signOut() {
 
   .narrow-only {
     display: inline-flex;
+  }
+
+  /* only the avatar shows; the name stays for screen readers */
+  .account-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   /* the hidden search field no longer pushes the actions to the right */

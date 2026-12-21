@@ -74,6 +74,18 @@ pub enum WorkSort {
     LatestChapter,
 }
 
+/// Library ordering.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
+#[graphql(remote = "application::library::LibrarySort")]
+pub enum LibrarySort {
+    /// Most recently changed first (default).
+    #[default]
+    UpdatedDesc,
+    TitleAsc,
+    /// Newest published chapter first.
+    LatestChapter,
+}
+
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(remote = "domain::content::ChapterStatus")]
 pub enum ChapterStatus {

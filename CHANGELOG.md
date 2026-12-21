@@ -58,6 +58,28 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   próximo sozinho com contagem regressiva de 5 s que pode ser cancelada.
 - Conteúdo de demonstração (seed) com capas e páginas geradas proceduralmente:
   título legível, composição por obra e páginas em quadros.
+- Biblioteca redesenhada: seções (Biblioteca, Favoritos, Histórico) com
+  contagem, filtros de status como chips com contagem, ordenação (atualizadas
+  por você, capítulo mais recente, título), cartões com onde você parou ("Cap. 2
+  de 5"), progresso e selo de capítulo novo; histórico agrupado por dia (Hoje,
+  Ontem, data) com capa e barra de progresso; "Limpar histórico" pede
+  confirmação num diálogo; estados vazios com caminho para o catálogo.
+- Perfil em cartões: identidade com avatar de iniciais, estatísticas de
+  leitura, conta, segurança (troca de senha com medidor de força),
+  preferências de leitura deste navegador (tema do site, modo padrão, cores no
+  leitor, avanço automático) e sessões ativas por aparelho; confirmações em
+  diálogo e retorno por notificações.
+- Entrar, criar conta, recuperar e redefinir senha em layout dividido (arte da
+  marca e formulário; no celular, uma faixa da marca acima): mostrar/ocultar
+  senha, medidor de força alinhado à política (10 a 128 caracteres, letras com
+  números ou símbolos), erros em português por campo com foco no primeiro e
+  mensagem clara para credenciais erradas (antes aparecia "Invalid input").
+- O botão da conta no cabeçalho tem o nome visível como nome acessível.
+
+### API
+
+- `myLibrary` aceita `sort: LibrarySort` (`UPDATED_DESC`, padrão;
+  `LATEST_CHAPTER`; `TITLE_ASC`) com paginação por cursor em cada ordem.
 
 ### Design system
 

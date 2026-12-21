@@ -54,23 +54,61 @@ pub async fn remove_entry<'e>(
 
 /// Entries whose work is still visible, newest change first; keyset on
 /// `(updated_at, work_id)`.
+/// Ordering options for the library. Each one is keyset-paginated on
+/// `(sort expression, work id)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LibrarySort {
+    /// Most recently changed entry first.
+    #[default]
+    UpdatedDesc,
+    TitleAsc,
+    /// Works with the newest published chapter first.
+    LatestChapter,
+}
+
+impl LibrarySort {
+    /// (SQL expression, SQL cast type for the cursor value, descending?)
+    fn spec(self) -> (&'static str, &'static str, bool) {
+        match self {
+            LibrarySort::UpdatedDesc => ("l.updated_at", "timestamptz", true),
+            LibrarySort::TitleAsc => ("lower(w.title)", "text", false),
+            LibrarySort::LatestChapter => (
+                "COALESCE(w.last_chapter_at, 'epoch'::timestamptz)",
+                "timestamptz",
+                true,
+            ),
+        }
+    }
+}
+
+/// A library entry together with the text form of its sort key (for cursors).
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct SortedEntry {
+    #[sqlx(flatten)]
+    pub entry: LibraryEntry,
+    pub sort_key: String,
+}
+
 pub async fn list_entries<'e>(
     db: impl PgExecutor<'e>,
     user_id: Uuid,
     status: Option<LibraryStatus>,
-    after: Option<(Timestamp, Uuid)>,
+    sort: LibrarySort,
+    after: Option<(String, Uuid)>,
     limit: i64,
-) -> sqlx::Result<Vec<LibraryEntry>> {
-    sqlx::query_as::<_, LibraryEntry>(&format!(
-        "SELECT l.user_id, l.work_id, l.status, l.added_at, l.updated_at FROM library_entries l \
-         JOIN works w ON w.id = l.work_id \
+) -> sqlx::Result<Vec<SortedEntry>> {
+    let (expr, cast, desc) = sort.spec();
+    let (op, dir) = if desc { ("<", "DESC") } else { (">", "ASC") };
+    sqlx::query_as::<_, SortedEntry>(&format!(
+        "SELECT l.user_id, l.work_id, l.status, l.added_at, l.updated_at, ({expr})::text AS sort_key \
+         FROM library_entries l JOIN works w ON w.id = l.work_id \
          WHERE l.user_id = $1 AND {VISIBLE_WORK} AND ($2::text IS NULL OR l.status = $2) \
-           AND ($3::timestamptz IS NULL OR (l.updated_at, l.work_id) < ($3, $4)) \
-         ORDER BY l.updated_at DESC, l.work_id DESC LIMIT $5"
+           AND ($3::text IS NULL OR ({expr}, l.work_id) {op} ($3::{cast}, $4)) \
+         ORDER BY {expr} {dir}, l.work_id {dir} LIMIT $5"
     ))
     .bind(user_id)
     .bind(status)
-    .bind(after.map(|a| a.0))
+    .bind(after.as_ref().map(|a| a.0.clone()))
     .bind(after.map(|a| a.1).unwrap_or_default())
     .bind(limit)
     .fetch_all(db)

@@ -11,6 +11,7 @@ com o seed de desenvolvimento aplicado.
 | `tests/discovery.spec.ts` | carrossel de destaques (botões, rotação automática com relógio simulado, pausa por foco e botão, parado com movimento reduzido), cartões (nome do link, selos), atalhos de gênero, CLS < 0,05 no início e no catálogo; catálogo com barra lateral, chips de filtros ativos, ordenação, lista, estado vazio e id de gênero inválido; gaveta de filtros no celular |
 | `tests/work.spec.ts` | página da obra: selos, título alternativo, ações de visitante, sem métricas zeradas, autoria e tags levando ao catálogo filtrado, "Obras parecidas" (com troca de gênero), lista de capítulos (ordem, ir para capítulo, busca vazia, data completa), compartilhar copiando o link, layout no celular e obra inexistente |
 | `tests/viewer.spec.ts` | visualizador: escuro por padrão mesmo com o site claro (e o tema do site volta ao sair), dica das zonas de toque, barras que somem com o relógio simulado e voltam com Tab e `M`, ajuda `?`, "Página inteira" cabendo em 1366×768 e 390×844, página dupla (ordem RTL) e volta para página única no celular, fim do capítulo, avanço automático com contagem e "Tentar novamente" numa página que falhou; axe em cada estado |
+| `tests/account.spec.ts` | entrar (erros por campo com foco, mostrar/ocultar senha, credenciais erradas), cadastro (validação igual à da API, medidor de força), recuperação de senha e link inválido, telas de conta sem rolagem lateral no celular; biblioteca (contagens nas seções e nos chips, ordenação, filtro, estados vazios, chips no celular), histórico agrupado por dia e apagado após confirmação; perfil (nome, troca de senha com erros claros, tema do site, sessões e "sair de todos" com confirmação); axe em cada tela |
 | `tests/accessibility.spec.ts` | axe (WCAG 2.1 A/AA, violações sérias ou críticas) nas páginas principais dos dois frontends, nos três temas, no visualizador e sem rolagem horizontal em telas pequenas; galeria do design system (`/_ui`) e suas sobreposições nos três temas, quando o leitor foi gerado com `NUXT_UI_GALLERY=1` |
 
 ```bash
@@ -54,7 +55,7 @@ Os testes não usam conteúdo real: todas as imagens são geradas na hora (gradi
 - `screens.visual.ts`: telas principais (leitor: início, catálogo, obra e
   catálogo em lista, gaveta de filtros (celular e tablet), capítulo (com as
   barras fixadas pelo mouse e a aparência do visualizador igual ao tema),
-  ajustes de leitura, sobre,
+  ajustes de leitura, entrar e criar conta (com erros e medidor de força), sobre,
   sugestões da busca e menu de tema; painel: visão geral, obras e
   edição de obra) nos temas claro e escuro.
 
