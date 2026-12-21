@@ -84,6 +84,11 @@ export function trackErrors(page: Page): string[] {
 
 /** Fails on serious or critical WCAG 2.1 A/AA violations. */
 export async function expectAccessible(page: Page, label: string) {
+  // contrast is computed from the current opacity: let entry animations
+  // (dialogs, menus, toasts fading in) finish first; infinite ones are skipped
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(a => a.effect?.getComputedTiming().endTime !== Infinity)
+    .map(a => a.finished.catch(() => undefined))))
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
   const serious = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
   const summary = serious.map(v => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')}`)
