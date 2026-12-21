@@ -4,6 +4,7 @@ mod account;
 mod admin;
 mod auth;
 mod catalog;
+mod catalog_admin;
 mod system;
 
 use async_graphql::MergedObject;
@@ -20,4 +21,8 @@ pub struct QueryRoot(
 
 #[derive(MergedObject, Default)]
 #[graphql(name = "Mutation")]
-pub struct MutationRoot(auth::AuthMutation, admin::AdminMutation);
+pub struct MutationRoot(
+    auth::AuthMutation,
+    admin::AdminMutation,
+    catalog_admin::CatalogAdminMutation,
+);

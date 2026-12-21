@@ -54,3 +54,71 @@ pub async fn for_works<'e>(
     }
     Ok(out)
 }
+
+pub async fn find<'e>(
+    db: impl PgExecutor<'e>,
+    kind: TaxonomyKind,
+    id: Uuid,
+) -> sqlx::Result<Option<Term>> {
+    sqlx::query_as::<_, Term>(&format!(
+        "SELECT {TERM_COLUMNS} FROM {} t WHERE t.id = $1",
+        kind.table()
+    ))
+    .bind(id)
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn upsert<'e>(
+    db: impl PgExecutor<'e>,
+    kind: TaxonomyKind,
+    id: Uuid,
+    slug: &str,
+    name: &str,
+    description: &str,
+) -> sqlx::Result<Term> {
+    sqlx::query_as::<_, Term>(&format!(
+        "INSERT INTO {table} AS t (id, slug, name, description) VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (id) DO UPDATE SET slug = EXCLUDED.slug, name = EXCLUDED.name, \
+           description = EXCLUDED.description, updated_at = now() RETURNING {TERM_COLUMNS}",
+        table = kind.table()
+    ))
+    .bind(id)
+    .bind(slug)
+    .bind(name)
+    .bind(description)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn set_deleted<'e>(
+    db: impl PgExecutor<'e>,
+    kind: TaxonomyKind,
+    id: Uuid,
+    deleted: bool,
+) -> sqlx::Result<Option<Term>> {
+    sqlx::query_as::<_, Term>(&format!(
+        "UPDATE {} t SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now() \
+         WHERE t.id = $1 RETURNING {TERM_COLUMNS}",
+        kind.table()
+    ))
+    .bind(id)
+    .bind(deleted)
+    .fetch_optional(db)
+    .await
+}
+
+/// Number of live terms among `ids` (consistency check).
+pub async fn count_live<'e>(
+    db: impl PgExecutor<'e>,
+    kind: TaxonomyKind,
+    ids: &[Uuid],
+) -> sqlx::Result<i64> {
+    sqlx::query_scalar(&format!(
+        "SELECT count(*) FROM {} WHERE id = ANY($1) AND deleted_at IS NULL",
+        kind.table()
+    ))
+    .bind(ids)
+    .fetch_one(db)
+    .await
+}

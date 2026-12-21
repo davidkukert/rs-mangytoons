@@ -218,3 +218,191 @@ pub async fn creators_for_works<'e>(
     }
     Ok(out)
 }
+
+/// Inserts or fully updates the editable columns of a work.
+pub async fn upsert<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    d: &domain::catalog::WorkDraft,
+    actor: Option<Uuid>,
+) -> sqlx::Result<Work> {
+    let search_text = Work::build_search_text(&d.title, &d.alt_titles);
+    sqlx::query_as::<_, Work>(&format!(
+        "INSERT INTO works AS w (id, slug, title, alt_titles, synopsis, work_type, status, \
+           original_language, origin_country, release_year, content_rating, reading_direction, \
+           metadata, search_text, created_by, updated_by) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15) \
+         ON CONFLICT (id) DO UPDATE SET slug = EXCLUDED.slug, title = EXCLUDED.title, \
+           alt_titles = EXCLUDED.alt_titles, synopsis = EXCLUDED.synopsis, \
+           work_type = EXCLUDED.work_type, status = EXCLUDED.status, \
+           original_language = EXCLUDED.original_language, origin_country = EXCLUDED.origin_country, \
+           release_year = EXCLUDED.release_year, content_rating = EXCLUDED.content_rating, \
+           reading_direction = EXCLUDED.reading_direction, metadata = EXCLUDED.metadata, \
+           search_text = EXCLUDED.search_text, updated_by = EXCLUDED.updated_by, updated_at = now() \
+         RETURNING {WORK_COLUMNS}"
+    ))
+    .bind(id)
+    .bind(&d.slug)
+    .bind(&d.title)
+    .bind(&d.alt_titles)
+    .bind(&d.synopsis)
+    .bind(d.work_type)
+    .bind(d.status)
+    .bind(&d.original_language)
+    .bind(&d.origin_country)
+    .bind(d.release_year)
+    .bind(d.content_rating)
+    .bind(d.reading_direction)
+    .bind(&d.metadata)
+    .bind(search_text)
+    .bind(actor)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn set_publication<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    status: PublicationStatus,
+    actor: Option<Uuid>,
+) -> sqlx::Result<Work> {
+    sqlx::query_as::<_, Work>(&format!(
+        "UPDATE works w SET publication_status = $2, updated_by = $3, updated_at = now(), \
+           published_at = CASE WHEN $2 = 'published' THEN COALESCE(w.published_at, now()) ELSE w.published_at END \
+         WHERE w.id = $1 RETURNING {WORK_COLUMNS}"
+    ))
+    .bind(id)
+    .bind(status)
+    .bind(actor)
+    .fetch_one(db)
+    .await
+}
+
+/// Sets or clears `deleted_at`.
+pub async fn set_deleted<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    deleted: bool,
+    actor: Option<Uuid>,
+) -> sqlx::Result<Work> {
+    sqlx::query_as::<_, Work>(&format!(
+        "UPDATE works w SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_by = $3, \
+           updated_at = now() WHERE w.id = $1 RETURNING {WORK_COLUMNS}"
+    ))
+    .bind(id)
+    .bind(deleted)
+    .bind(actor)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn set_cover<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    media: Option<Uuid>,
+) -> sqlx::Result<()> {
+    sqlx::query("UPDATE works SET cover_media_id = $2, updated_at = now() WHERE id = $1")
+        .bind(id)
+        .bind(media)
+        .execute(db)
+        .await
+        .map(|_| ())
+}
+
+/// Physically removes a work (and, by cascade, its chapters and links).
+pub async fn purge<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<bool> {
+    sqlx::query("DELETE FROM works WHERE id = $1 AND deleted_at IS NOT NULL")
+        .bind(id)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected() > 0)
+}
+
+/// Replaces the genre/category/tag links of a work.
+pub async fn set_terms(
+    conn: &mut sqlx::PgConnection,
+    work_id: Uuid,
+    kind: domain::catalog::TaxonomyKind,
+    ids: &[Uuid],
+) -> sqlx::Result<()> {
+    sqlx::query(&format!(
+        "DELETE FROM {} WHERE work_id = $1",
+        kind.link_table()
+    ))
+    .bind(work_id)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(&format!(
+        "INSERT INTO {} (work_id, {}) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
+        kind.link_table(),
+        kind.link_column()
+    ))
+    .bind(work_id)
+    .bind(ids)
+    .execute(&mut *conn)
+    .await
+    .map(|_| ())
+}
+
+/// Replaces the creators of a role, keeping the given order.
+pub async fn set_creators(
+    conn: &mut sqlx::PgConnection,
+    work_id: Uuid,
+    role: CreatorRole,
+    ids: &[Uuid],
+) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM work_creators WHERE work_id = $1 AND role = $2")
+        .bind(work_id)
+        .bind(role)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query(
+        "INSERT INTO work_creators (work_id, creator_id, role, position) \
+         SELECT $1, c, $2, (o - 1)::int FROM unnest($3::uuid[]) WITH ORDINALITY AS t(c, o) \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(work_id)
+    .bind(role)
+    .bind(ids)
+    .execute(&mut *conn)
+    .await
+    .map(|_| ())
+}
+
+/// IDs linked to a work, for audit snapshots.
+pub async fn relation_ids<'e>(
+    db: impl PgExecutor<'e>,
+    work_id: Uuid,
+) -> sqlx::Result<serde_json::Value> {
+    sqlx::query_scalar(
+        "SELECT jsonb_build_object( \
+           'genres', COALESCE((SELECT jsonb_agg(genre_id ORDER BY genre_id) FROM work_genres WHERE work_id = $1), '[]'), \
+           'categories', COALESCE((SELECT jsonb_agg(category_id ORDER BY category_id) FROM work_categories WHERE work_id = $1), '[]'), \
+           'tags', COALESCE((SELECT jsonb_agg(tag_id ORDER BY tag_id) FROM work_tags WHERE work_id = $1), '[]'), \
+           'authors', COALESCE((SELECT jsonb_agg(creator_id ORDER BY position) FROM work_creators WHERE work_id = $1 AND role = 'author'), '[]'), \
+           'artists', COALESCE((SELECT jsonb_agg(creator_id ORDER BY position) FROM work_creators WHERE work_id = $1 AND role = 'artist'), '[]'))",
+    )
+    .bind(work_id)
+    .fetch_one(db)
+    .await
+}
+
+/// Media referenced by a work (cover and chapter pages).
+pub async fn media_ids<'e>(db: impl PgExecutor<'e>, work_id: Uuid) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar(
+        "SELECT cover_media_id FROM works WHERE id = $1 AND cover_media_id IS NOT NULL \
+         UNION SELECT p.media_id FROM pages p JOIN chapters c ON c.id = p.chapter_id WHERE c.work_id = $1",
+    )
+    .bind(work_id)
+    .fetch_all(db)
+    .await
+}
+
+/// Marks media as deleted so a cleanup job can remove the stored objects.
+pub async fn soft_delete_media<'e>(db: impl PgExecutor<'e>, ids: &[Uuid]) -> sqlx::Result<()> {
+    sqlx::query("UPDATE media SET deleted_at = now() WHERE id = ANY($1) AND deleted_at IS NULL")
+        .bind(ids)
+        .execute(db)
+        .await
+        .map(|_| ())
+}

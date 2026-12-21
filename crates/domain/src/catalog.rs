@@ -160,3 +160,158 @@ pub struct Term {
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
 }
+
+/// Editable fields of a work, validated before persisting.
+#[derive(Debug, Clone, Serialize)]
+pub struct WorkDraft {
+    pub slug: String,
+    pub title: String,
+    pub alt_titles: Vec<String>,
+    pub synopsis: String,
+    pub work_type: WorkType,
+    pub status: WorkStatus,
+    pub original_language: String,
+    pub origin_country: Option<String>,
+    pub release_year: Option<i32>,
+    pub content_rating: ContentRating,
+    pub reading_direction: ReadingDirection,
+    pub metadata: serde_json::Value,
+}
+
+impl WorkDraft {
+    pub fn from_work(w: &Work) -> Self {
+        Self {
+            slug: w.slug.clone(),
+            title: w.title.clone(),
+            alt_titles: w.alt_titles.clone(),
+            synopsis: w.synopsis.clone(),
+            work_type: w.work_type,
+            status: w.status,
+            original_language: w.original_language.clone(),
+            origin_country: w.origin_country.clone(),
+            release_year: w.release_year,
+            content_rating: w.content_rating,
+            reading_direction: w.reading_direction,
+            metadata: w.metadata.clone(),
+        }
+    }
+
+    /// Trims/normalizes values and validates every field.
+    pub fn normalize_and_validate(&mut self) -> Result<(), crate::DomainError> {
+        use crate::validation::*;
+        self.title = self.title.trim().to_string();
+        self.synopsis = self.synopsis.trim().to_string();
+        self.slug = if self.slug.trim().is_empty() {
+            slugify(&self.title)
+        } else {
+            self.slug.trim().to_string()
+        };
+        self.alt_titles = clean_list(&self.alt_titles, 20, 300);
+        self.original_language = self.original_language.trim().to_string();
+        self.origin_country = self
+            .origin_country
+            .as_ref()
+            .map(|c| c.trim().to_uppercase())
+            .filter(|c| !c.is_empty());
+        let mut v = crate::error::Validator::new();
+        v.add(validate_len("title", &self.title, 1, 300))
+            .add(validate_slug("slug", &self.slug))
+            .add(validate_len("synopsis", &self.synopsis, 0, 10_000))
+            .add(validate_language(
+                "originalLanguage",
+                &self.original_language,
+            ));
+        if let Some(c) = &self.origin_country {
+            v.add(validate_country("originCountry", c));
+        }
+        if let Some(y) = self.release_year {
+            v.check(
+                (1800..=2200).contains(&y),
+                "releaseYear",
+                "must be between 1800 and 2200",
+            );
+        }
+        v.check(
+            self.metadata.is_object(),
+            "metadata",
+            "must be a JSON object",
+        );
+        v.check(
+            self.metadata.to_string().len() <= 16 * 1024,
+            "metadata",
+            "too large (max 16 KiB)",
+        );
+        v.finish()
+    }
+}
+
+/// Editable fields of a creator, genre, category or tag.
+pub fn normalize_named(
+    slug: &str,
+    name: &str,
+    max_name: usize,
+) -> Result<(String, String), crate::DomainError> {
+    use crate::validation::*;
+    let name = name.trim().to_string();
+    let slug = if slug.trim().is_empty() {
+        slugify(&name)
+    } else {
+        slug.trim().to_string()
+    };
+    crate::error::Validator::new()
+        .add(validate_len("name", &name, 1, max_name))
+        .add(validate_slug("slug", &slug))
+        .finish()?;
+    Ok((slug, name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn draft() -> WorkDraft {
+        WorkDraft {
+            slug: String::new(),
+            title: "  Céu Partido ".into(),
+            alt_titles: vec!["Broken Sky".into(), "broken sky".into(), " ".into()],
+            synopsis: String::new(),
+            work_type: WorkType::Manga,
+            status: WorkStatus::Ongoing,
+            original_language: "ja".into(),
+            origin_country: Some("jp".into()),
+            release_year: Some(2020),
+            content_rating: ContentRating::Safe,
+            reading_direction: ReadingDirection::Rtl,
+            metadata: serde_json::json!({}),
+        }
+    }
+
+    #[test]
+    fn draft_normalizes() {
+        let mut d = draft();
+        d.normalize_and_validate().unwrap();
+        assert_eq!(d.slug, "ceu-partido");
+        assert_eq!(d.title, "Céu Partido");
+        assert_eq!(d.alt_titles, vec!["Broken Sky"]);
+        assert_eq!(d.origin_country.as_deref(), Some("JP"));
+    }
+
+    #[test]
+    fn draft_reports_all_errors() {
+        let mut d = draft();
+        d.title = String::new();
+        d.slug = "Bad Slug".into();
+        d.release_year = Some(1);
+        d.metadata = serde_json::json!([1]);
+        let crate::DomainError::Validation(errs) = d.normalize_and_validate().unwrap_err();
+        let fields: Vec<_> = errs.iter().map(|e| e.field.as_str()).collect();
+        for f in ["title", "slug", "releaseYear", "metadata"] {
+            assert!(fields.contains(&f), "{f} missing in {fields:?}");
+        }
+    }
+
+    #[test]
+    fn search_text_includes_alt_titles() {
+        assert_eq!(Work::build_search_text("Céu", &["Sky".into()]), "céu sky");
+    }
+}

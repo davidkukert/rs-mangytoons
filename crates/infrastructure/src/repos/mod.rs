@@ -2,6 +2,7 @@
 //! the pool or inside a transaction.
 
 pub mod audit;
+pub mod creators;
 pub mod password_resets;
 pub mod roles;
 pub mod security_events;

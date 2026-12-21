@@ -42,10 +42,52 @@ type AuthPayload {
 	user: User!
 }
 
+type BulkFailure {
+	id: ID!
+	code: String!
+	message: String!
+}
+
+type BulkResult {
+	succeeded: [ID!]!
+	failed: [BulkFailure!]!
+}
+
+enum BulkWorkAction {
+	PUBLISH
+	UNPUBLISH
+	ARCHIVE
+	DELETE
+	RESTORE
+}
+
 enum ContentRating {
 	SAFE
 	SUGGESTIVE
 	MATURE
+}
+
+input CreateWorkInput {
+	title: String!
+	type: WorkType!
+	"""
+	Generated from the title when omitted.
+	"""
+	slug: String
+	altTitles: [String!]
+	synopsis: String
+	status: WorkStatus
+	originalLanguage: String
+	originCountry: String
+	releaseYear: Int
+	contentRating: ContentRating
+	readingDirection: ReadingDirection
+	metadata: JSON
+	genreIds: [ID!]
+	categoryIds: [ID!]
+	tagIds: [ID!]
+	authorIds: [ID!]
+	artistIds: [ID!]
 }
 
 type Creator {
@@ -55,6 +97,22 @@ type Creator {
 	altNames: [String!]!
 	bio: String!
 	deletedAt: DateTime
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type CreatorConnection {
+	nodes: [Creator!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+input CreatorInput {
+	name: String
+	slug: String
+	altNames: [String!]
+	bio: String
 }
 
 """
@@ -144,6 +202,53 @@ type Mutation {
 	Deletes a custom (non-system) role.
 	"""
 	deleteRole(id: ID!): Boolean!
+	"""
+	Creates a draft work. Requires `works.manage`.
+	"""
+	createWork(input: CreateWorkInput!): Work!
+	updateWork(id: ID!, input: UpdateWorkInput!): Work!
+	"""
+	Requires `works.publish`.
+	"""
+	publishWork(id: ID!): Work!
+	"""
+	Moves a work back to draft. Requires `works.publish`.
+	"""
+	unpublishWork(id: ID!): Work!
+	"""
+	Hides a work from the public catalog while keeping it intact.
+	"""
+	archiveWork(id: ID!): Work!
+	"""
+	Moves a work to the trash (soft delete).
+	"""
+	deleteWork(id: ID!): Work!
+	"""
+	Restores a work from the trash.
+	"""
+	restoreWork(id: ID!): Work!
+	"""
+	Irreversibly removes a work that is in the trash. Requires `content.purge`.
+	"""
+	purgeWork(id: ID!): Boolean!
+	"""
+	Applies an action to up to 100 works; each item is audited.
+	"""
+	bulkWorkAction(ids: [ID!]!, action: BulkWorkAction!): BulkResult!
+	"""
+	Creates a genre, category or tag. Requires `taxonomy.manage`.
+	"""
+	createTerm(kind: TaxonomyKind!, input: TermInput!): Term!
+	updateTerm(kind: TaxonomyKind!, id: ID!, input: TermInput!): Term!
+	deleteTerm(kind: TaxonomyKind!, id: ID!): Term!
+	restoreTerm(kind: TaxonomyKind!, id: ID!): Term!
+	"""
+	Creates an author/artist. Requires `taxonomy.manage`.
+	"""
+	createCreator(input: CreatorInput!): Creator!
+	updateCreator(id: ID!, input: CreatorInput!): Creator!
+	deleteCreator(id: ID!): Creator!
+	restoreCreator(id: ID!): Creator!
 }
 
 type PageInfo {
@@ -186,6 +291,11 @@ type Query {
 	Paginated catalog listing (max 100 per page).
 	"""
 	works(filter: WorkFilterInput, sort: WorkSort! = UPDATED_DESC, first: Int, after: String): WorkConnection!
+	"""
+	Authors and artists ordered by name. Deleted ones require `taxonomy.manage`.
+	"""
+	creators(search: String, includeDeleted: Boolean! = false, onlyDeleted: Boolean! = false, first: Int, after: String): CreatorConnection!
+	creator(id: ID!): Creator
 	genres(includeDeleted: Boolean! = false): [Term!]!
 	categories(includeDeleted: Boolean! = false): [Term!]!
 	tags(includeDeleted: Boolean! = false): [Term!]!
@@ -261,6 +371,12 @@ type Session {
 	current: Boolean!
 }
 
+enum TaxonomyKind {
+	GENRE
+	CATEGORY
+	TAG
+}
+
 type Term {
 	id: ID!
 	slug: String!
@@ -271,12 +387,42 @@ type Term {
 	deletedAt: DateTime
 }
 
+input TermInput {
+	name: String
+	slug: String
+	description: String
+}
+
 input UpdateProfileInput {
 	displayName: String
 	"""
 	Replaces the preferences object (max 8 KiB).
 	"""
 	preferences: JSON
+}
+
+"""
+Partial update: omitted fields keep their value; `null` clears
+`originCountry`/`releaseYear`; relation lists replace the current ones.
+"""
+input UpdateWorkInput {
+	title: String
+	type: WorkType
+	slug: String
+	altTitles: [String!]
+	synopsis: String
+	status: WorkStatus
+	originalLanguage: String
+	originCountry: String
+	releaseYear: Int
+	contentRating: ContentRating
+	readingDirection: ReadingDirection
+	metadata: JSON
+	genreIds: [ID!]
+	categoryIds: [ID!]
+	tagIds: [ID!]
+	authorIds: [ID!]
+	artistIds: [ID!]
 }
 
 type User {

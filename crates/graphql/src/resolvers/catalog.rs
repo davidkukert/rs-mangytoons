@@ -9,7 +9,7 @@ use crate::{
     types::{
         enums::{PublicationStatus, WorkSort, WorkStatus, WorkType},
         pagination::Connection,
-        term::TermNode,
+        term::{CreatorNode, TermNode},
         work::WorkNode,
     },
 };
@@ -128,6 +128,40 @@ impl CatalogQuery {
             .await
             .gql()?;
         Ok(Connection::from_page(page, WorkNode))
+    }
+
+    /// Authors and artists ordered by name. Deleted ones require `taxonomy.manage`.
+    #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
+    async fn creators(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(max_length = 100))] search: Option<String>,
+        #[graphql(default = false)] include_deleted: bool,
+        #[graphql(default = false)] only_deleted: bool,
+        first: Option<i32>,
+        after: Option<String>,
+    ) -> GqlResult<Connection<CreatorNode>> {
+        let page = ctx
+            .app()
+            .list_creators(
+                ctx.actor(),
+                search,
+                include_deleted,
+                only_deleted,
+                PageRequest::new(first, after),
+            )
+            .await
+            .gql()?;
+        Ok(Connection::from_page(page, CreatorNode))
+    }
+
+    async fn creator(&self, ctx: &Context<'_>, id: ID) -> GqlResult<Option<CreatorNode>> {
+        let c = ctx
+            .app()
+            .get_creator(ctx.actor(), parse_id(&id, "id")?)
+            .await
+            .gql()?;
+        Ok(c.map(CreatorNode))
     }
 
     async fn genres(
