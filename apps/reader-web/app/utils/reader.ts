@@ -1,9 +1,11 @@
 /** Reader preferences and pure helpers for the chapter viewer. */
 
-export type ReaderMode = 'vertical' | 'horizontal' | 'paged'
+export type ReaderMode = 'vertical' | 'horizontal' | 'paged' | 'double'
 export type ReaderDirection = 'ltr' | 'rtl'
 export type ReaderFit = 'screen' | 'width' | 'height' | 'original'
 export type WorkDirection = 'RTL' | 'LTR' | 'VERTICAL'
+/** Colors while reading: dark by default, whatever the site theme is. */
+export type ReaderAppearance = 'dark' | 'light' | 'sepia' | 'site'
 
 export interface ReaderSettings {
   /** `null` = follow the work's default. */
@@ -12,13 +14,29 @@ export interface ReaderSettings {
   fit: ReaderFit
   zoom: number
   gap: boolean
+  appearance: ReaderAppearance
+  /** column width cap for vertical (webtoon) reading, in CSS pixels */
+  maxWidth: number
+  /** open the next chapter by itself a few seconds after the end */
+  autoAdvance: boolean
 }
 
 export const ZOOM_MIN = 50
 export const ZOOM_MAX = 300
 export const ZOOM_STEP = 25
 
-export const DEFAULT_SETTINGS: ReaderSettings = { mode: null, direction: null, fit: 'screen', zoom: 100, gap: false }
+export const MAX_WIDTH_MIN = 480
+export const MAX_WIDTH_MAX = 1400
+export const MAX_WIDTH_STEP = 80
+
+export const DEFAULT_SETTINGS: ReaderSettings = {
+  mode: null, direction: null, fit: 'screen', zoom: 100, gap: false, appearance: 'dark', maxWidth: 800, autoAdvance: false,
+}
+
+export function clampMaxWidth(w: number): number {
+  if (!Number.isFinite(w)) return DEFAULT_SETTINGS.maxWidth
+  return Math.min(MAX_WIDTH_MAX, Math.max(MAX_WIDTH_MIN, Math.round(w)))
+}
 
 export function clampZoom(z: number): number {
   if (!Number.isFinite(z)) return 100
@@ -29,7 +47,8 @@ export function parseSettings(raw: string | null): ReaderSettings {
   if (!raw) return { ...DEFAULT_SETTINGS }
   try {
     const v = JSON.parse(raw) as Partial<ReaderSettings>
-    const modes: (ReaderMode | null)[] = ['vertical', 'horizontal', 'paged', null]
+    const modes: (ReaderMode | null)[] = ['vertical', 'horizontal', 'paged', 'double', null]
+    const looks: ReaderAppearance[] = ['dark', 'light', 'sepia', 'site']
     const dirs: (ReaderDirection | null)[] = ['ltr', 'rtl', null]
     const fits: ReaderFit[] = ['screen', 'width', 'height', 'original']
     return {
@@ -38,6 +57,9 @@ export function parseSettings(raw: string | null): ReaderSettings {
       fit: fits.includes(v.fit as ReaderFit) ? v.fit as ReaderFit : 'screen',
       zoom: clampZoom(v.zoom ?? 100),
       gap: v.gap === true,
+      appearance: looks.includes(v.appearance as ReaderAppearance) ? v.appearance as ReaderAppearance : 'dark',
+      maxWidth: clampMaxWidth(v.maxWidth ?? DEFAULT_SETTINGS.maxWidth),
+      autoAdvance: v.autoAdvance === true,
     }
   }
   catch {
@@ -100,23 +122,58 @@ export function clampPage(page: number, total: number): number {
 
 /**
  * Inline size of a page image for a mode/fit/zoom combination.
- * - screen: whole page visible (vertical: readable column)
- * - width: fill the viewport width; height: fill the viewport height
- * - original: natural size
+ * - screen (automatic): vertical reads in a column up to `maxWidth`; the other
+ *   modes show the whole page;
+ * - height: the whole page in the viewport (never cropped, on any screen);
+ * - width: fill the available width;
+ * - original: natural size.
+ * In double-page mode each page gets half of the width.
  */
-export function pageImageStyle(mode: ReaderMode, fit: ReaderFit, zoomPercent: number): Record<string, string> {
+export function pageImageStyle(mode: ReaderMode, fit: ReaderFit, zoomPercent: number, maxWidth = DEFAULT_SETTINGS.maxWidth): Record<string, string> {
   const z = clampZoom(zoomPercent) / 100
-  const fullHeight = { height: `calc(100dvh * ${z})`, width: 'auto', maxWidth: 'none' }
+  const share = mode === 'double' ? '50vw' : '100vw'
+  const whole = { height: `calc(100dvh * ${z})`, width: 'auto', maxWidth: z > 1 ? 'none' : share, objectFit: 'contain' }
   switch (fit) {
     case 'original':
       return { width: 'auto', height: 'auto', maxWidth: 'none', zoom: String(z) }
     case 'height':
-      return fullHeight
+      return whole
     case 'width':
-      return { width: `calc(100vw * ${z})`, height: 'auto', maxWidth: 'none' }
+      return { width: `calc(${share} * ${z})`, height: 'auto', maxWidth: 'none' }
     default:
-      if (mode === 'vertical') return { width: `min(100%, ${Math.round(900 * z)}px)`, height: 'auto' }
-      if (mode === 'horizontal') return fullHeight
-      return { width: `calc(100vw * ${z})`, height: `calc(100dvh * ${z})`, maxWidth: 'none', objectFit: 'contain' }
+      if (mode === 'vertical') return { width: `min(100%, ${Math.round(clampMaxWidth(maxWidth) * z)}px)`, height: 'auto' }
+      return whole
   }
 }
+
+/**
+ * Double-page spreads: the first page (the cover) alone, then pairs.
+ * Returns 1-based page numbers in reading order.
+ */
+export function spreads(total: number): number[][] {
+  const out: number[][] = []
+  if (total < 1) return out
+  out.push([1])
+  for (let p = 2; p <= total; p += 2) out.push(p + 1 <= total ? [p, p + 1] : [p])
+  return out
+}
+
+/** Index of the spread that shows `page`. */
+export function spreadIndex(page: number, total: number): number {
+  const p = clampPage(page, total)
+  return p === 1 ? 0 : Math.floor(p / 2)
+}
+
+/** Keyboard shortcuts listed in the viewer's help panel. */
+export const SHORTCUTS: { keys: string[], label: string }[] = [
+  { keys: ['→', '←'], label: 'Próxima / anterior (segue a direção de leitura)' },
+  { keys: ['Espaço', 'Page Down'], label: 'Avançar' },
+  { keys: ['Page Up'], label: 'Voltar' },
+  { keys: ['Home', 'End'], label: 'Primeira / última página' },
+  { keys: ['M'], label: 'Mostrar ou ocultar a interface' },
+  { keys: ['S'], label: 'Ajustes de leitura' },
+  { keys: ['F'], label: 'Tela cheia' },
+  { keys: ['+', '−'], label: 'Zoom' },
+  { keys: ['?'], label: 'Esta ajuda' },
+  { keys: ['Esc'], label: 'Fechar painéis' },
+]

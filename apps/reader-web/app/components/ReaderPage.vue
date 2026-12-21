@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { ImageOff, RotateCw } from 'lucide-vue-next'
+import type { Image } from '~/graphql/types'
+
+/**
+ * One chapter page. Its box keeps the image's aspect ratio before it loads
+ * (no layout jumps), shows a placeholder while loading and, on failure, a
+ * "try again" button for this page only.
+ */
+const props = defineProps<{
+  image: Image
+  number: number
+  total: number
+  imgStyle: Record<string, string>
+  eager?: boolean
+}>()
+const emit = defineEmits<{ retry: [number] }>()
+
+const state = ref<'loading' | 'loaded' | 'error'>('loading')
+watch(() => props.image.url, () => {
+  state.value = 'loading'
+})
+
+/** remount the image (requests it again) and ask for fresh signed URLs */
+function retry() {
+  state.value = 'loading'
+  emit('retry', props.number)
+}
+</script>
+
+<template>
+  <figure
+    class="reader-page"
+    :class="state"
+    :data-page="number"
+  >
+    <img
+      v-if="state !== 'error'"
+      :src="image.url"
+      :width="image.width"
+      :height="image.height"
+      :alt="`Página ${number} de ${total}`"
+      :loading="eager ? 'eager' : 'lazy'"
+      decoding="async"
+      draggable="false"
+      :style="imgStyle"
+      @load="state = 'loaded'"
+      @error="state = 'error'"
+    >
+    <div
+      v-else
+      class="failed"
+      role="alert"
+      :style="{ ...imgStyle, aspectRatio: `${image.width} / ${image.height}` }"
+    >
+      <ImageOff
+        :size="28"
+        aria-hidden="true"
+      />
+      <p>A página {{ number }} não carregou.</p>
+      <button
+        class="btn btn-sm"
+        type="button"
+        @click.stop="retry"
+      >
+        <RotateCw
+          :size="16"
+          aria-hidden="true"
+        />
+        Tentar novamente
+      </button>
+    </div>
+  </figure>
+</template>
+
+<style scoped>
+.reader-page {
+  margin: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.reader-page img {
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* the box is sized by width/height attributes + CSS; shimmer until loaded */
+.reader-page.loading img {
+  background: linear-gradient(100deg, var(--surface-2) 40%, var(--surface-3) 50%, var(--surface-2) 60%) 0 0 / 200% 100%;
+  animation: ui-shimmer 1.4s linear infinite;
+}
+
+.failed {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  min-height: 12rem;
+  padding: var(--space-6);
+  background: var(--surface);
+  border: var(--border-width) dashed var(--border-strong);
+  color: var(--muted);
+  text-align: center;
+}
+
+.failed p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-page.loading img {
+    animation: none;
+  }
+}
+</style>

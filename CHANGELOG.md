@@ -41,6 +41,21 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   recentes primeiro por padrão), grupos por volume e data completa ao passar o
   mouse na data relativa.
 - Catálogo aceita filtrar por autor/arte e por tag (links da página da obra).
+- Visualizador de capítulos imersivo: barras translúcidas sobre a página que
+  somem após alguns segundos parado ou ao rolar para frente e voltam com o
+  mouse, toque no centro, `M` ou foco do teclado (continuam alcançáveis por
+  Tab); linha fina de progresso sempre visível; aparência própria (escuro por
+  padrão, claro, sépia ou igual ao site); modo "Página dupla" (capa sozinha e
+  depois pares, em telas largas na horizontal); ajuste "Página inteira" que
+  mostra a página toda na tela; largura máxima da coluna no modo vertical.
+- Ajustes de leitura numa gaveta que não bloqueia a página (as mudanças aparecem
+  na hora), com controles segmentados; atalhos de teclado (`?` mostra a lista,
+  `S` ajustes, `F` tela cheia, `+`/`−` zoom) e dica das zonas de toque no
+  primeiro uso dos modos paginados.
+- Controle deslizante mostra o número da página ao arrastar; página que falha
+  ao carregar tem "Tentar novamente" só para ela (renova os links das imagens).
+- Fim do capítulo com a capa da obra e o próximo capítulo; opção de abrir o
+  próximo sozinho com contagem regressiva de 5 s que pode ser cancelada.
 - Conteúdo de demonstração (seed) com capas e páginas geradas proceduralmente:
   título legível, composição por obra e páginas em quadros.
 
@@ -55,7 +70,7 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - O painel passa a usar a mesma paleta do leitor.
 - Galeria dos componentes em `/_ui` (desenvolvimento e testes).
 - `UiLogo`; `UiMenu` com itens marcáveis e títulos de seção; `UiDialog` com
-  posicionamento no topo.
+  posicionamento no topo; `UiDrawer` não modal (`:modal="false"`).
 - Stylelint recusa cores, raios, sombras, fontes e z-index fora dos tokens.
 - Teste de contraste WCAG AA dos tokens e axe da galeria nos três temas.
 - Regressão visual com Playwright em contêiner, com dados gravados, para a galeria

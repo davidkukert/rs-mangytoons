@@ -70,7 +70,7 @@ export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
     readState { pageNumber completed }
     previous { ${CHAPTER_REF} }
     next { ${CHAPTER_REF} }
-    work { id slug title readingDirection }
+    work { id slug title readingDirection cover { ${IMAGE} } }
   }
 }`
 

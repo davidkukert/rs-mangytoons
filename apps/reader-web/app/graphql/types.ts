@@ -82,7 +82,7 @@ export interface ReaderChapter extends ChapterRef {
   readState: { pageNumber: number, completed: boolean } | null
   previous: ChapterRef | null
   next: ChapterRef | null
-  work: { id: string, slug: string, title: string, readingDirection: WorkDirectionValue } | null
+  work: { id: string, slug: string, title: string, readingDirection: WorkDirectionValue, cover: Image | null } | null
 }
 
 export interface User {

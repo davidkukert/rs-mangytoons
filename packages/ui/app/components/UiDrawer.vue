@@ -11,11 +11,19 @@ withDefaults(defineProps<{
   title: string
   description?: string
   side?: 'left' | 'right' | 'bottom'
-}>(), { side: 'right' })
+  /**
+   * `false`: no dimmed overlay and no focus trap, so the page behind stays
+   * visible and usable (e.g. settings with a live preview). Esc still closes.
+   */
+  modal?: boolean
+}>(), { side: 'right', modal: true })
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
+  <DialogRoot
+    v-model:open="open"
+    :modal="modal"
+  >
     <DialogTrigger
       v-if="$slots.trigger"
       as-child
@@ -23,7 +31,10 @@ withDefaults(defineProps<{
       <slot name="trigger" />
     </DialogTrigger>
     <DialogPortal>
-      <DialogOverlay class="ui-overlay" />
+      <DialogOverlay
+        v-if="modal"
+        class="ui-overlay"
+      />
       <DialogContent
         class="ui-drawer"
         :class="`side-${side}`"

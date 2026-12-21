@@ -1,0 +1,140 @@
+import { expect, test, type Page } from '@playwright/test'
+import { READER_URL } from '../env'
+import { expectAccessible } from '../helpers'
+
+const DESKTOP = { width: 1366, height: 768 }
+const MOBILE = { width: 390, height: 844 }
+
+/** Opens chapter 1 of a work through its page (fresh settings per test). */
+async function openFirstChapter(page: Page, slug: string, settings?: Record<string, unknown>) {
+  if (settings) await page.addInitScript(s => localStorage.setItem('mt.reader', s), JSON.stringify(settings))
+  await page.goto(`${READER_URL}/obras/${slug}`)
+  const href = await page.getByRole('link', { name: 'Começar a ler' }).getAttribute('href')
+  await page.goto(`${READER_URL}${href}`)
+  await expect(page.getByAltText(/^Página \d+ de 6$/).first()).toBeVisible()
+}
+
+/** Every page image on screen fits inside the viewport. */
+async function expectWholePagesVisible(page: Page, viewport: { width: number, height: number }) {
+  const boxes = await page.locator('.stage img').evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON() as DOMRect))
+  expect(boxes.length).toBeGreaterThan(0)
+  for (const b of boxes) {
+    expect(b.top).toBeGreaterThanOrEqual(-0.5)
+    expect(b.left).toBeGreaterThanOrEqual(-0.5)
+    expect(b.bottom).toBeLessThanOrEqual(viewport.height + 0.5)
+    expect(b.right).toBeLessThanOrEqual(viewport.width + 0.5)
+  }
+}
+
+test.describe('chapter viewer', () => {
+  test('immersive interface: dark by default, hint, auto-hide and keyboard access', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    // the site in the light theme: the viewer still reads on dark
+    await page.addInitScript(() => localStorage.setItem('mt.theme', 'light'))
+    await page.clock.install()
+    await openFirstChapter(page, 'a-lamina-do-crepusculo')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+    // first use of a paginated mode explains the tap zones; any key dismisses it
+    await expect(page.locator('.hint-zones')).toBeVisible()
+    await expectAccessible(page, 'viewer (paged, hint)')
+    await page.keyboard.press('ArrowLeft') // right-to-left: left = next
+    await expect(page.locator('.hint-zones')).toHaveCount(0)
+    await expect(page.locator('.count')).toHaveText('2 / 6')
+
+    // the bars hide after a few idle seconds, without leaving the tab order
+    await page.clock.runFor(3500)
+    await expect(page.locator('.reader')).toHaveClass(/chrome-hidden/)
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: 'Voltar para a obra' })).toBeFocused()
+    await expect(page.locator('.reader')).not.toHaveClass(/chrome-hidden/)
+
+    // "M" toggles them; the site theme comes back when leaving the viewer
+    await page.locator('body').click({ position: { x: 5, y: 400 } })
+    await page.keyboard.press('m')
+    await expect(page.locator('.reader')).toHaveClass(/chrome-hidden/)
+    await page.keyboard.press('m')
+    await expect(page.locator('.reader')).not.toHaveClass(/chrome-hidden/)
+    await page.getByRole('link', { name: 'Voltar para a obra' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  })
+
+  test('shortcuts help, double pages and the whole page in view', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    await openFirstChapter(page, 'a-lamina-do-crepusculo', { fit: 'height' })
+    await page.keyboard.press('?')
+    const help = page.getByRole('dialog', { name: 'Atalhos de teclado' })
+    await expect(help).toContainText('Tela cheia')
+    await expectAccessible(page, 'viewer shortcuts')
+    await page.keyboard.press('Escape')
+    await expect(help).toHaveCount(0)
+
+    // "Página inteira": the page fits 1366×768
+    await expectWholePagesVisible(page, DESKTOP)
+
+    // double pages: the cover alone, then pairs (right-to-left order)
+    await page.keyboard.press('s')
+    const settings = page.getByRole('dialog', { name: 'Ajustes de leitura' })
+    await settings.getByLabel('Página dupla').check()
+    await expectAccessible(page, 'viewer settings')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.count')).toHaveText('1 / 6')
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.locator('.count')).toHaveText('2–3 / 6')
+    const two = await page.getByAltText('Página 2 de 6').boundingBox()
+    const three = await page.getByAltText('Página 3 de 6').boundingBox()
+    expect(two!.x).toBeGreaterThan(three!.x) // page 2 on the right
+    await expectWholePagesVisible(page, DESKTOP)
+  })
+
+  test('the whole page fits a phone screen and double pages fall back to single', async ({ page }) => {
+    await page.setViewportSize(MOBILE)
+    await openFirstChapter(page, 'jardim-de-neon', { mode: 'double', fit: 'height' })
+    await expect(page.locator('.mode-paged')).toBeVisible()
+    await expectWholePagesVisible(page, MOBILE)
+    await page.keyboard.press('s')
+    await expect(page.getByRole('dialog', { name: 'Ajustes de leitura' }).getByLabel('Página dupla')).toBeDisabled()
+  })
+
+  test('end of chapter: next chapter card and automatic advance', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    await page.clock.install()
+    await openFirstChapter(page, 'a-lamina-do-crepusculo', { mode: 'paged' })
+    await page.keyboard.press('End')
+    await expect(page.locator('.count')).toHaveText('6 / 6')
+    await page.keyboard.press('ArrowLeft')
+    const end = page.getByRole('region', { name: 'Fim de Capítulo 1' })
+    await expect(end).toContainText('Próximo capítulo')
+    await expect(end.getByRole('link', { name: 'Voltar para a obra' })).toBeVisible()
+    await expectAccessible(page, 'viewer end card')
+    await end.getByRole('button', { name: 'Próximo: Capítulo 2' }).click()
+    await expect(page.getByText('Capítulo 2', { exact: true }).first()).toBeVisible()
+    await expect(page.locator('.count')).toHaveText('1 / 6')
+
+    // with automatic advance: a cancellable countdown, then the next chapter
+    await page.keyboard.press('s')
+    await page.getByRole('dialog', { name: 'Ajustes de leitura' }).getByLabel('Abrir o próximo capítulo ao terminar').check()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('End')
+    await expect(page.locator('.count')).toHaveText('6 / 6')
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByRole('status').filter({ hasText: /Abrindo em \d s/ })).toBeVisible()
+    await page.clock.runFor(5500)
+    await expect(page.getByText('Capítulo 3', { exact: true }).first()).toBeVisible()
+  })
+
+  test('a page that fails to load can be retried on its own', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    // chapter images fail until the reader asks to retry
+    let online = false
+    await page.route(/\/chapters\//, route => (online ? route.continue() : route.abort()))
+    await openFirstChapter(page, 'jardim-de-neon', { mode: 'vertical' }).catch(() => undefined)
+    const first = page.locator('[data-page="1"]')
+    await expect(first.getByRole('alert')).toContainText('A página 1 não carregou.')
+    await expectAccessible(page, 'viewer with a failed page')
+    online = true
+    await first.getByRole('button', { name: 'Tentar novamente' }).click()
+    await expect(page.getByAltText('Página 1 de 6')).toBeVisible()
+    await expect(first.getByRole('alert')).toHaveCount(0)
+  })
+})

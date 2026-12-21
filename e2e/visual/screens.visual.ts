@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { ADMIN_URL, READER_URL } from '../env'
 import { loadFixture, replay, SEARCH_TERM } from './fixtures'
 import { shot } from './shoot'
@@ -17,12 +17,27 @@ const reader = loadFixture('reader')
 const NOISE: Record<string, number> = { 'admin-work': 250 }
 const admin = loadFixture('admin')
 
+/** The viewer has its own appearance (dark by default): follow the theme under test. */
+function viewerSetup(theme: string) {
+  localStorage.setItem('mt.reader', JSON.stringify({ appearance: theme }))
+  localStorage.setItem('mt.reader.hint', '1')
+}
+
+/** The viewer bars hide after a few seconds: the pointer over them keeps them on screen. */
+async function pinViewerBars(page: Page) {
+  const top = page.locator('.topbar')
+  await expect(top).toBeVisible()
+  await top.hover({ position: { x: 300, y: 20 } })
+}
+
 for (const theme of ['light', 'dark'] as const) {
   for (const [screen, path] of Object.entries(reader.pages)) {
     test(`reader ${screen} ${theme}`, async ({ page }) => {
       await page.addInitScript(t => localStorage.setItem('mt.theme', t), theme)
+      if (screen === 'chapter') await page.addInitScript(viewerSetup, theme)
       const { missing } = await replay(page, 'reader')
       await page.goto(`${READER_URL}${path}`)
+      if (screen === 'chapter') await pinViewerBars(page)
       // the chapter reader is a full-screen view: compare the viewport only
       await shot(page, `reader-${screen}-${theme}`, screen !== 'chapter')
       expect(missing, 'requests without a recording').toEqual([])
@@ -75,6 +90,19 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: /^Filtros/ }).click()
     await expect(page.getByRole('dialog', { name: 'Filtros' })).toBeVisible()
     await shot(page, `reader-catalog-filters-${theme}`, false)
+    expect(missing, 'requests without a recording').toEqual([])
+  })
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`reader viewer settings ${theme}`, async ({ page }) => {
+    await page.addInitScript(viewerSetup, theme)
+    const { missing } = await replay(page, 'reader')
+    await page.goto(`${READER_URL}${reader.pages.chapter}`)
+    await pinViewerBars(page)
+    await page.getByRole('button', { name: 'Ajustes' }).click()
+    await expect(page.getByRole('dialog', { name: 'Ajustes de leitura' })).toBeVisible()
+    await shot(page, `reader-viewer-settings-${theme}`, false)
     expect(missing, 'requests without a recording').toEqual([])
   })
 }

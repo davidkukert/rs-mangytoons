@@ -30,8 +30,11 @@ export function useTheme() {
   const preference = useState<ThemePreference>('theme-preference', stored)
   const system = useState<Theme>('theme-system', systemTheme)
   const theme = computed<Theme>(() => (preference.value === 'system' ? system.value : preference.value))
+  /** temporary theme of one screen (the chapter viewer), not saved */
+  const overridden = useState<ThemePreference | null>('theme-override', () => null)
 
-  function apply(p: ThemePreference = preference.value) {
+  function apply(preferred: ThemePreference = preference.value) {
+    const p = overridden.value ?? preferred
     const root = document.documentElement
     // without data-theme the tokens follow the OS (light-dark())
     if (p === 'system') delete root.dataset.theme
@@ -54,5 +57,11 @@ export function useTheme() {
     })
   }
 
-  return { theme, preference, themes: THEMES, preferences: PREFERENCES, set, apply, watchSystem }
+  /** Shows `p` until called again with `null` (back to the saved preference). */
+  function override(p: ThemePreference | null) {
+    overridden.value = p
+    apply()
+  }
+
+  return { theme, preference, themes: THEMES, preferences: PREFERENCES, set, apply, watchSystem, override }
 }
