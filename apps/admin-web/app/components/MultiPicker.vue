@@ -83,7 +83,7 @@ function toggle(id: string) {
   max-height: 10rem;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 

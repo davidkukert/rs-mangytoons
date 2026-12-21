@@ -67,7 +67,7 @@ const canConfirm = computed(() => !pending.value?.typeToConfirm || typed.value.t
 <style scoped>
 .dialog {
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   width: min(480px, 92vw);
   background: var(--surface);
@@ -75,7 +75,7 @@ const canConfirm = computed(() => !pending.value?.typeToConfirm || typed.value.t
 }
 
 .dialog::backdrop {
-  background: rgb(0 0 0 / 0.45);
+  background: var(--overlay);
 }
 
 h2 {

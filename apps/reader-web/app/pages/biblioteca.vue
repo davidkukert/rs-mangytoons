@@ -243,7 +243,7 @@ const historyItems = computed(() => items.value as HistoryItem[])
   padding: 0;
   margin: 0;
   border: 1px solid var(--border);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 

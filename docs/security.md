@@ -23,7 +23,9 @@ de terceiros não consegue enviar, então CSRF não se aplica (ADR 0005). O cust
 escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitigações:
 
 - os frontends não usam `v-html` nem HTML vindo do usuário;
-- CSP restritiva nos frontends, sem `unsafe-inline` (ver "Cabeçalhos e CORS");
+- CSP restritiva nos frontends, sem `unsafe-inline` (ver "Cabeçalhos e CORS"); as
+  fontes são servidas pelo próprio app (`font-src 'self'`, sem CDN) e a galeria do
+  design system (`/_ui`) não existe nas imagens de produção;
 - *access token* de vida curta.
 
 ## Autorização

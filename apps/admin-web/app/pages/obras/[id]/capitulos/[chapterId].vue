@@ -474,7 +474,7 @@ async function deleteSelected() {
 
 .drop {
   border: 2px dashed var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-lg);
   padding: 1.25rem;
   text-align: center;
 }
@@ -516,7 +516,7 @@ async function deleteSelected() {
 .pages li {
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   padding: 0.4rem;
   cursor: grab;
 }
@@ -529,7 +529,7 @@ async function deleteSelected() {
   width: 100%;
   aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-sm);
   display: block;
   background: var(--surface-2);
 }

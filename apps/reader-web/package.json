@@ -8,19 +8,25 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "lint": "eslint . && cd ../../packages/web-core && eslint .",
-    "lint:fix": "eslint . --fix && cd ../../packages/web-core && eslint . --fix",
+    "lint": "eslint . && npm run lint:css && cd ../../packages/web-core && eslint . && cd ../ui && eslint .",
+    "lint:fix": "eslint . --fix && cd ../../packages/web-core && eslint . --fix && cd ../ui && eslint . --fix",
     "typecheck": "nuxt typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint:css": "stylelint \"app/**/*.{css,vue}\" && stylelint \"../../packages/ui/{app,gallery}/**/*.{css,vue}\" --config ../../packages/ui/stylelint.config.mjs --config-basedir ."
   },
   "dependencies": {
+    "lucide-vue-next": "^1.0.0",
     "nuxt": "^4.7.1",
+    "reka-ui": "^2.12.0",
     "vue": "^3.5.0"
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.0.0",
     "@types/node": "^24.19.5",
     "eslint": "^9.0.0",
+    "postcss-html": "^2.0.1",
+    "stylelint": "^18.2.0",
+    "stylelint-config-recommended-vue": "^2.0.0",
     "typescript": "^5.6.0",
     "vitest": "^3.0.0",
     "vue-tsc": "^2.2.0"

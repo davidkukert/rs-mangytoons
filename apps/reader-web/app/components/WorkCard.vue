@@ -38,10 +38,6 @@ defineProps<{ work: WorkCard, subtitle?: string, to?: string }>()
   display: block;
 }
 
-.link:hover .title {
-  color: var(--accent);
-}
-
 .title {
   font-size: 0.98rem;
   margin: 0.5rem 0 0.1rem;
@@ -50,6 +46,10 @@ defineProps<{ work: WorkCard, subtitle?: string, to?: string }>()
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+.link:hover .title {
+  color: var(--accent);
 }
 
 .meta {

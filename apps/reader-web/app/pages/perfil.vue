@@ -274,7 +274,7 @@ function device(ua: string | null): string {
 
 .stats div {
   background: var(--surface-2);
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   padding: 0.6rem 0.8rem;
 }
 

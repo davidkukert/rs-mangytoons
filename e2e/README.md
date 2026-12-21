@@ -7,7 +7,7 @@ com o seed de desenvolvimento aplicado.
 |---------|-------|
 | `tests/reader.spec.ts` | cadastro, catálogo, biblioteca e favorito, leitura vertical e paginada (RTL, tema sépia), progresso salvo e retomado em outro dispositivo, histórico e perfil, estados de indisponível e erro |
 | `tests/admin.spec.ts` | leitor barrado no painel; criação de obra, capa, capítulo, envio, reordenação e remoção de páginas, publicação, histórico, lixeira e restauração em massa; taxonomia, suspensão de conta e auditoria |
-| `tests/accessibility.spec.ts` | axe (WCAG 2.1 A/AA, violações sérias ou críticas) nas páginas principais dos dois frontends, nos três temas, no visualizador e sem rolagem horizontal em telas pequenas |
+| `tests/accessibility.spec.ts` | axe (WCAG 2.1 A/AA, violações sérias ou críticas) nas páginas principais dos dois frontends, nos três temas, no visualizador e sem rolagem horizontal em telas pequenas; galeria do design system (`/_ui`) e suas sobreposições nos três temas, quando o leitor foi gerado com `NUXT_UI_GALLERY=1` |
 
 ```bash
 cd e2e && npm ci
@@ -39,3 +39,47 @@ continuam no banco local. O cadastro é limitado a 10 por hora por IP: em execu�
 repetidas, reinicie a API para zerar os limites em memória.
 
 Os testes não usam conteúdo real: todas as imagens são geradas na hora (gradientes PNG).
+
+## Regressão visual
+
+`visual/` compara capturas de tela com as referências em
+`visual/__screenshots__/<mobile|tablet|desktop>/`:
+
+- `gallery.visual.ts`: galeria do design system nos temas claro, escuro e sépia,
+  diálogo, gaveta e menu abertos, e a galeria no painel (controles mais densos);
+- `screens.visual.ts`: telas principais (leitor: início, catálogo, obra e
+  capítulo; painel: visão geral, obras e edição de obra) nos temas claro e escuro.
+
+As telas usam **dados gravados** (`visual/fixtures/*.json` e
+`visual/fixtures/media/`): as respostas da API e as imagens são servidas pelo
+próprio Playwright, e o relógio da página fica parado no instante da gravação.
+Assim, as capturas não dependem da API, de URLs assinadas nem da data atual.
+
+Os testes rodam dentro da imagem oficial do Playwright (mesmo navegador e mesmas
+fontes do sistema na máquina local e na CI). O script só usa `docker build` e
+`docker cp`, sem bind mounts:
+
+```bash
+# os dois frontends gerados com a galeria
+(cd apps/reader-web && NUXT_UI_GALLERY=1 npm run generate)
+(cd apps/admin-web && NUXT_UI_GALLERY=1 npm run generate)
+
+bash e2e/scripts/visual.sh             # compara (diferenças em e2e/visual/results)
+bash e2e/scripts/visual.sh --update    # aceita as capturas novas
+bash e2e/scripts/visual.sh -g reader   # argumentos extras do Playwright
+```
+
+Atualize as referências só depois de conferir as diferenças: cada fase do plano
+de melhorias que muda o visual atualiza as capturas no mesmo commit.
+
+Quando as consultas GraphQL de uma tela mudam, grave as fixtures de novo com a
+stack de desenvolvimento no ar (API com o seed e os dois frontends):
+
+```bash
+cd e2e
+E2E_VISUAL_RECORD=1 E2E_ADMIN_LOGIN=... E2E_ADMIN_PASSWORD=... \
+  npx playwright test -c playwright.visual.config.ts --project record
+```
+
+O gravador troca tokens, e-mails e URLs de mídia antes de salvar. Use
+`RATE_LIMIT_PER_MINUTE=0` na API se ela recusar requisições por limite.

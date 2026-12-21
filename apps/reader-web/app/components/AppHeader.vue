@@ -126,7 +126,7 @@ watch(() => route.fullPath, () => {
 .header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--z-header);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -190,7 +190,7 @@ watch(() => route.fullPath, () => {
   display: block;
   width: 100%;
   padding: 0.4rem 0.6rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-sm);
   text-decoration: none;
   background: none;
   border: 0;

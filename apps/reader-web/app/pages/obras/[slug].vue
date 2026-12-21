@@ -359,7 +359,7 @@ h1 {
   padding: 0;
   margin: 0 0 1rem;
   border: 1px solid var(--border);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 

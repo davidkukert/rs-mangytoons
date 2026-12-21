@@ -3,6 +3,23 @@
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o
 projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [Não publicado]
+
+### Design system
+
+- Nova camada compartilhada `packages/ui` (Nuxt layer) usada pelo leitor e pelo
+  painel: tokens de cor (claro, escuro e sépia), tipografia, espaçamento, raios,
+  sombras e animações; fontes Inter e Bricolage Grotesque servidas pelo próprio
+  app; componentes acessíveis (botões, campos, selos, chips, cartões, skeleton,
+  estado vazio, diálogo, gaveta, menu, abas, tooltip e notificações) com Reka UI e
+  ícones Lucide.
+- O painel passa a usar a mesma paleta do leitor.
+- Galeria dos componentes em `/_ui` (desenvolvimento e testes).
+- Stylelint recusa cores, raios, sombras, fontes e z-index fora dos tokens.
+- Teste de contraste WCAG AA dos tokens e axe da galeria nos três temas.
+- Regressão visual com Playwright em contêiner, com dados gravados, para a galeria
+  e as telas principais em celular, tablet e desktop.
+
 ## [0.1.0] - 2026-12-21
 
 Primeira versão (MVP).

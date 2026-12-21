@@ -1,0 +1,73 @@
+# ui — design system
+
+Camada Nuxt ([Nuxt layer](https://nuxt.com/docs/guide/going-further/layers)) com a
+identidade visual compartilhada pelo leitor e pelo painel. Os dois apps a usam com
+`extends: ['../../packages/ui']` no `nuxt.config.ts`.
+
+## Conteúdo
+
+| Caminho | O que é |
+|---------|---------|
+| `app/assets/css/tokens.css` | **Único lugar com valores crus**: cores (temas claro, escuro e sépia), tipografia, espaçamento, raios, sombras, camadas (z-index), animações |
+| `app/assets/css/fonts.css` + `app/assets/fonts/` | Inter e Bricolage Grotesque (variáveis, subconjuntos latin/latin-ext, SIL OFL 1.1) servidas pelo próprio app (`font-src 'self'`) |
+| `app/assets/css/base.css` | Reset, tipografia, utilitários (`stack`, `cluster`, `container`, `sr-only`) e as classes base (`.btn`, `.input`, `.field`, `.card`, `.chip`, `.badge`, `.alert`, `.table`, `.skeleton`) |
+| `app/components/Ui*.vue` | Componentes (importados automaticamente) |
+| `app/composables/useUiToast.ts` | Fila de notificações exibida por `<UiToastHost>` |
+| `app/utils/ui.ts` | Tipos compartilhados (`UiOption`, `UiMenuEntry`, `UiTab`, `UiTone`) |
+| `gallery/UiGallery.vue` | Galeria em `/_ui` (só em desenvolvimento ou com `NUXT_UI_GALLERY=1`) |
+| `tests/contrast.test.ts` | Contraste WCAG AA de todos os pares de tokens, nos três temas |
+
+## Temas
+
+As cores usam `light-dark(<claro>, <escuro>)`. O tema vem do atributo
+`data-theme` no `<html>`: `light`, `dark`, `sepia` ou ausente (segue o sistema).
+Para ler a cor resolvida em JavaScript, use `getComputedStyle(el).backgroundColor`
+(o valor de `--bg` não é uma cor simples).
+
+## Componentes
+
+| Componente | Uso |
+|------------|-----|
+| `UiButton` | Botão ou link (`to`/`href`). Variantes `primary`, `secondary`, `ghost`, `danger`, `danger-solid`, `link`; tamanhos `sm`, `md`, `lg`; `icon`, `iconRight`, `loading`, `block` |
+| `UiIconButton` | Botão só com ícone; `label` é o nome acessível e a dica (tooltip) |
+| `UiField` | Rótulo + controle + ajuda + erro. Liga `id`, `aria-describedby`, `aria-invalid` e `required` do controle interno |
+| `UiInput`, `UiTextarea`, `UiSelect` | Controles de formulário (`v-model`); `UiSelect` é o `<select>` nativo |
+| `UiBadge` | Selo de status (`tone`: `neutral`, `accent`, `ok`, `warn`, `danger`, `info`, `solid`) |
+| `UiChip` | Pílula: link (`to`), alternável (`pressed`) ou removível (`removable` + `removeLabel`), com `count` opcional |
+| `UiCard` | Superfície com `header`/`footer`; `interactive` eleva no hover |
+| `UiSkeleton` | Espaço reservado de carregamento (bloco ou `lines`) |
+| `UiEmptyState` | Lista vazia ou busca sem resultados, com ações |
+| `UiDialog` | Diálogo modal (foco preso, Esc, retorno do foco); `persistent` impede fechar clicando fora |
+| `UiDrawer` | Gaveta lateral ou inferior (`side`) |
+| `UiMenu` | Menu de ações (`items: UiMenuEntry[]`) com navegação por setas |
+| `UiTabs` | Abas; o conteúdo de cada aba vai num slot com o nome do `value` |
+| `UiTooltip` | Dica curta no hover e no foco |
+| `UiToastHost` + `useUiToast()` | Notificações temporárias (`success`, `error`, `info`) |
+| `UiSpinner` | Indicador de carregamento |
+
+Os primitivos acessíveis (diálogo, menu, abas, tooltip, toast) vêm do
+[Reka UI](https://reka-ui.com/), e os ícones do [Lucide](https://lucide.dev/)
+(`lucide-vue-next`). Ícones decorativos levam `aria-hidden="true"`.
+
+## Regras
+
+- Cores, raios, sombras, fontes e z-index só por token. O Stylelint dos apps
+  (`npm run lint:css`) recusa hex, `rgb()`/`hsl()`, nomes de cor e valores soltos
+  nessas propriedades.
+- Dentro desta camada, espaçamentos (`padding`, `margin`, `gap`) também só usam a
+  escala `--space-*` (`stylelint.config.mjs`).
+- Nada de estilo inline em atributo HTML: a CSP de produção é `style-src 'self'`.
+  Vínculos `:style` do Vue são aplicados via CSSOM e funcionam.
+
+## Dependências
+
+A camada não tem `node_modules`: `reka-ui` e `lucide-vue-next` são instalados em
+cada app, e o `nuxt.config.ts` da camada aponta os imports (e os tipos de `vue`)
+para o `node_modules` do app que a usa. Ao adicionar uma dependência à camada,
+instale-a nos dois apps e inclua o nome em `SHARED_DEPS`.
+
+## Verificação
+
+- `npm run lint` e `npm test` em `apps/reader-web` cobrem a camada (ESLint,
+  Stylelint e contraste).
+- Testes visuais: ver `e2e/README.md` ("Regressão visual").

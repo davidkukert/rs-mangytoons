@@ -32,7 +32,7 @@ const { toasts, dismiss } = useToast()
   position: fixed;
   right: 1rem;
   bottom: 1rem;
-  z-index: 50;
+  z-index: var(--z-toast);
   display: grid;
   gap: 0.5rem;
   width: min(380px, calc(100vw - 2rem));
@@ -43,11 +43,11 @@ const { toasts, dismiss } = useToast()
   justify-content: space-between;
   gap: 1rem;
   padding: 0.7rem 0.9rem;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 4px solid var(--ok);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+  box-shadow: var(--shadow-lg);
 }
 
 .toast.error {

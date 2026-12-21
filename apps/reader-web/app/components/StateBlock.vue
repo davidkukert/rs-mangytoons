@@ -68,7 +68,7 @@ const unavailable = computed(() => {
   height: 2rem;
   border: 3px solid var(--border);
   border-top-color: var(--accent);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   animation: spin 0.8s linear infinite;
 }
 

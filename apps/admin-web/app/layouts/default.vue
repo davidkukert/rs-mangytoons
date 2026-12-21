@@ -96,16 +96,16 @@ nav a {
   color: inherit;
   text-decoration: none;
   padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
 }
 
 nav a:hover {
-  background: rgb(255 255 255 / 0.06);
+  background: var(--sidebar-hover);
 }
 
 nav a.active {
-  background: rgb(255 255 255 / 0.12);
-  color: #fff;
+  background: var(--sidebar-active);
+  color: var(--sidebar-active-fg);
   font-weight: 600;
 }
 

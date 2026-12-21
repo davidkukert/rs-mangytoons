@@ -5,6 +5,26 @@ import { expectAccessible } from '../helpers'
 const MOBILE = { width: 390, height: 844 }
 
 test.describe('accessibility (axe, WCAG 2.1 AA) and responsiveness', () => {
+  // the design system gallery exists in builds made with NUXT_UI_GALLERY=1 (CI)
+  test('design system components in every theme', async ({ page }) => {
+    await page.goto(`${READER_URL}/_ui`)
+    const built = await page.getByRole('heading', { name: 'Design system' }).waitFor({ timeout: 5000 }).then(() => true, () => false)
+    test.skip(!built, 'reader built without NUXT_UI_GALLERY=1')
+    for (const theme of ['light', 'dark', 'sepia']) {
+      await page.goto(`${READER_URL}/_ui?tema=${theme}`)
+      await expect(page.getByRole('heading', { name: 'Design system' })).toBeVisible()
+      await expectAccessible(page, `gallery (${theme})`)
+      // overlays: dialog, drawer and menu
+      for (const id of ['open-dialog', 'open-drawer', 'open-menu']) {
+        await page.getByTestId(id).click()
+        await expect(page.locator('[role="dialog"], [role="menu"]').first()).toBeVisible()
+        await expectAccessible(page, `gallery ${id} (${theme})`)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('[role="dialog"], [role="menu"]')).toHaveCount(0)
+      }
+    }
+  })
+
   test('reader pages', async ({ page }) => {
     for (const [path, ready] of [
       ['/', 'Novos capítulos'],

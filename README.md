@@ -80,7 +80,7 @@ Qualidade:
 
 ```text
 apps/          aplicações executáveis (api, reader-web, admin-web)
-packages/      código TypeScript compartilhado pelos frontends (web-core)
+packages/      código compartilhado pelos frontends: web-core (TypeScript) e ui (design system)
 e2e/           testes end-to-end e de acessibilidade (Playwright)
 crates/        bibliotecas Rust internas do backend
 migrations/    migrações PostgreSQL (SQLx)

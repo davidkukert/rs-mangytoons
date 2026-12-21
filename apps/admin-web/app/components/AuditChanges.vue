@@ -74,7 +74,7 @@ dt {
 
 dd {
   margin: 0;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   min-width: 0;
 }
 
@@ -92,7 +92,7 @@ pre {
   overflow: auto;
   background: var(--surface-2);
   padding: 0.5rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-sm);
   font-size: 0.8rem;
   white-space: pre-wrap;
 }

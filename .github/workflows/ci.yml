@@ -112,6 +112,9 @@ jobs:
           RATE_LIMIT_PER_MINUTE=0 nohup ./target/debug/api serve > api.log 2>&1 &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/ready && break; sleep 1; done
       - name: Build and serve the frontends
+        env:
+          # include the design system gallery (/_ui) for the axe and visual tests
+          NUXT_UI_GALLERY: '1'
         run: |
           for app in reader-web admin-web; do (cd apps/$app && npm ci && npm run generate); done
           nohup npx --yes serve@14 -s -l 3000 apps/reader-web/.output/public > reader.log 2>&1 &
@@ -127,6 +130,8 @@ jobs:
           npx tsc --noEmit -p .
           npx playwright install --with-deps chromium
           npx playwright test
+      - name: Visual regression (Playwright container, recorded data)
+        run: bash e2e/scripts/visual.sh
       - name: Smoke load test (catalog)
         run: node scripts/load-test.mjs --scenario catalog --concurrency 8 --duration 10
       - if: failure()
@@ -137,3 +142,10 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: visual-diffs
+          path: e2e/visual/results
+          retention-days: 7
+          if-no-files-found: ignore

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 const webCore = fileURLToPath(new URL('../../packages/web-core/src', import.meta.url))
 
 export default defineNuxtConfig({
+  extends: ['../../packages/ui'],
   modules: ['@nuxt/eslint'],
   // Static SPA: the app only talks to the GraphQL API (see ADR 0005).
   ssr: false,

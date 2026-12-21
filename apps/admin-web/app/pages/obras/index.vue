@@ -304,6 +304,6 @@ async function bulk(a: (typeof ACTIONS)[number]) {
   margin-bottom: 1rem;
   position: sticky;
   top: 0.5rem;
-  z-index: 5;
+  z-index: var(--z-sticky);
 }
 </style>

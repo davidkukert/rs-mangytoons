@@ -575,7 +575,7 @@ function nextChapter() {
   position: fixed;
   left: 0;
   right: 0;
-  z-index: 10;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -635,7 +635,7 @@ function nextChapter() {
   position: fixed;
   top: 3.5rem;
   right: 0.5rem;
-  z-index: 11;
+  z-index: calc(var(--z-sticky) + 1);
   width: min(320px, calc(100vw - 1rem));
   max-height: calc(100dvh - 8rem);
   overflow: auto;
@@ -661,7 +661,7 @@ function nextChapter() {
   top: 4rem;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 12;
+  z-index: calc(var(--z-sticky) + 2);
 }
 
 .empty {

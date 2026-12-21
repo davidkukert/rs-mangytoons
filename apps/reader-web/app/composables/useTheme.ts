@@ -14,7 +14,8 @@ export function useTheme() {
 
   function apply(t: Theme) {
     document.documentElement.dataset.theme = t
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())
+    // the resolved background (tokens use light-dark(), so --bg itself is not a plain color)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).backgroundColor)
   }
 
   function set(t: Theme) {

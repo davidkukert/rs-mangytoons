@@ -630,7 +630,7 @@ onMounted(() => {
 
 .cover-img {
   width: 100%;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   margin-bottom: 0.5rem;
 }
 

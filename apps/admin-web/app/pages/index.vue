@@ -165,7 +165,7 @@ const cards = computed(() => t.value
   display: flex;
   align-items: flex-end;
   background: var(--surface-2);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 
 .bar span {
@@ -173,6 +173,6 @@ const cards = computed(() => t.value
   width: 100%;
   min-height: 2px;
   background: var(--accent);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 </style>

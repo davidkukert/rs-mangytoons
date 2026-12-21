@@ -6,7 +6,7 @@ export default defineConfig({
     alias: { '#web-core': fileURLToPath(new URL('../../packages/web-core/src', import.meta.url)) },
   },
   test: {
-    include: ['tests/unit/**/*.test.ts', '../../packages/web-core/tests/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.ts', '../../packages/web-core/tests/**/*.test.ts', '../../packages/ui/tests/**/*.test.ts'],
     environment: 'node',
   },
 })

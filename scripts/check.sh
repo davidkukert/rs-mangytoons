@@ -15,4 +15,11 @@ if [ -d e2e/node_modules ]; then
   echo "==> e2e: typecheck"
   (cd e2e && npx tsc --noEmit -p .)
 fi
+if [ -f apps/reader-web/.output/public/_ui/index.html ] && [ -f apps/admin-web/.output/public/_ui/index.html ] \
+  && docker info > /dev/null 2>&1; then
+  echo "==> visual regression (uses the current builds in apps/*/.output)"
+  bash e2e/scripts/visual.sh
+else
+  echo "==> visual regression: skipped (needs Docker and both apps generated with NUXT_UI_GALLERY=1)"
+fi
 git diff --check

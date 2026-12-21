@@ -30,7 +30,7 @@ const failed = ref(false)
 <style scoped>
 .cover {
   aspect-ratio: 2 / 3;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--surface-2);
 }

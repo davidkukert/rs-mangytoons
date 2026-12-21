@@ -14,6 +14,7 @@ FROM node:22-alpine AS build
 ARG APP
 WORKDIR /src
 COPY packages/web-core packages/web-core
+COPY packages/ui packages/ui
 COPY apps/${APP}/package.json apps/${APP}/package-lock.json apps/${APP}/
 RUN cd apps/${APP} && npm ci --ignore-scripts
 COPY apps/${APP} apps/${APP}

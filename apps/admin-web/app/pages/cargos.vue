@@ -229,6 +229,6 @@ async function remove(r: Role) {
   font-size: 0.8rem;
   background: var(--surface-2);
   padding: 0 0.3rem;
-  border-radius: 0.25rem;
+  border-radius: var(--radius-xs);
 }
 </style>
