@@ -1,7 +1,7 @@
 {
-  "now": 1797870297593,
+  "now": 1797872978367,
   "storage": {
-    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T16:39:57.530728500+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T16:24:57.530728500+00:00\"}"
+    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T17:24:38.303356600+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T17:09:38.303356600+00:00\"}"
   },
   "pages": {
     "dashboard": "/",
@@ -50,13 +50,13 @@
             "chaptersDeleted": 0,
             "pages": 72,
             "mediaBytes": 945470,
-            "mediaPendingGc": 36,
-            "usersTotal": 34,
-            "usersActive": 25,
-            "usersSuspended": 9,
-            "usersNewLast7Days": 34,
-            "readersActiveLast7Days": 7,
-            "sessionsActive": 79
+            "mediaPendingGc": 40,
+            "usersTotal": 38,
+            "usersActive": 28,
+            "usersSuspended": 10,
+            "usersNewLast7Days": 38,
+            "readersActiveLast7Days": 8,
+            "sessionsActive": 89
           },
           "activity": [
             {
@@ -139,9 +139,9 @@
             },
             {
               "day": "2026-12-21",
-              "newUsers": 34,
+              "newUsers": 38,
               "chaptersPublished": 0,
-              "activeReaders": 7
+              "activeReaders": 8
             }
           ],
           "topWorks": [
@@ -149,8 +149,8 @@
               "id": "0193f000-0000-7000-8000-000000000502",
               "title": "Jardim de Neon",
               "slug": "jardim-de-neon",
-              "viewCount": 3423,
-              "favorites": 7,
+              "viewCount": 3424,
+              "favorites": 8,
               "lastChapterAt": "2026-12-20T10:35:26.048790+00:00"
             },
             {
@@ -300,12 +300,12 @@
           "releaseYear": null,
           "contentRating": "SAFE",
           "readingDirection": "LTR",
+          "chapterCount": 0,
           "cover": {
             "url": "https://media.fixture/80d14e1701422cbb.png",
             "width": 360,
             "height": 540
           },
-          "chapterCount": 0,
           "authors": [],
           "artists": [],
           "genres": [],
@@ -504,8 +504,8 @@
     }
   },
   "media": {
-    "80d14e1701422cbb.png": "image/png",
     "fe6360bef5f2ceae.png": "image/png",
+    "80d14e1701422cbb.png": "image/png",
     "67ce02ea649ec32d.png": "image/png",
     "3df8ba9b3bda8714.png": "image/png",
     "5661054e9d8a034d.png": "image/png"

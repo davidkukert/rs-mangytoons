@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ADD_FAVORITE, FIRST_CHAPTER, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, WORK_CHAPTERS, WORK_DETAIL } from '~/graphql/operations'
-import { resumeTarget, type ChapterListItem, type ChapterRef, type Connection, type LibraryStatus, type WorkDetail } from '~/graphql/types'
+import { BookmarkCheck, BookmarkPlus, Heart, Share2 } from 'lucide-vue-next'
+import { ADD_FAVORITE, FIRST_CHAPTER, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, WORK_DETAIL } from '~/graphql/operations'
+import { resumeTarget, type ChapterRef, type LibraryStatus, type WorkCard, type WorkDetail } from '~/graphql/types'
 
 const api = useApi()
 const route = useRoute()
@@ -10,36 +11,6 @@ const slug = computed(() => String(route.params.slug))
 const detail = useAsync(() => api.request<{ work: WorkDetail | null }>(WORK_DETAIL, { slug: slug.value }), { watch: [slug, signedIn] })
 const work = computed(() => detail.data.value?.work ?? null)
 useHead(() => ({ title: work.value ? `${work.value.title} — Mangytoons` : 'Obra — Mangytoons' }))
-
-// chapters
-const descending = ref(false)
-const chapters = ref<ChapterListItem[]>([])
-const chapterTotal = ref(0)
-const chapterCursor = ref<string | null>(null)
-const chapterMore = ref(false)
-const chapterList = useAsync(async () => {
-  if (!work.value) return null
-  const d = await api.request<{ work: { chapters: Connection<ChapterListItem> } }>(WORK_CHAPTERS, { id: work.value.id, descending: descending.value })
-  chapters.value = d.work.chapters.nodes
-  chapterTotal.value = d.work.chapters.totalCount
-  chapterCursor.value = d.work.chapters.pageInfo.endCursor
-  chapterMore.value = d.work.chapters.pageInfo.hasNextPage
-  return true
-}, { watch: [() => work.value?.id, descending], immediate: false })
-const loadingMore = ref(false)
-async function moreChapters() {
-  if (!work.value) return
-  loadingMore.value = true
-  try {
-    const d = await api.request<{ work: { chapters: Connection<ChapterListItem> } }>(WORK_CHAPTERS, { id: work.value.id, descending: descending.value, after: chapterCursor.value })
-    chapters.value.push(...d.work.chapters.nodes)
-    chapterCursor.value = d.work.chapters.pageInfo.endCursor
-    chapterMore.value = d.work.chapters.pageInfo.hasNextPage
-  }
-  finally {
-    loadingMore.value = false
-  }
-}
 
 // reading entry point: resume, or first chapter
 const startTarget = ref<string | null>(null)
@@ -92,6 +63,76 @@ async function toggleFavorite() {
     actionError.value = e
   }
 }
+
+// header details
+const STATUS_TONE: Record<string, UiTone | 'solid'> = { ONGOING: 'ok', COMPLETED: 'info', HIATUS: 'warn', CANCELLED: 'danger', UPCOMING: 'accent' }
+const credits = computed(() => {
+  const w = work.value
+  if (!w) return []
+  return [
+    { label: w.authors.length > 1 ? 'Autoria' : 'Autor(a)', people: w.authors },
+    { label: 'Arte', people: w.artists.filter(a => !w.authors.some(b => b.id === a.id)) },
+  ].filter(g => g.people.length)
+})
+
+// synopsis: clamped to a few lines, with "read more" only when it overflows
+const synopsisEl = ref<HTMLElement | null>(null)
+const synopsisOpen = ref(false)
+const synopsisClamped = ref(false)
+function measureSynopsis() {
+  const el = synopsisEl.value
+  if (el && !synopsisOpen.value) synopsisClamped.value = el.scrollHeight > el.clientHeight + 1
+}
+watch([synopsisEl, () => work.value?.synopsis], () => nextTick(measureSynopsis))
+onMounted(() => window.addEventListener('resize', measureSynopsis))
+onBeforeUnmount(() => window.removeEventListener('resize', measureSynopsis))
+
+// library menu
+const libraryItems = computed<UiMenuEntry[]>(() => {
+  const v = work.value?.viewer
+  if (!v) return []
+  const statuses = Object.entries(LIBRARY_STATUS_LABEL).map(([key, label], i) => ({
+    label,
+    checked: v.libraryStatus === key,
+    heading: i === 0 ? 'Status na biblioteca' : undefined,
+    onSelect: () => setLibrary(key as LibraryStatus),
+  }))
+  return v.inLibrary
+    ? [...statuses, { label: 'Remover da biblioteca', danger: true, separated: true, onSelect: () => setLibrary('') }]
+    : statuses
+})
+
+// share: the system sheet on phones, the clipboard elsewhere
+const toast = useUiToast()
+async function share() {
+  const w = work.value
+  if (!w) return
+  const url = window.location.href
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    await navigator.share({ title: w.title, url }).catch(() => undefined)
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.push({ title: 'Link copiado', description: 'Cole onde quiser para compartilhar a obra.', tone: 'ok' })
+  }
+  catch {
+    toast.push({ title: 'Não foi possível copiar o link', description: url, tone: 'warn' })
+  }
+}
+
+// similar works: the first of the work's genres (up to three) that has others
+const similar = useAsync(async () => {
+  const w = work.value
+  if (!w) return null
+  for (const g of w.genres.slice(0, 3)) {
+    const d = await api.request<{ works: { nodes: WorkCard[] } }>(GENRE_WORKS, { genre: g.id })
+    const others = d.works.nodes.filter(x => x.id !== w.id)
+    if (others.length) return { genre: g, works: others }
+  }
+  return null
+}, { watch: [() => work.value?.id] })
+const similarWorks = computed(() => similar.data.value?.works ?? [])
 </script>
 
 <template>
@@ -102,18 +143,33 @@ async function toggleFavorite() {
     @retry="detail.refresh"
   >
     <template #empty>
-      <h1>Obra não encontrada</h1>
-      <p>Ela pode ter sido removida ou ainda não foi publicada.</p>
-      <NuxtLink
-        class="btn"
-        to="/catalogo"
-      >Ir para o catálogo</NuxtLink>
+      <UiEmptyState
+        title="Obra não encontrada"
+        description="Ela pode ter sido removida ou ainda não foi publicada."
+      >
+        <UiButton to="/catalogo">
+          Ir para o catálogo
+        </UiButton>
+      </UiEmptyState>
+      <h1 class="sr-only">
+        Obra não encontrada
+      </h1>
     </template>
     <article
       v-if="work"
       class="work"
     >
-      <div class="hero">
+      <header class="banner">
+        <div
+          class="backdrop"
+          aria-hidden="true"
+        >
+          <img
+            v-if="work.cover"
+            :src="work.cover.url"
+            alt=""
+          >
+        </div>
         <WorkCover
           class="cover"
           :cover="work.cover"
@@ -121,105 +177,152 @@ async function toggleFavorite() {
           eager
         />
         <div class="info">
-          <p class="muted kicker">
-            {{ WORK_TYPE_LABEL[work.type] }} · {{ WORK_STATUS_LABEL[work.status] }}
-            <span v-if="work.releaseYear"> · {{ work.releaseYear }}</span>
-          </p>
-          <h1>{{ work.title }}</h1>
-          <p
-            v-if="work.altTitles.length"
-            class="muted"
+          <ul
+            class="badges"
+            aria-label="Detalhes"
           >
-            {{ work.altTitles.join(' · ') }}
-          </p>
-          <dl class="facts">
-            <template v-if="work.authors.length">
-              <dt>Autoria</dt>
-              <dd>{{ work.authors.map(a => a.name).join(', ') }}</dd>
-            </template>
-            <template v-if="work.artists.length">
-              <dt>Arte</dt>
-              <dd>{{ work.artists.map(a => a.name).join(', ') }}</dd>
-            </template>
-            <dt>Leitura</dt>
-            <dd>{{ DIRECTION_LABEL[work.readingDirection] }}</dd>
-            <dt>Classificação</dt>
-            <dd>{{ RATING_LABEL[work.contentRating] }}</dd>
-            <dt>Capítulos</dt>
-            <dd>{{ work.chapterCount }}</dd>
-            <dt>Favoritos</dt>
-            <dd>{{ work.favoriteCount }}</dd>
-          </dl>
-          <div
-            v-if="work.genres.length || work.tags.length"
-            class="row"
-          >
-            <NuxtLink
-              v-for="g in work.genres"
-              :key="g.id"
-              class="chip"
-              :to="{ path: '/catalogo', query: { genero: g.id } }"
-            >
-              {{ g.name }}
-            </NuxtLink>
-            <span
-              v-for="t in work.tags"
-              :key="t.id"
-              class="chip muted"
-            >#{{ t.name }}</span>
-          </div>
+            <li>
+              <UiBadge tone="accent">
+                {{ WORK_TYPE_LABEL[work.type] ?? work.type }}
+              </UiBadge>
+            </li>
+            <li>
+              <UiBadge :tone="STATUS_TONE[work.status] ?? 'neutral'">
+                {{ WORK_STATUS_LABEL[work.status] ?? work.status }}
+              </UiBadge>
+            </li>
+            <li v-if="work.releaseYear">
+              <UiBadge>{{ work.releaseYear }}</UiBadge>
+            </li>
+            <li>
+              <UiBadge>{{ RATING_LABEL[work.contentRating] ?? work.contentRating }}</UiBadge>
+            </li>
+            <li>
+              <UiBadge>Leitura: {{ DIRECTION_LABEL[work.readingDirection] }}</UiBadge>
+            </li>
+          </ul>
 
-          <div class="actions row">
-            <NuxtLink
-              v-if="startTarget"
-              class="btn btn-primary"
-              :to="`/ler/${startTarget}`"
-            >
-              <template v-if="resume">
-                Continuar · Cap. {{ resume.displayNumber }}
-              </template>
-              <template v-else>
-                Começar a ler
-              </template>
-            </NuxtLink>
-            <template v-if="signedIn && work.viewer">
-              <label
-                class="sr-only"
-                for="estante"
-              >Status na biblioteca</label>
-              <select
-                id="estante"
-                class="input shelf"
-                :value="work.viewer.libraryStatus ?? ''"
-                @change="setLibrary(($event.target as HTMLSelectElement).value as LibraryStatus | '')"
+          <h1 class="title">
+            {{ work.title }}
+          </h1>
+          <p
+            v-if="work.altTitles.length === 1"
+            class="alt"
+          >
+            {{ work.altTitles[0] }}
+          </p>
+          <details
+            v-else-if="work.altTitles.length > 1"
+            class="alt"
+          >
+            <summary>{{ work.altTitles[0] }} <span class="subtle">e mais {{ work.altTitles.length - 1 }}</span></summary>
+            <ul>
+              <li
+                v-for="t in work.altTitles.slice(1)"
+                :key="t"
               >
-                <option value="">
-                  Fora da biblioteca
-                </option>
-                <option
-                  v-for="(label, key) in LIBRARY_STATUS_LABEL"
-                  :key="key"
-                  :value="key"
+                {{ t }}
+              </li>
+            </ul>
+          </details>
+
+          <dl
+            v-if="credits.length"
+            class="credits"
+          >
+            <div
+              v-for="g in credits"
+              :key="g.label"
+            >
+              <dt>{{ g.label }}</dt>
+              <dd>
+                <NuxtLink
+                  v-for="p in g.people"
+                  :key="p.id"
+                  :to="{ path: '/catalogo', query: { autor: p.id } }"
+                  class="person"
                 >
-                  {{ label }}
-                </option>
-              </select>
-              <button
-                class="btn"
-                :aria-pressed="work.viewer.isFavorite"
-                @click="toggleFavorite"
-              >
-                <span aria-hidden="true">{{ work.viewer.isFavorite ? '★' : '☆' }}</span>
-                {{ work.viewer.isFavorite ? 'Favorita' : 'Favoritar' }}
-              </button>
+                  {{ p.name }}
+                </NuxtLink>
+              </dd>
+            </div>
+          </dl>
+
+          <p class="stats">
+            {{ work.chapterCount }} {{ work.chapterCount === 1 ? 'capítulo' : 'capítulos' }}<template v-if="work.favoriteCount > 0">
+              · {{ work.favoriteCount }} {{ work.favoriteCount === 1 ? 'favorito' : 'favoritos' }}
             </template>
-            <NuxtLink
-              v-else-if="!signedIn"
-              class="btn"
-              :to="{ path: '/entrar', query: { next: route.fullPath } }"
+          </p>
+        </div>
+        <div class="cta">
+          <div class="actions">
+            <UiButton
+              v-if="startTarget"
+              :to="`/ler/${startTarget}`"
+              variant="primary"
+              size="lg"
             >
-              Entre para salvar na biblioteca
-            </NuxtLink>
+              {{ resume ? `Continuar · Cap. ${resume.displayNumber}` : 'Começar a ler' }}
+            </UiButton>
+            <template v-if="signedIn && work.viewer">
+              <UiMenu
+                :items="libraryItems"
+                align="start"
+              >
+                <template #trigger>
+                  <button
+                    class="btn btn-lg"
+                    type="button"
+                  >
+                    <component
+                      :is="work.viewer.inLibrary ? BookmarkCheck : BookmarkPlus"
+                      :size="20"
+                      aria-hidden="true"
+                    />
+                    <span v-if="work.viewer.libraryStatus">
+                      <span class="sr-only">Biblioteca: </span>{{ LIBRARY_STATUS_LABEL[work.viewer.libraryStatus] }}
+                    </span>
+                    <span v-else>Adicionar à biblioteca</span>
+                  </button>
+                </template>
+              </UiMenu>
+              <UiTooltip :content="work.viewer.isFavorite ? 'Remover dos favoritos' : 'Favoritar'">
+                <button
+                  class="btn btn-lg btn-icon fav"
+                  type="button"
+                  aria-label="Favorita"
+                  :aria-pressed="work.viewer.isFavorite"
+                  @click="toggleFavorite"
+                >
+                  <Heart
+                    :size="20"
+                    :fill="work.viewer.isFavorite ? 'currentColor' : 'none'"
+                    aria-hidden="true"
+                  />
+                </button>
+              </UiTooltip>
+            </template>
+            <UiButton
+              v-else-if="!signedIn"
+              :to="{ path: '/entrar', query: { next: route.fullPath } }"
+              size="lg"
+              :icon="BookmarkPlus"
+            >
+              Entre para salvar
+            </UiButton>
+            <UiTooltip content="Compartilhar">
+              <button
+                class="btn btn-lg btn-icon btn-ghost"
+                type="button"
+                aria-label="Compartilhar"
+                @click="share"
+              >
+                <Share2
+                  :size="20"
+                  aria-hidden="true"
+                />
+              </button>
+            </UiTooltip>
           </div>
           <p
             v-if="actionError"
@@ -229,163 +332,278 @@ async function toggleFavorite() {
             {{ errorMessage(actionError) }}
           </p>
         </div>
+      </header>
+
+      <div class="body">
+        <div class="main-col">
+          <section
+            class="section"
+            aria-labelledby="h-sinopse"
+          >
+            <h2
+              id="h-sinopse"
+              class="sr-only"
+            >
+              Sinopse
+            </h2>
+            <p
+              id="sinopse"
+              ref="synopsisEl"
+              class="synopsis"
+              :class="{ clamped: !synopsisOpen }"
+            >
+              {{ work.synopsis || 'Sem sinopse.' }}
+            </p>
+            <button
+              v-if="synopsisClamped || synopsisOpen"
+              class="btn btn-link btn-sm"
+              type="button"
+              aria-controls="sinopse"
+              :aria-expanded="synopsisOpen"
+              @click="synopsisOpen = !synopsisOpen"
+            >
+              {{ synopsisOpen ? 'Ler menos' : 'Ler mais' }}
+            </button>
+            <ul
+              v-if="work.genres.length || work.tags.length"
+              class="terms"
+              aria-label="Gêneros e tags"
+            >
+              <li
+                v-for="g in work.genres"
+                :key="g.id"
+              >
+                <UiChip :to="{ path: '/catalogo', query: { genero: g.id } }">
+                  {{ g.name }}
+                </UiChip>
+              </li>
+              <li
+                v-for="t in work.tags"
+                :key="t.id"
+              >
+                <UiChip :to="{ path: '/catalogo', query: { tag: t.id } }">
+                  #{{ t.name }}
+                </UiChip>
+              </li>
+            </ul>
+          </section>
+
+          <ChapterList
+            :work-id="work.id"
+            :volumes="work.volumes"
+            :current-id="resume?.id ?? null"
+          />
+        </div>
       </div>
 
-      <section
-        class="section"
-        aria-labelledby="h-sinopse"
+      <WorkRail
+        v-if="similarWorks.length"
+        class="similar"
+        title="Obras parecidas"
+        heading-id="h-parecidas"
+        :items="similarWorks"
+        :more-to="similar.data.value ? `/catalogo?genero=${similar.data.value.genre.id}` : undefined"
       >
-        <h2 id="h-sinopse">
-          Sinopse
-        </h2>
-        <p class="synopsis">
-          {{ work.synopsis || 'Sem sinopse.' }}
-        </p>
-      </section>
-
-      <section
-        class="section"
-        aria-labelledby="h-capitulos"
-      >
-        <div class="section-head">
-          <h2 id="h-capitulos">
-            Capítulos <span class="muted">({{ chapterTotal }})</span>
-          </h2>
-          <button
-            class="btn btn-sm"
-            @click="descending = !descending"
-          >
-            {{ descending ? 'Mais recentes primeiro' : 'Mais antigos primeiro' }}
-          </button>
-        </div>
-        <StateBlock
-          :pending="chapterList.pending.value && !chapters.length"
-          :error="chapterList.error.value"
-          :empty="!chapters.length"
-          empty-text="Nenhum capítulo publicado ainda."
-          @retry="chapterList.refresh"
-        >
-          <ol class="chapters">
-            <li
-              v-for="c in chapters"
-              :key="c.id"
-            >
-              <NuxtLink
-                :to="`/ler/${c.id}`"
-                :class="{ read: c.readState?.completed }"
-              >
-                <span class="ch-title">{{ chapterLabel(c) }}</span>
-                <span class="muted small">
-                  <template v-if="c.readState?.completed">Lido · </template>
-                  <template v-else-if="c.readState">Pág. {{ c.readState.pageNumber }}/{{ c.pageCount }} · </template>
-                  {{ relativeTime(c.publishedAt) }}
-                </span>
-              </NuxtLink>
-            </li>
-          </ol>
-          <button
-            v-if="chapterMore"
-            class="btn"
-            :disabled="loadingMore"
-            @click="moreChapters"
-          >
-            Mais capítulos
-          </button>
-        </StateBlock>
-      </section>
+        <template #item="{ item }">
+          <WorkCard :work="item" />
+        </template>
+      </WorkRail>
     </article>
   </StateBlock>
 </template>
 
 <style scoped>
-.hero {
-  display: grid;
-  grid-template-columns: minmax(140px, 240px) 1fr;
-  gap: 1.5rem;
-  margin-top: 1.5rem;
-}
-
-@media (max-width: 640px) {
-  .hero {
-    grid-template-columns: 1fr;
-  }
-
-  .cover {
-    max-width: 200px;
-  }
-}
-
-h1 {
-  margin: 0.2rem 0;
-}
-
-.kicker {
-  margin: 0;
-  text-transform: uppercase;
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.2rem 1rem;
-  margin: 1rem 0;
-}
-
-.facts dt {
-  font-weight: 600;
-}
-
-.facts dd {
-  margin: 0;
-}
-
-.actions {
-  margin-top: 1.25rem;
-}
-
-.shelf {
-  width: auto;
-}
-
-.synopsis {
-  white-space: pre-line;
-  max-width: 70ch;
-}
-
-.chapters {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+.banner {
+  position: relative;
+  isolation: isolate;
   overflow: hidden;
-}
-
-.chapters li + li {
-  border-top: 1px solid var(--border);
-}
-
-.chapters a {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-  text-decoration: none;
+  display: grid;
+  grid-template-columns: minmax(10rem, 15rem) 1fr;
+  grid-template-rows: auto auto;
+  gap: var(--space-5) var(--space-8);
+  align-content: end;
+  padding: var(--space-8);
+  border-radius: var(--radius-xl);
   background: var(--surface);
+  border: var(--border-width) solid var(--border);
 }
 
-.chapters a:hover {
-  background: var(--surface-2);
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
 }
 
-.chapters a.read .ch-title {
+.backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(40px) saturate(1.3);
+  transform: scale(1.2);
+  opacity: 0.5;
+}
+
+/* readable text over any cover, in every theme */
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 40%, transparent), var(--surface) 75%);
+}
+
+.cover {
+  grid-row: 1 / 3;
+  align-self: end;
+  box-shadow: var(--shadow-lg);
+}
+
+.cta {
+  grid-column: 2;
+}
+
+.info {
+  min-width: 0;
+}
+
+.badges {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-4xl);
+  line-height: var(--leading-tight);
+}
+
+.alt {
+  margin: var(--space-1) 0 0;
   color: var(--muted);
 }
 
-.small {
-  font-size: 0.85rem;
-  white-space: nowrap;
+.alt summary {
+  cursor: pointer;
+}
+
+.alt ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 0 0;
+}
+
+.credits dt {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+}
+
+.credits dd {
+  margin: var(--space-0-5) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.person {
+  font-weight: var(--weight-semibold);
+}
+
+.stats {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.fav[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.body {
+  margin-top: var(--space-8);
+}
+
+.main-col {
+  display: grid;
+  gap: var(--space-10);
+  max-width: 52rem;
+}
+
+.synopsis {
+  margin: 0;
+  max-width: 70ch;
+  font-size: var(--text-lg);
+  line-height: var(--leading-normal);
+  white-space: pre-line;
+}
+
+.synopsis.clamped {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+.terms {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.similar {
+  margin-top: var(--space-12);
+}
+
+@media (width < 768px) {
+  .banner {
+    grid-template-columns: 7.5rem 1fr;
+    gap: var(--space-4);
+    align-items: start;
+    margin-inline: calc(-1 * var(--container-gutter));
+    margin-top: calc(-1 * var(--space-6));
+    padding: var(--space-5) var(--container-gutter);
+    border-radius: 0;
+    border-inline: 0;
+    border-top: 0;
+  }
+
+  .title {
+    font-size: var(--text-2xl);
+  }
+
+  .cover {
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .cta {
+    grid-column: 1 / -1;
+  }
+
+  .synopsis {
+    font-size: var(--text-base);
+  }
 }
 </style>

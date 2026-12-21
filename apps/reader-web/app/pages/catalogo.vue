@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LayoutGrid, List, SearchX, SlidersHorizontal } from 'lucide-vue-next'
-import { CATALOG, TAXONOMIES } from '~/graphql/operations'
+import { CATALOG, CREATOR_NAME, TAXONOMIES } from '~/graphql/operations'
 import type { Connection, Term, WorkCard } from '~/graphql/types'
 
 useHead({ title: 'Catálogo — Mangytoons' })
@@ -18,6 +18,9 @@ const statuses = computed(() => asList(route.query.status))
 // ids only: a malformed value from an old or edited link would fail the whole query
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const genres = computed(() => asList(route.query.genero).filter(id => UUID.test(id)))
+// from the work page: a tag or an author/artist
+const tags = computed(() => asList(route.query.tag).filter(id => UUID.test(id)))
+const creator = computed(() => (typeof route.query.autor === 'string' && UUID.test(route.query.autor) ? route.query.autor : undefined))
 
 function setQuery(patch: Record<string, string | string[] | undefined>) {
   const merged = { ...route.query, ...patch }
@@ -41,7 +44,11 @@ watch(() => route.query.q, (q) => {
   if (q === undefined && search.value.trim()) search.value = ''
 })
 
-const taxonomies = useAsync(() => api.request<{ genres: Term[] }>(TAXONOMIES))
+const taxonomies = useAsync(() => api.request<{ genres: Term[], tags: Term[] }>(TAXONOMIES))
+const creatorInfo = useAsync(
+  () => creator.value ? api.request<{ creator: { id: string, name: string } | null }>(CREATOR_NAME, { id: creator.value }).catch(() => null) : Promise.resolve(null),
+  { watch: [creator] },
+)
 
 const works = ref<WorkCard[]>([])
 const total = ref(0)
@@ -54,6 +61,8 @@ const filter = computed(() => ({
   types: types.value.length ? types.value : undefined,
   statuses: statuses.value.length ? statuses.value : undefined,
   genreIds: genres.value.length ? genres.value : undefined,
+  tagIds: tags.value.length ? tags.value : undefined,
+  creatorId: creator.value,
 }))
 
 const first = useAsync(async () => {
@@ -83,8 +92,8 @@ async function loadMore() {
   }
 }
 
-const hasFilters = computed(() => !!(filter.value.search || types.value.length || statuses.value.length || genres.value.length))
-const filterCount = computed(() => types.value.length + statuses.value.length + genres.value.length + (filter.value.search ? 1 : 0))
+const hasFilters = computed(() => !!(filter.value.search || types.value.length || statuses.value.length || genres.value.length || tags.value.length || creator.value))
+const filterCount = computed(() => types.value.length + statuses.value.length + genres.value.length + tags.value.length + (creator.value ? 1 : 0) + (filter.value.search ? 1 : 0))
 
 function clearSearch() {
   search.value = ''
@@ -93,7 +102,7 @@ function clearSearch() {
 
 function clearAll() {
   search.value = ''
-  setQuery({ q: undefined, tipo: undefined, status: undefined, genero: undefined })
+  setQuery({ q: undefined, tipo: undefined, status: undefined, genero: undefined, tag: undefined, autor: undefined })
 }
 
 const genreOptions = computed(() => taxonomies.data.value?.genres ?? [])
@@ -105,6 +114,8 @@ const activeChips = computed(() => [
   ...types.value.map(t => ({ key: `t-${t}`, label: WORK_TYPE_LABEL[t] ?? t, remove: () => toggle('tipo', types.value, t) })),
   ...statuses.value.map(st => ({ key: `s-${st}`, label: WORK_STATUS_LABEL[st] ?? st, remove: () => toggle('status', statuses.value, st) })),
   ...genres.value.map(g => ({ key: `g-${g}`, label: genreName(g), remove: () => toggle('genero', genres.value, g) })),
+  ...tags.value.map(t => ({ key: `tag-${t}`, label: `#${taxonomies.data.value?.tags.find(x => x.id === t)?.name ?? 'tag'}`, remove: () => setQuery({ tag: tags.value.filter(x => x !== t) }) })),
+  ...(creator.value ? [{ key: 'autor', label: `Por ${creatorInfo.data.value?.creator?.name ?? 'autor(a)'}`, remove: () => setQuery({ autor: undefined }) }] : []),
 ])
 
 // grid or list, kept in the URL like the filters

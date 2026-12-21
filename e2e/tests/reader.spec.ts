@@ -21,9 +21,13 @@ test.describe('reader', () => {
     await expect(page.getByText('1 obra encontrada')).toBeVisible()
     await page.getByRole('link', { name: /Jardim de Neon/ }).first().click()
     await expect(page.getByRole('heading', { level: 1, name: 'Jardim de Neon' })).toBeVisible()
-    await page.getByLabel('Status na biblioteca').selectOption('READING')
-    await page.getByRole('button', { name: /Favoritar/ }).click()
-    await expect(page.getByRole('button', { name: /Favorita/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Adicionar à biblioteca' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Lendo' }).click()
+    await expect(page.getByRole('button', { name: 'Biblioteca: Lendo' })).toBeVisible()
+    const favorite = page.getByRole('button', { name: 'Favorita' })
+    await expect(favorite).toHaveAttribute('aria-pressed', 'false')
+    await favorite.click()
+    await expect(favorite).toHaveAttribute('aria-pressed', 'true')
 
     await page.getByRole('link', { name: 'Começar a ler' }).click()
     await expect(page.locator('.mode-vertical')).toBeVisible()
@@ -61,6 +65,13 @@ test.describe('reader', () => {
     await phone.getByRole('region', { name: 'Continuar lendo' }).getByRole('link', { name: /Jardim de Neon/ }).click()
     await expect(phone.locator('.count')).toHaveText(/1 \/ 6/)
     await phoneCtx.close()
+
+    // the work page marks what was read and where to continue
+    await page.goto(`${READER_URL}/obras/jardim-de-neon`)
+    await expect(page.getByRole('link', { name: 'Continuar · Cap. 2' })).toBeVisible()
+    const chapters = page.getByRole('region', { name: /Capítulos/ })
+    await expect(chapters.getByRole('link', { name: /Capítulo 1/ })).toContainText('Lido')
+    await expect(chapters.getByRole('link', { name: /Capítulo 2/ })).toHaveAttribute('aria-current', 'step')
 
     await page.goto(`${READER_URL}/biblioteca?aba=historico`)
     await expect(page.getByText('Jardim de Neon').first()).toBeVisible()

@@ -29,6 +29,18 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   tudo", ordenação compacta, alternância grade/lista (guardada na URL),
   skeletons no carregamento e estado vazio com saída. Ids de gênero inválidos
   em links antigos são ignorados em vez de quebrar a busca.
+- Página da obra redesenhada: banner com a capa desfocada, capa grande, selos
+  (tipo, situação, ano, classificação, direção de leitura), títulos
+  alternativos recolhíveis, autoria e arte como links para o catálogo, menu de
+  biblioteca com o status atual, favorito em botão de ícone, compartilhar
+  (copia o link; no celular abre o compartilhamento do sistema), sinopse com
+  "Ler mais", gêneros e tags que filtram o catálogo e "Obras parecidas".
+  Métricas zeradas (ex.: "0 favoritos") não aparecem.
+- Lista de capítulos com marcas de lido, novo e do capítulo atual (com a página
+  onde parou), campo para ir a um número ou achar um título, ordenação (mais
+  recentes primeiro por padrão), grupos por volume e data completa ao passar o
+  mouse na data relativa.
+- Catálogo aceita filtrar por autor/arte e por tag (links da página da obra).
 - Conteúdo de demonstração (seed) com capas e páginas geradas proceduralmente:
   título legível, composição por obra e páginas em quadros.
 

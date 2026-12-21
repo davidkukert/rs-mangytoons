@@ -59,6 +59,7 @@ export interface WorkDetail extends WorkCard {
   tags: Term[]
   authors: Creator[]
   artists: Creator[]
+  volumes: { id: string, number: number, title: string }[]
   viewer: {
     inLibrary: boolean
     libraryStatus: LibraryStatus | null
@@ -68,6 +69,8 @@ export interface WorkDetail extends WorkCard {
 }
 
 export interface ChapterListItem extends ChapterRef {
+  number: number
+  volumeId: string | null
   pageCount: number
   publishedAt: string | null
   readState: { pageNumber: number, completed: boolean } | null

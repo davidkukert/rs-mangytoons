@@ -36,7 +36,10 @@ export const SEARCH_SUGGESTIONS = `query SearchSuggestions($q: String!) {
   works(filter: { search: $q }, sort: POPULAR, first: 6) { totalCount nodes { id slug title type cover { ${IMAGE} } } }
 }`
 
-export const TAXONOMIES = `query Taxonomies { genres { id slug name } }`
+export const TAXONOMIES = `query Taxonomies { genres { id slug name } tags { id slug name } }`
+
+/** Name of the author/artist in the catalog's "by creator" filter. */
+export const CREATOR_NAME = `query CreatorName($id: ID!) { creator(id: $id) { id name } }`
 
 export const WORK_DETAIL = `query WorkDetail($slug: String!) {
   work(slug: $slug) {
@@ -44,6 +47,7 @@ export const WORK_DETAIL = `query WorkDetail($slug: String!) {
     altTitles synopsis releaseYear contentRating readingDirection originalLanguage chapterCount favoriteCount
     genres { id slug name } categories { id slug name } tags { id slug name }
     authors { id name } artists { id name }
+    volumes { id number title }
     viewer { inLibrary libraryStatus isFavorite progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
   }
 }`
@@ -52,7 +56,7 @@ export const WORK_CHAPTERS = `query WorkChapters($id: ID!, $after: String, $desc
   work(id: $id) {
     chapters(first: 50, after: $after, descending: $descending) {
       totalCount pageInfo { hasNextPage endCursor }
-      nodes { ${CHAPTER_REF} pageCount publishedAt readState { pageNumber completed } }
+      nodes { ${CHAPTER_REF} number volumeId pageCount publishedAt readState { pageNumber completed } }
     }
   }
 }`
