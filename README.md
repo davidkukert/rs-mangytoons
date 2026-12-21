@@ -25,12 +25,25 @@ O plano completo está em [`plano-desenvolvimento.md`](plano-desenvolvimento.md)
 
 ## Primeiros passos
 
+Os scripts em `scripts/` são Bash (no Windows, use o Git Bash).
+
 ```bash
 cp .env.example .env          # ajuste senhas/portas locais
+scripts/dev-infra.sh up       # PostgreSQL (:55432) e storage S3 RustFS (:59000)
+scripts/dev-api.sh            # API em http://localhost:8787
+scripts/dev-reader.sh         # leitor em http://localhost:3000
+scripts/dev-admin.sh          # painel em http://localhost:3001
 ```
 
-As instruções para subir infraestrutura, API e frontends são adicionadas a
-este README conforme as fases do plano são concluídas.
+Endpoints da API:
+
+| Rota | Uso |
+|------|-----|
+| `GET /health` | liveness (processo ativo) |
+| `GET /ready` | readiness (dependências acessíveis) |
+
+Verificações antes de fechar uma fase: `scripts/check.sh` (fmt, clippy,
+testes Rust, lint/typecheck/testes dos frontends, `git diff --check`).
 
 ## Estrutura
 

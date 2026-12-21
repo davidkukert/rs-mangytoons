@@ -20,7 +20,7 @@
 | Escopo | Formatação | Lint |
 |--------|------------|------|
 | Rust | `cargo fmt --all` | `cargo clippy --workspace --all-targets -- -D warnings` |
-| Frontends | `npm run format` (Prettier via ESLint) | `npm run lint`, `npm run typecheck` |
+| Frontends | `npm run lint:fix` (ESLint Stylistic via `@nuxt/eslint`) | `npm run lint`, `npm run typecheck` |
 | Geral | `.editorconfig` (LF, UTF-8, newline final) | `git diff --check` |
 
 ## Commits
