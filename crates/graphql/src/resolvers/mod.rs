@@ -6,6 +6,7 @@ mod auth;
 mod catalog;
 mod catalog_admin;
 mod content;
+mod library;
 mod system;
 
 use async_graphql::MergedObject;
@@ -18,6 +19,7 @@ pub struct QueryRoot(
     auth::AuthQuery,
     catalog::CatalogQuery,
     content::ContentQuery,
+    library::LibraryQuery,
     admin::AdminQuery,
 );
 
@@ -28,4 +30,5 @@ pub struct MutationRoot(
     admin::AdminMutation,
     catalog_admin::CatalogAdminMutation,
     content::ContentMutation,
+    library::LibraryMutation,
 );

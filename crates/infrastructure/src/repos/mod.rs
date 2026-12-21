@@ -4,6 +4,7 @@
 pub mod audit;
 pub mod content;
 pub mod creators;
+pub mod library;
 pub mod password_resets;
 pub mod roles;
 pub mod security_events;

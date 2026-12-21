@@ -89,6 +89,11 @@ type Chapter {
 	Pages with signed image URLs, in order.
 	"""
 	pages: [Page!]!
+	"""
+	The signed-in user's reading state for this chapter (`null` when
+	anonymous or never opened).
+	"""
+	readState: ChapterReadState
 	previous: Chapter
 	next: Chapter
 	work: Work
@@ -117,6 +122,15 @@ input ChapterInputGql {
 	`null` detaches the chapter from its volume.
 	"""
 	volumeId: ID
+}
+
+"""
+Signed-in user's state for one chapter.
+"""
+type ChapterReadState {
+	pageNumber: Int!
+	completed: Boolean!
+	lastReadAt: DateTime!
 }
 
 enum ChapterStatus {
@@ -185,6 +199,20 @@ The input/output is a string in RFC3339 format.
 """
 scalar DateTime
 
+type Favorite {
+	createdAt: DateTime!
+	work: Work
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type FavoriteConnection {
+	nodes: [Favorite!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
 type Health {
 	"""
 	`ok` when every dependency is reachable, `degraded` otherwise.
@@ -213,6 +241,39 @@ type Image {
 A scalar that can represent any JSON value.
 """
 scalar JSON
+
+type LibraryCounts {
+	total: Int!
+	reading: Int!
+	planToRead: Int!
+	completed: Int!
+	onHold: Int!
+	dropped: Int!
+}
+
+type LibraryEntry {
+	status: LibraryStatus!
+	addedAt: DateTime!
+	updatedAt: DateTime!
+	work: Work
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type LibraryEntryConnection {
+	nodes: [LibraryEntry!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+enum LibraryStatus {
+	READING
+	PLAN_TO_READ
+	COMPLETED
+	ON_HOLD
+	DROPPED
+}
 
 input LoginInput {
 	"""
@@ -372,6 +433,35 @@ type Mutation {
 	"""
 	setWorkCover(workId: ID!, file: Upload!): Work!
 	removeWorkCover(workId: ID!): Work!
+	"""
+	Adds the work to the library or changes its status (idempotent).
+	"""
+	setLibraryStatus(workId: ID!, status: LibraryStatus! = READING): LibraryEntry!
+	"""
+	Returns whether an entry was removed (idempotent).
+	"""
+	removeFromLibrary(workId: ID!): Boolean!
+	"""
+	Idempotent.
+	"""
+	addFavorite(workId: ID!): Favorite!
+	"""
+	Returns whether a favorite was removed (idempotent).
+	"""
+	removeFavorite(workId: ID!): Boolean!
+	"""
+	Saves the reading position and records history. Idempotent and safe
+	for concurrent devices (last `clientUpdatedAt` wins).
+	"""
+	updateReadingProgress(input: ReadingProgressInput!): ProgressUpdatePayload!
+	"""
+	Forgets progress and history of a work.
+	"""
+	resetReadingProgress(workId: ID!): Boolean!
+	"""
+	Clears history (of one work, or all). Returns how many entries were removed.
+	"""
+	clearReadingHistory(workId: ID): Int!
 }
 
 type Page {
@@ -394,6 +484,18 @@ type PageInfo {
 type Permission {
 	key: String!
 	description: String!
+}
+
+type ProgressUpdatePayload {
+	"""
+	Authoritative server state after the update.
+	"""
+	progress: ReadingProgress!
+	"""
+	`false` when the update was a duplicate or older than the stored
+	progress (e.g. from another device); the client should adopt `progress`.
+	"""
+	applied: Boolean!
 }
 
 enum PublicationStatus {
@@ -437,6 +539,25 @@ type Query {
 	"""
 	chapter(id: ID!): Chapter
 	"""
+	Library entries, most recently changed first.
+	"""
+	myLibrary(status: LibraryStatus, first: Int, after: String): LibraryEntryConnection!
+	myFavorites(first: Int, after: String): FavoriteConnection!
+	"""
+	Chapters read, most recent first (optionally of one work).
+	"""
+	myReadingHistory(workId: ID, first: Int, after: String): ReadingHistoryConnection!
+	"""
+	Works in progress, most recently read first.
+	"""
+	continueReading(limit: Int! = 10): [ReadingProgress!]!
+	myReadingStats: ReadingStats!
+	"""
+	Suggestions based on the genres/tags the user reads; popular works
+	for anonymous users.
+	"""
+	recommendedWorks(limit: Int! = 12): [Work!]!
+	"""
 	Requires `users.read`.
 	"""
 	users(filter: UserFilterInput, first: Int, after: String): UserConnection!
@@ -462,6 +583,82 @@ enum ReadingDirection {
 	RTL
 	LTR
 	VERTICAL
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ReadingHistoryConnection {
+	nodes: [ReadingHistoryEntry!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+type ReadingHistoryEntry {
+	pageNumber: Int!
+	completed: Boolean!
+	firstReadAt: DateTime!
+	lastReadAt: DateTime!
+	chapter: Chapter
+	work: Work
+}
+
+type ReadingProgress {
+	"""
+	1-based page within the chapter.
+	"""
+	pageNumber: Int!
+	completed: Boolean!
+	"""
+	Client timestamp of the winning update (used for conflict resolution).
+	"""
+	clientUpdatedAt: DateTime!
+	deviceId: String
+	"""
+	Incremented on every applied update.
+	"""
+	version: Int!
+	updatedAt: DateTime!
+	"""
+	`null` if the chapter is no longer available.
+	"""
+	chapter: Chapter
+	work: Work
+}
+
+input ReadingProgressInput {
+	chapterId: ID!
+	"""
+	1-based page within the chapter.
+	"""
+	pageNumber: Int!
+	completed: Boolean! = false
+	"""
+	When the position changed on the device. The most recent update wins;
+	resending the same update is harmless.
+	"""
+	clientUpdatedAt: DateTime!
+	"""
+	Optional identifier of the device/browser (max 64 characters).
+	"""
+	deviceId: String
+}
+
+type ReadingStats {
+	chaptersCompleted: Int!
+	chaptersStarted: Int!
+	worksStarted: Int!
+	"""
+	Approximate pages read (completed chapters count all their pages).
+	"""
+	pagesRead: Int!
+	favorites: Int!
+	library: LibraryCounts!
+	lastReadAt: DateTime
+	"""
+	Days with reading activity in the last 30 days.
+	"""
+	activeDaysLast30: Int!
 }
 
 input RegisterInputGql {
@@ -674,6 +871,14 @@ type Work {
 	"""
 	cover: Image
 	"""
+	Number of users who favorited the work.
+	"""
+	favoriteCount: Int!
+	"""
+	The signed-in user's library/favorite/progress state (`null` when anonymous).
+	"""
+	viewer: WorkViewerState
+	"""
 	Number of published chapters.
 	"""
 	chapterCount: Int!
@@ -759,6 +964,13 @@ enum WorkType {
 	WEBTOON
 	COMIC
 	OTHER
+}
+
+type WorkViewerState {
+	inLibrary: Boolean!
+	libraryStatus: LibraryStatus
+	isFavorite: Boolean!
+	progress: ReadingProgress
 }
 
 """

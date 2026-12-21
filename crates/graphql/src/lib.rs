@@ -53,7 +53,8 @@ pub fn build_schema(app: App, opts: &SchemaOptions) -> AppSchema {
 
 /// Attaches per-request data (actor and request-scoped DataLoaders).
 pub fn prepare_request(app: &App, request: Request, actor: Actor) -> Request {
-    request.data(actor).data(loaders::Loaders::new(app.clone()))
+    let loaders = loaders::Loaders::new(app.clone(), actor.user_id);
+    request.data(actor).data(loaders)
 }
 
 /// Schema in SDL, used for documentation and contract tests.

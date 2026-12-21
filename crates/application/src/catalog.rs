@@ -174,3 +174,10 @@ impl App {
         Ok(repos::works::creators_for_works(&self.db, work_ids, role).await?)
     }
 }
+
+impl App {
+    /// Works by id regardless of visibility (callers filter with [`App::can_view_work`]).
+    pub async fn works_by_ids(&self, ids: &[Uuid]) -> AppResult<Vec<Work>> {
+        Ok(repos::works::find_many(&self.db, ids).await?)
+    }
+}

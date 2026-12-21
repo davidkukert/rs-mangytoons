@@ -183,3 +183,49 @@ curl http://127.0.0.1:8787/graphql \
   -F map='{"0":["variables.f.0"],"1":["variables.f.1"]}' \
   -F 0=@001.png -F 1=@002.png
 ```
+
+## Biblioteca, favoritos e progresso
+
+Dados pessoais do usuário autenticado. Não há argumento de usuário: todas as operações
+usam a conta do token, então não é possível ler ou alterar a biblioteca de outra conta.
+Sem token: `UNAUTHENTICATED`. Obras/capítulos que deixam de ser públicos somem das listas.
+
+| Consulta | Descrição |
+|----------|-----------|
+| `myLibrary(status, first, after)` | entradas da biblioteca (mais recentes primeiro) |
+| `myFavorites(first, after)` | favoritos |
+| `myReadingHistory(workId, first, after)` | capítulos lidos, por última leitura |
+| `continueReading(limit)` | obras em andamento com capítulo/página atuais |
+| `myReadingStats` | capítulos iniciados/concluídos, páginas, dias ativos (30 d), contagem por status |
+| `recommendedWorks(limit)` | por gêneros/tags lidos; populares para anônimos |
+| `work { viewer { inLibrary libraryStatus isFavorite progress { ... } } favoriteCount }` | estado do usuário na obra |
+| `chapter { readState { pageNumber completed lastReadAt } }` | estado do usuário no capítulo |
+
+Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(workId)`,
+`addFavorite(workId)`, `removeFavorite(workId)`, `resetReadingProgress(workId)`,
+`clearReadingHistory(workId?)`.
+
+### Progresso e sincronização
+
+```graphql
+mutation($i: ReadingProgressInput!) {
+  updateReadingProgress(input: $i) {
+    applied
+    progress { pageNumber completed version chapter { id } }
+  }
+}
+# $i = { chapterId, pageNumber, completed, clientUpdatedAt: "2026-12-21T10:00:00Z", deviceId: "web-abc" }
+```
+
+- **Conflitos:** vence a atualização com o `clientUpdatedAt` mais recente (o horário em
+  que a posição mudou no dispositivo). Uma atualização mais antiga (por exemplo, de um
+  dispositivo que estava offline) é ignorada e retorna `applied: false` com o estado atual
+  do servidor, que o cliente deve adotar. Horários mais de 5 min no futuro são limitados.
+- **Idempotência:** reenviar a mesma atualização não altera nada (`applied: false`,
+  mesma `version`), então o cliente pode repetir com segurança após falhas de rede.
+- **Concorrência:** a linha é bloqueada na transação e o `upsert` só sobrescreve dados
+  mais antigos, mesmo em primeiras gravações simultâneas.
+- O histórico registra toda leitura; `completed` é permanente por capítulo. Atualizações
+  antigas não movem a página do histórico. A primeira leitura de um capítulo por usuário
+  incrementa a popularidade da obra.
+- `pageNumber` precisa estar entre 1 e `pageCount` do capítulo.

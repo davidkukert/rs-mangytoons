@@ -130,6 +130,21 @@ impl ChapterNode {
         let pages = ctx.app().chapter_pages(ctx.actor(), &self.0).await.gql()?;
         Ok(pages.into_iter().map(Into::into).collect())
     }
+    /// The signed-in user's reading state for this chapter (`null` when
+    /// anonymous or never opened).
+    async fn read_state(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<super::library::ChapterReadStateNode>> {
+        let Some(loader) = &ctx.loaders().viewer else {
+            return Ok(None);
+        };
+        let h = loader
+            .load_one(crate::loaders::ViewerChapterKey(self.0.id))
+            .await
+            .map_err(crate::loaders::load_err)?;
+        Ok(h.map(Into::into))
+    }
     async fn previous(&self, ctx: &Context<'_>) -> GqlResult<Option<ChapterNode>> {
         Ok(ctx
             .app()

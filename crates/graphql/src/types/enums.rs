@@ -80,3 +80,13 @@ pub enum ChapterStatus {
     Draft,
     Published,
 }
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::library::LibraryStatus")]
+pub enum LibraryStatus {
+    Reading,
+    PlanToRead,
+    Completed,
+    OnHold,
+    Dropped,
+}

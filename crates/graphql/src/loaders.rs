@@ -232,16 +232,115 @@ impl Loader<UserKey> for UserLoader {
 }
 
 /// All loaders for one request.
+/// Work by id (visibility is checked by the caller).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WorkKey(pub Uuid);
+
+impl Loader<WorkKey> for CatalogLoader {
+    type Value = domain::catalog::Work;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[WorkKey],
+    ) -> Result<HashMap<WorkKey, domain::catalog::Work>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let list = self.app.works_by_ids(&ids).await.map_err(Arc::new)?;
+        Ok(list.into_iter().map(|w| (WorkKey(w.id), w)).collect())
+    }
+}
+
+/// Number of users who favorited a work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FavoriteCountKey(pub Uuid);
+
+impl Loader<FavoriteCountKey> for CatalogLoader {
+    type Value = i64;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[FavoriteCountKey],
+    ) -> Result<HashMap<FavoriteCountKey, i64>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.favorite_counts(&ids).await.map_err(Arc::new)?;
+        Ok(ids
+            .into_iter()
+            .map(|id| (FavoriteCountKey(id), found.get(&id).copied().unwrap_or(0)))
+            .collect())
+    }
+}
+
+/// Per-request loader of the signed-in user's own state (library, favorites,
+/// progress, history). Bound to the actor's user id, so it can never return
+/// another account's data.
+pub struct ViewerLoader {
+    app: App,
+    user_id: Uuid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ViewerWorkKey(pub Uuid);
+
+impl Loader<ViewerWorkKey> for ViewerLoader {
+    type Value = application::library::ViewerWorkState;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ViewerWorkKey],
+    ) -> Result<HashMap<ViewerWorkKey, application::library::ViewerWorkState>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self
+            .app
+            .viewer_states(self.user_id, &ids)
+            .await
+            .map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|(k, v)| (ViewerWorkKey(k), v))
+            .collect())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ViewerChapterKey(pub Uuid);
+
+impl Loader<ViewerChapterKey> for ViewerLoader {
+    type Value = domain::library::HistoryEntry;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ViewerChapterKey],
+    ) -> Result<HashMap<ViewerChapterKey, domain::library::HistoryEntry>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let list = self
+            .app
+            .history_for_chapters(self.user_id, &ids)
+            .await
+            .map_err(Arc::new)?;
+        Ok(list
+            .into_iter()
+            .map(|h| (ViewerChapterKey(h.chapter_id), h))
+            .collect())
+    }
+}
+
 pub struct Loaders {
     pub catalog: DataLoader<CatalogLoader>,
     pub users: DataLoader<UserLoader>,
+    /// Present only for authenticated requests.
+    pub viewer: Option<DataLoader<ViewerLoader>>,
 }
 
 impl Loaders {
-    pub fn new(app: App) -> Self {
+    pub fn new(app: App, user_id: Option<Uuid>) -> Self {
         Self {
             catalog: DataLoader::new(CatalogLoader { app: app.clone() }, tokio::spawn),
-            users: DataLoader::new(UserLoader { app }, tokio::spawn),
+            users: DataLoader::new(UserLoader { app: app.clone() }, tokio::spawn),
+            viewer: user_id
+                .map(|user_id| DataLoader::new(ViewerLoader { app, user_id }, tokio::spawn)),
         }
     }
 }

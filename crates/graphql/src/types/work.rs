@@ -6,6 +6,7 @@ use application::PageRequest;
 use super::{
     content::{ChapterNode, ImageNode, VolumeNode},
     enums::{ContentRating, PublicationStatus, ReadingDirection, WorkStatus, WorkType},
+    library::WorkViewerStateNode,
     pagination::Connection,
     term::{CreatorNode, TermNode},
 };
@@ -13,7 +14,8 @@ use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
     loaders::{
-        load_err, ChapterCountKey, LatestChapterKey, MediaKey, WorkCreatorsKey, WorkTermsKey,
+        load_err, ChapterCountKey, FavoriteCountKey, LatestChapterKey, MediaKey, ViewerWorkKey,
+        WorkCreatorsKey, WorkTermsKey,
     },
     scalars::{id_of, DateTime},
 };
@@ -139,6 +141,27 @@ impl WorkNode {
             let url = ctx.app().media_url(&m);
             ImageNode::new(&m, url)
         }))
+    }
+    /// Number of users who favorited the work.
+    async fn favorite_count(&self, ctx: &Context<'_>) -> GqlResult<i64> {
+        Ok(ctx
+            .loaders()
+            .catalog
+            .load_one(FavoriteCountKey(self.0.id))
+            .await
+            .map_err(load_err)?
+            .unwrap_or(0))
+    }
+    /// The signed-in user's library/favorite/progress state (`null` when anonymous).
+    async fn viewer(&self, ctx: &Context<'_>) -> GqlResult<Option<WorkViewerStateNode>> {
+        let Some(loader) = &ctx.loaders().viewer else {
+            return Ok(None);
+        };
+        let state = loader
+            .load_one(ViewerWorkKey(self.0.id))
+            .await
+            .map_err(load_err)?;
+        Ok(Some(WorkViewerStateNode(state.unwrap_or_default())))
     }
     /// Number of published chapters.
     async fn chapter_count(&self, ctx: &Context<'_>) -> GqlResult<i64> {

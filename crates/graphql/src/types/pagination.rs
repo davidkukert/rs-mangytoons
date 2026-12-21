@@ -11,6 +11,15 @@ pub struct PageInfo {
 #[derive(SimpleObject)]
 #[graphql(concrete(name = "WorkConnection", params(super::work::WorkNode)))]
 #[graphql(concrete(name = "ChapterConnection", params(super::content::ChapterNode)))]
+#[graphql(concrete(
+    name = "LibraryEntryConnection",
+    params(super::library::LibraryEntryNode)
+))]
+#[graphql(concrete(name = "FavoriteConnection", params(super::library::FavoriteNode)))]
+#[graphql(concrete(
+    name = "ReadingHistoryConnection",
+    params(super::library::HistoryEntryNode)
+))]
 #[graphql(concrete(name = "CreatorConnection", params(super::term::CreatorNode)))]
 #[graphql(concrete(name = "UserConnection", params(super::user::UserNode)))]
 #[graphql(concrete(name = "AuditLogConnection", params(super::audit::AuditLogNode)))]
