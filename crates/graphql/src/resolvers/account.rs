@@ -13,6 +13,6 @@ pub struct AccountQuery;
 impl AccountQuery {
     /// The authenticated user, or `null` for anonymous requests.
     async fn me(&self, ctx: &Context<'_>) -> GqlResult<Option<UserNode>> {
-        Ok(ctx.app().me(ctx.actor()).await.gql()?.map(UserNode))
+        Ok(ctx.app().me(ctx.actor()).await.gql()?.map(UserNode::from))
     }
 }

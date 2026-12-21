@@ -10,6 +10,8 @@ pub struct PageInfo {
 /// Cursor-paginated list. All list fields share this shape.
 #[derive(SimpleObject)]
 #[graphql(concrete(name = "WorkConnection", params(super::work::WorkNode)))]
+#[graphql(concrete(name = "UserConnection", params(super::user::UserNode)))]
+#[graphql(concrete(name = "AuditLogConnection", params(super::audit::AuditLogNode)))]
 pub struct Connection<T: OutputType> {
     pub nodes: Vec<T>,
     pub page_info: PageInfo,

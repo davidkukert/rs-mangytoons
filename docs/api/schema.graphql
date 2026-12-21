@@ -1,3 +1,47 @@
+input AuditFilterInput {
+	entityType: String
+	entityId: ID
+	actorId: ID
+	action: String
+}
+
+type AuditLog {
+	id: ID!
+	"""
+	e.g. `work.updated`, `user.role_assigned`.
+	"""
+	action: String!
+	entityType: String!
+	entityId: ID
+	"""
+	Changed fields as `{ field: { before, after } }` plus context.
+	"""
+	changes: JSON!
+	requestId: String
+	createdAt: DateTime!
+	actor: UserSummary
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type AuditLogConnection {
+	nodes: [AuditLog!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+"""
+Tokens returned by `register`, `login` and `refreshToken`.
+"""
+type AuthPayload {
+	accessToken: String!
+	refreshToken: String!
+	accessTokenExpiresAt: DateTime!
+	refreshTokenExpiresAt: DateTime!
+	user: User!
+}
+
 enum ContentRating {
 	SAFE
 	SUGGESTIVE
@@ -34,12 +78,85 @@ A scalar that can represent any JSON value.
 """
 scalar JSON
 
+input LoginInput {
+	"""
+	E-mail or username.
+	"""
+	login: String!
+	password: String!
+}
+
+type Mutation {
+	"""
+	Creates a reader account and signs in.
+	"""
+	register(input: RegisterInputGql!): AuthPayload!
+	login(input: LoginInput!): AuthPayload!
+	"""
+	Rotates the token pair. The previous refresh token stops working.
+	"""
+	refreshToken(refreshToken: String!): AuthPayload!
+	"""
+	Ends the current session.
+	"""
+	logout: Boolean!
+	"""
+	Ends every session of the current user. Returns how many were revoked.
+	"""
+	logoutAll: Int!
+	revokeSession(id: ID!): Boolean!
+	"""
+	Always returns `true`, whether or not the e-mail exists.
+	"""
+	requestPasswordReset(email: String!): Boolean!
+	"""
+	Sets a new password using a single-use token; ends all sessions.
+	"""
+	resetPassword(token: String!, newPassword: String!): Boolean!
+	"""
+	Changes the password; other sessions are ended.
+	"""
+	changePassword(currentPassword: String!, newPassword: String!): Boolean!
+	updateProfile(input: UpdateProfileInput!): User!
+	"""
+	Activates, suspends or bans an account (requires `users.manage`).
+	Suspending or banning ends all of the user's sessions.
+	"""
+	updateUserStatus(userId: ID!, status: UserStatus!, reason: String): User!
+	"""
+	Ends every session of a user (requires `users.manage`).
+	"""
+	revokeUserSessions(userId: ID!): Int!
+	"""
+	Requires `roles.manage`.
+	"""
+	assignRole(userId: ID!, role: String!): User!
+	"""
+	Requires `roles.manage`. The last administrator cannot be removed.
+	"""
+	removeRole(userId: ID!, role: String!): User!
+	createRole(key: String!, input: RoleInput!): Role!
+	"""
+	The `admin` role always keeps every permission.
+	"""
+	updateRole(id: ID!, input: RoleInput!): Role!
+	"""
+	Deletes a custom (non-system) role.
+	"""
+	deleteRole(id: ID!): Boolean!
+}
+
 type PageInfo {
 	hasNextPage: Boolean!
 	"""
 	Pass as `after` to fetch the next page.
 	"""
 	endCursor: String
+}
+
+type Permission {
+	key: String!
+	description: String!
 }
 
 enum PublicationStatus {
@@ -58,6 +175,10 @@ type Query {
 	"""
 	me: User
 	"""
+	Live sessions of the authenticated user.
+	"""
+	mySessions: [Session!]!
+	"""
 	A work by `id` or `slug`. Returns `null` when missing or not visible to the caller.
 	"""
 	work(id: ID, slug: String): Work
@@ -68,12 +189,76 @@ type Query {
 	genres(includeDeleted: Boolean! = false): [Term!]!
 	categories(includeDeleted: Boolean! = false): [Term!]!
 	tags(includeDeleted: Boolean! = false): [Term!]!
+	"""
+	Requires `users.read`.
+	"""
+	users(filter: UserFilterInput, first: Int, after: String): UserConnection!
+	"""
+	Requires `users.read` (or being that user).
+	"""
+	user(id: ID!): User
+	"""
+	Requires `users.read` or `roles.manage`.
+	"""
+	roles: [Role!]!
+	"""
+	Permission catalogue. Requires `admin.access`.
+	"""
+	permissions: [Permission!]!
+	"""
+	Audit trail, newest first. Requires `audit.read`.
+	"""
+	auditLogs(filter: AuditFilterInput, first: Int, after: String): AuditLogConnection!
 }
 
 enum ReadingDirection {
 	RTL
 	LTR
 	VERTICAL
+}
+
+input RegisterInputGql {
+	email: String!
+	username: String!
+	displayName: String
+	password: String!
+}
+
+type Role {
+	id: ID!
+	key: String!
+	name: String!
+	description: String!
+	isSystem: Boolean!
+	permissions: [String!]!
+}
+
+input RoleInput {
+	name: String!
+	description: String! = ""
+	permissions: [String!]!
+}
+
+type SecurityEvent {
+	id: ID!
+	kind: String!
+	ip: String
+	userAgent: String
+	details: JSON!
+	createdAt: DateTime!
+}
+
+type Session {
+	id: ID!
+	createdAt: DateTime!
+	lastUsedAt: DateTime!
+	expiresAt: DateTime!
+	userAgent: String
+	ip: String
+	"""
+	Whether this is the session making the request.
+	"""
+	current: Boolean!
 }
 
 type Term {
@@ -84,6 +269,14 @@ type Term {
 	createdAt: DateTime!
 	updatedAt: DateTime!
 	deletedAt: DateTime
+}
+
+input UpdateProfileInput {
+	displayName: String
+	"""
+	Replaces the preferences object (max 8 KiB).
+	"""
+	preferences: JSON
 }
 
 type User {
@@ -103,12 +296,44 @@ type User {
 	permissions: [String!]!
 	createdAt: DateTime!
 	lastLoginAt: DateTime
+	"""
+	Administrative: live sessions of this user (requires `users.read`).
+	"""
+	sessions: [Session!]!
+	"""
+	Administrative: recent security events (requires `users.read`).
+	"""
+	securityEvents(limit: Int! = 20): [SecurityEvent!]!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type UserConnection {
+	nodes: [User!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+input UserFilterInput {
+	"""
+	Matches e-mail, username or display name.
+	"""
+	search: String
+	status: UserStatus
+	role: String
 }
 
 enum UserStatus {
 	ACTIVE
 	SUSPENDED
 	BANNED
+}
+
+type UserSummary {
+	id: ID!
+	username: String!
+	displayName: String!
 }
 
 """
@@ -231,4 +456,5 @@ Provides a scalar specification URL for specifying the behavior of custom scalar
 directive @specifiedBy(url: String!) on SCALAR
 schema {
 	query: Query
+	mutation: Mutation
 }

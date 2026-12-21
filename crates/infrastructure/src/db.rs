@@ -7,6 +7,8 @@ pub static MIGRATOR: Migrator = sqlx::migrate!("../../migrations");
 
 pub type Db = PgPool;
 pub type SqlxError = sqlx::Error;
+pub use sqlx::PgExecutor;
+pub type PgConnection = sqlx::PgConnection;
 pub type Tx<'a> = Transaction<'a, Postgres>;
 
 #[derive(Debug, Clone)]

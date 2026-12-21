@@ -5,9 +5,12 @@
 
 pub mod actor;
 pub mod app;
+pub mod audit;
+pub mod auth;
 pub mod catalog;
 pub mod error;
 pub mod pagination;
+pub mod rate_limit;
 pub mod seed;
 pub mod system;
 pub mod users;

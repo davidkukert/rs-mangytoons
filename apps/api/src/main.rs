@@ -50,8 +50,33 @@ async fn main() -> anyhow::Result<()> {
             application::seed::run(&db)
                 .await
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
-            Ok(())
+            seed_admin(&db).await
         }
         _ => anyhow::bail!("unknown command '{command}'. {USAGE}"),
     }
+}
+
+/// Creates the development administrator. A generated password is printed
+/// once to stdout (never to the log).
+async fn seed_admin(db: &infrastructure::Db) -> anyhow::Result<()> {
+    let email = std::env::var("SEED_ADMIN_EMAIL").unwrap_or_else(|_| "admin@example.local".into());
+    let password = std::env::var("SEED_ADMIN_PASSWORD").ok();
+    let admin = application::seed::ensure_admin(db, &email, password.as_deref())
+        .await
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    if !admin.created {
+        println!("admin account {} already exists", admin.email);
+    } else if let Some(pw) = admin.generated_password {
+        println!(
+            "created admin account {} with generated password: {pw}",
+            admin.email
+        );
+        println!("(store it now; it will not be shown again)");
+    } else {
+        println!(
+            "created admin account {} (password from SEED_ADMIN_PASSWORD)",
+            admin.email
+        );
+    }
+    Ok(())
 }

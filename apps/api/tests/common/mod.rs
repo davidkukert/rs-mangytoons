@@ -6,14 +6,19 @@ use axum::{
     http::{header, Request},
     Router,
 };
+use infrastructure::mailer::MemoryMailer;
 use serde_json::{json, Value};
 use sqlx::PgPool;
+use std::sync::Arc;
 use tower::ServiceExt;
 
 pub struct TestApp {
     pub router: Router,
     pub pool: PgPool,
+    pub mailer: Arc<MemoryMailer>,
 }
+
+pub const PASSWORD: &str = "test-password-123";
 
 pub fn test_config() -> api::config::Config {
     api::config::Config::from_source(&[
@@ -26,10 +31,14 @@ pub fn test_config() -> api::config::Config {
 
 impl TestApp {
     pub async fn new(pool: PgPool) -> Self {
-        let state = api::build_state(test_config(), pool.clone()).await.unwrap();
+        let mailer = Arc::new(MemoryMailer::default());
+        let state = api::build_state_with_mailer(test_config(), pool.clone(), mailer.clone())
+            .await
+            .unwrap();
         Self {
             router: api::http::router(state),
             pool,
+            mailer,
         }
     }
 
@@ -79,4 +88,59 @@ pub fn data(res: Value) -> Value {
         res["errors"]
     );
     res["data"].clone()
+}
+
+/// Tokens of a signed-in test user.
+#[derive(Debug, Clone)]
+pub struct Session {
+    pub user_id: String,
+    pub access: String,
+    pub refresh: String,
+}
+
+const AUTH_FIELDS: &str = "accessToken refreshToken user { id }";
+
+impl TestApp {
+    /// Registers a reader account and returns its session.
+    pub async fn register(&self, username: &str) -> Session {
+        let q = format!(
+            "mutation($i: RegisterInputGql!) {{ register(input: $i) {{ {AUTH_FIELDS} }} }}"
+        );
+        let res = self
+            .gql(
+                &q,
+                json!({ "i": { "email": format!("{username}@example.com"), "username": username, "password": PASSWORD } }),
+            )
+            .await;
+        session_from(&data(res)["register"])
+    }
+
+    pub async fn login(&self, login: &str, password: &str) -> Value {
+        let q = format!("mutation($l: String!, $p: String!) {{ login(input: {{ login: $l, password: $p }}) {{ {AUTH_FIELDS} }} }}");
+        self.gql(&q, json!({ "l": login, "p": password })).await
+    }
+
+    /// Registers a user and grants a role directly in the database.
+    pub async fn user_with_role(&self, username: &str, role: &str) -> Session {
+        let s = self.register(username).await;
+        sqlx::query("INSERT INTO user_roles (user_id, role_id) SELECT $1::uuid, id FROM roles WHERE key = $2")
+            .bind(&s.user_id)
+            .bind(role)
+            .execute(&self.pool)
+            .await
+            .unwrap();
+        s
+    }
+
+    pub async fn as_user(&self, s: &Session, query: &str, variables: Value) -> Value {
+        self.gql_with(query, variables, Some(&s.access)).await
+    }
+}
+
+pub fn session_from(v: &Value) -> Session {
+    Session {
+        user_id: v["user"]["id"].as_str().unwrap().to_string(),
+        access: v["accessToken"].as_str().unwrap().to_string(),
+        refresh: v["refreshToken"].as_str().unwrap().to_string(),
+    }
 }

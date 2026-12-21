@@ -42,6 +42,25 @@ impl FromStr for AppEnv {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MailerKind {
+    /// Writes messages to MAIL_OUTBOX_DIR (development).
+    File,
+    /// Drops messages (no delivery channel configured).
+    Disabled,
+}
+
+impl FromStr for MailerKind {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "file" => Ok(Self::File),
+            "disabled" | "none" => Ok(Self::Disabled),
+            other => Err(format!("unknown mailer '{other}' (use file|disabled)")),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Config {
     pub app_env: AppEnv,
@@ -51,6 +70,12 @@ pub struct Config {
     pub database_max_connections: u32,
     pub graphql_introspection: bool,
     pub trust_proxy: bool,
+    pub access_token_ttl_secs: u64,
+    pub refresh_token_ttl_secs: u64,
+    pub password_reset_ttl_secs: u64,
+    pub mailer: MailerKind,
+    pub mail_outbox_dir: String,
+    pub reader_public_url: String,
 }
 
 /// Source of configuration values; abstracted so validation can be unit tested.
@@ -154,11 +179,45 @@ impl Config {
             parse_or(src, "GRAPHQL_INTROSPECTION", !app_env.is_production())?
                 && !app_env.is_production();
         let trust_proxy = parse_or(src, "TRUST_PROXY", false)?;
+        let access_token_ttl_secs: u64 = parse_or(src, "ACCESS_TOKEN_TTL_SECONDS", 900)?;
+        let refresh_token_ttl_secs: u64 = parse_or(src, "REFRESH_TOKEN_TTL_SECONDS", 30 * 86400)?;
+        let password_reset_ttl_secs: u64 = parse_or(src, "PASSWORD_RESET_TTL_SECONDS", 3600)?;
+        if !(60..=86400).contains(&access_token_ttl_secs) {
+            return Err(ConfigError::Invalid {
+                name: "ACCESS_TOKEN_TTL_SECONDS",
+                reason: "must be between 60 and 86400".into(),
+            });
+        }
+        if refresh_token_ttl_secs <= access_token_ttl_secs {
+            return Err(ConfigError::Invalid {
+                name: "REFRESH_TOKEN_TTL_SECONDS",
+                reason: "must be greater than ACCESS_TOKEN_TTL_SECONDS".into(),
+            });
+        }
+        let mailer: MailerKind = parse_or(src, "MAILER", MailerKind::File)?;
+        if mailer == MailerKind::File && app_env.is_production() {
+            return Err(ConfigError::Invalid {
+                name: "MAILER",
+                reason: "the file mailer is for development only".into(),
+            });
+        }
+        let mail_outbox_dir = parse_or(src, "MAIL_OUTBOX_DIR", ".dev-mail".to_string())?;
+        let reader_public_url = parse_or(
+            src,
+            "READER_PUBLIC_URL",
+            "http://localhost:3000".to_string(),
+        )?;
 
         Ok(Self {
             app_env,
             graphql_introspection,
             trust_proxy,
+            access_token_ttl_secs,
+            refresh_token_ttl_secs,
+            password_reset_ttl_secs,
+            mailer,
+            mail_outbox_dir,
+            reader_public_url,
             bind_addr,
             cors_allowed_origins,
             database_url,
@@ -198,6 +257,7 @@ mod tests {
         let cfg = Config::from_source(&[
             ("APP_ENV", "production"),
             ("GRAPHQL_INTROSPECTION", "true"),
+            ("MAILER", "disabled"),
             DB,
         ])
         .unwrap();
@@ -223,5 +283,22 @@ mod tests {
             cfg.cors_allowed_origins,
             vec!["http://localhost:3000", "https://admin.example.com"]
         );
+    }
+
+    #[test]
+    fn file_mailer_rejected_in_production() {
+        let err = Config::from_source(&[("APP_ENV", "production"), DB]).unwrap_err();
+        assert!(err.to_string().contains("MAILER"));
+    }
+
+    #[test]
+    fn refresh_ttl_must_exceed_access_ttl() {
+        let err = Config::from_source(&[
+            ("ACCESS_TOKEN_TTL_SECONDS", "900"),
+            ("REFRESH_TOKEN_TTL_SECONDS", "600"),
+            DB,
+        ])
+        .unwrap_err();
+        assert!(err.to_string().contains("REFRESH_TOKEN_TTL_SECONDS"));
     }
 }

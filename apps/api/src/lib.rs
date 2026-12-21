@@ -7,10 +7,14 @@ pub mod http;
 pub mod state;
 pub mod telemetry;
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use anyhow::Context;
-use infrastructure::{db::DbConfig, Db};
+use infrastructure::{
+    db::DbConfig,
+    mailer::{FileMailer, Mailer, NoopMailer},
+    Db,
+};
 
 pub fn connect_db(config: &config::Config) -> anyhow::Result<Db> {
     infrastructure::db::connect(&DbConfig {
@@ -20,9 +24,29 @@ pub fn connect_db(config: &config::Config) -> anyhow::Result<Db> {
     .context("invalid database configuration")
 }
 
-/// Builds the shared application state around an existing pool.
+/// Builds the shared application state around an existing pool, with the
+/// mailer selected by configuration.
 pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state::AppState> {
-    let app = application::App::new(db.clone(), application::Settings::default());
+    let mailer: Arc<dyn Mailer> = match config.mailer {
+        config::MailerKind::File => Arc::new(FileMailer::new(&config.mail_outbox_dir)),
+        config::MailerKind::Disabled => Arc::new(NoopMailer),
+    };
+    build_state_with_mailer(config, db, mailer).await
+}
+
+pub async fn build_state_with_mailer(
+    config: config::Config,
+    db: Db,
+    mailer: Arc<dyn Mailer>,
+) -> anyhow::Result<state::AppState> {
+    let settings = application::Settings {
+        access_token_ttl: Duration::from_secs(config.access_token_ttl_secs),
+        refresh_token_ttl: Duration::from_secs(config.refresh_token_ttl_secs),
+        password_reset_ttl: Duration::from_secs(config.password_reset_ttl_secs),
+        reader_public_url: config.reader_public_url.clone(),
+        ..Default::default()
+    };
+    let app = application::App::new(db.clone(), settings, mailer);
     let schema = graphql::build_schema(
         app.clone(),
         &graphql::SchemaOptions {

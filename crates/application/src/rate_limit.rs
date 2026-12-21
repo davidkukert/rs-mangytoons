@@ -1,0 +1,110 @@
+//! In-memory fixed-window rate limiter (per process; see ADR 0002).
+
+use std::{
+    collections::HashMap,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
+
+use crate::AppError;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Limit {
+    pub max: u32,
+    pub window: Duration,
+}
+
+impl Limit {
+    pub const fn per(max: u32, secs: u64) -> Self {
+        Self {
+            max,
+            window: Duration::from_secs(secs),
+        }
+    }
+}
+
+/// Policies for sensitive operations.
+pub mod policy {
+    use super::Limit;
+    pub const LOGIN_PER_IP: Limit = Limit::per(30, 15 * 60);
+    pub const LOGIN_PER_ACCOUNT: Limit = Limit::per(10, 15 * 60);
+    pub const REGISTER_PER_IP: Limit = Limit::per(10, 3600);
+    pub const RESET_REQUEST_PER_IP: Limit = Limit::per(10, 3600);
+    pub const RESET_REQUEST_PER_ACCOUNT: Limit = Limit::per(3, 3600);
+    pub const RESET_CONFIRM_PER_IP: Limit = Limit::per(20, 3600);
+    pub const REFRESH_PER_IP: Limit = Limit::per(120, 3600);
+    pub const PASSWORD_CHANGE_PER_USER: Limit = Limit::per(10, 3600);
+}
+
+#[derive(Default)]
+pub struct RateLimiter {
+    windows: Mutex<HashMap<String, (Instant, u32)>>,
+}
+
+impl RateLimiter {
+    /// Counts one hit for `key`; fails when the limit is exceeded.
+    pub fn hit(&self, key: &str, limit: Limit) -> Result<(), AppError> {
+        let now = Instant::now();
+        let mut map = self.windows.lock().unwrap_or_else(|p| p.into_inner());
+        if map.len() > 50_000 {
+            map.retain(|_, (start, _)| now.duration_since(*start) < Duration::from_secs(3600));
+        }
+        let entry = map.entry(key.to_string()).or_insert((now, 0));
+        if now.duration_since(entry.0) >= limit.window {
+            *entry = (now, 0);
+        }
+        entry.1 += 1;
+        if entry.1 > limit.max {
+            let retry = limit
+                .window
+                .saturating_sub(now.duration_since(entry.0))
+                .as_secs()
+                .max(1);
+            return Err(AppError::RateLimited {
+                retry_after_secs: retry,
+            });
+        }
+        Ok(())
+    }
+
+    /// Clears a key (e.g. after a successful login).
+    pub fn reset(&self, key: &str) {
+        self.windows
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(key);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blocks_after_max_and_resets() {
+        let rl = RateLimiter::default();
+        let limit = Limit::per(2, 60);
+        assert!(rl.hit("k", limit).is_ok());
+        assert!(rl.hit("k", limit).is_ok());
+        assert!(matches!(
+            rl.hit("k", limit),
+            Err(AppError::RateLimited { .. })
+        ));
+        assert!(rl.hit("other", limit).is_ok());
+        rl.reset("k");
+        assert!(rl.hit("k", limit).is_ok());
+    }
+
+    #[test]
+    fn window_expires() {
+        let rl = RateLimiter::default();
+        let limit = Limit {
+            max: 1,
+            window: Duration::from_millis(10),
+        };
+        assert!(rl.hit("k", limit).is_ok());
+        assert!(rl.hit("k", limit).is_err());
+        std::thread::sleep(Duration::from_millis(15));
+        assert!(rl.hit("k", limit).is_ok());
+    }
+}

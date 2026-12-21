@@ -3,8 +3,10 @@
 
 use std::{net::SocketAddr, time::Instant};
 
-use application::Actor;
-use async_graphql::{http::GraphiQLSource, ErrorExtensionValues, Response as GqlResponse};
+use application::{auth::TokenProblem, Actor};
+use async_graphql::{
+    http::GraphiQLSource, ErrorExtensionValues, Response as GqlResponse, ServerError,
+};
 use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
 use axum::{
     extract::{ConnectInfo, FromRequest, Request, State},
@@ -37,6 +39,22 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
         user_agent: header_str(&headers, header::USER_AGENT.as_str())
             .map(|ua| ua.chars().take(256).collect()),
         ..Actor::anonymous()
+    };
+
+    // Authentication: a presented but unusable token rejects the request so
+    // the client can refresh it (instead of silently acting anonymously).
+    let actor = match bearer_token(&headers) {
+        None => actor,
+        Some(token) => match state.app.authenticate(actor, token).await {
+            Ok(actor) => actor,
+            Err(problem) => {
+                let reason = match problem {
+                    TokenProblem::Expired => "TOKEN_EXPIRED",
+                    TokenProblem::Invalid => "TOKEN_INVALID",
+                };
+                return unauthenticated(reason, request_id.as_deref());
+            }
+        },
     };
 
     let gql_request =
@@ -79,6 +97,26 @@ fn normalize_errors(response: &mut GqlResponse, request_id: Option<&str>) {
             ext.set("requestId", id);
         }
     }
+}
+
+fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    let value = header_str(headers, header::AUTHORIZATION.as_str())?;
+    let token = value
+        .strip_prefix("Bearer ")
+        .or_else(|| value.strip_prefix("bearer "))?;
+    Some(token.trim()).filter(|t| !t.is_empty())
+}
+
+fn unauthenticated(reason: &str, request_id: Option<&str>) -> Response {
+    let mut err = ServerError::new("Invalid or expired access token", None);
+    let mut ext = ErrorExtensionValues::default();
+    ext.set("code", "UNAUTHENTICATED");
+    ext.set("reason", reason);
+    if let Some(id) = request_id {
+        ext.set("requestId", id);
+    }
+    err.extensions = Some(ext);
+    GraphQLResponse::from(GqlResponse::from_errors(vec![err])).into_response()
 }
 
 fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {

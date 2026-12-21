@@ -102,15 +102,60 @@ impl Loader<WorkCreatorsKey> for CatalogLoader {
     }
 }
 
+pub struct UserLoader {
+    app: App,
+}
+
+/// Role keys of a user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct UserRolesKey(pub Uuid);
+
+impl Loader<UserRolesKey> for UserLoader {
+    type Value = Vec<String>;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[UserRolesKey],
+    ) -> Result<HashMap<UserRolesKey, Vec<String>>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let mut found = self.app.roles_for_users(&ids).await.map_err(Arc::new)?;
+        Ok(ids
+            .into_iter()
+            .map(|id| (UserRolesKey(id), found.remove(&id).unwrap_or_default()))
+            .collect())
+    }
+}
+
+/// Basic user record by id (e.g. audit log actors).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct UserKey(pub Uuid);
+
+impl Loader<UserKey> for UserLoader {
+    type Value = domain::identity::User;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[UserKey],
+    ) -> Result<HashMap<UserKey, domain::identity::User>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let users = self.app.users_by_ids(&ids).await.map_err(Arc::new)?;
+        Ok(users.into_iter().map(|u| (UserKey(u.id), u)).collect())
+    }
+}
+
 /// All loaders for one request.
 pub struct Loaders {
     pub catalog: DataLoader<CatalogLoader>,
+    pub users: DataLoader<UserLoader>,
 }
 
 impl Loaders {
     pub fn new(app: App) -> Self {
         Self {
-            catalog: DataLoader::new(CatalogLoader { app }, tokio::spawn),
+            catalog: DataLoader::new(CatalogLoader { app: app.clone() }, tokio::spawn),
+            users: DataLoader::new(UserLoader { app }, tokio::spawn),
         }
     }
 }

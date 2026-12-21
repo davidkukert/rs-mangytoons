@@ -30,7 +30,7 @@ Os scripts em `scripts/` são Bash (no Windows, use o Git Bash).
 ```bash
 cp .env.example .env          # ajuste senhas/portas locais
 scripts/dev-infra.sh up       # PostgreSQL (:55432) e storage S3 RustFS (:59000)
-scripts/dev-api.sh seed       # aplica migrações e dados fictícios de exemplo
+scripts/dev-api.sh seed       # migrações, dados fictícios e conta admin (senha exibida uma vez)
 scripts/dev-api.sh            # API em http://localhost:8787
 scripts/dev-reader.sh         # leitor em http://localhost:3000
 scripts/dev-admin.sh          # painel em http://localhost:3001

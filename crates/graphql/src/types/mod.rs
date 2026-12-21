@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod enums;
 pub mod pagination;
 pub mod system;

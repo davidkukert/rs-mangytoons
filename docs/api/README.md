@@ -12,7 +12,8 @@
 
 ## Autenticação
 
-`Authorization: Bearer <accessToken>`. Requisições sem token são anônimas.
+`Authorization: Bearer <accessToken>`. Requisições sem token são anônimas. Detalhes,
+permissões e limites em [`auth.md`](auth.md).
 
 ## Erros
 
