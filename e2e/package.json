@@ -1,0 +1,16 @@
+{
+  "name": "mangytoons-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "lint": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
+  }
+}

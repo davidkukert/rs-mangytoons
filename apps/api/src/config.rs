@@ -80,6 +80,21 @@ pub struct Config {
     pub media_url_ttl_secs: u64,
     pub media_max_file_bytes: usize,
     pub max_upload_request_bytes: usize,
+    /// Requests per minute and client IP accepted on `/graphql` (0 disables).
+    pub rate_limit_per_minute: u32,
+    /// Bearer token required by `/metrics`. Without it the endpoint is only
+    /// served outside production.
+    pub metrics_token: Option<Redacted>,
+}
+
+/// A secret value whose `Debug` output never shows the content.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Redacted(pub String);
+
+impl std::fmt::Debug for Redacted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<redacted>")
+    }
 }
 
 /// S3-compatible object storage. The secret key is never logged.
@@ -121,12 +136,24 @@ impl Source for ProcessEnv {
     }
 }
 
-impl<const N: usize> Source for [(&str, &str); N] {
+impl Source for [(&str, &str)] {
     fn get(&self, key: &str) -> Option<String> {
         self.iter()
             .find(|(k, _)| *k == key)
             .map(|(_, v)| v.to_string())
             .filter(|v| !v.trim().is_empty())
+    }
+}
+
+impl<const N: usize> Source for [(&str, &str); N] {
+    fn get(&self, key: &str) -> Option<String> {
+        Source::get(&self[..], key)
+    }
+}
+
+impl Source for Vec<(&str, &str)> {
+    fn get(&self, key: &str) -> Option<String> {
+        Source::get(&self[..], key)
     }
 }
 
@@ -286,7 +313,21 @@ impl Config {
             });
         }
 
+        let rate_limit_per_minute: u32 = parse_or(src, "RATE_LIMIT_PER_MINUTE", 600)?;
+        let metrics_token = src
+            .get("METRICS_TOKEN")
+            .map(|t| t.trim().to_string())
+            .filter(|t| !t.is_empty());
+        if metrics_token.as_ref().is_some_and(|t| t.len() < 16) {
+            return Err(ConfigError::Invalid {
+                name: "METRICS_TOKEN",
+                reason: "must have at least 16 characters".into(),
+            });
+        }
+
         Ok(Self {
+            rate_limit_per_minute,
+            metrics_token: metrics_token.map(Redacted),
             storage,
             media_url_ttl_secs,
             media_max_file_bytes,
@@ -414,5 +455,24 @@ mod tests {
         assert!(
             Config::from_source(&[DB, S3E, S3B, S3A, S3S, ("MEDIA_URL_TTL_SECONDS", "5")]).is_err()
         );
+    }
+
+    #[test]
+    fn metrics_token_and_rate_limit() {
+        let cfg = Config::from_source(&[DB, S3E, S3B, S3A, S3S]).unwrap();
+        assert_eq!(cfg.rate_limit_per_minute, 600);
+        assert!(cfg.metrics_token.is_none());
+
+        let token = ("METRICS_TOKEN", "a-long-metrics-token-123");
+        let cfg = Config::from_source(&[DB, S3E, S3B, S3A, S3S, token]).unwrap();
+        let debug = format!("{cfg:?}");
+        assert!(!debug.contains("a-long-metrics-token-123"), "{debug}");
+        assert!(debug.contains("<redacted>"));
+
+        let short = ("METRICS_TOKEN", "short");
+        assert!(Config::from_source(&[DB, S3E, S3B, S3A, S3S, short]).is_err());
+        let off = ("RATE_LIMIT_PER_MINUTE", "0");
+        let cfg = Config::from_source(&[DB, S3E, S3B, S3A, S3S, off]).unwrap();
+        assert_eq!(cfg.rate_limit_per_minute, 0);
     }
 }

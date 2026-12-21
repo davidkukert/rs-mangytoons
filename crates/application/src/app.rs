@@ -2,7 +2,9 @@ use std::{sync::Arc, time::Duration};
 
 use infrastructure::{mailer::Mailer, storage::ObjectStorage, Db};
 
-use crate::rate_limit::RateLimiter;
+use domain::catalog::{TaxonomyKind, Term};
+
+use crate::{cache::TtlCache, rate_limit::RateLimiter};
 
 /// Tunables used by use cases.
 #[derive(Debug, Clone)]
@@ -41,6 +43,8 @@ pub struct App {
     pub mailer: Arc<dyn Mailer>,
     pub rate_limiter: Arc<RateLimiter>,
     pub storage: Arc<dyn ObjectStorage>,
+    /// Live (non-deleted) genres, categories and tags; see [`crate::cache`].
+    pub term_cache: Arc<TtlCache<TaxonomyKind, Vec<Term>>>,
 }
 
 impl App {
@@ -56,6 +60,7 @@ impl App {
             mailer,
             rate_limiter: Arc::new(RateLimiter::default()),
             storage,
+            term_cache: Arc::new(TtlCache::new(Duration::from_secs(300))),
         }
     }
 }

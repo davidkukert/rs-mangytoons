@@ -4,7 +4,7 @@ use application::App;
 use graphql::AppSchema;
 use infrastructure::Db;
 
-use crate::config::Config;
+use crate::{config::Config, metrics::Metrics};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -12,4 +12,5 @@ pub struct AppState {
     pub db: Db,
     pub app: App,
     pub schema: AppSchema,
+    pub metrics: Arc<Metrics>,
 }

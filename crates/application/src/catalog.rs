@@ -91,7 +91,7 @@ impl App {
             Some(c) => Some((c.v, c.id)),
             None => None,
         };
-        let mut query = WorkQuery {
+        let query = WorkQuery {
             search: filter.search,
             types: filter.types,
             statuses: filter.statuses,
@@ -109,9 +109,13 @@ impl App {
             after,
             limit: size + 1,
         };
-        let rows = repos::works::search(&self.db, &query).await?;
-        query.after = None;
-        let total = repos::works::count(&self.db, &query).await?;
+        // the page and the total are independent: one round trip of latency
+        let mut count_q = query.clone();
+        count_q.after = None;
+        let (rows, total) = tokio::try_join!(
+            repos::works::search(&self.db, &query),
+            repos::works::count(&self.db, &count_q),
+        )?;
         let tag = sort_tag(sort);
         Ok(Page::from_rows(
             rows,
@@ -152,8 +156,13 @@ impl App {
     ) -> AppResult<Vec<Term>> {
         if include_deleted {
             actor.require(Permission::TaxonomyManage)?;
+            return Ok(repos::terms::list(&self.db, kind, true).await?);
         }
-        Ok(repos::terms::list(&self.db, kind, include_deleted).await?)
+        if let Some(cached) = self.term_cache.get(kind) {
+            return Ok(cached.as_ref().clone());
+        }
+        let terms = repos::terms::list(&self.db, kind, false).await?;
+        Ok(self.term_cache.put(kind, terms).as_ref().clone())
     }
 
     /// Batch loader: terms per work.

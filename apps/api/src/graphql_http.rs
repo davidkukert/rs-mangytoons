@@ -22,7 +22,16 @@ pub async fn graphiql(State(state): State<AppState>) -> Response {
     if !state.config.graphql_introspection {
         return StatusCode::NOT_FOUND.into_response();
     }
-    Html(GraphiQLSource::build().endpoint("/graphql").finish()).into_response()
+    // GraphiQL (development only) loads its UI from a CDN with inline scripts.
+    (
+        [(
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'self' https://unpkg.com; script-src 'self' 'unsafe-inline' https://unpkg.com; \
+             style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: https:; frame-ancestors 'none'",
+        )],
+        Html(GraphiQLSource::build().endpoint("/graphql").finish()),
+    )
+        .into_response()
 }
 
 pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
@@ -34,6 +43,28 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
         .get::<ConnectInfo<SocketAddr>>()
         .map(|c| c.0);
     let ip = client_ip(&headers, peer, state.config.trust_proxy);
+
+    // Global per-IP budget, on top of the per-operation limits (login, ...).
+    if let (Some(ip), limit @ 1..) = (&ip, state.config.rate_limit_per_minute) {
+        let key = format!("http:{ip}");
+        if let Err(application::AppError::RateLimited { retry_after_secs }) = state
+            .app
+            .rate_limiter
+            .hit(&key, application::rate_limit::Limit::per(limit, 60))
+        {
+            state.metrics.record_rate_limited();
+            let mut resp = error_response(
+                StatusCode::TOO_MANY_REQUESTS,
+                "RATE_LIMITED",
+                "Too many requests",
+                header_str(&headers, REQUEST_ID_HEADER.as_str()),
+            );
+            if let Ok(v) = header::HeaderValue::from_str(&retry_after_secs.to_string()) {
+                resp.headers_mut().insert(header::RETRY_AFTER, v);
+            }
+            return resp;
+        }
+    }
 
     let actor = Actor {
         request_id: request_id.clone(),
@@ -71,6 +102,7 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
 
     let mut response = state.schema.execute(gql_request).await;
     normalize_errors(&mut response, request_id.as_deref());
+    state.metrics.record_graphql(response.errors.len());
 
     tracing::info!(
         operation = %operation,
@@ -205,14 +237,16 @@ pub fn client_ip(
     trust_proxy: bool,
 ) -> Option<String> {
     if trust_proxy {
+        // The trusted proxy appends the address it saw; earlier entries are
+        // client-controlled and could be spoofed to dodge rate limits.
         if let Some(forwarded) = header_str(headers, "x-forwarded-for") {
-            if let Some(first) = forwarded
-                .split(',')
+            if let Some(last) = forwarded
+                .rsplit(',')
                 .next()
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
             {
-                return Some(first.chars().take(64).collect());
+                return Some(last.chars().take(64).collect());
             }
         }
     }

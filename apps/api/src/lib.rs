@@ -4,6 +4,7 @@ pub mod config;
 pub mod graphql_http;
 pub mod health;
 pub mod http;
+pub mod metrics;
 pub mod state;
 pub mod telemetry;
 
@@ -86,6 +87,7 @@ pub async fn build_state_with(
         db,
         app,
         schema,
+        metrics: Arc::default(),
     })
 }
 

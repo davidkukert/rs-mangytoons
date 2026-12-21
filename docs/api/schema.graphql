@@ -102,6 +102,9 @@ type Chapter {
 	readState: ChapterReadState
 	previous: Chapter
 	next: Chapter
+	"""
+	Batched through the work loader (lists of chapters reuse one query).
+	"""
 	work: Work
 }
 

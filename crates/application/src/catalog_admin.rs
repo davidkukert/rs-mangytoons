@@ -547,6 +547,7 @@ impl App {
         );
         audit::record(&mut *tx, actor, &action, kind.as_str(), Some(id), changes).await?;
         tx.commit().await?;
+        self.term_cache.invalidate(kind);
         Ok(term)
     }
 
@@ -577,6 +578,7 @@ impl App {
         )
         .await?;
         tx.commit().await?;
+        self.term_cache.invalidate(kind);
         Ok(term)
     }
 
@@ -594,16 +596,20 @@ impl App {
             actor.require(Permission::TaxonomyManage)?;
         }
         let size = page.size()?;
-        let mut q = CreatorQuery {
+        let q = CreatorQuery {
             search,
             include_deleted,
             only_deleted,
             after: page.cursor::<CreatorCursor>()?.map(|c| (c.0, c.1)),
             limit: size + 1,
         };
-        let rows = repos::creators::search(&self.db, &q).await?;
-        q.after = None;
-        let total = repos::creators::count(&self.db, &q).await?;
+        // the page and the total are independent: one round trip of latency
+        let mut count_q = q.clone();
+        count_q.after = None;
+        let (rows, total) = tokio::try_join!(
+            repos::creators::search(&self.db, &q),
+            repos::creators::count(&self.db, &count_q),
+        )?;
         Ok(Page::from_rows(
             rows,
             size,

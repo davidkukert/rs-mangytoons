@@ -45,6 +45,7 @@ Endpoints da API:
 | `GET /ready` | readiness (banco e storage acessíveis) |
 | `POST /graphql` | API GraphQL ([documentação](docs/api/README.md)) |
 | `GET /graphql` | GraphiQL (somente desenvolvimento) |
+| `GET /metrics` | métricas Prometheus (`METRICS_TOKEN`; ver [API](docs/api/README.md#métricas)) |
 
 Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md). Painel:
 [`docs/frontend/admin.md`](docs/frontend/admin.md).
@@ -61,11 +62,26 @@ temporário (`#[sqlx::test]`), por isso `DATABASE_URL` precisa estar definido
 Verificações antes de fechar uma fase: `scripts/check.sh` (fmt, clippy,
 testes Rust, lint/typecheck/testes dos frontends, `git diff --check`).
 
+Qualidade:
+
+- **CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) executa:
+  - Rust: fmt, clippy, testes, esquema GraphQL atualizado e `cargo audit`;
+  - frontends: lint, typecheck, testes, build e `npm audit`;
+  - E2E com Playwright e axe;
+  - carga leve.
+- **E2E e acessibilidade:** [`e2e/`](e2e/README.md).
+- **Carga:** `node scripts/load-test.mjs`, com resultados em
+  [`docs/operations/performance.md`](docs/operations/performance.md).
+- **Segurança** (revisão, limites e riscos conhecidos):
+  [`docs/security.md`](docs/security.md).
+
+
 ## Estrutura
 
 ```text
 apps/          aplicações executáveis (api, reader-web, admin-web)
 packages/      código TypeScript compartilhado pelos frontends (web-core)
+e2e/           testes end-to-end e de acessibilidade (Playwright)
 crates/        bibliotecas Rust internas do backend
 migrations/    migrações PostgreSQL (SQLx)
 docs/          arquitetura, ADRs e documentação da API

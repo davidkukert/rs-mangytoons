@@ -7,6 +7,7 @@ pub mod actor;
 pub mod app;
 pub mod audit;
 pub mod auth;
+pub mod cache;
 pub mod catalog;
 pub mod catalog_admin;
 pub mod content;

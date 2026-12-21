@@ -11,4 +11,8 @@ for app in reader-web admin-web; do
   echo "==> $app: lint/typecheck/test"
   (cd "apps/$app" && npm run lint && npm run typecheck && npm test)
 done
+if [ -d e2e/node_modules ]; then
+  echo "==> e2e: typecheck"
+  (cd e2e && npx tsc --noEmit -p .)
+fi
 git diff --check

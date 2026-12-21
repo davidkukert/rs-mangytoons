@@ -16,7 +16,7 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{graphql_http, health, state::AppState};
+use crate::{graphql_http, health, metrics, state::AppState};
 
 /// Maximum size of a JSON GraphQL request body.
 pub const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
@@ -29,13 +29,36 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health::health))
         .route("/ready", get(health::ready))
+        .route("/metrics", get(metrics::endpoint))
         .route(
             "/graphql",
             get(graphql_http::graphiql).post(graphql_http::graphql),
         )
         .layer(DefaultBodyLimit::disable())
-        .with_state(state)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            metrics::track,
+        ))
+        .with_state(state.clone())
         .layer(cors)
+        // The API only serves JSON/text: nothing may be framed, scripted or
+        // cached by intermediaries (responses carry signed URLs and user data).
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static("default-src 'none'; frame-ancestors 'none'"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("no-store"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::STRICT_TRANSPORT_SECURITY,
+            state
+                .config
+                .app_env
+                .is_production()
+                .then(|| HeaderValue::from_static("max-age=31536000; includeSubDomains")),
+        ))
         .layer(SetResponseHeaderLayer::overriding(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),

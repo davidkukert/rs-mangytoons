@@ -64,7 +64,7 @@ impl App {
     ) -> AppResult<Page<AuditLog>> {
         actor.require(Permission::AuditRead)?;
         let size = page.size()?;
-        let mut q = AuditQuery {
+        let q = AuditQuery {
             entity_type: filter.entity_type,
             entity_id: filter.entity_id,
             actor_id: filter.actor_id,
@@ -72,9 +72,13 @@ impl App {
             after: page.cursor::<AuditCursor>()?.map(|c| (c.0, c.1)),
             limit: size + 1,
         };
-        let rows = repos::audit::search(&self.db, &q).await?;
-        q.after = None;
-        let total = repos::audit::count(&self.db, &q).await?;
+        // the page and the total are independent: one round trip of latency
+        let mut count_q = q.clone();
+        count_q.after = None;
+        let (rows, total) = tokio::try_join!(
+            repos::audit::search(&self.db, &q),
+            repos::audit::count(&self.db, &count_q),
+        )?;
         Ok(Page::from_rows(
             rows,
             size,

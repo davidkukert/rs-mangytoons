@@ -1,0 +1,98 @@
+import { deflateSync } from 'node:zlib'
+import { expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { API_URL } from './env'
+
+/** Calls the GraphQL API directly (setup and cleanup only). */
+export async function gql<T = Record<string, unknown>>(query: string, variables: Record<string, unknown> = {}, token?: string): Promise<T> {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ query, variables }),
+  })
+  const body = await res.json() as { data?: T, errors?: { message: string }[] }
+  if (body.errors?.length) throw new Error(body.errors.map(e => e.message).join('; '))
+  return body.data as T
+}
+
+export function uniqueName(prefix: string): string {
+  return `${prefix}${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`
+}
+
+/** Registers a reader account through the API and returns its credentials. */
+export async function registerReader(): Promise<{ login: string, password: string }> {
+  const login = uniqueName('e2e')
+  const password = 'senha-segura-123'
+  await gql(`mutation($e: String!, $u: String!, $p: String!) {
+    register(input: { email: $e, username: $u, password: $p, displayName: "Leitora E2E" }) { user { id } }
+  }`, { e: `${login}@example.com`, u: login, p: password })
+  return { login, password }
+}
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  return c >>> 0
+})
+function crc(buf: Buffer): number {
+  let c = 0xffffffff
+  for (const b of buf) c = crcTable[(c ^ b) & 0xff]! ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+function chunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4)
+  len.writeUInt32BE(data.length)
+  const td = Buffer.concat([Buffer.from(type), data])
+  const c = Buffer.alloc(4)
+  c.writeUInt32BE(crc(td))
+  return Buffer.concat([len, td, c])
+}
+
+/** A valid RGB PNG with a vertical gradient (fictional test artwork). */
+export function png(width: number, height: number, rgb: [number, number, number]): Buffer {
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const raw = Buffer.alloc((width * 3 + 1) * height)
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const o = y * (width * 3 + 1) + 1 + x * 3
+      raw[o] = rgb[0]
+      raw[o + 1] = (rgb[1] + y) & 255
+      raw[o + 2] = rgb[2]
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+/** Collects uncaught page errors and console errors (ignores expected HTTP 4xx logs). */
+export function trackErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(String(e)))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/status of 4\d\d|favicon/.test(m.text())) errors.push(m.text())
+  })
+  return errors
+}
+
+/** Fails on serious or critical WCAG 2.1 A/AA violations. */
+export async function expectAccessible(page: Page, label: string) {
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  const serious = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
+  const summary = serious.map(v => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')}`)
+  expect(summary, `accessibility violations on ${label}`).toEqual([])
+}
+
+/** Confirms the open <dialog> using the given button label. */
+export async function confirmDialog(page: Page, label: string) {
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByRole('button', { name: label }).click()
+  await expect(dialog).toHaveCount(0)
+}

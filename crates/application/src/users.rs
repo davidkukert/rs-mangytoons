@@ -132,16 +132,20 @@ impl App {
     ) -> AppResult<Page<User>> {
         actor.require(Permission::UsersRead)?;
         let size = page.size()?;
-        let mut q = UserQuery {
+        let q = UserQuery {
             search: filter.search,
             status: filter.status,
             role_key: filter.role_key,
             after: page.cursor::<UserCursor>()?.map(|c| (c.0, c.1)),
             limit: size + 1,
         };
-        let rows = repos::users::search(&self.db, &q).await?;
-        q.after = None;
-        let total = repos::users::count(&self.db, &q).await?;
+        // the page and the total are independent: one round trip of latency
+        let mut count_q = q.clone();
+        count_q.after = None;
+        let (rows, total) = tokio::try_join!(
+            repos::users::search(&self.db, &q),
+            repos::users::count(&self.db, &count_q),
+        )?;
         Ok(Page::from_rows(
             rows,
             size,

@@ -161,12 +161,8 @@ impl ChapterNode {
             .gql()?
             .map(ChapterNode))
     }
+    /// Batched through the work loader (lists of chapters reuse one query).
     async fn work(&self, ctx: &Context<'_>) -> GqlResult<Option<super::work::WorkNode>> {
-        Ok(ctx
-            .app()
-            .get_work(ctx.actor(), self.0.work_id)
-            .await
-            .gql()?
-            .map(super::work::WorkNode))
+        super::library::visible_work(ctx, self.0.work_id).await
     }
 }

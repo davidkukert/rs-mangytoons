@@ -575,10 +575,14 @@ impl App {
         actor: &Actor,
         chapter: &Chapter,
     ) -> AppResult<Vec<PageView>> {
-        if !self.chapter_readable(actor, chapter).await? {
+        // Visibility check and page load are independent reads: run them
+        // together and discard the pages (no URLs signed) if not readable.
+        let (readable, rows) = tokio::try_join!(self.chapter_readable(actor, chapter), async {
+            Ok(repos::content::pages_of(&self.db, chapter.id).await?)
+        },)?;
+        if !readable {
             return Err(AppError::NotFound("chapter"));
         }
-        let rows = repos::content::pages_of(&self.db, chapter.id).await?;
         Ok(rows.into_iter().map(|p| self.page_view(p)).collect())
     }
 

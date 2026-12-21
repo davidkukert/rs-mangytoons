@@ -22,7 +22,12 @@ pub struct TestApp {
 pub const PASSWORD: &str = "test-password-123";
 
 pub fn test_config() -> api::config::Config {
-    api::config::Config::from_source(&[
+    test_config_with(&[])
+}
+
+/// Test configuration with extra/overridden variables.
+pub fn test_config_with(extra: &[(&str, &str)]) -> api::config::Config {
+    let mut vars = vec![
         ("APP_ENV", "development"),
         ("DATABASE_URL", "postgres://unused@localhost/unused"),
         ("CORS_ALLOWED_ORIGINS", "http://localhost:3000"),
@@ -32,18 +37,25 @@ pub fn test_config() -> api::config::Config {
         ("S3_SECRET_KEY", "test-secret"),
         ("MEDIA_MAX_FILE_BYTES", "200000"),
         ("MAX_UPLOAD_REQUEST_BYTES", "2000000"),
-    ])
-    .unwrap()
+    ];
+    for (k, v) in extra {
+        vars.retain(|(name, _)| name != k);
+        vars.push((k, v));
+    }
+    api::config::Config::from_source(&vars).unwrap()
 }
 
 impl TestApp {
     pub async fn new(pool: PgPool) -> Self {
+        Self::with_config(pool, test_config()).await
+    }
+
+    pub async fn with_config(pool: PgPool, config: api::config::Config) -> Self {
         let mailer = Arc::new(MemoryMailer::default());
         let storage = Arc::new(MemoryStorage::default());
-        let state =
-            api::build_state_with(test_config(), pool.clone(), mailer.clone(), storage.clone())
-                .await
-                .unwrap();
+        let state = api::build_state_with(config, pool.clone(), mailer.clone(), storage.clone())
+            .await
+            .unwrap();
         Self {
             router: api::http::router(state),
             pool,

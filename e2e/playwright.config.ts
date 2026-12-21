@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test'
+
+/**
+ * End-to-end tests against running services (see e2e/README.md):
+ * API + reader + admin must already be up, with the development seed applied.
+ */
+const channel = process.env.E2E_BROWSER_CHANNEL || undefined
+
+export default defineConfig({
+  testDir: './tests',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  fullyParallel: false,
+  workers: 1,
+  // no retries: tests register accounts and sign-up is rate limited per IP
+  retries: 0,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  globalTeardown: './teardown.ts',
+  use: {
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    channel,
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], channel } },
+  ],
+})

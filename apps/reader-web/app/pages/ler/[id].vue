@@ -520,8 +520,8 @@ function nextChapter() {
             v-if="chapter.previous"
             class="btn btn-sm"
             :to="`/ler/${chapter.previous.id}`"
-            :aria-label="`Capítulo anterior: ${chapterLabel(chapter.previous)}`"
-          >« Cap. {{ chapter.previous.displayNumber }}</NuxtLink>
+            :title="`Capítulo anterior: ${chapterLabel(chapter.previous)}`"
+          ><span class="sr-only">Capítulo anterior: </span>« Cap. {{ chapter.previous.displayNumber }}</NuxtLink>
           <button
             class="btn btn-sm"
             aria-label="Página anterior"
@@ -556,8 +556,8 @@ function nextChapter() {
             v-if="chapter.next"
             class="btn btn-sm"
             :to="`/ler/${chapter.next.id}`"
-            :aria-label="`Próximo capítulo: ${chapterLabel(chapter.next)}`"
-          >Cap. {{ chapter.next.displayNumber }} »</NuxtLink>
+            :title="`Próximo capítulo: ${chapterLabel(chapter.next)}`"
+          ><span class="sr-only">Próximo capítulo: </span>Cap. {{ chapter.next.displayNumber }} »</NuxtLink>
         </footer>
       </template>
     </StateBlock>

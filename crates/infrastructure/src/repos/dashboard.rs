@@ -61,14 +61,22 @@ pub async fn daily_activity<'e>(
     db: impl PgExecutor<'e>,
     days: i32,
 ) -> sqlx::Result<Vec<DailyActivity>> {
+    // Range predicates (not per-row date casts) so the created_at /
+    // published_at / last_read_at indexes are used; one grouped scan per table.
     sqlx::query_as::<_, DailyActivity>(
-        "SELECT d::date AS day, \
-           (SELECT count(*) FROM users u WHERE (u.created_at AT TIME ZONE 'UTC')::date = d::date) AS new_users, \
-           (SELECT count(*) FROM chapters c WHERE c.deleted_at IS NULL AND c.publication_status = 'published' \
-              AND (c.published_at AT TIME ZONE 'UTC')::date = d::date) AS chapters_published, \
-           (SELECT count(DISTINCT h.user_id) FROM reading_history h WHERE (h.last_read_at AT TIME ZONE 'UTC')::date = d::date) AS active_readers \
-         FROM generate_series((now() AT TIME ZONE 'UTC')::date - ($1 - 1), (now() AT TIME ZONE 'UTC')::date, interval '1 day') AS d \
-         ORDER BY d",
+        "WITH bounds AS (SELECT ((now() AT TIME ZONE 'UTC')::date - ($1 - 1)) AS first_day), \
+              since AS (SELECT (first_day::timestamp AT TIME ZONE 'UTC') AS ts FROM bounds) \
+         SELECT d.day, coalesce(u.n, 0) AS new_users, coalesce(c.n, 0) AS chapters_published, \
+                coalesce(h.n, 0) AS active_readers \
+         FROM (SELECT generate_series(first_day, (now() AT TIME ZONE 'UTC')::date, interval '1 day')::date AS day FROM bounds) d \
+         LEFT JOIN (SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n FROM users \
+                    WHERE created_at >= (SELECT ts FROM since) GROUP BY 1) u ON u.day = d.day \
+         LEFT JOIN (SELECT (published_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n FROM chapters \
+                    WHERE deleted_at IS NULL AND publication_status = 'published' \
+                      AND published_at >= (SELECT ts FROM since) GROUP BY 1) c ON c.day = d.day \
+         LEFT JOIN (SELECT (last_read_at AT TIME ZONE 'UTC')::date AS day, count(DISTINCT user_id) AS n FROM reading_history \
+                    WHERE last_read_at >= (SELECT ts FROM since) GROUP BY 1) h ON h.day = d.day \
+         ORDER BY d.day",
     )
     .bind(days)
     .fetch_all(db)

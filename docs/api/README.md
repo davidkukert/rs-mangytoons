@@ -68,6 +68,25 @@ O cursor codifica a ordenação usada; reutilizá-lo com outra ordenação gera
 | Upload multipart | `MEDIA_MAX_FILE_BYTES` por arquivo (20 MiB), `MAX_UPLOAD_REQUEST_BYTES` por requisição (256 MiB), até 200 arquivos |
 | Itens em filtros de lista | 10–20 por campo |
 | Busca textual | 200 caracteres |
+| Requisições por IP em `/graphql` | `RATE_LIMIT_PER_MINUTE` (600/min); excedente recebe **429** com `Retry-After` e `extensions.code = "RATE_LIMITED"` |
+| Tempo por requisição | 30 s |
+
+Respostas não devem ser guardadas em cache (`Cache-Control: no-store`): incluem dados
+do usuário e URLs assinadas. Detalhes de segurança e cabeçalhos em
+[`docs/security.md`](../security.md).
+
+## Métricas
+
+`GET /metrics` expõe métricas no formato Prometheus:
+
+- `http_requests_total{route,status}` e `http_request_duration_seconds{route}`
+  (histograma);
+- `graphql_operations_total`, `graphql_operations_with_errors_total` e
+  `http_rate_limited_total`;
+- `db_pool_connections{state}`, `mangytoons_uptime_seconds` e `mangytoons_build_info`.
+
+Exige `Authorization: Bearer <METRICS_TOKEN>` quando o token está configurado. Sem
+token, o endpoint só existe fora de produção.
 
 ## Exemplos
 
