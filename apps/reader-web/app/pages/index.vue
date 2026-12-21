@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { HOME } from '~/graphql/operations'
-import { resumeTarget, type ChapterRef, type WorkCard } from '~/graphql/types'
+import { GENRE_WORKS, HOME } from '~/graphql/operations'
+import { resumeTarget, type ChapterRef, type FeaturedWork, type Term, type WorkCard } from '~/graphql/types'
 
 useHead({ title: 'Mangytoons — mangás, manhwas e manhuas' })
 const api = useApi()
 const { signedIn } = useSession()
 
 interface HomeData {
+  featured: { nodes: FeaturedWork[] }
+  genres: Term[]
   latest: { nodes: WorkCard[] }
   popular: { nodes: WorkCard[] }
   recommendedWorks?: WorkCard[]
@@ -27,97 +29,191 @@ const continueItems = computed(() =>
       : c.completed && target.chapter.id !== c.chapter.id
         ? `Próximo: cap. ${target.chapter.displayNumber}`
         : `Cap. ${target.chapter.displayNumber} · lido`
-    return [{ work: c.work, to: `/ler/${target.chapter.id}`, subtitle }]
+    // a finished chapter with a next one starts that one from zero
+    const progress = target.chapter.id === c.chapter.id ? progressRatio(c.pageNumber, c.chapter.pageCount, c.completed) : 0
+    return [{ id: c.work.id, work: c.work, to: `/ler/${target.chapter.id}`, subtitle, progress }]
   }),
 )
+const resume = computed(() => Object.fromEntries(continueItems.value.map(c => [c.id, c.to])))
+
+// genre spotlight: the main genre of the top featured work
+const spotlightGenre = computed(() => data.value?.featured.nodes[0]?.genres[0] ?? null)
+const spotlight = useAsync(
+  () => spotlightGenre.value
+    ? api.request<{ works: { nodes: WorkCard[] } }>(GENRE_WORKS, { genre: spotlightGenre.value.id })
+    : Promise.resolve(null),
+  { watch: [spotlightGenre] },
+)
+const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
 </script>
 
 <template>
-  <div>
+  <div class="home">
+    <div
+      v-if="pending && !data"
+      class="loading"
+      role="status"
+    >
+      <span class="sr-only">Carregando…</span>
+      <UiSkeleton
+        class="hero-skeleton"
+        height="24rem"
+        radius="lg"
+      />
+      <div
+        v-for="n in 2"
+        :key="n"
+        class="rail-skeleton"
+      >
+        <UiSkeleton
+          width="12rem"
+          height="1.5rem"
+        />
+        <div class="covers">
+          <UiSkeleton
+            v-for="c in 6"
+            :key="c"
+            class="cover-skeleton"
+            height="auto"
+            radius="md"
+          />
+        </div>
+      </div>
+    </div>
+
     <StateBlock
-      :pending="pending && !data"
+      v-else
       :error="error"
       @retry="refresh"
     >
-      <section
+      <HeroCarousel
+        v-if="data?.featured.nodes.length"
+        :works="data.featured.nodes"
+        :resume="resume"
+      />
+
+      <WorkRail
         v-if="continueItems.length"
-        class="section"
-        aria-labelledby="h-continuar"
+        title="Continuar lendo"
+        heading-id="h-continuar"
+        :items="continueItems"
+        more-to="/biblioteca?aba=historico"
+        more-label="Histórico"
+        size="wide"
       >
-        <div class="section-head">
-          <h2 id="h-continuar">
-            Continuar lendo
-          </h2>
-          <NuxtLink to="/biblioteca?aba=historico">Histórico</NuxtLink>
-        </div>
-        <ul class="strip">
+        <template #item="{ item }">
+          <WorkCard
+            :work="item.work"
+            :to="item.to"
+            :subtitle="item.subtitle"
+            :progress="item.progress"
+            variant="wide"
+          />
+        </template>
+      </WorkRail>
+
+      <WorkRail
+        title="Novos capítulos"
+        heading-id="h-novos"
+        :items="data?.latest.nodes ?? []"
+        more-to="/catalogo?ordem=LATEST_CHAPTER"
+      >
+        <template #item="{ item }">
+          <WorkCard :work="item" />
+        </template>
+      </WorkRail>
+
+      <WorkRail
+        v-if="data?.recommendedWorks?.length"
+        title="Recomendados para você"
+        heading-id="h-recomendados"
+        :items="data.recommendedWorks"
+      >
+        <template #item="{ item }">
+          <WorkCard :work="item" />
+        </template>
+      </WorkRail>
+
+      <WorkRail
+        title="Populares"
+        heading-id="h-populares"
+        :items="data?.popular.nodes ?? []"
+        more-to="/catalogo?ordem=POPULAR"
+      >
+        <template #item="{ item }">
+          <WorkCard :work="item" />
+        </template>
+      </WorkRail>
+
+      <WorkRail
+        v-if="spotlightGenre && spotlightWorks.length > 1"
+        :title="`Em alta em ${spotlightGenre.name}`"
+        heading-id="h-genero"
+        :items="spotlightWorks"
+        :more-to="`/catalogo?genero=${spotlightGenre.id}&ordem=POPULAR`"
+      >
+        <template #item="{ item }">
+          <WorkCard :work="item" />
+        </template>
+      </WorkRail>
+
+      <section
+        v-if="data?.genres.length"
+        class="genres"
+        aria-labelledby="h-explorar"
+      >
+        <h2 id="h-explorar">
+          Explorar por gênero
+        </h2>
+        <ul class="genre-list">
           <li
-            v-for="c in continueItems"
-            :key="c.work.id"
+            v-for="g in data.genres"
+            :key="g.id"
           >
-            <WorkCard
-              :work="c.work"
-              :to="c.to"
-              :subtitle="c.subtitle"
-            />
+            <UiChip :to="`/catalogo?genero=${g.id}`">
+              {{ g.name }}
+            </UiChip>
           </li>
         </ul>
-      </section>
-
-      <section
-        class="section"
-        aria-labelledby="h-novos"
-      >
-        <div class="section-head">
-          <h2 id="h-novos">
-            Novos capítulos
-          </h2>
-          <NuxtLink to="/catalogo?ordem=LATEST_CHAPTER">Ver todos</NuxtLink>
-        </div>
-        <WorkGrid :works="data?.latest.nodes ?? []" />
-      </section>
-
-      <section
-        v-if="data?.recommendedWorks?.length"
-        class="section"
-        aria-labelledby="h-recomendados"
-      >
-        <h2 id="h-recomendados">
-          Recomendados para você
-        </h2>
-        <WorkGrid :works="data.recommendedWorks" />
-      </section>
-
-      <section
-        class="section"
-        aria-labelledby="h-populares"
-      >
-        <div class="section-head">
-          <h2 id="h-populares">
-            Populares
-          </h2>
-          <NuxtLink to="/catalogo?ordem=POPULAR">Ver todos</NuxtLink>
-        </div>
-        <WorkGrid :works="data?.popular.nodes ?? []" />
       </section>
     </StateBlock>
   </div>
 </template>
 
 <style scoped>
-.strip {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0.5rem;
+.rail-skeleton {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(130px, 150px);
-  gap: 1rem;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
+  gap: var(--space-3);
+  margin-top: var(--space-10);
 }
 
-.strip > li {
-  scroll-snap-align: start;
+.hero-skeleton {
+  display: block;
+}
+
+.covers {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(8.5rem, 36vw, 11rem);
+  gap: var(--space-4);
+  overflow: hidden;
+}
+
+.cover-skeleton {
+  aspect-ratio: 2 / 3;
+}
+
+.genres h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+}
+
+.genre-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 </style>

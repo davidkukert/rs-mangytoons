@@ -57,8 +57,8 @@ test.describe('reader', () => {
     await phone.getByLabel('Senha').fill('senha-segura-123')
     await phone.getByRole('button', { name: 'Entrar' }).click()
     await expect(phone.getByRole('heading', { name: 'Continuar lendo' })).toBeVisible()
-    await expect(phone.getByText('Próximo: cap. 2')).toBeVisible()
-    await phone.getByRole('link', { name: /Jardim de Neon/ }).first().click()
+    await expect(phone.getByRole('region', { name: 'Continuar lendo' })).toContainText('Próximo: cap. 2')
+    await phone.getByRole('region', { name: 'Continuar lendo' }).getByRole('link', { name: /Jardim de Neon/ }).click()
     await expect(phone.locator('.count')).toHaveText(/1 \/ 6/)
     await phoneCtx.close()
 

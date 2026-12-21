@@ -8,6 +8,7 @@ com o seed de desenvolvimento aplicado.
 | `tests/reader.spec.ts` | cadastro, catálogo, biblioteca e favorito, leitura vertical e paginada (RTL, tema sépia), progresso salvo e retomado em outro dispositivo, histórico e perfil, estados de indisponível e erro |
 | `tests/admin.spec.ts` | leitor barrado no painel; criação de obra, capa, capítulo, envio, reordenação e remoção de páginas, publicação, histórico, lixeira e restauração em massa; taxonomia, suspensão de conta e auditoria |
 | `tests/navigation.spec.ts` | tema escuro padrão, menu de tema por teclado e persistência, opção "Sistema"; busca com sugestões (setas, Enter, catálogo); navegação principal, rodapé, páginas "Sobre" e "Termos", link de pular para o conteúdo; no celular, cabeçalho de até 56 px, barra inferior, conteúdo não escondido atrás dela e busca em diálogo (Esc em etapas) |
+| `tests/discovery.spec.ts` | carrossel de destaques (botões, rotação automática com relógio simulado, pausa por foco e botão, parado com movimento reduzido), cartões (nome do link, selos), atalhos de gênero, CLS < 0,05 no início e no catálogo; catálogo com barra lateral, chips de filtros ativos, ordenação, lista, estado vazio e id de gênero inválido; gaveta de filtros no celular |
 | `tests/accessibility.spec.ts` | axe (WCAG 2.1 A/AA, violações sérias ou críticas) nas páginas principais dos dois frontends, nos três temas, no visualizador e sem rolagem horizontal em telas pequenas; galeria do design system (`/_ui`) e suas sobreposições nos três temas, quando o leitor foi gerado com `NUXT_UI_GALLERY=1` |
 
 ```bash
@@ -49,13 +50,15 @@ Os testes não usam conteúdo real: todas as imagens são geradas na hora (gradi
 - `gallery.visual.ts`: galeria do design system nos temas claro, escuro e sépia,
   diálogo, gaveta e menu abertos, e a galeria no painel (controles mais densos);
 - `screens.visual.ts`: telas principais (leitor: início, catálogo, obra e
-  capítulo, sobre, sugestões da busca e menu de tema; painel: visão geral, obras e
+  catálogo em lista, gaveta de filtros (celular e tablet), capítulo, sobre,
+  sugestões da busca e menu de tema; painel: visão geral, obras e
   edição de obra) nos temas claro e escuro.
 
 As telas usam **dados gravados** (`visual/fixtures/*.json` e
 `visual/fixtures/media/`): as respostas da API e as imagens são servidas pelo
 próprio Playwright, e o relógio da página fica parado no instante da gravação.
-Assim, as capturas não dependem da API, de URLs assinadas nem da data atual.
+As capturas usam `prefers-reduced-motion: reduce`, então o carrossel do início
+não gira. Assim, as capturas não dependem da API, de URLs assinadas nem da data atual.
 
 Os testes rodam dentro da imagem oficial do Playwright (mesmo navegador e mesmas
 fontes do sistema na máquina local e na CI). O script só usa `docker build` e

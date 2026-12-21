@@ -15,6 +15,22 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Tema escuro como padrão para novos visitantes, com a opção "Sistema" (segue o
   sistema operacional) além de claro, escuro e sépia.
 - Rodapé com links úteis e as novas páginas "Sobre" e "Termos de uso".
+- Início redesenhado: carrossel de destaques (capa desfocada ao fundo, sinopse,
+  "Ler agora"/"Continuar"; pausa com foco, mouse ou botão e fica parado com
+  movimento reduzido), trilhas horizontais com arraste e botões
+  anterior/próximo ("Continuar lendo" com barra de progresso, "Novos
+  capítulos", "Recomendados", "Populares", um gênero em destaque) e atalhos
+  "Explorar por gênero".
+- Cartões de obra com selo de tipo, selo "Novo" (capítulo nas últimas 48 h),
+  situação, progresso de leitura, elevação no hover e foco visível; variantes
+  pôster, larga e compacta. O nome do link do cartão é só o título.
+- Catálogo com filtros numa barra lateral recolhível (desktop) ou numa gaveta
+  (celular e tablet), contagem de filtros ativos, chips removíveis e "Limpar
+  tudo", ordenação compacta, alternância grade/lista (guardada na URL),
+  skeletons no carregamento e estado vazio com saída. Ids de gênero inválidos
+  em links antigos são ignorados em vez de quebrar a busca.
+- Conteúdo de demonstração (seed) com capas e páginas geradas proceduralmente:
+  título legível, composição por obra e páginas em quadros.
 
 ### Design system
 

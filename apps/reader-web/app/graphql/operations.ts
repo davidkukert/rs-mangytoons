@@ -7,6 +7,10 @@ const USER = 'id email username displayName roles createdAt'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
 
 export const HOME = `query Home($signedIn: Boolean!) {
+  featured: works(sort: POPULAR, first: 5) {
+    nodes { ${WORK_CARD} synopsis genres { id slug name } chapters(first: 1) { nodes { id } } }
+  }
+  genres { id slug name }
   latest: works(sort: LATEST_CHAPTER, first: 12) { nodes { ${WORK_CARD} } }
   popular: works(sort: POPULAR, first: 12) { nodes { ${WORK_CARD} } }
   recommendedWorks(limit: 12) @include(if: $signedIn) { ${WORK_CARD} }
@@ -15,6 +19,11 @@ export const HOME = `query Home($signedIn: Boolean!) {
     chapter { ${CHAPTER_REF} pageCount next { ${CHAPTER_REF} } }
     work { ${WORK_CARD} }
   }
+}`
+
+/** Works of one genre (the home page's genre spotlight). */
+export const GENRE_WORKS = `query GenreWorks($genre: ID!) {
+  works(filter: { genreIds: [$genre] }, sort: POPULAR, first: 12) { totalCount nodes { ${WORK_CARD} } }
 }`
 
 export const CATALOG = `query Catalog($filter: WorkFilterInput, $sort: WorkSort!, $after: String) {

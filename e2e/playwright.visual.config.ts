@@ -28,7 +28,8 @@ export default defineConfig({
     // the container renders deterministically: any changed pixel is a real change
     toHaveScreenshot: { animations: 'disabled', caret: 'hide', scale: 'css', maxDiffPixels: 0 },
   },
-  use: { locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' },
+  // reduced motion: the home carousel does not rotate and transitions are off
+  use: { locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' },
   projects: recording
     ? [{ name: 'record', testMatch: 'record.spec.ts', use: { ...devices['Desktop Chrome'], channel: process.env.E2E_BROWSER_CHANNEL || undefined } }]
     : [

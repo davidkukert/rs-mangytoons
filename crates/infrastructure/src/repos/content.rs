@@ -506,10 +506,12 @@ pub async fn delete_media_row<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Re
 /// Live works with their cover id (seed helper).
 pub async fn live_work_covers<'e>(
     db: impl PgExecutor<'e>,
-) -> sqlx::Result<Vec<(Uuid, Option<Uuid>)>> {
-    sqlx::query_as("SELECT id, cover_media_id FROM works WHERE deleted_at IS NULL ORDER BY id")
-        .fetch_all(db)
-        .await
+) -> sqlx::Result<Vec<(Uuid, Option<Uuid>, String)>> {
+    sqlx::query_as(
+        "SELECT id, cover_media_id, title FROM works WHERE deleted_at IS NULL ORDER BY id",
+    )
+    .fetch_all(db)
+    .await
 }
 
 /// Live chapters of a work that have no pages yet (seed helper).

@@ -64,3 +64,17 @@ for (const theme of ['light', 'dark'] as const) {
     expect(missing, 'requests without a recording').toEqual([])
   })
 }
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`reader catalog filters ${theme}`, async ({ page }, info) => {
+    test.skip(info.project.name === 'desktop', 'the sidebar is part of the catalog screen on desktop')
+    await page.addInitScript(t => localStorage.setItem('mt.theme', t), theme)
+    const { missing } = await replay(page, 'reader')
+    await page.goto(`${READER_URL}/catalogo`)
+    await expect(page.getByText(/\d+ obras? encontradas?/)).toBeVisible()
+    await page.getByRole('button', { name: /^Filtros/ }).click()
+    await expect(page.getByRole('dialog', { name: 'Filtros' })).toBeVisible()
+    await shot(page, `reader-catalog-filters-${theme}`, false)
+    expect(missing, 'requests without a recording').toEqual([])
+  })
+}

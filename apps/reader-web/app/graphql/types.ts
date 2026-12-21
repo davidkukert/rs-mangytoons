@@ -38,6 +38,13 @@ export interface WorkCard {
   latestChapter: (ChapterRef & { publishedAt: string | null }) | null
 }
 
+/** A work in the home page's featured carousel. */
+export interface FeaturedWork extends WorkCard {
+  synopsis: string
+  genres: Term[]
+  chapters: { nodes: { id: string }[] }
+}
+
 export interface WorkDetail extends WorkCard {
   altTitles: string[]
   synopsis: string

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LayoutGrid, List, SearchX, SlidersHorizontal } from 'lucide-vue-next'
 import { CATALOG, TAXONOMIES } from '~/graphql/operations'
 import type { Connection, Term, WorkCard } from '~/graphql/types'
 
@@ -14,7 +15,9 @@ const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const sort = computed(() => (typeof route.query.ordem === 'string' && route.query.ordem in SORT_LABEL ? route.query.ordem : 'UPDATED_DESC'))
 const types = computed(() => asList(route.query.tipo))
 const statuses = computed(() => asList(route.query.status))
-const genres = computed(() => asList(route.query.genero))
+// ids only: a malformed value from an old or edited link would fail the whole query
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const genres = computed(() => asList(route.query.genero).filter(id => UUID.test(id)))
 
 function setQuery(patch: Record<string, string | string[] | undefined>) {
   const merged = { ...route.query, ...patch }
@@ -81,170 +84,349 @@ async function loadMore() {
 }
 
 const hasFilters = computed(() => !!(filter.value.search || types.value.length || statuses.value.length || genres.value.length))
+const filterCount = computed(() => types.value.length + statuses.value.length + genres.value.length + (filter.value.search ? 1 : 0))
+
+function clearSearch() {
+  search.value = ''
+  setQuery({ q: undefined })
+}
+
+function clearAll() {
+  search.value = ''
+  setQuery({ q: undefined, tipo: undefined, status: undefined, genero: undefined })
+}
+
+const genreOptions = computed(() => taxonomies.data.value?.genres ?? [])
+const genreName = (id: string) => genreOptions.value.find(g => g.id === id)?.name ?? 'Gênero'
+
+/** Active filters as removable chips above the results. */
+const activeChips = computed(() => [
+  ...(filter.value.search ? [{ key: 'q', label: `“${filter.value.search}”`, remove: clearSearch }] : []),
+  ...types.value.map(t => ({ key: `t-${t}`, label: WORK_TYPE_LABEL[t] ?? t, remove: () => toggle('tipo', types.value, t) })),
+  ...statuses.value.map(st => ({ key: `s-${st}`, label: WORK_STATUS_LABEL[st] ?? st, remove: () => toggle('status', statuses.value, st) })),
+  ...genres.value.map(g => ({ key: `g-${g}`, label: genreName(g), remove: () => toggle('genero', genres.value, g) })),
+])
+
+// grid or list, kept in the URL like the filters
+const view = computed<'grid' | 'list'>(() => (route.query.vista === 'lista' ? 'list' : 'grid'))
+const setView = (v: 'grid' | 'list') => setQuery({ vista: v === 'list' ? 'lista' : undefined })
+
+const sortOptions = Object.entries(SORT_LABEL).map(([value, label]) => ({ value, label }))
+const sortModel = computed({
+  get: () => sort.value,
+  set: (v: string | null) => setQuery({ ordem: v && v !== 'UPDATED_DESC' ? v : undefined }),
+})
+
+// wide screens: a collapsible sidebar; narrow ones: a drawer
+const wide = ref(true)
+const sidebarOpen = ref(true)
+const drawerOpen = ref(false)
+let mq: MediaQueryList | undefined
+const onMq = () => {
+  wide.value = !!mq?.matches
+  if (wide.value) drawerOpen.value = false
+}
+onMounted(() => {
+  mq = matchMedia('(width >= 1024px)')
+  onMq()
+  mq.addEventListener('change', onMq)
+})
+onBeforeUnmount(() => mq?.removeEventListener('change', onMq))
+
+function onFiltersButton() {
+  if (wide.value) sidebarOpen.value = !sidebarOpen.value
+  else drawerOpen.value = true
+}
 </script>
 
 <template>
   <div>
     <h1>Catálogo</h1>
-    <section
-      class="filters card"
-      aria-label="Filtros"
-    >
-      <div class="row top">
-        <div class="field grow">
-          <label for="q">Buscar por título</label>
-          <input
-            id="q"
-            v-model="search"
-            class="input"
-            type="search"
-            maxlength="200"
-            placeholder="Ex.: dragão"
-          >
-        </div>
-        <div class="field">
-          <label for="ordem">Ordenar por</label>
-          <select
-            id="ordem"
-            class="input"
-            :value="sort"
-            @change="setQuery({ ordem: ($event.target as HTMLSelectElement).value })"
-          >
-            <option
-              v-for="(label, key) in SORT_LABEL"
-              :key="key"
-              :value="key"
-            >
-              {{ label }}
-            </option>
-          </select>
-        </div>
-      </div>
-      <fieldset>
-        <legend>Tipo</legend>
-        <div class="row">
-          <button
-            v-for="(label, key) in WORK_TYPE_LABEL"
-            :key="key"
-            class="chip"
-            type="button"
-            :aria-pressed="types.includes(key)"
-            @click="toggle('tipo', types, key)"
-          >
-            {{ label }}
-          </button>
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Situação</legend>
-        <div class="row">
-          <button
-            v-for="(label, key) in WORK_STATUS_LABEL"
-            :key="key"
-            class="chip"
-            type="button"
-            :aria-pressed="statuses.includes(key)"
-            @click="toggle('status', statuses, key)"
-          >
-            {{ label }}
-          </button>
-        </div>
-      </fieldset>
-      <fieldset v-if="taxonomies.data.value?.genres.length">
-        <legend>Gêneros</legend>
-        <div class="row">
-          <button
-            v-for="g in taxonomies.data.value.genres"
-            :key="g.id"
-            class="chip"
-            type="button"
-            :aria-pressed="genres.includes(g.id)"
-            @click="toggle('genero', genres, g.id)"
-          >
-            {{ g.name }}
-          </button>
-        </div>
-      </fieldset>
-      <button
-        v-if="hasFilters"
-        class="btn btn-sm btn-ghost"
-        type="button"
-        @click="search = ''; router.replace({ query: {} })"
-      >
-        Limpar filtros
-      </button>
-    </section>
 
-    <p
-      class="muted"
-      aria-live="polite"
+    <div
+      class="layout"
+      :class="{ 'with-sidebar': wide && sidebarOpen }"
     >
-      <template v-if="!first.pending.value && !first.error.value">
-        {{ total }} {{ total === 1 ? 'obra encontrada' : 'obras encontradas' }}
-      </template>
-    </p>
-    <StateBlock
-      :pending="first.pending.value"
-      :error="first.error.value"
-      :empty="!works.length"
-      empty-text="Nenhuma obra encontrada com esses filtros."
-      @retry="first.refresh"
-    >
-      <WorkGrid :works="works" />
-      <div class="more">
-        <p
-          v-if="moreError"
-          class="field-error"
-          role="alert"
+      <aside
+        v-if="wide && sidebarOpen"
+        id="filtros"
+        class="sidebar"
+        aria-label="Filtros"
+      >
+        <CatalogFilters
+          v-model:search="search"
+          :types="types"
+          :statuses="statuses"
+          :genres="genres"
+          :genre-options="genreOptions"
+          @toggle="(k, v) => toggle(k, k === 'tipo' ? types : k === 'status' ? statuses : genres, v)"
+        />
+      </aside>
+
+      <div class="results">
+        <div class="toolbar">
+          <button
+            class="btn btn-sm"
+            type="button"
+            :aria-expanded="wide ? sidebarOpen : drawerOpen"
+            :aria-controls="wide ? 'filtros' : undefined"
+            @click="onFiltersButton"
+          >
+            <SlidersHorizontal
+              :size="16"
+              aria-hidden="true"
+            />
+            {{ wide && sidebarOpen ? 'Ocultar filtros' : 'Filtros' }}
+            <span
+              v-if="filterCount"
+              class="badge badge-solid"
+            >{{ filterCount }}<span class="sr-only"> ativos</span></span>
+          </button>
+          <p
+            class="count"
+            aria-live="polite"
+          >
+            <template v-if="!first.pending.value && !first.error.value">
+              {{ total }} {{ total === 1 ? 'obra encontrada' : 'obras encontradas' }}
+            </template>
+          </p>
+          <div class="sort">
+            <label
+              class="label"
+              for="ordem"
+            >Ordenar</label>
+            <UiSelect
+              id="ordem"
+              v-model="sortModel"
+              :options="sortOptions"
+              size="sm"
+            />
+          </div>
+          <div
+            class="views"
+            role="group"
+            aria-label="Visualização"
+          >
+            <button
+              class="btn btn-ghost btn-icon btn-sm"
+              type="button"
+              aria-label="Grade"
+              :aria-pressed="view === 'grid'"
+              @click="setView('grid')"
+            >
+              <LayoutGrid
+                :size="18"
+                aria-hidden="true"
+              />
+            </button>
+            <button
+              class="btn btn-ghost btn-icon btn-sm"
+              type="button"
+              aria-label="Lista"
+              :aria-pressed="view === 'list'"
+              @click="setView('list')"
+            >
+              <List
+                :size="18"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="activeChips.length"
+          class="active"
         >
-          {{ errorMessage(moreError) }}
-        </p>
-        <button
-          v-if="hasMore"
-          class="btn"
-          :disabled="loadingMore"
-          @click="loadMore"
-        >
-          {{ loadingMore ? 'Carregando…' : 'Carregar mais' }}
-        </button>
+          <span class="sr-only">Filtros ativos:</span>
+          <UiChip
+            v-for="c in activeChips"
+            :key="c.key"
+            removable
+            :remove-label="`Remover filtro ${c.label}`"
+            @remove="c.remove"
+          >
+            {{ c.label }}
+          </UiChip>
+          <button
+            class="btn btn-link btn-sm"
+            type="button"
+            @click="clearAll"
+          >
+            Limpar tudo
+          </button>
+        </div>
+
+        <div :aria-busy="first.pending.value">
+          <WorkGrid
+            v-if="first.pending.value"
+            :works="[]"
+            :view="view"
+            :skeletons="12"
+          />
+          <StateBlock
+            v-else-if="first.error.value"
+            :error="first.error.value"
+            @retry="first.refresh"
+          />
+          <UiEmptyState
+            v-else-if="!works.length"
+            :icon="SearchX"
+            title="Nenhuma obra encontrada"
+            :description="hasFilters ? 'Tente remover alguns filtros ou buscar por outro termo.' : 'O catálogo ainda está vazio.'"
+          >
+            <UiButton
+              v-if="hasFilters"
+              @click="clearAll"
+            >
+              Limpar filtros
+            </UiButton>
+          </UiEmptyState>
+          <template v-else>
+            <WorkGrid
+              :works="works"
+              :view="view"
+            />
+            <div class="more">
+              <p
+                v-if="moreError"
+                class="field-error"
+                role="alert"
+              >
+                {{ errorMessage(moreError) }}
+              </p>
+              <UiButton
+                v-if="hasMore"
+                :loading="loadingMore"
+                @click="loadMore"
+              >
+                Carregar mais
+              </UiButton>
+            </div>
+          </template>
+        </div>
       </div>
-    </StateBlock>
+    </div>
+
+    <UiDrawer
+      v-if="!wide"
+      v-model:open="drawerOpen"
+      title="Filtros"
+      side="bottom"
+    >
+      <CatalogFilters
+        v-model:search="search"
+        :types="types"
+        :statuses="statuses"
+        :genres="genres"
+        :genre-options="genreOptions"
+        @toggle="(k, v) => toggle(k, k === 'tipo' ? types : k === 'status' ? statuses : genres, v)"
+      />
+      <template #footer>
+        <UiButton
+          v-if="hasFilters"
+          variant="ghost"
+          @click="clearAll"
+        >
+          Limpar tudo
+        </UiButton>
+        <UiButton
+          variant="primary"
+          @click="drawerOpen = false"
+        >
+          Ver {{ total }} {{ total === 1 ? 'obra' : 'obras' }}
+        </UiButton>
+      </template>
+    </UiDrawer>
   </div>
 </template>
 
 <style scoped>
-.filters {
+.layout {
   display: grid;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: var(--space-8);
 }
 
-.top {
-  align-items: end;
+.layout.with-sidebar {
+  grid-template-columns: 17rem minmax(0, 1fr);
+  align-items: start;
 }
 
-.grow {
-  flex: 1 1 16rem;
+.sidebar {
+  position: sticky;
+  top: calc(var(--header-h) + var(--space-4));
+  max-height: calc(100dvh - var(--header-h) - var(--space-8));
+  overflow-y: auto;
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: var(--border-width) solid var(--border);
 }
 
-.field {
+.results {
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.count {
   margin: 0;
+  flex: 1 1 auto;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
-fieldset {
-  border: 0;
-  padding: 0;
+.sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sort .label {
   margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
 
-legend {
-  font-weight: 600;
-  margin-bottom: 0.35rem;
+.views {
+  display: flex;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.views .btn[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-sm);
+}
+
+.active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
 }
 
 .more {
   display: grid;
   justify-items: center;
-  margin-top: 1.5rem;
+  gap: var(--space-2);
+  margin-top: var(--space-8);
+}
+
+@media (width < 640px) {
+  .count {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
 </style>

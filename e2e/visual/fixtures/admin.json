@@ -1,7 +1,7 @@
 {
-  "now": 1797866081508,
+  "now": 1797870297593,
   "storage": {
-    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T15:29:41.443950400+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T15:14:41.443950400+00:00\"}"
+    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T16:39:57.530728500+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T16:24:57.530728500+00:00\"}"
   },
   "pages": {
     "dashboard": "/",
@@ -49,14 +49,14 @@
             "chaptersDraft": 0,
             "chaptersDeleted": 0,
             "pages": 72,
-            "mediaBytes": 439081,
-            "mediaPendingGc": 16,
-            "usersTotal": 16,
-            "usersActive": 12,
-            "usersSuspended": 4,
-            "usersNewLast7Days": 16,
-            "readersActiveLast7Days": 3,
-            "sessionsActive": 35
+            "mediaBytes": 945470,
+            "mediaPendingGc": 36,
+            "usersTotal": 34,
+            "usersActive": 25,
+            "usersSuspended": 9,
+            "usersNewLast7Days": 34,
+            "readersActiveLast7Days": 7,
+            "sessionsActive": 79
           },
           "activity": [
             {
@@ -139,9 +139,9 @@
             },
             {
               "day": "2026-12-21",
-              "newUsers": 16,
+              "newUsers": 34,
               "chaptersPublished": 0,
-              "activeReaders": 3
+              "activeReaders": 7
             }
           ],
           "topWorks": [
@@ -149,8 +149,8 @@
               "id": "0193f000-0000-7000-8000-000000000502",
               "title": "Jardim de Neon",
               "slug": "jardim-de-neon",
-              "viewCount": 3416,
-              "favorites": 3,
+              "viewCount": 3423,
+              "favorites": 7,
               "lastChapterAt": "2026-12-20T10:35:26.048790+00:00"
             },
             {
@@ -195,7 +195,7 @@
           "totalCount": 5,
           "pageInfo": {
             "hasNextPage": false,
-            "endCursor": "eyJzIjoiVXBkYXRlZERlc2MiLCJ2IjoiMjAyNi0xMi0yMSAxMDozNzo0Ny41MDY3MjUrMDAiLCJpZCI6IjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDUwMSJ9"
+            "endCursor": "eyJzIjoiVXBkYXRlZERlc2MiLCJ2IjoiMjAyNi0xMi0yMSAxNjoxMzowMy45OTI3MDYrMDAiLCJpZCI6IjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDUwMSJ9"
           },
           "nodes": [
             {
@@ -205,11 +205,11 @@
               "type": "COMIC",
               "status": "UPCOMING",
               "publicationStatus": "DRAFT",
-              "updatedAt": "2026-12-21T10:37:56.108358+00:00",
+              "updatedAt": "2026-12-21T16:13:10.261035+00:00",
               "deletedAt": null,
               "chapterCount": 0,
               "cover": {
-                "url": "https://media.fixture/529b3950a238ac07.png",
+                "url": "https://media.fixture/80d14e1701422cbb.png",
                 "width": 360,
                 "height": 540
               }
@@ -221,11 +221,11 @@
               "type": "MANGA",
               "status": "HIATUS",
               "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T10:37:53.991053+00:00",
+              "updatedAt": "2026-12-21T16:13:08.762402+00:00",
               "deletedAt": null,
               "chapterCount": 3,
               "cover": {
-                "url": "https://media.fixture/4f23e7065115719d.png",
+                "url": "https://media.fixture/fe6360bef5f2ceae.png",
                 "width": 360,
                 "height": 540
               }
@@ -237,11 +237,11 @@
               "type": "MANHUA",
               "status": "COMPLETED",
               "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T10:37:51.841188+00:00",
+              "updatedAt": "2026-12-21T16:13:07.174078+00:00",
               "deletedAt": null,
               "chapterCount": 3,
               "cover": {
-                "url": "https://media.fixture/b3b827732393e09e.png",
+                "url": "https://media.fixture/5661054e9d8a034d.png",
                 "width": 360,
                 "height": 540
               }
@@ -253,11 +253,11 @@
               "type": "MANHWA",
               "status": "ONGOING",
               "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T10:37:49.706764+00:00",
+              "updatedAt": "2026-12-21T16:13:05.593343+00:00",
               "deletedAt": null,
               "chapterCount": 3,
               "cover": {
-                "url": "https://media.fixture/5c2f25ab9e47e79b.png",
+                "url": "https://media.fixture/67ce02ea649ec32d.png",
                 "width": 360,
                 "height": 540
               }
@@ -269,11 +269,11 @@
               "type": "MANGA",
               "status": "ONGOING",
               "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T10:37:47.506725+00:00",
+              "updatedAt": "2026-12-21T16:13:03.992706+00:00",
               "deletedAt": null,
               "chapterCount": 3,
               "cover": {
-                "url": "https://media.fixture/1d747190faf55acf.png",
+                "url": "https://media.fixture/3df8ba9b3bda8714.png",
                 "width": 360,
                 "height": 540
               }
@@ -291,7 +291,7 @@
           "type": "COMIC",
           "status": "UPCOMING",
           "publicationStatus": "DRAFT",
-          "updatedAt": "2026-12-21T10:37:56.108358+00:00",
+          "updatedAt": "2026-12-21T16:13:10.261035+00:00",
           "deletedAt": null,
           "altTitles": [],
           "synopsis": "Obra em preparação (rascunho não publicado).",
@@ -301,7 +301,7 @@
           "contentRating": "SAFE",
           "readingDirection": "LTR",
           "cover": {
-            "url": "https://media.fixture/529b3950a238ac07.png",
+            "url": "https://media.fixture/80d14e1701422cbb.png",
             "width": 360,
             "height": 540
           },
@@ -504,10 +504,10 @@
     }
   },
   "media": {
-    "529b3950a238ac07.png": "image/png",
-    "5c2f25ab9e47e79b.png": "image/png",
-    "b3b827732393e09e.png": "image/png",
-    "4f23e7065115719d.png": "image/png",
-    "1d747190faf55acf.png": "image/png"
+    "80d14e1701422cbb.png": "image/png",
+    "fe6360bef5f2ceae.png": "image/png",
+    "67ce02ea649ec32d.png": "image/png",
+    "3df8ba9b3bda8714.png": "image/png",
+    "5661054e9d8a034d.png": "image/png"
   }
 }

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Image } from '~/graphql/types'
 
-defineProps<{ cover: Image | null, title: string, eager?: boolean }>()
+/** `decorative`: the title is already next to the cover (cards), so alt is empty. */
+defineProps<{ cover: Image | null, title: string, eager?: boolean, decorative?: boolean }>()
 const failed = ref(false)
 </script>
 
@@ -12,8 +13,9 @@ const failed = ref(false)
       :src="cover.url"
       :width="cover.width"
       :height="cover.height"
-      :alt="`Capa de ${title}`"
+      :alt="decorative ? '' : `Capa de ${title}`"
       :loading="eager ? 'eager' : 'lazy'"
+      :fetchpriority="eager ? 'high' : undefined"
       decoding="async"
       @error="failed = true"
     >
