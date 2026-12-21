@@ -7,7 +7,7 @@
  * - Failed sends are retried with exponential backoff; the pending update is
  *   persisted so it survives reloads and offline periods.
  */
-import type { KeyValueStore } from './session-store'
+import type { KeyValueStore } from '#web-core/session-store'
 
 export interface ProgressUpdate {
   chapterId: string

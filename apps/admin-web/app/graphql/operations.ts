@@ -1,0 +1,114 @@
+const USER = 'id email username displayName permissions roles'
+const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
+const IMAGE = 'url width height'
+const WORK_ROW = `id slug title type status publicationStatus updatedAt deletedAt chapterCount cover { ${IMAGE} }`
+const WORK_FULL = `${WORK_ROW} altTitles synopsis originalLanguage originCountry releaseYear contentRating readingDirection
+  genres { id name } categories { id name } tags { id name } authors { id name } artists { id name }`
+const TERM = 'id slug name description deletedAt'
+const CREATOR = 'id slug name altNames bio deletedAt'
+const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt updatedAt deletedAt'
+const PAGE = 'id number image { url width height contentType byteSize }'
+const USER_ROW = 'id email username displayName status roles createdAt lastLoginAt'
+const ROLE = 'id key name description isSystem permissions'
+const AUDIT = 'id action entityType entityId changes requestId createdAt actor { id username displayName }'
+
+export const ME = `query Me { me { ${USER} } }`
+export const PING = 'query Ping { me { id } }'
+export const LOGIN = `mutation Login($login: String!, $password: String!) { login(input: { login: $login, password: $password }) { ${AUTH} } }`
+export const LOGOUT = 'mutation Logout { logout }'
+
+export const DASHBOARD = `query Dashboard($days: Int!) {
+  adminDashboard(days: $days) {
+    totals {
+      worksPublished worksDraft worksArchived worksDeleted chaptersPublished chaptersDraft chaptersDeleted
+      pages mediaBytes mediaPendingGc usersTotal usersActive usersSuspended usersNewLast7Days readersActiveLast7Days sessionsActive
+    }
+    activity { day newUsers chaptersPublished activeReaders }
+    topWorks { id title slug viewCount favorites lastChapterAt }
+  }
+}`
+
+export const WORKS = `query Works($filter: WorkFilterInput, $sort: WorkSort!, $after: String) {
+  works(filter: $filter, sort: $sort, first: 25, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor } nodes { ${WORK_ROW} }
+  }
+}`
+export const WORK = `query Work($id: ID!) { work(id: $id) { ${WORK_FULL} } }`
+export const CREATE_WORK = `mutation CreateWork($i: CreateWorkInput!) { createWork(input: $i) { id } }`
+export const UPDATE_WORK = `mutation UpdateWork($id: ID!, $i: UpdateWorkInput!) { updateWork(id: $id, input: $i) { ${WORK_FULL} } }`
+export const WORK_ACTION = (name: 'publishWork' | 'unpublishWork' | 'archiveWork' | 'deleteWork' | 'restoreWork') =>
+  `mutation WorkAction($id: ID!) { ${name}(id: $id) { ${WORK_FULL} } }`
+export const PURGE_WORK = 'mutation PurgeWork($id: ID!) { purgeWork(id: $id) }'
+export const BULK_WORKS = 'mutation Bulk($ids: [ID!]!, $action: BulkWorkAction!) { bulkWorkAction(ids: $ids, action: $action) { succeeded failed { id code message } } }'
+export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { ${IMAGE} } } }`
+export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
+
+export const TERMS = `query Terms($deleted: Boolean!) {
+  genres(includeDeleted: $deleted) { ${TERM} }
+  categories(includeDeleted: $deleted) { ${TERM} }
+  tags(includeDeleted: $deleted) { ${TERM} }
+}`
+export const CREATE_TERM = `mutation CreateTerm($k: TaxonomyKind!, $i: TermInput!) { createTerm(kind: $k, input: $i) { ${TERM} } }`
+export const UPDATE_TERM = `mutation UpdateTerm($k: TaxonomyKind!, $id: ID!, $i: TermInput!) { updateTerm(kind: $k, id: $id, input: $i) { ${TERM} } }`
+export const DELETE_TERM = `mutation DeleteTerm($k: TaxonomyKind!, $id: ID!) { deleteTerm(kind: $k, id: $id) { ${TERM} } }`
+export const RESTORE_TERM = `mutation RestoreTerm($k: TaxonomyKind!, $id: ID!) { restoreTerm(kind: $k, id: $id) { ${TERM} } }`
+
+export const CREATORS = `query Creators($search: String, $deleted: Boolean!, $only: Boolean!, $after: String) {
+  creators(search: $search, includeDeleted: $deleted, onlyDeleted: $only, first: 50, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor } nodes { ${CREATOR} }
+  }
+}`
+export const CREATE_CREATOR = `mutation CreateCreator($i: CreatorInput!) { createCreator(input: $i) { ${CREATOR} } }`
+export const UPDATE_CREATOR = `mutation UpdateCreator($id: ID!, $i: CreatorInput!) { updateCreator(id: $id, input: $i) { ${CREATOR} } }`
+export const DELETE_CREATOR = `mutation DeleteCreator($id: ID!) { deleteCreator(id: $id) { ${CREATOR} } }`
+export const RESTORE_CREATOR = `mutation RestoreCreator($id: ID!) { restoreCreator(id: $id) { ${CREATOR} } }`
+
+export const WORK_CONTENT = `query WorkContent($id: ID!, $after: String) {
+  work(id: $id) {
+    id title slug
+    volumes(includeDeleted: true) { id number title deletedAt }
+    chapters(first: 100, after: $after, includeHidden: true) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER} } }
+  }
+}`
+export const CREATE_VOLUME = 'mutation CreateVolume($w: ID!, $i: VolumeInput!) { createVolume(workId: $w, input: $i) { id } }'
+export const UPDATE_VOLUME = 'mutation UpdateVolume($id: ID!, $i: VolumeInput!) { updateVolume(id: $id, input: $i) { id } }'
+export const DELETE_VOLUME = 'mutation DeleteVolume($id: ID!) { deleteVolume(id: $id) { id } }'
+export const RESTORE_VOLUME = 'mutation RestoreVolume($id: ID!) { restoreVolume(id: $id) { id } }'
+export const CREATE_CHAPTER = `mutation CreateChapter($w: ID!, $i: ChapterInputGql!) { createChapter(workId: $w, input: $i) { ${CHAPTER} } }`
+export const REORDER_CHAPTERS = 'mutation ReorderChapters($w: ID!, $ids: [ID!]!) { reorderChapters(workId: $w, chapterIds: $ids) { id } }'
+
+export const CHAPTER_DETAIL = `query ChapterDetail($id: ID!) {
+  chapter(id: $id) { ${CHAPTER} work { id title slug volumes { id number title } } pages { ${PAGE} } }
+}`
+export const UPDATE_CHAPTER = `mutation UpdateChapter($id: ID!, $i: ChapterInputGql!) { updateChapter(id: $id, input: $i) { ${CHAPTER} } }`
+export const CHAPTER_ACTION = (name: 'publishChapter' | 'unpublishChapter' | 'deleteChapter' | 'restoreChapter') =>
+  `mutation ChapterAction($id: ID!) { ${name}(id: $id) { ${CHAPTER} } }`
+export const UPLOAD_PAGES = `mutation UploadPages($c: ID!, $files: [Upload!]!) { uploadPages(chapterId: $c, files: $files) { ${PAGE} } }`
+export const REORDER_PAGES = `mutation ReorderPages($c: ID!, $ids: [ID!]!) { reorderPages(chapterId: $c, pageIds: $ids) { ${PAGE} } }`
+export const DELETE_PAGES = `mutation DeletePages($c: ID!, $ids: [ID!]!) { deletePages(chapterId: $c, pageIds: $ids) { ${PAGE} } }`
+
+export const USERS = `query Users($filter: UserFilterInput, $after: String) {
+  users(filter: $filter, first: 25, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${USER_ROW} } }
+  roles { key name }
+}`
+export const USER_DETAIL = `query UserDetail($id: ID!) {
+  user(id: $id) {
+    ${USER_ROW} permissions
+    sessions { id createdAt lastUsedAt userAgent ip }
+    securityEvents(limit: 30) { id kind ip userAgent createdAt }
+  }
+  roles { key name }
+}`
+export const UPDATE_USER_STATUS = 'mutation UserStatus($id: ID!, $s: UserStatus!, $r: String) { updateUserStatus(userId: $id, status: $s, reason: $r) { id status } }'
+export const REVOKE_USER_SESSIONS = 'mutation RevokeUserSessions($id: ID!) { revokeUserSessions(userId: $id) }'
+export const ASSIGN_ROLE = 'mutation AssignRole($id: ID!, $role: String!) { assignRole(userId: $id, role: $role) { id roles } }'
+export const REMOVE_ROLE = 'mutation RemoveRole($id: ID!, $role: String!) { removeRole(userId: $id, role: $role) { id roles } }'
+
+export const ROLES = `query Roles { roles { ${ROLE} } permissions { key description } }`
+export const CREATE_ROLE = `mutation CreateRole($key: String!, $i: RoleInput!) { createRole(key: $key, input: $i) { ${ROLE} } }`
+export const UPDATE_ROLE = `mutation UpdateRole($id: ID!, $i: RoleInput!) { updateRole(id: $id, input: $i) { ${ROLE} } }`
+export const DELETE_ROLE = 'mutation DeleteRole($id: ID!) { deleteRole(id: $id) }'
+
+export const AUDIT_LOGS = `query Audit($filter: AuditFilterInput, $after: String) {
+  auditLogs(filter: $filter, first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${AUDIT} } }
+}`

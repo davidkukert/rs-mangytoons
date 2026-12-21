@@ -1,0 +1,11 @@
+/** Every page except sign-in requires an operator with access to that section. */
+export default defineNuxtRouteMiddleware((to) => {
+  if (to.path === '/entrar') return
+  const { signedIn, permissions } = useSession()
+  if (!signedIn.value) return navigateTo({ path: '/entrar', query: to.fullPath !== '/' ? { next: to.fullPath } : {} })
+  if (to.path === '/sem-acesso') return
+  const needed = requiredFor(to.path)
+  if (needed && !needed.some(p => permissions.value.includes(p))) {
+    return to.path === '/' ? navigateTo(homeFor(permissions.value)) : navigateTo('/sem-acesso')
+  }
+})

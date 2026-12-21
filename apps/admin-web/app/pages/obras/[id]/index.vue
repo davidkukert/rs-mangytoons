@@ -1,0 +1,666 @@
+<script setup lang="ts">
+import {
+  AUDIT_LOGS, CREATE_CHAPTER, CREATE_VOLUME, DELETE_VOLUME, PURGE_WORK, REMOVE_COVER, REORDER_CHAPTERS,
+  RESTORE_VOLUME, SET_COVER, UPDATE_VOLUME, UPDATE_WORK, WORK, WORK_ACTION, WORK_CONTENT,
+} from '~/graphql/operations'
+import type { AuditEntry, ChapterRow, Connection, Volume, WorkFull } from '~/graphql/types'
+import { ACCEPT_ATTR, checkFiles } from '~/utils/upload'
+
+const api = useApi()
+const route = useRoute()
+const { can } = useSession()
+const { confirm } = useConfirm()
+const toast = useToast()
+const { upload } = useUpload()
+const id = String(route.params.id)
+
+type Tab = 'dados' | 'conteudo' | 'historico'
+const tab = computed<Tab>(() => (['dados', 'conteudo', 'historico'].includes(String(route.query.aba)) ? route.query.aba as Tab : 'dados'))
+
+const detail = useAsync(() => api.request<{ work: WorkFull | null }>(WORK, { id }))
+const work = computed(() => detail.data.value?.work ?? null)
+useHead(() => ({ title: `${work.value?.title ?? 'Obra'} — Mangytoons Admin` }))
+const formKey = ref(0)
+
+// ----- data -------------------------------------------------------------------
+const saving = ref(false)
+const saveError = ref<unknown>(null)
+async function save(input: Record<string, unknown>) {
+  saving.value = true
+  saveError.value = null
+  try {
+    const d = await api.request<{ updateWork: WorkFull }>(UPDATE_WORK, { id, i: input })
+    detail.data.value = { work: d.updateWork }
+    toast.ok('Alterações salvas.')
+  }
+  catch (e) {
+    saveError.value = e
+  }
+  finally {
+    saving.value = false
+  }
+}
+
+type WorkAction = 'publishWork' | 'unpublishWork' | 'archiveWork' | 'deleteWork' | 'restoreWork'
+async function act(action: WorkAction, label: string, opts: { confirm?: string, danger?: boolean } = {}) {
+  if (opts.confirm && !await confirm({ title: `${label}?`, message: opts.confirm, confirmLabel: label, danger: opts.danger })) return
+  await withFeedback(async () => {
+    const d = await api.request<Record<string, WorkFull>>(WORK_ACTION(action), { id })
+    detail.data.value = { work: d[action]! }
+    formKey.value++
+  }, `${label}: concluído.`)
+}
+
+async function purge() {
+  const w = work.value
+  if (!w) return
+  const ok = await confirm({
+    title: 'Excluir definitivamente?',
+    message: 'A obra, seus capítulos e páginas serão removidos de forma permanente. Esta ação não pode ser desfeita.',
+    confirmLabel: 'Excluir definitivamente',
+    danger: true,
+    typeToConfirm: w.slug,
+  })
+  if (!ok) return
+  if (await withFeedback(() => api.request(PURGE_WORK, { id }), 'Obra excluída definitivamente.')) await navigateTo('/obras')
+}
+
+// ----- cover ------------------------------------------------------------------
+const coverBusy = ref(false)
+async function onCover(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  const problems = checkFiles([file])
+  if (problems.length) return toast.error(new Error(`${file.name}: ${problems[0]!.reason}`))
+  coverBusy.value = true
+  await withFeedback(async () => {
+    await upload(SET_COVER, { w: id, f: null }, [{ path: 'variables.f', file, name: file.name }])
+    await detail.refresh()
+  }, 'Capa atualizada.')
+  coverBusy.value = false
+}
+async function removeCover() {
+  if (!await confirm({ title: 'Remover capa?', message: 'A obra ficará sem capa até que outra seja enviada.', confirmLabel: 'Remover', danger: true })) return
+  await withFeedback(async () => {
+    await api.request(REMOVE_COVER, { w: id })
+    await detail.refresh()
+  }, 'Capa removida.')
+}
+
+// ----- content: volumes & chapters ------------------------------------------------
+interface Content { work: { volumes: Volume[], chapters: Connection<ChapterRow> } | null }
+const chapters = ref<ChapterRow[]>([])
+const savedOrder = ref<string[]>([])
+const volumes = ref<Volume[]>([])
+const content = useAsync(async () => {
+  const all: ChapterRow[] = []
+  let after: string | null = null
+  let vols: Volume[] = []
+  do {
+    const d: Content = await api.request<Content>(WORK_CONTENT, { id, after })
+    if (!d.work) break
+    vols = d.work.volumes
+    all.push(...d.work.chapters.nodes)
+    after = d.work.chapters.pageInfo.hasNextPage ? d.work.chapters.pageInfo.endCursor : null
+  } while (after)
+  chapters.value = all
+  volumes.value = vols
+  savedOrder.value = all.filter(c => !c.deletedAt).map(c => c.id)
+  return true
+}, { immediate: false, watch: [() => tab.value === 'conteudo'] })
+onMounted(() => {
+  if (tab.value === 'conteudo') void content.refresh()
+})
+
+const live = computed(() => chapters.value.filter(c => !c.deletedAt))
+const deletedChapters = computed(() => chapters.value.filter(c => c.deletedAt))
+const dirtyOrder = computed(() => orderChanged(live.value.map(c => c.id), savedOrder.value))
+function move(index: number, delta: number) {
+  const moved = moveItem(live.value, index, index + delta)
+  chapters.value = [...moved, ...deletedChapters.value]
+}
+async function saveOrder() {
+  await withFeedback(async () => {
+    await api.request(REORDER_CHAPTERS, { w: id, ids: live.value.map(c => c.id) })
+    savedOrder.value = live.value.map(c => c.id)
+  }, 'Ordem de leitura salva.')
+}
+
+const newChapter = reactive({ number: '', title: '', language: 'pt-BR', volumeId: '' })
+const chapterError = ref<unknown>(null)
+async function createChapter() {
+  chapterError.value = null
+  try {
+    const d = await api.request<{ createChapter: ChapterRow }>(CREATE_CHAPTER, {
+      w: id,
+      i: { number: Number(newChapter.number), title: newChapter.title.trim(), language: newChapter.language.trim(), volumeId: newChapter.volumeId || null },
+    })
+    toast.ok('Capítulo criado como rascunho.')
+    await navigateTo(`/obras/${id}/capitulos/${d.createChapter.id}`)
+  }
+  catch (e) {
+    chapterError.value = e
+  }
+}
+const nextNumber = computed(() => String(Math.floor(Math.max(0, ...live.value.map(c => c.number))) + 1))
+watch(nextNumber, (n) => {
+  if (!newChapter.number) newChapter.number = n
+}, { immediate: true })
+
+const newVolume = reactive({ number: '', title: '' })
+async function createVolume() {
+  if (await withFeedback(() => api.request(CREATE_VOLUME, { w: id, i: { number: Number(newVolume.number), title: newVolume.title.trim() } }), 'Volume criado.')) {
+    newVolume.number = ''
+    newVolume.title = ''
+    await content.refresh()
+  }
+}
+async function renameVolume(v: Volume) {
+  const title = prompt(`Título do volume ${v.number}`, v.title)
+  if (title === null) return
+  if (await withFeedback(() => api.request(UPDATE_VOLUME, { id: v.id, i: { title } }), 'Volume atualizado.')) await content.refresh()
+}
+async function toggleVolume(v: Volume) {
+  if (!v.deletedAt && !await confirm({ title: `Excluir volume ${v.number}?`, message: 'Os capítulos continuam existindo. O volume pode ser restaurado.', confirmLabel: 'Excluir', danger: true })) return
+  if (await withFeedback(() => api.request(v.deletedAt ? RESTORE_VOLUME : DELETE_VOLUME, { id: v.id }), v.deletedAt ? 'Volume restaurado.' : 'Volume excluído.')) await content.refresh()
+}
+const volumeLabel = (vid: string | null) => {
+  const v = volumes.value.find(x => x.id === vid)
+  return v ? `Vol. ${v.number}` : '—'
+}
+
+// ----- history ------------------------------------------------------------------
+const history = useAsync(
+  () => api.request<{ auditLogs: Connection<AuditEntry> }>(AUDIT_LOGS, { filter: { entityId: id } }),
+  { immediate: false, watch: [() => tab.value === 'historico'] },
+)
+onMounted(() => {
+  if (tab.value === 'historico' && can('audit.read')) void history.refresh()
+})
+</script>
+
+<template>
+  <div>
+    <p><NuxtLink to="/obras">← Obras</NuxtLink></p>
+    <StateBlock
+      :pending="detail.pending.value && !work"
+      :error="detail.error.value"
+      :empty="!detail.pending.value && !work"
+      empty-text="Obra não encontrada."
+      @retry="detail.refresh"
+    >
+      <template v-if="work">
+        <div class="row spread head">
+          <div>
+            <h1>{{ work.title }}</h1>
+            <div class="row">
+              <PubBadge
+                :status="work.publicationStatus"
+                :deleted="!!work.deletedAt"
+              />
+              <span class="muted">/{{ work.slug }} · atualizada {{ relativeTime(work.updatedAt) }}</span>
+            </div>
+          </div>
+          <div class="row">
+            <template v-if="!work.deletedAt">
+              <button
+                v-if="can('works.publish') && work.publicationStatus !== 'PUBLISHED'"
+                class="btn btn-primary"
+                @click="act('publishWork', 'Publicar', { confirm: 'A obra ficará visível para os leitores.' })"
+              >
+                Publicar
+              </button>
+              <button
+                v-if="can('works.publish') && work.publicationStatus === 'PUBLISHED'"
+                class="btn"
+                @click="act('unpublishWork', 'Despublicar', { confirm: 'A obra deixará de aparecer para os leitores.' })"
+              >
+                Despublicar
+              </button>
+              <button
+                v-if="can('works.manage') && work.publicationStatus !== 'ARCHIVED'"
+                class="btn"
+                @click="act('archiveWork', 'Arquivar', { confirm: 'Obras arquivadas saem do catálogo público.' })"
+              >
+                Arquivar
+              </button>
+              <button
+                v-if="can('works.manage')"
+                class="btn btn-danger"
+                @click="act('deleteWork', 'Mover para a lixeira', { confirm: 'A obra sairá do catálogo e poderá ser restaurada depois.', danger: true })"
+              >
+                Lixeira
+              </button>
+            </template>
+            <template v-else>
+              <button
+                v-if="can('works.manage')"
+                class="btn btn-primary"
+                @click="act('restoreWork', 'Restaurar')"
+              >
+                Restaurar
+              </button>
+              <button
+                v-if="can('content.purge')"
+                class="btn btn-danger solid"
+                @click="purge"
+              >
+                Excluir definitivamente
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div
+          class="tabs"
+          role="tablist"
+        >
+          <NuxtLink
+            class="tab"
+            role="tab"
+            :aria-selected="tab === 'dados'"
+            :to="{ query: { aba: 'dados' } }"
+            replace
+          >
+            Dados
+          </NuxtLink>
+          <NuxtLink
+            v-if="can('chapters.manage')"
+            class="tab"
+            role="tab"
+            :aria-selected="tab === 'conteudo'"
+            :to="{ query: { aba: 'conteudo' } }"
+            replace
+          >
+            Volumes e capítulos
+          </NuxtLink>
+          <NuxtLink
+            v-if="can('audit.read')"
+            class="tab"
+            role="tab"
+            :aria-selected="tab === 'historico'"
+            :to="{ query: { aba: 'historico' } }"
+            replace
+          >
+            Histórico
+          </NuxtLink>
+        </div>
+
+        <!-- data -->
+        <div
+          v-if="tab === 'dados'"
+          class="data"
+        >
+          <section class="card cover">
+            <h2>Capa</h2>
+            <img
+              v-if="work.cover"
+              :src="work.cover.url"
+              :alt="`Capa de ${work.title}`"
+              class="cover-img"
+            >
+            <p
+              v-else
+              class="muted"
+            >
+              Sem capa.
+            </p>
+            <div
+              v-if="can('media.upload') && can('works.manage') && !work.deletedAt"
+              class="row"
+            >
+              <label class="btn btn-sm">
+                {{ coverBusy ? 'Enviando…' : work.cover ? 'Trocar capa' : 'Enviar capa' }}
+                <input
+                  class="sr-only"
+                  type="file"
+                  :accept="ACCEPT_ATTR"
+                  :disabled="coverBusy"
+                  @change="onCover"
+                >
+              </label>
+              <button
+                v-if="work.cover"
+                class="btn btn-sm btn-danger"
+                @click="removeCover"
+              >
+                Remover
+              </button>
+            </div>
+          </section>
+          <section class="card">
+            <p
+              v-if="work.deletedAt"
+              class="alert"
+            >
+              Obra na lixeira: restaure-a para editar.
+            </p>
+            <WorkForm
+              v-else
+              :key="formKey"
+              :work="work"
+              :busy="saving"
+              :error="saveError"
+              submit-label="Salvar alterações"
+              @submit="save"
+            />
+          </section>
+        </div>
+
+        <!-- content -->
+        <div v-else-if="tab === 'conteudo'">
+          <StateBlock
+            :pending="content.pending.value && !chapters.length"
+            :error="content.error.value"
+            @retry="content.refresh"
+          >
+            <section class="card block">
+              <h2>Novo capítulo</h2>
+              <form
+                class="toolbar"
+                @submit.prevent="createChapter"
+              >
+                <div class="field">
+                  <label for="ch-num">Número do capítulo</label>
+                  <input
+                    id="ch-num"
+                    v-model="newChapter.number"
+                    class="input small"
+                    inputmode="decimal"
+                    required
+                  >
+                </div>
+                <div class="field grow">
+                  <label for="ch-title">Título do capítulo</label>
+                  <input
+                    id="ch-title"
+                    v-model="newChapter.title"
+                    class="input"
+                    maxlength="300"
+                  >
+                </div>
+                <div class="field">
+                  <label for="ch-lang">Idioma do capítulo</label>
+                  <input
+                    id="ch-lang"
+                    v-model="newChapter.language"
+                    class="input small"
+                    maxlength="16"
+                  >
+                </div>
+                <div class="field">
+                  <label for="ch-vol">Volume</label>
+                  <select
+                    id="ch-vol"
+                    v-model="newChapter.volumeId"
+                    class="input"
+                  >
+                    <option value="">
+                      Nenhum
+                    </option>
+                    <option
+                      v-for="v in volumes.filter(v => !v.deletedAt)"
+                      :key="v.id"
+                      :value="v.id"
+                    >
+                      Vol. {{ v.number }} {{ v.title }}
+                    </option>
+                  </select>
+                </div>
+                <button
+                  class="btn btn-primary"
+                  :disabled="!newChapter.number"
+                >
+                  Criar
+                </button>
+              </form>
+              <p
+                v-if="chapterError"
+                class="field-error"
+                role="alert"
+              >
+                {{ errorMessage(chapterError) }}
+              </p>
+            </section>
+
+            <section class="block">
+              <div class="row spread">
+                <h2>Capítulos ({{ live.length }})</h2>
+                <button
+                  v-if="dirtyOrder"
+                  class="btn btn-primary"
+                  @click="saveOrder"
+                >
+                  Salvar ordem de leitura
+                </button>
+              </div>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr><th>Ordem</th><th>Capítulo</th><th>Volume</th><th>Idioma</th><th>Páginas</th><th>Situação</th><th>Atualizado</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(c, i) in live"
+                      :key="c.id"
+                    >
+                      <td class="order">
+                        <button
+                          class="btn btn-sm"
+                          :disabled="i === 0"
+                          :aria-label="`Mover capítulo ${c.displayNumber} para cima`"
+                          @click="move(i, -1)"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          class="btn btn-sm"
+                          :disabled="i === live.length - 1"
+                          :aria-label="`Mover capítulo ${c.displayNumber} para baixo`"
+                          @click="move(i, 1)"
+                        >
+                          ↓
+                        </button>
+                      </td>
+                      <td>
+                        <NuxtLink :to="`/obras/${id}/capitulos/${c.id}`">
+                          {{ chapterLabel(c) }}
+                        </NuxtLink>
+                      </td>
+                      <td>{{ volumeLabel(c.volumeId) }}</td>
+                      <td>{{ c.language }}</td>
+                      <td>{{ c.pageCount }}</td>
+                      <td>
+                        <PubBadge
+                          :status="c.publicationStatus"
+                          chapter
+                        />
+                      </td>
+                      <td>{{ relativeTime(c.updatedAt) }}</td>
+                    </tr>
+                    <tr v-if="!live.length">
+                      <td
+                        colspan="7"
+                        class="muted"
+                      >
+                        Nenhum capítulo ainda.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <details
+                v-if="deletedChapters.length"
+                class="block"
+              >
+                <summary>Lixeira ({{ deletedChapters.length }})</summary>
+                <ul>
+                  <li
+                    v-for="c in deletedChapters"
+                    :key="c.id"
+                  >
+                    <NuxtLink :to="`/obras/${id}/capitulos/${c.id}`">
+                      {{ chapterLabel(c) }}
+                    </NuxtLink>
+                  </li>
+                </ul>
+              </details>
+            </section>
+
+            <section class="card block">
+              <h2>Volumes</h2>
+              <ul class="volumes">
+                <li
+                  v-for="v in volumes"
+                  :key="v.id"
+                  :class="{ muted: v.deletedAt }"
+                >
+                  <span>Vol. {{ v.number }} {{ v.title }} <span
+                    v-if="v.deletedAt"
+                    class="badge danger"
+                  >excluído</span></span>
+                  <span class="row">
+                    <button
+                      v-if="!v.deletedAt"
+                      class="btn btn-sm"
+                      @click="renameVolume(v)"
+                    >Renomear</button>
+                    <button
+                      class="btn btn-sm"
+                      :class="{ 'btn-danger': !v.deletedAt }"
+                      @click="toggleVolume(v)"
+                    >{{ v.deletedAt ? 'Restaurar' : 'Excluir' }}</button>
+                  </span>
+                </li>
+              </ul>
+              <form
+                class="toolbar"
+                @submit.prevent="createVolume"
+              >
+                <div class="field">
+                  <label for="vol-num">Número do volume</label>
+                  <input
+                    id="vol-num"
+                    v-model="newVolume.number"
+                    class="input small"
+                    inputmode="numeric"
+                    required
+                  >
+                </div>
+                <div class="field grow">
+                  <label for="vol-title">Título do volume</label>
+                  <input
+                    id="vol-title"
+                    v-model="newVolume.title"
+                    class="input"
+                    maxlength="300"
+                  >
+                </div>
+                <button
+                  class="btn"
+                  :disabled="!newVolume.number"
+                >
+                  Adicionar volume
+                </button>
+              </form>
+            </section>
+          </StateBlock>
+        </div>
+
+        <!-- history -->
+        <div v-else>
+          <StateBlock
+            :pending="history.pending.value"
+            :error="history.error.value"
+            :empty="!history.data.value?.auditLogs.nodes.length"
+            empty-text="Sem registros."
+            @retry="history.refresh"
+          >
+            <div class="table-wrap">
+              <table class="table">
+                <thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Alterações</th></tr></thead>
+                <tbody>
+                  <tr
+                    v-for="a in history.data.value?.auditLogs.nodes"
+                    :key="a.id"
+                  >
+                    <td>{{ formatDateTime(a.createdAt) }}</td>
+                    <td>{{ a.actor?.username ?? 'sistema' }}</td>
+                    <td><code>{{ a.action }}</code></td>
+                    <td><AuditChanges :changes="a.changes" /></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </StateBlock>
+        </div>
+      </template>
+    </StateBlock>
+  </div>
+</template>
+
+<style scoped>
+.head {
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.head h1 {
+  margin-bottom: 0.3rem;
+}
+
+.data {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .data {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cover h2 {
+  margin-top: 0;
+}
+
+.cover-img {
+  width: 100%;
+  border-radius: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.block {
+  margin-bottom: 1.25rem;
+}
+
+.grow {
+  flex: 1 1 14rem;
+}
+
+.small {
+  width: 7rem;
+}
+
+.order {
+  white-space: nowrap;
+}
+
+.volumes {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.volumes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+</style>

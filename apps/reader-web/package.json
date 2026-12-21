@@ -8,8 +8,8 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "lint": "eslint .",
-    "lint:fix": "eslint . --fix",
+    "lint": "eslint . && cd ../../packages/web-core && eslint .",
+    "lint:fix": "eslint . --fix && cd ../../packages/web-core && eslint . --fix",
     "typecheck": "nuxt typecheck",
     "test": "vitest run"
   },
@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.0.0",
+    "@types/node": "^24.19.5",
     "eslint": "^9.0.0",
     "typescript": "^5.6.0",
     "vitest": "^3.0.0",

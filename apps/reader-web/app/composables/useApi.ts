@@ -1,5 +1,5 @@
-import { createApiClient, type ApiClient } from '~/utils/api-client'
-import { loadSession, saveSession, type StoredSession } from '~/utils/session-store'
+import { createApiClient, type ApiClient } from '#web-core/api-client'
+import { loadSession, saveSession, type StoredSession } from '#web-core/session-store'
 
 let client: ApiClient | null = null
 

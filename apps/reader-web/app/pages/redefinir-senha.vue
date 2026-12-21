@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RESET_PASSWORD } from '~/graphql/operations'
-import { ApiError } from '~/utils/graphql'
+import { ApiError } from '#web-core/graphql'
 
 definePageMeta({ alias: ['/reset-password'] })
 useHead({ title: 'Redefinir senha — Mangytoons' })

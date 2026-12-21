@@ -1,4 +1,4 @@
-import type { KeyValueStore } from '../../app/utils/session-store'
+import type { KeyValueStore } from '../src/session-store'
 
 export function memoryStore(): KeyValueStore & { data: Map<string, string> } {
   const data = new Map<string, string>()

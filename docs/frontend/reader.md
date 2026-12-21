@@ -19,12 +19,11 @@ pela API.
 ## Organização
 
 - `app/utils/` — núcleo sem dependência do Vue, coberto por testes unitários:
-  - `graphql.ts`: cliente `fetch` e `ApiError` (`code`, `reason`, `fields`).
-  - `api-client.ts`: anexa o token e renova com `refreshToken` quando ele expira
-    (antes de expirar ou ao receber `TOKEN_EXPIRED`), uma única renovação compartilhada
-    por requisições concorrentes. Falha de rede na renovação mantém a sessão; rejeição
-    encerra a sessão.
-  - `session-store.ts`: tokens no `localStorage` (ADR 0005).
+  - `graphql.ts`, `api-client.ts`, `session-store.ts` e `format.ts` ficam no pacote
+    compartilhado [`packages/web-core`](../../packages/web-core/README.md) (alias
+    `#web-core`), usado também pelo painel. O cliente anexa o token e o renova uma única
+    vez (compartilhada) quando expira; `app/utils/format.ts` reexporta os formatadores
+    para o auto-import do Nuxt.
   - `progress-saver.ts`: salvamento de progresso com debounce.
   - `reader.ts`: preferências do leitor, mapeamento de teclas/toques, pré-carregamento.
 - `app/composables/` — estado compartilhado (`useSession`, `useApi`, `useTheme`,

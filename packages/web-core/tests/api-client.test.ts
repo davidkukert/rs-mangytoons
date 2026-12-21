@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApiClient } from '../../app/utils/api-client'
-import { ApiError, executeGraphQL } from '../../app/utils/graphql'
-import type { StoredSession } from '../../app/utils/session-store'
+import { createApiClient } from '../src/api-client'
+import { ApiError, executeGraphQL } from '../src/graphql'
+import type { StoredSession } from '../src/session-store'
 
 const future = (ms: number) => new Date(Date.now() + ms).toISOString()
 

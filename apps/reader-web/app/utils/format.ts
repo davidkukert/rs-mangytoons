@@ -1,60 +1,12 @@
-/** pt-BR labels and formatting helpers. */
-
-export const WORK_TYPE_LABEL: Record<string, string> = {
-  MANGA: 'Mangá', MANHWA: 'Manhwa', MANHUA: 'Manhua', WEBTOON: 'Webtoon', COMIC: 'Quadrinho', OTHER: 'Outro',
-}
-export const WORK_STATUS_LABEL: Record<string, string> = {
-  ONGOING: 'Em andamento', COMPLETED: 'Concluída', HIATUS: 'Em hiato', CANCELLED: 'Cancelada', UPCOMING: 'Em breve',
-}
-export const LIBRARY_STATUS_LABEL: Record<string, string> = {
-  READING: 'Lendo', PLAN_TO_READ: 'Quero ler', COMPLETED: 'Concluída', ON_HOLD: 'Pausada', DROPPED: 'Abandonada',
-}
-export const RATING_LABEL: Record<string, string> = { SAFE: 'Livre', SUGGESTIVE: 'Sugestivo', MATURE: 'Adulto' }
-export const DIRECTION_LABEL: Record<string, string> = {
-  RTL: 'Direita para a esquerda', LTR: 'Esquerda para a direita', VERTICAL: 'Rolagem vertical',
-}
-export const SORT_LABEL: Record<string, string> = {
-  UPDATED_DESC: 'Atualizadas', LATEST_CHAPTER: 'Novos capítulos', POPULAR: 'Populares', TITLE_ASC: 'Título (A–Z)', CREATED_DESC: 'Adicionadas',
-}
-
-const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })
-
-/** "há 3 dias", "ontem", ... */
-export function relativeTime(iso: string | null | undefined, now = Date.now()): string {
-  if (!iso) return ''
-  const diff = (Date.parse(iso) - now) / 1000
-  const abs = Math.abs(diff)
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3600], ['minute', 60],
-  ]
-  for (const [unit, secs] of units) {
-    if (abs >= secs) return rtf.format(Math.round(diff / secs), unit)
-  }
-  return 'agora'
-}
-
-export function chapterLabel(c: { displayNumber: string, title?: string | null }): string {
-  return c.title && !/^Cap[ií]tulo \d/.test(c.title) ? `Cap. ${c.displayNumber} — ${c.title}` : `Capítulo ${c.displayNumber}`
-}
-
-/** User-facing message for an error thrown by the API client. */
-export function errorMessage(e: unknown): string {
-  if (e && typeof e === 'object' && 'code' in e) {
-    const code = (e as { code: string }).code
-    switch (code) {
-      case 'NETWORK_ERROR':
-      case 'SERVICE_UNAVAILABLE':
-        return 'O serviço está indisponível no momento. Tente novamente em instantes.'
-      case 'RATE_LIMITED':
-        return 'Muitas tentativas. Aguarde um pouco e tente novamente.'
-      case 'UNAUTHENTICATED':
-        return 'Sua sessão expirou. Entre novamente.'
-      case 'FORBIDDEN':
-        return 'Você não tem permissão para isso.'
-      case 'NOT_FOUND':
-        return 'Conteúdo não encontrado.'
-    }
-  }
-  if (e instanceof Error && e.message) return e.message
-  return 'Algo deu errado. Tente novamente.'
-}
+// Re-exported so Nuxt auto-imports the shared helpers in components and pages.
+export {
+  WORK_TYPE_LABEL,
+  WORK_STATUS_LABEL,
+  LIBRARY_STATUS_LABEL,
+  RATING_LABEL,
+  DIRECTION_LABEL,
+  SORT_LABEL,
+  relativeTime,
+  chapterLabel,
+  errorMessage,
+} from '#web-core/format'

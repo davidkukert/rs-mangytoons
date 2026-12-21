@@ -1,4 +1,8 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { fileURLToPath } from 'node:url'
+
+const webCore = fileURLToPath(new URL('../../packages/web-core/src', import.meta.url))
+
 export default defineNuxtConfig({
   modules: ['@nuxt/eslint'],
   // Static SPA: the app only talks to the GraphQL API (see ADR 0005).
@@ -24,8 +28,11 @@ export default defineNuxtConfig({
       apiUrl: 'http://localhost:8787/graphql',
     },
   },
+  // shared GraphQL client, session handling and formatting (packages/web-core)
+  alias: { '#web-core': webCore },
   devServer: { port: 3000 },
   compatibilityDate: '2026-12-01',
+  vite: { server: { fs: { allow: [webCore] } } },
   typescript: { strict: true },
   eslint: {
     config: { stylistic: true },

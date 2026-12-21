@@ -1,3 +1,9 @@
+type AdminDashboard {
+	totals: DashboardTotals!
+	activity: [DailyActivity!]!
+	topWorks: [TopWork!]!
+}
+
 input AuditFilterInput {
 	entityType: String
 	entityId: ID
@@ -190,6 +196,47 @@ input CreatorInput {
 	slug: String
 	altNames: [String!]
 	bio: String
+}
+
+type DailyActivity {
+	"""
+	UTC day, `YYYY-MM-DD`.
+	"""
+	day: String!
+	newUsers: Int!
+	chaptersPublished: Int!
+	activeReaders: Int!
+}
+
+type DashboardTotals {
+	worksPublished: Int!
+	worksDraft: Int!
+	worksArchived: Int!
+	"""
+	Works in the trash.
+	"""
+	worksDeleted: Int!
+	chaptersPublished: Int!
+	chaptersDraft: Int!
+	chaptersDeleted: Int!
+	pages: Int!
+	"""
+	Bytes of live stored media.
+	"""
+	mediaBytes: Int!
+	"""
+	Soft-deleted media awaiting `api media-gc`.
+	"""
+	mediaPendingGc: Int!
+	usersTotal: Int!
+	usersActive: Int!
+	"""
+	Suspended or banned accounts.
+	"""
+	usersSuspended: Int!
+	usersNewLast7Days: Int!
+	readersActiveLast7Days: Int!
+	sessionsActive: Int!
 }
 
 """
@@ -577,6 +624,10 @@ type Query {
 	Audit trail, newest first. Requires `audit.read`.
 	"""
 	auditLogs(filter: AuditFilterInput, first: Int, after: String): AuditLogConnection!
+	"""
+	Operational indicators. Requires `dashboard.read`.
+	"""
+	adminDashboard(days: Int! = 14): AdminDashboard!
 }
 
 enum ReadingDirection {
@@ -725,6 +776,15 @@ input TermInput {
 	name: String
 	slug: String
 	description: String
+}
+
+type TopWork {
+	id: ID!
+	title: String!
+	slug: String!
+	viewCount: Int!
+	favorites: Int!
+	lastChapterAt: DateTime
 }
 
 input UpdateProfileInput {

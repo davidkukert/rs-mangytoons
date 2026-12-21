@@ -1,0 +1,112 @@
+export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
+export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
+export interface Image { url: string, width: number, height: number, byteSize?: number }
+export interface Named { id: string, name: string }
+
+export interface AdminUser {
+  id: string
+  email: string
+  username: string
+  displayName: string
+  permissions: string[]
+  roles: string[]
+}
+
+export interface AuthPayload {
+  accessToken: string
+  refreshToken: string
+  accessTokenExpiresAt: string
+  refreshTokenExpiresAt: string
+  user: AdminUser
+}
+
+export interface WorkRow {
+  id: string
+  slug: string
+  title: string
+  type: string
+  status: string
+  publicationStatus: string
+  updatedAt: string
+  deletedAt: string | null
+  chapterCount: number
+  cover: Image | null
+}
+
+export interface WorkFull extends WorkRow {
+  altTitles: string[]
+  synopsis: string
+  originalLanguage: string
+  originCountry: string | null
+  releaseYear: number | null
+  contentRating: string
+  readingDirection: string
+  genres: Named[]
+  categories: Named[]
+  tags: Named[]
+  authors: Named[]
+  artists: Named[]
+}
+
+export interface Term {
+  id: string
+  slug: string
+  name: string
+  description: string
+  deletedAt: string | null
+}
+
+export interface Creator {
+  id: string
+  slug: string
+  name: string
+  altNames: string[]
+  bio: string
+  deletedAt: string | null
+}
+
+export interface Volume { id: string, number: number, title: string, deletedAt: string | null }
+
+export interface ChapterRow {
+  id: string
+  number: number
+  displayNumber: string
+  title: string
+  language: string
+  position: number
+  volumeId: string | null
+  publicationStatus: string
+  pageCount: number
+  publishedAt: string | null
+  updatedAt: string
+  deletedAt: string | null
+}
+
+export interface PageRow { id: string, number: number, image: Image & { contentType: string, byteSize: number } }
+
+export interface UserRow {
+  id: string
+  email: string
+  username: string
+  displayName: string
+  status: string
+  roles: string[]
+  createdAt: string
+  lastLoginAt: string | null
+}
+
+export interface Role { id: string, key: string, name: string, description: string, isSystem: boolean, permissions: string[] }
+export interface PermissionInfo { key: string, description: string }
+
+export interface AuditEntry {
+  id: string
+  action: string
+  entityType: string
+  entityId: string | null
+  changes: Record<string, unknown>
+  requestId: string | null
+  createdAt: string
+  actor: { id: string, username: string, displayName: string } | null
+}
+
+export interface BulkResult { succeeded: string[], failed: { id: string, code: string, message: string }[] }

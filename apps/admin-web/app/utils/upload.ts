@@ -1,0 +1,108 @@
+/**
+ * Uploads via the GraphQL multipart request spec, with progress reporting,
+ * client-side checks and batching.
+ */
+import { ApiError } from '#web-core/graphql'
+
+export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+export const ACCEPT_ATTR = ACCEPTED_TYPES.join(',')
+export const MAX_FILE_BYTES = 20 * 1024 * 1024
+
+export interface UploadItem {
+  /** Variable path, e.g. `variables.files.0`. */
+  path: string
+  file: Blob
+  name: string
+}
+
+/** `operations` and `map` fields of the multipart spec. */
+export function buildMultipartFields(query: string, variables: Record<string, unknown>, items: UploadItem[]) {
+  const map: Record<string, string[]> = {}
+  items.forEach((it, i) => {
+    map[String(i)] = [it.path]
+  })
+  return { operations: JSON.stringify({ query, variables }), map: JSON.stringify(map) }
+}
+
+/** Orders names like a person would: 2.png before 10.png. */
+export function naturalCompare(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+}
+
+export interface FileProblem {
+  name: string
+  reason: string
+}
+
+/** Quick checks before sending (the server re-validates the real content). */
+export function checkFiles(files: { name: string, size: number, type: string }[], maxBytes = MAX_FILE_BYTES): FileProblem[] {
+  const problems: FileProblem[] = []
+  for (const f of files) {
+    if (!ACCEPTED_TYPES.includes(f.type)) problems.push({ name: f.name, reason: 'formato não suportado (use JPEG, PNG, WebP ou GIF)' })
+    else if (f.size > maxBytes) problems.push({ name: f.name, reason: `maior que ${Math.round(maxBytes / 1024 / 1024)} MB` })
+    else if (f.size === 0) problems.push({ name: f.name, reason: 'arquivo vazio' })
+  }
+  return problems
+}
+
+/** Splits files into ordered batches limited by count and total size. */
+export function batchFiles<T extends { size: number }>(files: T[], maxCount = 20, maxBytes = 60 * 1024 * 1024): T[][] {
+  const batches: T[][] = []
+  let current: T[] = []
+  let bytes = 0
+  for (const f of files) {
+    if (current.length && (current.length >= maxCount || bytes + f.size > maxBytes)) {
+      batches.push(current)
+      current = []
+      bytes = 0
+    }
+    current.push(f)
+    bytes += f.size
+  }
+  if (current.length) batches.push(current)
+  return batches
+}
+
+export interface MultipartOptions {
+  url: string
+  token: string | null
+  query: string
+  variables: Record<string, unknown>
+  items: UploadItem[]
+  onProgress?: (loaded: number, total: number) => void
+}
+
+/** Sends a multipart GraphQL request with XHR (fetch has no upload progress). */
+export function sendMultipart<T>(o: MultipartOptions): Promise<T> {
+  const { operations, map } = buildMultipartFields(o.query, o.variables, o.items)
+  const form = new FormData()
+  form.append('operations', operations)
+  form.append('map', map)
+  o.items.forEach((it, i) => form.append(String(i), it.file, it.name))
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', o.url)
+    if (o.token) xhr.setRequestHeader('authorization', `Bearer ${o.token}`)
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) o.onProgress?.(e.loaded, e.total)
+    }
+    xhr.onerror = () => reject(new ApiError('Falha de conexão durante o envio.', { code: 'NETWORK_ERROR' }))
+    xhr.onload = () => {
+      let body: { data?: T, errors?: { message: string, extensions?: Record<string, unknown> }[] } | null
+      try {
+        body = JSON.parse(xhr.responseText)
+      }
+      catch {
+        body = null
+      }
+      const err = body?.errors?.[0]
+      if (err) return reject(new ApiError(err.message, err.extensions as never))
+      if (xhr.status >= 400 || !body?.data) {
+        const code = xhr.status === 413 ? 'PAYLOAD_TOO_LARGE' : xhr.status >= 500 ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_SERVER_ERROR'
+        return reject(new ApiError(xhr.status === 413 ? 'Arquivos grandes demais para um único envio.' : 'O envio falhou.', { code }))
+      }
+      resolve(body.data)
+    }
+    xhr.send(form)
+  })
+}

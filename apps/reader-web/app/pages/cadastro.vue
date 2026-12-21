@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ApiError } from '~/utils/graphql'
+import { ApiError } from '#web-core/graphql'
 
 useHead({ title: 'Criar conta — Mangytoons' })
 const { register } = useSession()

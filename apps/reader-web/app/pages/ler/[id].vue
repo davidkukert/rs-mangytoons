@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { READER_CHAPTER, UPDATE_PROGRESS } from '~/graphql/operations'
 import type { ReaderChapter } from '~/graphql/types'
-import { ApiError } from '~/utils/graphql'
+import { ApiError } from '#web-core/graphql'
 import { ProgressSaver, type SaveStatus } from '~/utils/progress-saver'
 import {
   clampPage, effectiveLayout, keyToAction, pageImageStyle, pagesToPreload, tapToAction, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP,

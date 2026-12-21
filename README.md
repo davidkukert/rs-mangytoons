@@ -46,7 +46,8 @@ Endpoints da API:
 | `POST /graphql` | API GraphQL ([documentação](docs/api/README.md)) |
 | `GET /graphql` | GraphiQL (somente desenvolvimento) |
 
-Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md).
+Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md). Painel:
+[`docs/frontend/admin.md`](docs/frontend/admin.md).
 
 Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
 produção), `seed` (fora de produção) e `media-gc [dias]` (remove do storage mídias
@@ -64,6 +65,7 @@ testes Rust, lint/typecheck/testes dos frontends, `git diff --check`).
 
 ```text
 apps/          aplicações executáveis (api, reader-web, admin-web)
+packages/      código TypeScript compartilhado pelos frontends (web-core)
 crates/        bibliotecas Rust internas do backend
 migrations/    migrações PostgreSQL (SQLx)
 docs/          arquitetura, ADRs e documentação da API

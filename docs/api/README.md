@@ -229,3 +229,16 @@ mutation($i: ReadingProgressInput!) {
   antigas não movem a página do histórico. A primeira leitura de um capítulo por usuário
   incrementa a popularidade da obra.
 - `pageNumber` precisa estar entre 1 e `pageCount` do capítulo.
+
+## Painel (dashboard)
+
+`adminDashboard(days: Int = 14)` (permissão `dashboard.read`, `days` entre 1 e 90)
+retorna:
+
+- `totals`: obras por estado de publicação e na lixeira, capítulos publicados,
+  rascunhos e excluídos, páginas, bytes de mídia, mídias aguardando limpeza
+  (`media-gc`), usuários (total, ativos, suspensos/banidos, novos em 7 dias), leitores
+  ativos em 7 dias e sessões ativas;
+- `activity`: uma linha por dia (`day`, `newUsers`, `chaptersPublished`,
+  `activeReaders`), incluindo dias sem atividade;
+- `topWorks`: obras mais lidas (`viewCount`, `favorites`, `lastChapterAt`).

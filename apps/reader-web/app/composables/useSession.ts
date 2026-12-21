@@ -1,6 +1,6 @@
 import type { AuthPayload, User } from '~/graphql/types'
 import { LOGIN, LOGOUT, ME, REGISTER } from '~/graphql/operations'
-import { saveSession } from '~/utils/session-store'
+import { saveSession } from '#web-core/session-store'
 
 /** Signed-in user and authentication actions. */
 export function useSession() {

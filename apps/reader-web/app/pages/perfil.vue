@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CHANGE_PASSWORD, LOGOUT_ALL, PROFILE, REVOKE_SESSION, UPDATE_PROFILE } from '~/graphql/operations'
 import type { ReadingStats, SessionInfo, User } from '~/graphql/types'
-import { ApiError } from '~/utils/graphql'
+import { ApiError } from '#web-core/graphql'
 
 definePageMeta({ middleware: 'auth' })
 useHead({ title: 'Perfil — Mangytoons' })

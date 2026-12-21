@@ -6,6 +6,7 @@ mod auth;
 mod catalog;
 mod catalog_admin;
 mod content;
+mod dashboard;
 mod library;
 mod system;
 
@@ -21,6 +22,7 @@ pub struct QueryRoot(
     content::ContentQuery,
     library::LibraryQuery,
     admin::AdminQuery,
+    dashboard::DashboardQuery,
 );
 
 #[derive(MergedObject, Default)]

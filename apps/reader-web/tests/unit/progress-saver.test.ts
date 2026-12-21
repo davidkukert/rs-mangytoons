@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError } from '../../app/utils/graphql'
+import { ApiError } from '../../../../packages/web-core/src/graphql'
 import { ProgressSaver, type ProgressUpdate } from '../../app/utils/progress-saver'
-import { memoryStore } from './memory-store'
+import { memoryStore } from '../../../../packages/web-core/tests/memory-store'
 
 beforeEach(() => {
   vi.useFakeTimers()
