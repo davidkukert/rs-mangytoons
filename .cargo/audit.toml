@@ -1,0 +1,14 @@
+# cargo-audit configuration (used locally and in CI).
+#
+# Every ignored advisory must name a crate that is NOT compiled into any
+# binary. Re-check with `cargo tree --target all -i <crate>` (must print
+# nothing) and remove the entry once the dependency leaves Cargo.lock.
+[advisories]
+ignore = [
+    # libsqlite3-sys (SQLite CVE) and rsa (Marvin attack) are optional
+    # dependencies of sqlx's MySQL/SQLite drivers. Cargo records them in
+    # Cargo.lock because sqlx-macros-core declares them, but only the
+    # PostgreSQL driver is enabled, so neither crate is built.
+    "RUSTSEC-2026-0459",
+    "RUSTSEC-2023-0071",
+]
