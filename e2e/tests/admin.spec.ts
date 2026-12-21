@@ -69,16 +69,20 @@ test.describe('admin', () => {
     await page.getByLabel('Título *').fill(title)
     await page.getByLabel('Sinopse').fill('Obra fictícia criada pelo teste automatizado.')
     await page.getByLabel('Tipo').selectOption('MANHWA')
-    await page.locator('fieldset', { hasText: 'Gêneros' }).getByRole('checkbox').first().check()
+    await page.getByRole('combobox', { name: 'Gêneros' }).click()
+    await page.getByRole('listbox', { name: 'Gêneros' }).getByRole('option').first().click()
+    await expect(page.getByRole('list', { name: 'Gêneros selecionados' }).getByRole('listitem')).toHaveCount(1)
     await page.getByRole('button', { name: 'Criar rascunho' }).click()
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
 
+    // the cover is previewed and goes with the other changes
     await page.locator('input[type=file]').setInputFiles(f.cover)
     await expect(page.getByRole('img', { name: `Capa de ${title}` })).toBeVisible()
-
     await page.getByLabel('Sinopse').fill('Sinopse atualizada.')
     await page.getByRole('button', { name: 'Salvar alterações' }).click()
     await expect(page.getByText('Alterações salvas.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Salvar' })).toBeHidden()
+    await expect(page.getByRole('img', { name: `Capa de ${title}` })).toHaveAttribute('src', /^https?:/)
 
     await page.getByRole('tab', { name: 'Volumes e capítulos' }).click()
     await page.getByLabel('Título do capítulo').fill('Começo')

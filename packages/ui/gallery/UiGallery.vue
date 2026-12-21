@@ -47,6 +47,14 @@ function toggleGenre(g: string) {
   genres.value = next
 }
 const filters = ref(['Mangá', 'Em andamento'])
+const GENRES = [
+  { id: 'g1', name: 'Ação' },
+  { id: 'g2', name: 'Aventura' },
+  { id: 'g3', name: 'Comédia' },
+  { id: 'g4', name: 'Fantasia' },
+  { id: 'g5', name: 'Romance' },
+]
+const pickedGenres = ref(['g1', 'g4'])
 const tab = ref('dados')
 const dialogOpen = ref(false)
 const drawerOpen = ref(false)
@@ -278,6 +286,26 @@ const menuItems: UiMenuEntry[] = [
             disabled
           />
         </UiField>
+      </div>
+    </section>
+
+    <section
+      class="gallery-section"
+      aria-labelledby="g-multi"
+    >
+      <h2 id="g-multi">
+        Seleção múltipla
+      </h2>
+      <div class="gallery-narrow">
+        <UiMultiCombobox
+          id="g-generos"
+          v-model="pickedGenres"
+          label="Gêneros"
+          noun="gênero"
+          :options="GENRES"
+          hint="Digite para filtrar; Enter marca ou desmarca."
+          creatable
+        />
       </div>
     </section>
 
@@ -601,6 +629,10 @@ const menuItems: UiMenuEntry[] = [
 .gallery-head h1 {
   margin: var(--space-1) 0;
   font-size: var(--text-4xl);
+}
+
+.gallery-narrow {
+  max-width: 24rem;
 }
 
 .gallery-section {

@@ -42,6 +42,7 @@ Para ler a cor resolvida em JavaScript, use `getComputedStyle(el).backgroundColo
 | `UiDrawer` | Gaveta lateral ou inferior (`side`); `:modal="false"` deixa a página visível e utilizável atrás (ajustes com pré-visualização) |
 | `UiMenu` | Menu de ações (`items: UiMenuEntry[]`) com navegação por setas; `title` no topo, itens com `heading` (título de seção), `separated` e `checked` (item marcável, ex.: tema ativo). O gatilho (slot `trigger`) deve ser um `<button>` |
 | `UiDataTable` | Tabela de dados: `columns: UiColumn[]` (`sortable`, `sortDir`, `align`, `width`, `hideLabel`), `rows`, `rowKey`, `label`; `v-model:sort` (o pai ordena; `aria-sort` no cabeçalho), `v-model:density` (`comfortable`/`compact`), `selectable` + `v-model:selected` + `selectLabel`, `loading` (skeleton; com linhas, esmaece), estado vazio (`emptyTitle`, `emptyDescription`, `emptyIcon`). Slots `cell-<key>`, `toolbar`, `bulk`, `footer`, `empty`. O cabeçalho fica fixo abaixo de `--ui-dt-sticky-top` |
+| `UiMultiCombobox` | Seleção múltipla com busca (combobox + listbox `aria-multiselectable`): `id`, `label`, `options: { id, name }[]`, `v-model` (ids), `hint`; escolhidos viram chips removíveis; setas, Enter, Backspace (remove o último) e Esc; `creatable` + `noun` oferecem "Criar …" e emitem `create(nome)` (`creating` mostra o andamento) |
 | `UiTabs` | Abas; o conteúdo de cada aba vai num slot com o nome do `value` |
 | `UiTooltip` | Dica curta no hover e no foco |
 | `UiToastHost` + `useUiToast()` | Notificações temporárias (`success`, `error`, `info`) |

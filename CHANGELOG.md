@@ -92,6 +92,23 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   fixo, ordenação pelo cabeçalho, densidade compacta, seleção com barra de
   ações, skeleton e estados vazios com ícone; links sem sublinhado até o hover.
 - A trilha substitui os links "← Voltar" das páginas de detalhe.
+- Formulário da obra em seções com âncoras (Informações, Classificação,
+  Créditos, Capa) e pré-visualização ao vivo do cartão e do topo da página como
+  o leitor verá; gêneros, categorias, tags, autoria e arte num campo de busca
+  com seleção múltipla (chips, teclado e criação rápida de termos e pessoas);
+  barra de salvar fixa que aparece com alterações (Salvar/Descartar) e aviso ao
+  sair sem salvar; capa por arrastar e soltar com prévia em 2:3, aviso de
+  recorte, e envio junto com "Salvar" (também ao criar a obra).
+- Editor de capítulo: envio de páginas por arrastar e soltar com progresso por
+  arquivo; grade de miniaturas reordenável arrastando ou pelo teclado (Espaço
+  pega, setas movem, Espaço solta, Esc cancela; cada movimento é anunciado);
+  substituir ou remover cada página; pré-visualização no modo vertical do
+  leitor; lista "Antes de publicar" que mantém "Publicar" desativado até haver
+  páginas, ordem e dados salvos e nenhum envio pendente.
+- Autores e artistas, gêneros/categorias/tags e cargos com a nova tabela e
+  edição em diálogo; volumes renomeados num diálogo (antes, `prompt` do
+  navegador); capítulos, histórico, sessões e eventos de segurança com a nova
+  tabela.
 
 ### API
 
@@ -111,6 +128,7 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - O painel passa a usar a mesma paleta do leitor.
 - Galeria dos componentes em `/_ui` (desenvolvimento e testes).
 - `UiDataTable` (ordenação, densidade, seleção, skeleton e estado vazio).
+- `UiMultiCombobox` (seleção múltipla com busca, chips e criação opcional).
 - `UiLogo`; `UiMenu` com itens marcáveis e títulos de seção; `UiDialog` com
   posicionamento no topo; `UiDrawer` não modal (`:modal="false"`).
 - Stylelint recusa cores, raios, sombras, fontes e z-index fora dos tokens.

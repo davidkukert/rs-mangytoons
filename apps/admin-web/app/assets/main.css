@@ -64,6 +64,13 @@ a {
   margin: 0;
 }
 
+.row-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .cell-sub {
   color: var(--muted);
   font-size: var(--text-xs);

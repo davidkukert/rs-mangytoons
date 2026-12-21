@@ -39,8 +39,8 @@ não pode usar.
 |------|-----------|----------|
 | `/` | `dashboard.read` | indicadores com variação contra o período anterior (pede `2 × dias` à API) e link para a lista; gráfico de leitores ativos por dia (hover e setas mostram o valor do dia, tabela em "Ver tabela", estado "Sem leitores no período"); obras mais lidas com capa — query `adminDashboard`, períodos de 7 a 90 dias |
 | `/obras` | `works.manage` ou `chapters.manage` | busca, filtros por tipo e publicação, ordenação (seletor ou cabeçalho), lixeira (`?aba=lixeira`), paginação por cursor e ações em massa (`bulkWorkAction`) com confirmação e relatório por item |
-| `/obras/nova`, `/obras/:id` | idem | formulário completo (taxonomias e criadores), capa, publicar/despublicar/arquivar/lixeira/restaurar, exclusão definitiva (`content.purge`, exige digitar o slug); abas de volumes e capítulos (criação, ordem de leitura) e histórico de auditoria |
-| `/obras/:id/capitulos/:capitulo` | `chapters.manage` | dados do capítulo, publicação, envio de páginas, reordenação (botões ou arrastar) e remoção em lote |
+| `/obras/nova`, `/obras/:id` | idem | formulário em seções (Informações, Classificação, Créditos, Capa) com pré-visualização do leitor, seleção múltipla com busca e criação rápida (`taxonomy.manage`), barra de salvar e aviso ao sair sem salvar; capa enviada junto com "Salvar"; publicar/despublicar/arquivar/lixeira/restaurar, exclusão definitiva (`content.purge`, exige digitar o slug); abas de volumes e capítulos (criação, ordem de leitura, renomear volume em diálogo) e histórico de auditoria |
+| `/obras/:id/capitulos/:capitulo` | `chapters.manage` | dados do capítulo, lista "Antes de publicar" (páginas, ordem e dados salvos, sem envio pendente; aviso se a obra não está publicada), envio com progresso por arquivo, grade reordenável (arrastar, botões ou teclado com anúncios), substituir/remover página, remoção em lote e pré-visualização vertical |
 | `/criadores` | `taxonomy.manage` | autores e artistas: busca, criação, edição, exclusão e restauração |
 | `/taxonomias` | `taxonomy.manage` | gêneros, categorias e tags em abas |
 | `/usuarios`, `/usuarios/:id` | `users.read` | busca e filtros; detalhe com cargos (`roles.manage`), situação da conta com motivo e encerramento de sessões (`users.manage`), sessões e eventos de segurança |
@@ -48,6 +48,10 @@ não pode usar.
 | `/auditoria` | `audit.read` | registros filtráveis por entidade, ação e ID, com diferenças `antes → depois` |
 
 ## Envio de páginas
+
+- Substituir uma página não existe na API: o painel envia a nova imagem, coloca-a
+  no lugar da antiga (`reorderPages`) e remove a antiga (`deletePages`). Fica
+  bloqueado enquanto houver uma nova ordem não salva.
 
 - Aceita JPEG, PNG, WebP e GIF de até 20 MB cada. A verificação no navegador é só
   uma conveniência: a API valida o conteúdo real (assinatura e dimensões).
@@ -61,14 +65,16 @@ não pode usar.
 ## Organização
 
 - `app/utils/` — lógica pura testada em `tests/unit`: navegação/permissões (grupos,
-  seção da rota, nomes dos cargos), painel (períodos, variação, escala), upload
+  seção da rota, nomes dos cargos), painel (períodos, variação, escala), formulário
+  da obra (`work-form`), reordenação por teclado e checagens de publicação, upload
   (campos multipart, ordenação, validação, lotes), reordenação e formatação.
 - `app/composables/` — `useApi`/`useSession`, `useAdminTheme`, `useTrail`,
   `useTableDensity`, `useAsync`, `usePagedList` (cursor),
   `useConfirm` (diálogo de confirmação), `useToast`/`withFeedback`, `useUpload`.
-- `app/components/` — `AdminNav`, `CommandPalette`, `ActivityChart`, `ConfirmDialog` (`<dialog>` modal; ações irreversíveis exigem
+- `app/components/` — `AdminNav`, `CommandPalette`, `ActivityChart`, `WorkForm`,
+  `WorkPreview`, `CoverInput`, `PageUploader`, `PageGrid`, `ConfirmDialog` (`<dialog>` modal; ações irreversíveis exigem
   digitar um texto), `ToastHost` (região `aria-live`), `StateBlock` (carregando, erro
-  com nova tentativa, vazio), `WorkForm`, `MultiPicker`, `NamedEditor`,
+  com nova tentativa, vazio), `NamedEditor`,
   `AuditChanges`, badges.
 - `app/graphql/` — documentos e tipos das operações usadas.
 

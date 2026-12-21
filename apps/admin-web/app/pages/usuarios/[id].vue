@@ -60,6 +60,18 @@ async function removeRole(role: string) {
   if (!await confirm({ title: `Remover cargo “${roleName(role)}”?`, message: 'As permissões do cargo deixam de valer imediatamente.', confirmLabel: 'Remover', danger: true })) return
   if (await withFeedback(() => api.request(REMOVE_ROLE, { id, role }), 'Cargo removido.')) await detail.refresh()
 }
+
+const SESSION_COLUMNS: UiColumn[] = [
+  { key: 'createdAt', label: 'Criada' },
+  { key: 'lastUsedAt', label: 'Último uso' },
+  { key: 'ip', label: 'IP' },
+  { key: 'userAgent', label: 'Navegador' },
+]
+const EVENT_COLUMNS: UiColumn[] = [
+  { key: 'createdAt', label: 'Quando' },
+  { key: 'kind', label: 'Evento' },
+  { key: 'ip', label: 'IP' },
+]
 </script>
 
 <template>
@@ -206,58 +218,52 @@ async function removeRole(role: string) {
               Encerrar todas
             </button>
           </div>
-          <div
-            v-if="u.sessions.length"
-            class="table-wrap"
+          <UiDataTable
+            :columns="SESSION_COLUMNS"
+            :rows="u.sessions"
+            :row-key="x => x.id"
+            :density-toggle="false"
+            label="Sessões ativas"
+            empty-title="Nenhuma sessão ativa."
           >
-            <table class="table">
-              <thead><tr><th>Criada</th><th>Último uso</th><th>IP</th><th>Navegador</th></tr></thead>
-              <tbody>
-                <tr
-                  v-for="s in u.sessions"
-                  :key="s.id"
-                >
-                  <td>{{ formatDateTime(s.createdAt) }}</td>
-                  <td>{{ relativeTime(s.lastUsedAt) }}</td>
-                  <td>{{ s.ip ?? '—' }}</td>
-                  <td
-                    class="ua"
-                    :title="s.userAgent ?? ''"
-                  >
-                    {{ s.userAgent ?? '—' }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+            <template #cell-createdAt="{ row }">
+              {{ formatDateTime(row.createdAt) }}
+            </template>
+            <template #cell-lastUsedAt="{ row }">
+              {{ relativeTime(row.lastUsedAt) }}
+            </template>
+            <template #cell-ip="{ row }">
+              {{ row.ip ?? '—' }}
+            </template>
+            <template #cell-userAgent="{ row }">
+              <span
+                class="ua"
+                :title="row.userAgent ?? ''"
+              >{{ row.userAgent ?? '—' }}</span>
+            </template>
+          </UiDataTable>
         </section>
 
         <section class="card block">
           <h2>Eventos de segurança recentes</h2>
-          <p
-            v-if="!u.securityEvents.length"
-            class="muted"
+          <UiDataTable
+            :columns="EVENT_COLUMNS"
+            :rows="u.securityEvents"
+            :row-key="x => x.id"
+            :density-toggle="false"
+            label="Eventos de segurança recentes"
+            empty-title="Nenhum evento."
           >
-            Nenhum evento.
-          </p>
-          <div
-            v-else
-            class="table-wrap"
-          >
-            <table class="table">
-              <thead><tr><th>Quando</th><th>Evento</th><th>IP</th></tr></thead>
-              <tbody>
-                <tr
-                  v-for="e in u.securityEvents"
-                  :key="e.id"
-                >
-                  <td>{{ formatDateTime(e.createdAt) }}</td>
-                  <td><code>{{ e.kind }}</code></td>
-                  <td>{{ e.ip ?? '—' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+            <template #cell-createdAt="{ row }">
+              {{ formatDateTime(row.createdAt) }}
+            </template>
+            <template #cell-kind="{ row }">
+              <code>{{ row.kind }}</code>
+            </template>
+            <template #cell-ip="{ row }">
+              {{ row.ip ?? '—' }}
+            </template>
+          </UiDataTable>
         </section>
       </template>
     </StateBlock>
@@ -275,6 +281,10 @@ async function removeRole(role: string) {
 .grid h2,
 .block h2 {
   margin-top: 0;
+}
+
+.block .ui-data-table {
+  margin-top: var(--space-3);
 }
 
 .block {
@@ -300,6 +310,7 @@ async function removeRole(role: string) {
 }
 
 .ua {
+  display: block;
   max-width: 28rem;
   overflow: hidden;
   text-overflow: ellipsis;

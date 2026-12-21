@@ -78,7 +78,7 @@ export const CREATE_CHAPTER = `mutation CreateChapter($w: ID!, $i: ChapterInputG
 export const REORDER_CHAPTERS = 'mutation ReorderChapters($w: ID!, $ids: [ID!]!) { reorderChapters(workId: $w, chapterIds: $ids) { id } }'
 
 export const CHAPTER_DETAIL = `query ChapterDetail($id: ID!) {
-  chapter(id: $id) { ${CHAPTER} work { id title slug volumes { id number title } } pages { ${PAGE} } }
+  chapter(id: $id) { ${CHAPTER} work { id title slug publicationStatus volumes { id number title } } pages { ${PAGE} } }
 }`
 export const UPDATE_CHAPTER = `mutation UpdateChapter($id: ID!, $i: ChapterInputGql!) { updateChapter(id: $id, input: $i) { ${CHAPTER} } }`
 export const CHAPTER_ACTION = (name: 'publishChapter' | 'unpublishChapter' | 'deleteChapter' | 'restoreChapter') =>

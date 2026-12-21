@@ -515,7 +515,8 @@ async function signOut() {
   }
 
   .quick kbd,
-  .crumbs li:not(:last-child) {
+  .crumbs li:not(:last-child),
+  .crumbs li:last-child .sep {
     display: none;
   }
 

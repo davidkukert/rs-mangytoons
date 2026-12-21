@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ApiError } from '#web-core/graphql'
 
-/** Inline create/edit form for terms and creators. */
+/** Create/edit form for terms and creators (shown inside a dialog). */
 const props = defineProps<{
   initial?: { name: string, slug: string, description?: string, altNames?: string[], bio?: string } | null
   kind: 'term' | 'creator'
@@ -28,7 +28,7 @@ function submit() {
 
 <template>
   <form
-    class="card editor"
+    class="editor"
     @submit.prevent="submit"
   >
     <p
@@ -97,26 +97,30 @@ function submit() {
         />
       </div>
     </template>
-    <div class="row">
-      <button
-        class="btn btn-primary"
-        :disabled="busy || !form.name.trim()"
-      >
-        Salvar
-      </button>
-      <button
-        type="button"
-        class="btn"
+    <div class="actions">
+      <UiButton
+        variant="ghost"
         @click="emit('cancel')"
       >
         Cancelar
-      </button>
+      </UiButton>
+      <UiButton
+        type="submit"
+        variant="primary"
+        :loading="busy"
+        :disabled="!form.name.trim()"
+      >
+        Salvar
+      </UiButton>
     </div>
   </form>
 </template>
 
 <style scoped>
-.editor {
-  margin-bottom: 1rem;
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 </style>

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { ArrowDown, ArrowUp } from 'lucide-vue-next'
 import {
   AUDIT_LOGS, CREATE_CHAPTER, CREATE_VOLUME, DELETE_VOLUME, PURGE_WORK, REMOVE_COVER, REORDER_CHAPTERS,
   RESTORE_VOLUME, SET_COVER, UPDATE_VOLUME, UPDATE_WORK, WORK, WORK_ACTION, WORK_CONTENT,
 } from '~/graphql/operations'
 import type { AuditEntry, ChapterRow, Connection, Volume, WorkFull } from '~/graphql/types'
-import { ACCEPT_ATTR, checkFiles } from '~/utils/upload'
+import type { WorkFormPayload } from '~/components/WorkForm.vue'
 
 const api = useApi()
 const route = useRoute()
@@ -26,12 +27,24 @@ const formKey = ref(0)
 // ----- data -------------------------------------------------------------------
 const saving = ref(false)
 const saveError = ref<unknown>(null)
-async function save(input: Record<string, unknown>) {
+async function save(p: WorkFormPayload) {
   saving.value = true
   saveError.value = null
   try {
-    const d = await api.request<{ updateWork: WorkFull }>(UPDATE_WORK, { id, i: input })
-    detail.data.value = { work: d.updateWork }
+    const d = await api.request<{ updateWork: WorkFull }>(UPDATE_WORK, { id, i: p.input })
+    let saved = d.updateWork
+    try {
+      if (p.cover) await upload(SET_COVER, { w: id, f: null }, [{ path: 'variables.f', file: p.cover, name: p.cover.name }])
+      else if (p.removeCover) await api.request(REMOVE_COVER, { w: id })
+      if (p.cover || p.removeCover) saved = (await api.request<{ work: WorkFull }>(WORK, { id })).work ?? saved
+    }
+    catch (e) {
+      // the data was saved; only the cover is still pending in the form
+      toast.error(new Error(`Dados salvos, mas a capa não foi atualizada: ${errorMessage(e)}`))
+      return
+    }
+    detail.data.value = { work: saved }
+    formKey.value++
     toast.ok('Alterações salvas.')
   }
   catch (e) {
@@ -41,6 +54,7 @@ async function save(input: Record<string, unknown>) {
     saving.value = false
   }
 }
+const coverEditable = computed(() => can('media.upload') && can('works.manage'))
 
 type WorkAction = 'publishWork' | 'unpublishWork' | 'archiveWork' | 'deleteWork' | 'restoreWork'
 async function act(action: WorkAction, label: string, opts: { confirm?: string, danger?: boolean } = {}) {
@@ -64,30 +78,6 @@ async function purge() {
   })
   if (!ok) return
   if (await withFeedback(() => api.request(PURGE_WORK, { id }), 'Obra excluída definitivamente.')) await navigateTo('/obras')
-}
-
-// ----- cover ------------------------------------------------------------------
-const coverBusy = ref(false)
-async function onCover(e: Event) {
-  const input = e.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-  const problems = checkFiles([file])
-  if (problems.length) return toast.error(new Error(`${file.name}: ${problems[0]!.reason}`))
-  coverBusy.value = true
-  await withFeedback(async () => {
-    await upload(SET_COVER, { w: id, f: null }, [{ path: 'variables.f', file, name: file.name }])
-    await detail.refresh()
-  }, 'Capa atualizada.')
-  coverBusy.value = false
-}
-async function removeCover() {
-  if (!await confirm({ title: 'Remover capa?', message: 'A obra ficará sem capa até que outra seja enviada.', confirmLabel: 'Remover', danger: true })) return
-  await withFeedback(async () => {
-    await api.request(REMOVE_COVER, { w: id })
-    await detail.refresh()
-  }, 'Capa removida.')
 }
 
 // ----- content: volumes & chapters ------------------------------------------------
@@ -158,11 +148,42 @@ async function createVolume() {
     await content.refresh()
   }
 }
-async function renameVolume(v: Volume) {
-  const title = prompt(`Título do volume ${v.number}`, v.title)
-  if (title === null) return
-  if (await withFeedback(() => api.request(UPDATE_VOLUME, { id: v.id, i: { title } }), 'Volume atualizado.')) await content.refresh()
+const renaming = ref<Volume | null>(null)
+const renameTitle = ref('')
+const renameOpen = computed({
+  get: () => renaming.value !== null,
+  set: (v: boolean) => {
+    if (!v) renaming.value = null
+  },
+})
+function renameVolume(v: Volume) {
+  renaming.value = v
+  renameTitle.value = v.title
 }
+async function saveVolumeTitle() {
+  const v = renaming.value
+  if (!v) return
+  if (await withFeedback(() => api.request(UPDATE_VOLUME, { id: v.id, i: { title: renameTitle.value.trim() } }), 'Volume atualizado.')) {
+    renaming.value = null
+    await content.refresh()
+  }
+}
+
+const CHAPTER_COLUMNS: UiColumn[] = [
+  { key: 'order', label: 'Ordem', width: '6rem' },
+  { key: 'label', label: 'Capítulo' },
+  { key: 'volume', label: 'Volume' },
+  { key: 'language', label: 'Idioma' },
+  { key: 'pageCount', label: 'Páginas', align: 'end' },
+  { key: 'publicationStatus', label: 'Situação' },
+  { key: 'updatedAt', label: 'Atualizado' },
+]
+const HISTORY_COLUMNS: UiColumn[] = [
+  { key: 'createdAt', label: 'Quando' },
+  { key: 'actor', label: 'Quem' },
+  { key: 'action', label: 'Ação' },
+  { key: 'changes', label: 'Alterações' },
+]
 async function toggleVolume(v: Volume) {
   if (!v.deletedAt && !await confirm({ title: `Excluir volume ${v.number}?`, message: 'Os capítulos continuam existindo. O volume pode ser restaurado.', confirmLabel: 'Excluir', danger: true })) return
   if (await withFeedback(() => api.request(v.deletedAt ? RESTORE_VOLUME : DELETE_VOLUME, { id: v.id }), v.deletedAt ? 'Volume restaurado.' : 'Volume excluído.')) await content.refresh()
@@ -293,60 +314,22 @@ onMounted(() => {
           v-if="tab === 'dados'"
           class="data"
         >
-          <section class="card cover">
-            <h2>Capa</h2>
-            <img
-              v-if="work.cover"
-              :src="work.cover.url"
-              :alt="`Capa de ${work.title}`"
-              class="cover-img"
-            >
-            <p
-              v-else
-              class="muted"
-            >
-              Sem capa.
-            </p>
-            <div
-              v-if="can('media.upload') && can('works.manage') && !work.deletedAt"
-              class="row"
-            >
-              <label class="btn btn-sm">
-                {{ coverBusy ? 'Enviando…' : work.cover ? 'Trocar capa' : 'Enviar capa' }}
-                <input
-                  class="sr-only"
-                  type="file"
-                  :accept="ACCEPT_ATTR"
-                  :disabled="coverBusy"
-                  @change="onCover"
-                >
-              </label>
-              <button
-                v-if="work.cover"
-                class="btn btn-sm btn-danger"
-                @click="removeCover"
-              >
-                Remover
-              </button>
-            </div>
-          </section>
-          <section class="card">
-            <p
-              v-if="work.deletedAt"
-              class="alert"
-            >
-              Obra na lixeira: restaure-a para editar.
-            </p>
-            <WorkForm
-              v-else
-              :key="formKey"
-              :work="work"
-              :busy="saving"
-              :error="saveError"
-              submit-label="Salvar alterações"
-              @submit="save"
-            />
-          </section>
+          <p
+            v-if="work.deletedAt"
+            class="alert"
+          >
+            Obra na lixeira: restaure-a para editar.
+          </p>
+          <WorkForm
+            v-else
+            :key="formKey"
+            :work="work"
+            :busy="saving"
+            :error="saveError"
+            :cover-editable="coverEditable"
+            submit-label="Salvar alterações"
+            @submit="save"
+          />
         </div>
 
         <!-- content -->
@@ -436,61 +419,61 @@ onMounted(() => {
                   Salvar ordem de leitura
                 </button>
               </div>
-              <div class="table-wrap">
-                <table class="table">
-                  <thead>
-                    <tr><th>Ordem</th><th>Capítulo</th><th>Volume</th><th>Idioma</th><th>Páginas</th><th>Situação</th><th>Atualizado</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="(c, i) in live"
-                      :key="c.id"
+              <UiDataTable
+                :columns="CHAPTER_COLUMNS"
+                :rows="live"
+                :row-key="c => c.id"
+                :density-toggle="false"
+                label="Capítulos"
+                empty-title="Nenhum capítulo ainda."
+                empty-description="Crie o primeiro capítulo acima."
+              >
+                <template #cell-order="{ row }">
+                  <span class="row-actions">
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm btn-icon"
+                      :disabled="live.indexOf(row) === 0"
+                      :aria-label="`Mover capítulo ${row.displayNumber} para cima`"
+                      @click="move(live.indexOf(row), -1)"
                     >
-                      <td class="order">
-                        <button
-                          class="btn btn-sm"
-                          :disabled="i === 0"
-                          :aria-label="`Mover capítulo ${c.displayNumber} para cima`"
-                          @click="move(i, -1)"
-                        >
-                          ↑
-                        </button>
-                        <button
-                          class="btn btn-sm"
-                          :disabled="i === live.length - 1"
-                          :aria-label="`Mover capítulo ${c.displayNumber} para baixo`"
-                          @click="move(i, 1)"
-                        >
-                          ↓
-                        </button>
-                      </td>
-                      <td>
-                        <NuxtLink :to="`/obras/${id}/capitulos/${c.id}`">
-                          {{ chapterLabel(c) }}
-                        </NuxtLink>
-                      </td>
-                      <td>{{ volumeLabel(c.volumeId) }}</td>
-                      <td>{{ c.language }}</td>
-                      <td>{{ c.pageCount }}</td>
-                      <td>
-                        <PubBadge
-                          :status="c.publicationStatus"
-                          chapter
-                        />
-                      </td>
-                      <td>{{ relativeTime(c.updatedAt) }}</td>
-                    </tr>
-                    <tr v-if="!live.length">
-                      <td
-                        colspan="7"
-                        class="muted"
-                      >
-                        Nenhum capítulo ainda.
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                      <ArrowUp
+                        :size="14"
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm btn-icon"
+                      :disabled="live.indexOf(row) === live.length - 1"
+                      :aria-label="`Mover capítulo ${row.displayNumber} para baixo`"
+                      @click="move(live.indexOf(row), 1)"
+                    >
+                      <ArrowDown
+                        :size="14"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </span>
+                </template>
+                <template #cell-label="{ row }">
+                  <NuxtLink :to="`/obras/${id}/capitulos/${row.id}`">
+                    {{ chapterLabel(row) }}
+                  </NuxtLink>
+                </template>
+                <template #cell-volume="{ row }">
+                  {{ volumeLabel(row.volumeId) }}
+                </template>
+                <template #cell-publicationStatus="{ row }">
+                  <PubBadge
+                    :status="row.publicationStatus"
+                    chapter
+                  />
+                </template>
+                <template #cell-updatedAt="{ row }">
+                  {{ relativeTime(row.updatedAt) }}
+                </template>
+              </UiDataTable>
               <details
                 v-if="deletedChapters.length"
                 class="block"
@@ -522,11 +505,12 @@ onMounted(() => {
                     class="badge danger"
                   >excluído</span></span>
                   <span class="row">
-                    <button
+                    <UiButton
                       v-if="!v.deletedAt"
-                      class="btn btn-sm"
+                      size="sm"
+                      variant="ghost"
                       @click="renameVolume(v)"
-                    >Renomear</button>
+                    >Renomear<span class="sr-only"> volume {{ v.number }}</span></UiButton>
                     <button
                       class="btn btn-sm"
                       :class="{ 'btn-danger': !v.deletedAt }"
@@ -578,24 +562,63 @@ onMounted(() => {
             empty-text="Sem registros."
             @retry="history.refresh"
           >
-            <div class="table-wrap">
-              <table class="table">
-                <thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Alterações</th></tr></thead>
-                <tbody>
-                  <tr
-                    v-for="a in history.data.value?.auditLogs.nodes"
-                    :key="a.id"
-                  >
-                    <td>{{ formatDateTime(a.createdAt) }}</td>
-                    <td>{{ a.actor?.username ?? 'sistema' }}</td>
-                    <td><code>{{ a.action }}</code></td>
-                    <td><AuditChanges :changes="a.changes" /></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <UiDataTable
+              :columns="HISTORY_COLUMNS"
+              :rows="history.data.value?.auditLogs.nodes ?? []"
+              :row-key="a => a.id"
+              :density-toggle="false"
+              label="Histórico da obra"
+            >
+              <template #cell-createdAt="{ row }">
+                {{ formatDateTime(row.createdAt) }}
+              </template>
+              <template #cell-actor="{ row }">
+                {{ row.actor?.username ?? 'sistema' }}
+              </template>
+              <template #cell-action="{ row }">
+                <code>{{ row.action }}</code>
+              </template>
+              <template #cell-changes="{ row }">
+                <AuditChanges :changes="row.changes" />
+              </template>
+            </UiDataTable>
           </StateBlock>
         </div>
+
+        <UiDialog
+          v-model:open="renameOpen"
+          :title="renaming ? `Renomear o volume ${renaming.number}` : ''"
+          size="sm"
+        >
+          <form
+            class="rename"
+            @submit.prevent="saveVolumeTitle"
+          >
+            <div class="field">
+              <label for="vol-rename">Título do volume</label>
+              <input
+                id="vol-rename"
+                v-model="renameTitle"
+                class="input"
+                maxlength="300"
+              >
+            </div>
+            <div class="row-actions end">
+              <UiButton
+                variant="ghost"
+                @click="renaming = null"
+              >
+                Cancelar
+              </UiButton>
+              <UiButton
+                type="submit"
+                variant="primary"
+              >
+                Salvar
+              </UiButton>
+            </div>
+          </form>
+        </UiDialog>
       </template>
     </StateBlock>
   </div>
@@ -611,29 +634,6 @@ onMounted(() => {
   margin-bottom: 0.3rem;
 }
 
-.data {
-  display: grid;
-  grid-template-columns: 220px 1fr;
-  gap: 1rem;
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .data {
-    grid-template-columns: 1fr;
-  }
-}
-
-.cover h2 {
-  margin-top: 0;
-}
-
-.cover-img {
-  width: 100%;
-  border-radius: var(--radius-md);
-  margin-bottom: 0.5rem;
-}
-
 .block {
   margin-bottom: 1.25rem;
 }
@@ -646,8 +646,9 @@ onMounted(() => {
   width: 7rem;
 }
 
-.order {
-  white-space: nowrap;
+.end {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .volumes {

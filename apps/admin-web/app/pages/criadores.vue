@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PenTool, Plus } from 'lucide-vue-next'
 import { CREATE_CREATOR, CREATORS, DELETE_CREATOR, RESTORE_CREATOR, UPDATE_CREATOR } from '~/graphql/operations'
 import type { Connection, Creator } from '~/graphql/types'
 
@@ -44,6 +45,19 @@ async function save(input: Record<string, unknown>) {
     busy.value = false
   }
 }
+const editorOpen = computed({
+  get: () => editing.value !== null,
+  set: (v: boolean) => {
+    if (!v) editing.value = null
+  },
+})
+const density = useTableDensity()
+const COLUMNS: UiColumn[] = [
+  { key: 'name', label: 'Nome' },
+  { key: 'altNames', label: 'Outros nomes' },
+  { key: 'slug', label: 'Slug' },
+  { key: 'actions', label: 'Ações', hideLabel: true, align: 'end' },
+]
 async function toggle(c: Creator) {
   if (!c.deletedAt && !await confirm({ title: `Excluir “${c.name}”?`, message: 'O nome deixa de aparecer nas obras. Pode ser restaurado.', confirmLabel: 'Excluir', danger: true })) return
   if (await withFeedback(() => api.request(c.deletedAt ? RESTORE_CREATOR : DELETE_CREATOR, { id: c.id }), c.deletedAt ? 'Restaurado.' : 'Excluído.')) await list.refresh()
@@ -52,14 +66,15 @@ async function toggle(c: Creator) {
 
 <template>
   <div>
-    <div class="row spread">
+    <div class="page-head">
       <h1>Autores e artistas</h1>
-      <button
-        class="btn btn-primary"
+      <UiButton
+        variant="primary"
+        :icon="Plus"
         @click="edit('new')"
       >
         Novo
-      </button>
+      </UiButton>
     </div>
     <div class="toolbar">
       <div class="field grow">
@@ -90,69 +105,80 @@ async function toggle(c: Creator) {
         </select>
       </div>
     </div>
-    <NamedEditor
-      v-if="editing"
-      :key="editing === 'new' ? 'new' : editing.id"
-      kind="creator"
-      :initial="editing === 'new' ? null : editing"
-      :busy="busy"
-      :error="error"
-      @save="save"
-      @cancel="editing = null"
-    />
+    <UiDialog
+      v-model:open="editorOpen"
+      :title="editing === 'new' ? 'Novo autor ou artista' : editing ? `Editar “${editing.name}”` : ''"
+      size="md"
+      persistent
+    >
+      <NamedEditor
+        v-if="editing"
+        :key="editing === 'new' ? 'new' : editing.id"
+        kind="creator"
+        :initial="editing === 'new' ? null : editing"
+        :busy="busy"
+        :error="error"
+        @save="save"
+        @cancel="editing = null"
+      />
+    </UiDialog>
     <StateBlock
-      :pending="list.pending.value"
-      :error="list.error.value"
-      :empty="!list.rows.value.length"
+      :error="list.error.value && !list.rows.value.length ? list.error.value : null"
       @retry="list.refresh"
     >
-      <p class="muted">
-        {{ list.total.value }} registro(s)
-      </p>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Nome</th><th>Outros nomes</th><th>Slug</th><th><span class="sr-only">Ações</span></th></tr></thead>
-          <tbody>
-            <tr
-              v-for="c in list.rows.value"
-              :key="c.id"
-              :class="{ deleted: c.deletedAt }"
+      <UiDataTable
+        v-model:density="density"
+        :columns="COLUMNS"
+        :rows="list.rows.value"
+        :row-key="c => c.id"
+        :row-class="c => (c.deletedAt ? 'deleted' : undefined)"
+        :loading="list.pending.value"
+        label="Autores e artistas"
+        empty-title="Ninguém encontrado."
+        :empty-description="view === 'trash' ? 'A lixeira está vazia.' : 'Mude a busca ou crie um novo.'"
+        :empty-icon="PenTool"
+      >
+        <template #toolbar>
+          <span>{{ list.total.value }} registro(s)</span>
+        </template>
+        <template #cell-altNames="{ row }">
+          <span class="muted">{{ row.altNames.join(', ') }}</span>
+        </template>
+        <template #cell-slug="{ row }">
+          <code>{{ row.slug }}</code>
+        </template>
+        <template #cell-actions="{ row }">
+          <span class="row-actions">
+            <UiButton
+              v-if="!row.deletedAt"
+              size="sm"
+              variant="ghost"
+              @click="edit(row)"
             >
-              <td>{{ c.name }}</td>
-              <td class="muted">
-                {{ c.altNames.join(', ') }}
-              </td>
-              <td><code>{{ c.slug }}</code></td>
-              <td class="row">
-                <button
-                  v-if="!c.deletedAt"
-                  class="btn btn-sm"
-                  @click="edit(c)"
-                >
-                  Editar
-                </button>
-                <button
-                  class="btn btn-sm"
-                  :class="{ 'btn-danger': !c.deletedAt }"
-                  @click="toggle(c)"
-                >
-                  {{ c.deletedAt ? 'Restaurar' : 'Excluir' }}
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="more">
-        <button
+              Editar<span class="sr-only"> {{ row.name }}</span>
+            </UiButton>
+            <UiButton
+              size="sm"
+              :variant="row.deletedAt ? 'secondary' : 'danger'"
+              @click="toggle(row)"
+            >
+              {{ row.deletedAt ? 'Restaurar' : 'Excluir' }}<span class="sr-only"> {{ row.name }}</span>
+            </UiButton>
+          </span>
+        </template>
+        <template
           v-if="list.hasMore.value"
-          class="btn"
-          :disabled="list.loadingMore.value"
-          @click="list.loadMore"
+          #footer
         >
-          Carregar mais
-        </button>
-      </div>
+          <span>Mostrando {{ list.rows.value.length }} de {{ list.total.value }}</span>
+          <UiButton
+            :loading="list.loadingMore.value"
+            @click="list.loadMore"
+          >
+            Carregar mais
+          </UiButton>
+        </template>
+      </UiDataTable>
     </StateBlock>
   </div>
 </template>

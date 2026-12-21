@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { CircleAlert, CircleCheck, Eye, Info } from 'lucide-vue-next'
 import { CHAPTER_ACTION, CHAPTER_DETAIL, DELETE_PAGES, REORDER_PAGES, UPDATE_CHAPTER, UPLOAD_PAGES } from '~/graphql/operations'
 import type { ChapterRow, PageRow } from '~/graphql/types'
-import { ACCEPT_ATTR, batchFiles, checkFiles, naturalCompare, type FileProblem } from '~/utils/upload'
+import { publishChecks } from '~/utils/reorder'
+import { checkFiles } from '~/utils/upload'
 
 const api = useApi()
 const route = useRoute()
@@ -12,7 +14,7 @@ const { upload } = useUpload()
 const workId = String(route.params.id)
 const chapterId = String(route.params.chapterId)
 
-interface Detail { chapter: (ChapterRow & { work: { id: string, title: string, slug: string, volumes: { id: string, number: number, title: string }[] } | null, pages: PageRow[] }) | null }
+interface Detail { chapter: (ChapterRow & { work: { id: string, title: string, slug: string, publicationStatus: string, volumes: { id: string, number: number, title: string }[] } | null, pages: PageRow[] }) | null }
 const detail = useAsync(() => api.request<Detail>(CHAPTER_DETAIL, { id: chapterId }))
 const chapter = computed(() => detail.data.value?.chapter ?? null)
 useHead(() => ({ title: `${chapter.value ? chapterLabel(chapter.value) : 'Capítulo'} — Mangytoons Admin` }))
@@ -65,78 +67,11 @@ async function act(action: Action, label: string, message?: string, danger = fal
   }, `${label}: concluído.`)
 }
 
-// ----- upload -------------------------------------------------------------------
-const queue = ref<File[]>([])
-const problems = ref<FileProblem[]>([])
-const progress = ref<{ done: number, total: number, batch: number, batches: number } | null>(null)
-const dragging = ref(false)
-
-function addFiles(list: FileList | File[] | null | undefined) {
-  if (!list) return
-  const files = [...list]
-  const bad = checkFiles(files)
-  problems.value = bad
-  const badNames = new Set(bad.map(b => b.name))
-  queue.value = [...queue.value, ...files.filter(f => !badNames.has(f.name))].sort((a, b) => naturalCompare(a.name, b.name))
-}
-function onPick(e: Event) {
-  const input = e.target as HTMLInputElement
-  addFiles(input.files)
-  input.value = ''
-}
-function onDrop(e: DragEvent) {
-  dragging.value = false
-  addFiles(e.dataTransfer?.files)
-}
-const queueBytes = computed(() => queue.value.reduce((n, f) => n + f.size, 0))
-
-async function sendQueue() {
-  const files = queue.value
-  if (!files.length) return
-  const batches = batchFiles(files)
-  const totalBytes = queueBytes.value
-  let sentBytes = 0
-  progress.value = { done: 0, total: totalBytes, batch: 1, batches: batches.length }
-  try {
-    for (const [i, batch] of batches.entries()) {
-      progress.value.batch = i + 1
-      const d = await upload<{ uploadPages: PageRow[] }>(
-        UPLOAD_PAGES,
-        { c: chapterId, files: batch.map(() => null) },
-        batch.map((f, j) => ({ path: `variables.files.${j}`, file: f, name: f.name })),
-        (loaded) => {
-          if (progress.value) progress.value.done = sentBytes + loaded
-        },
-      )
-      sentBytes += batch.reduce((n, f) => n + f.size, 0)
-      setPages(d.uploadPages)
-      // drop what was sent so a failure can be retried with the rest
-      queue.value = queue.value.slice(batch.length)
-    }
-    toast.ok(`${files.length} página(s) enviada(s).`)
-  }
-  catch (e) {
-    toast.error(e)
-  }
-  finally {
-    progress.value = null
-  }
-}
-
-// ----- reorder / delete -----------------------------------------------------------
+// ----- pages: order, removal, replacement ----------------------------------------
 const selected = ref<string[]>([])
+const uploading = ref(false)
+const busyPages = ref(false)
 const dirty = computed(() => orderChanged(pages.value.map(p => p.id), savedOrder.value))
-function move(from: number, to: number) {
-  pages.value = moveItem(pages.value, from, to)
-}
-let dragFrom = -1
-function onDragStart(i: number) {
-  dragFrom = i
-}
-function onDragDrop(i: number) {
-  if (dragFrom >= 0 && dragFrom !== i) move(dragFrom, i)
-  dragFrom = -1
-}
 async function saveOrder() {
   await withFeedback(async () => {
     const d = await api.request<{ reorderPages: PageRow[] }>(REORDER_PAGES, { c: chapterId, ids: pages.value.map(p => p.id) })
@@ -147,15 +82,66 @@ function resetOrder() {
   const byId = new Map(pages.value.map(p => [p.id, p]))
   pages.value = savedOrder.value.map(id => byId.get(id)!).filter(Boolean)
 }
-async function deleteSelected() {
-  const n = selected.value.length
-  if (!await confirm({ title: `Remover ${n} página(s)?`, message: 'As páginas restantes serão renumeradas. As imagens removidas são apagadas do armazenamento após o período de retenção.', confirmLabel: 'Remover', danger: true })) return
+async function removePages(ids: string[]) {
+  const n = ids.length
+  const ok = await confirm({
+    title: n === 1 ? 'Remover a página?' : `Remover ${n} páginas?`,
+    message: 'As páginas restantes serão renumeradas. As imagens removidas são apagadas do armazenamento após o período de retenção.',
+    confirmLabel: 'Remover',
+    danger: true,
+  })
+  if (!ok) return
   await withFeedback(async () => {
-    const d = await api.request<{ deletePages: PageRow[] }>(DELETE_PAGES, { c: chapterId, ids: selected.value })
+    const d = await api.request<{ deletePages: PageRow[] }>(DELETE_PAGES, { c: chapterId, ids })
     setPages(d.deletePages)
-    selected.value = []
-  }, 'Páginas removidas.')
+    selected.value = selected.value.filter(id => !ids.includes(id))
+  }, n === 1 ? 'Página removida.' : 'Páginas removidas.')
 }
+/** There is no "replace" in the API: send the new image, put it in place of the old one, remove the old one. */
+async function replacePage(page: PageRow, file: File) {
+  const problem = checkFiles([file])[0]
+  if (problem) return toast.error(new Error(`${problem.name}: ${problem.reason}`))
+  const position = pages.value.findIndex(p => p.id === page.id) + 1
+  busyPages.value = true
+  await withFeedback(async () => {
+    const up = await upload<{ uploadPages: PageRow[] }>(UPLOAD_PAGES, { c: chapterId, files: [null] }, [{ path: 'variables.files.0', file, name: file.name }])
+    const added = up.uploadPages.find(p => !savedOrder.value.includes(p.id))
+    if (!added) throw new Error('A nova imagem não voltou na resposta.')
+    const ids = savedOrder.value.map(id => (id === page.id ? added.id : id))
+    await api.request(REORDER_PAGES, { c: chapterId, ids: [...ids, page.id] })
+    const d = await api.request<{ deletePages: PageRow[] }>(DELETE_PAGES, { c: chapterId, ids: [page.id] })
+    setPages(d.deletePages)
+  }, `Página ${position} substituída.`)
+  busyPages.value = false
+}
+function onUploaded(list: PageRow[]) {
+  // keep a new order that was not saved yet; append what arrived
+  const known = new Set(pages.value.map(p => p.id))
+  const fresh = list.filter(p => !known.has(p.id))
+  const byId = new Map(list.map(p => [p.id, p]))
+  pages.value = [...pages.value.map(p => byId.get(p.id) ?? p), ...fresh]
+  savedOrder.value = list.map(p => p.id)
+  if (detail.data.value?.chapter) detail.data.value.chapter.pageCount = list.length
+}
+
+// ----- publishing ------------------------------------------------------------------
+const fieldsSaved = computed(() => {
+  const c = chapter.value
+  if (!c) return true
+  return form.number.trim() === String(c.number) && form.title.trim() === c.title
+    && form.language.trim() === c.language && (form.volumeId || null) === (c.volumeId ?? null)
+})
+const checks = computed(() => publishChecks({
+  pages: pages.value.length,
+  orderSaved: !dirty.value,
+  uploading: uploading.value,
+  fieldsSaved: fieldsSaved.value,
+  workPublished: chapter.value?.work?.publicationStatus === 'PUBLISHED',
+}))
+const blocked = computed(() => checks.value.some(c => c.blocking && !c.ok))
+
+// ----- preview -----------------------------------------------------------------------
+const previewOpen = ref(false)
 </script>
 
 <template>
@@ -168,7 +154,7 @@ async function deleteSelected() {
       @retry="detail.refresh"
     >
       <template v-if="chapter">
-        <div class="row spread head">
+        <div class="page-head head">
           <div>
             <h1>{{ chapterLabel(chapter) }}</h1>
             <div class="row">
@@ -181,269 +167,240 @@ async function deleteSelected() {
             </div>
           </div>
           <div class="row">
+            <UiButton
+              :icon="Eye"
+              :disabled="!pages.length"
+              @click="previewOpen = true"
+            >
+              Pré-visualizar
+            </UiButton>
             <template v-if="!chapter.deletedAt">
-              <button
+              <UiButton
                 v-if="can('works.publish') && chapter.publicationStatus === 'DRAFT'"
-                class="btn btn-primary"
-                :disabled="!chapter.pageCount || dirty"
-                :title="!chapter.pageCount ? 'Envie páginas antes de publicar' : dirty ? 'Salve a ordem das páginas antes' : ''"
+                variant="primary"
+                :disabled="blocked"
+                aria-describedby="checklist"
                 @click="act('publishChapter', 'Publicar', 'O capítulo ficará visível para os leitores (se a obra estiver publicada).')"
               >
                 Publicar
-              </button>
-              <button
+              </UiButton>
+              <UiButton
                 v-if="can('works.publish') && chapter.publicationStatus === 'PUBLISHED'"
-                class="btn"
                 @click="act('unpublishChapter', 'Despublicar', 'O capítulo deixará de aparecer para os leitores.')"
               >
                 Despublicar
-              </button>
-              <button
-                class="btn btn-danger"
+              </UiButton>
+              <UiButton
+                variant="danger"
                 @click="act('deleteChapter', 'Mover para a lixeira', 'O capítulo sairá da obra e poderá ser restaurado depois.', true)"
               >
                 Lixeira
-              </button>
+              </UiButton>
             </template>
-            <button
+            <UiButton
               v-else
-              class="btn btn-primary"
+              variant="primary"
               @click="act('restoreChapter', 'Restaurar')"
             >
               Restaurar
-            </button>
+            </UiButton>
           </div>
         </div>
 
-        <section class="card block">
-          <h2>Dados</h2>
-          <form
-            class="toolbar"
-            @submit.prevent="saveFields"
-          >
-            <div class="field">
-              <label for="num">Número</label>
-              <input
-                id="num"
-                v-model="form.number"
-                class="input small"
-                inputmode="decimal"
-                required
-              >
-            </div>
-            <div class="field grow">
-              <label for="titulo">Título</label>
-              <input
-                id="titulo"
-                v-model="form.title"
-                class="input"
-                maxlength="300"
-              >
-            </div>
-            <div class="field">
-              <label for="idioma">Idioma</label>
-              <input
-                id="idioma"
-                v-model="form.language"
-                class="input small"
-                maxlength="16"
-              >
-            </div>
-            <div class="field">
-              <label for="volume">Volume</label>
-              <select
-                id="volume"
-                v-model="form.volumeId"
-                class="input"
-              >
-                <option value="">
-                  Nenhum
-                </option>
-                <option
-                  v-for="v in chapter.work?.volumes ?? []"
-                  :key="v.id"
-                  :value="v.id"
-                >
-                  Vol. {{ v.number }} {{ v.title }}
-                </option>
-              </select>
-            </div>
-            <button
-              class="btn"
-              :disabled="!!chapter.deletedAt"
+        <div class="layout">
+          <div class="main">
+            <section
+              class="card"
+              aria-labelledby="h-paginas"
             >
-              Salvar
-            </button>
-          </form>
-          <p
-            v-if="formError"
-            class="field-error"
-            role="alert"
-          >
-            {{ errorMessage(formError) }}
-          </p>
-        </section>
-
-        <section
-          v-if="can('media.upload') && !chapter.deletedAt"
-          class="card block"
-        >
-          <h2>Enviar páginas</h2>
-          <div
-            class="drop"
-            :class="{ dragging }"
-            @dragover.prevent="dragging = true"
-            @dragleave="dragging = false"
-            @drop.prevent="onDrop"
-          >
-            <p>Arraste imagens para cá ou</p>
-            <label class="btn btn-sm">
-              Escolher arquivos
-              <input
-                class="sr-only"
-                type="file"
-                multiple
-                :accept="ACCEPT_ATTR"
-                @change="onPick"
-              >
-            </label>
-            <p class="hint">
-              JPEG, PNG, WebP ou GIF, até 20 MB cada. Os arquivos são ordenados pelo nome (001, 002, …) e adicionados ao fim do capítulo.
-            </p>
-          </div>
-          <ul
-            v-if="problems.length"
-            class="problems"
-            role="alert"
-          >
-            <li
-              v-for="p in problems"
-              :key="p.name"
-              class="field-error"
-            >
-              {{ p.name }}: {{ p.reason }}
-            </li>
-          </ul>
-          <template v-if="queue.length">
-            <p>
-              <strong>{{ queue.length }}</strong> arquivo(s) na fila · {{ formatBytes(queueBytes) }}
-            </p>
-            <ol class="queue">
-              <li
-                v-for="f in queue"
-                :key="f.name + f.size"
-              >
-                {{ f.name }} <span class="muted">({{ formatBytes(f.size) }})</span>
-              </li>
-            </ol>
-            <div
-              v-if="progress"
-              class="progress"
-            >
-              <progress
-                :value="progress.done"
-                :max="progress.total"
-                aria-label="Progresso do envio"
+              <div class="section-head">
+                <h2 id="h-paginas">
+                  Páginas ({{ pages.length }})
+                </h2>
+                <div class="row">
+                  <template v-if="dirty">
+                    <UiButton
+                      variant="primary"
+                      size="sm"
+                      @click="saveOrder"
+                    >
+                      Salvar ordem
+                    </UiButton>
+                    <UiButton
+                      size="sm"
+                      variant="ghost"
+                      @click="resetOrder"
+                    >
+                      Desfazer
+                    </UiButton>
+                  </template>
+                  <UiButton
+                    v-if="selected.length"
+                    variant="danger"
+                    size="sm"
+                    :disabled="dirty"
+                    @click="removePages(selected)"
+                  >
+                    Remover {{ selected.length }} selecionada(s)
+                  </UiButton>
+                </div>
+              </div>
+              <UiEmptyState
+                v-if="!pages.length"
+                title="Nenhuma página enviada"
+                description="Envie as imagens abaixo; elas entram na ordem dos nomes dos arquivos."
+                compact
               />
-              <span>Lote {{ progress.batch }}/{{ progress.batches }} · {{ Math.round((progress.done / progress.total) * 100) }}%</span>
-            </div>
-            <div
-              v-else
-              class="row"
-            >
-              <button
-                class="btn btn-primary"
-                @click="sendQueue"
-              >
-                Enviar {{ queue.length }} página(s)
-              </button>
-              <button
-                class="btn"
-                @click="queue = []; problems = []"
-              >
-                Limpar fila
-              </button>
-            </div>
-          </template>
-        </section>
+              <PageGrid
+                v-else
+                v-model:pages="pages"
+                v-model:selected="selected"
+                :locked="dirty || busyPages || uploading"
+                :readonly="!!chapter.deletedAt"
+                @replace="replacePage"
+                @remove="removePages([$event.id])"
+              />
+            </section>
 
-        <section class="block">
-          <div class="row spread">
-            <h2>Páginas ({{ pages.length }})</h2>
-            <div class="row">
-              <template v-if="dirty">
-                <button
-                  class="btn btn-primary"
-                  @click="saveOrder"
-                >
-                  Salvar ordem
-                </button>
-                <button
-                  class="btn"
-                  @click="resetOrder"
-                >
-                  Desfazer
-                </button>
-              </template>
-              <button
-                v-if="selected.length"
-                class="btn btn-danger"
-                :disabled="dirty"
-                @click="deleteSelected"
-              >
-                Remover {{ selected.length }} selecionada(s)
-              </button>
-            </div>
+            <section
+              v-if="can('media.upload') && !chapter.deletedAt"
+              class="card"
+              aria-labelledby="h-enviar"
+            >
+              <h2 id="h-enviar">
+                Enviar páginas
+              </h2>
+              <PageUploader
+                v-model:pending="uploading"
+                :chapter-id="chapterId"
+                @uploaded="onUploaded"
+              />
+            </section>
           </div>
-          <p
-            v-if="!pages.length"
-            class="muted"
-          >
-            Nenhuma página enviada.
-          </p>
-          <ol class="pages">
-            <li
+
+          <aside class="side">
+            <section
+              v-if="!chapter.deletedAt && chapter.publicationStatus === 'DRAFT'"
+              class="card"
+              aria-labelledby="h-publicar"
+            >
+              <h2 id="h-publicar">
+                Antes de publicar
+              </h2>
+              <ul
+                id="checklist"
+                class="checklist"
+              >
+                <li
+                  v-for="c in checks"
+                  :key="c.label"
+                  :class="c.ok ? 'ok' : c.blocking ? 'todo' : 'note'"
+                >
+                  <component
+                    :is="c.ok ? CircleCheck : c.blocking ? CircleAlert : Info"
+                    :size="16"
+                    aria-hidden="true"
+                  />
+                  <span><span class="sr-only">{{ c.ok ? 'Pronto: ' : c.blocking ? 'Pendente: ' : 'Aviso: ' }}</span>{{ c.label }}</span>
+                </li>
+              </ul>
+            </section>
+
+            <section
+              class="card"
+              aria-labelledby="h-dados"
+            >
+              <h2 id="h-dados">
+                Dados
+              </h2>
+              <form
+                class="fields"
+                @submit.prevent="saveFields"
+              >
+                <div class="field">
+                  <label for="num">Número</label>
+                  <input
+                    id="num"
+                    v-model="form.number"
+                    class="input"
+                    inputmode="decimal"
+                    required
+                  >
+                </div>
+                <div class="field">
+                  <label for="titulo">Título</label>
+                  <input
+                    id="titulo"
+                    v-model="form.title"
+                    class="input"
+                    maxlength="300"
+                  >
+                </div>
+                <div class="field">
+                  <label for="idioma">Idioma</label>
+                  <input
+                    id="idioma"
+                    v-model="form.language"
+                    class="input"
+                    maxlength="16"
+                  >
+                </div>
+                <div class="field">
+                  <label for="volume">Volume</label>
+                  <select
+                    id="volume"
+                    v-model="form.volumeId"
+                    class="input"
+                  >
+                    <option value="">
+                      Nenhum
+                    </option>
+                    <option
+                      v-for="v in chapter.work?.volumes ?? []"
+                      :key="v.id"
+                      :value="v.id"
+                    >
+                      Vol. {{ v.number }} {{ v.title }}
+                    </option>
+                  </select>
+                </div>
+                <p
+                  v-if="formError"
+                  class="field-error"
+                  role="alert"
+                >
+                  {{ errorMessage(formError) }}
+                </p>
+                <UiButton
+                  type="submit"
+                  :variant="fieldsSaved ? 'secondary' : 'primary'"
+                  :disabled="!!chapter.deletedAt"
+                >
+                  Salvar
+                </UiButton>
+              </form>
+            </section>
+          </aside>
+        </div>
+
+        <UiDialog
+          v-model:open="previewOpen"
+          :title="`Pré-visualização — ${chapterLabel(chapter)}`"
+          description="Como no modo vertical do leitor, na ordem atual (mesmo sem salvar)."
+          size="lg"
+        >
+          <div class="strip">
+            <img
               v-for="(p, i) in pages"
               :key="p.id"
-              draggable="true"
-              :class="{ selected: selected.includes(p.id) }"
-              @dragstart="onDragStart(i)"
-              @dragover.prevent
-              @drop.prevent="onDragDrop(i)"
+              :src="p.image.url"
+              :alt="`Página ${i + 1}`"
+              :width="p.image.width"
+              :height="p.image.height"
+              loading="lazy"
             >
-              <img
-                :src="p.image.url"
-                :alt="`Página ${i + 1}`"
-                loading="lazy"
-                draggable="false"
-              >
-              <div class="page-meta">
-                <label>
-                  <input
-                    v-model="selected"
-                    type="checkbox"
-                    :value="p.id"
-                  > {{ i + 1 }}
-                </label>
-                <span class="hint">{{ p.image.width }}×{{ p.image.height }} · {{ formatBytes(p.image.byteSize) }}</span>
-                <span class="row">
-                  <button
-                    class="btn btn-sm"
-                    :disabled="i === 0"
-                    :aria-label="`Mover página ${i + 1} para trás`"
-                    @click="move(i, i - 1)"
-                  >←</button>
-                  <button
-                    class="btn btn-sm"
-                    :disabled="i === pages.length - 1"
-                    :aria-label="`Mover página ${i + 1} para frente`"
-                    @click="move(i, i + 1)"
-                  >→</button>
-                </span>
-              </div>
-            </li>
-          </ol>
-        </section>
+          </div>
+        </UiDialog>
       </template>
     </StateBlock>
   </div>
@@ -452,94 +409,109 @@ async function deleteSelected() {
 <style scoped>
 .head {
   align-items: flex-start;
-  margin-bottom: 1rem;
 }
 
 .head h1 {
-  margin-bottom: 0.3rem;
+  margin-bottom: var(--space-1);
 }
 
-.block {
-  margin-bottom: 1.25rem;
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-5);
+  align-items: start;
 }
 
-.block h2 {
-  margin-top: 0;
+.main,
+.side {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
-.grow {
-  flex: 1 1 14rem;
+.side {
+  position: sticky;
+  top: calc(var(--admin-topbar-h, 0px) + var(--space-4));
 }
 
-.small {
-  width: 7rem;
+.card h2 {
+  margin: 0 0 var(--space-3);
 }
 
-.drop {
-  border: 2px dashed var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.25rem;
-  text-align: center;
-}
-
-.drop.dragging {
-  border-color: var(--accent);
-  background: var(--surface-2);
-}
-
-.problems {
-  padding-left: 1.2rem;
-}
-
-.queue {
-  max-height: 10rem;
-  overflow: auto;
-  font-size: 0.88rem;
-}
-
-.progress {
+.section-head {
   display: flex;
-  gap: 0.75rem;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
-.progress progress {
-  flex: 1;
-}
-
-.pages {
-  list-style: none;
-  padding: 0;
+.section-head h2 {
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 0.75rem;
 }
 
-.pages li {
-  background: var(--surface);
-  border: 2px solid var(--border);
+.fields {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.checklist {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.checklist svg {
+  flex: none;
+  margin-top: var(--space-0-5);
+}
+
+.checklist .ok svg {
+  color: var(--ok);
+}
+
+.checklist .todo svg {
+  color: var(--danger);
+}
+
+.checklist .note svg {
+  color: var(--warn);
+}
+
+.strip {
+  display: grid;
+  justify-items: center;
+  max-height: 70vh;
+  padding: var(--space-3);
+  overflow-y: auto;
   border-radius: var(--radius-md);
-  padding: 0.4rem;
-  cursor: grab;
+  background: var(--reader-bg);
 }
 
-.pages li.selected {
-  border-color: var(--danger);
-}
-
-.pages img {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
+.strip img {
   display: block;
-  background: var(--surface-2);
+  width: 100%;
+  max-width: 40rem;
+  height: auto;
 }
 
-.page-meta {
-  display: grid;
-  gap: 0.2rem;
-  margin-top: 0.35rem;
+@media (width < 1100px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+  }
 }
 </style>

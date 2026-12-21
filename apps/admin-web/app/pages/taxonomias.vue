@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Plus, Tags } from 'lucide-vue-next'
 import { CREATE_TERM, DELETE_TERM, RESTORE_TERM, TERMS, UPDATE_TERM } from '~/graphql/operations'
 import type { Term } from '~/graphql/types'
 
@@ -53,6 +54,20 @@ async function toggle(t: Term) {
   if (!t.deletedAt && !await confirm({ title: `Excluir “${t.name}”?`, message: 'O termo deixa de aparecer nos filtros e nas obras. Ele pode ser restaurado.', confirmLabel: 'Excluir', danger: true })) return
   if (await withFeedback(() => api.request(t.deletedAt ? RESTORE_TERM : DELETE_TERM, { k: kind.value, id: t.id }), t.deletedAt ? 'Restaurado.' : 'Excluído.')) await list.refresh()
 }
+const editorOpen = computed({
+  get: () => editing.value !== null,
+  set: (v: boolean) => {
+    if (!v) editing.value = null
+  },
+})
+const NEW_TITLE: Record<Kind, string> = { GENRE: 'Novo gênero', CATEGORY: 'Nova categoria', TAG: 'Nova tag' }
+const density = useTableDensity()
+const COLUMNS: UiColumn[] = [
+  { key: 'name', label: 'Nome' },
+  { key: 'slug', label: 'Slug' },
+  { key: 'description', label: 'Descrição' },
+  { key: 'actions', label: 'Ações', hideLabel: true, align: 'end' },
+]
 watch(kind, () => {
   editing.value = null
 })
@@ -60,14 +75,15 @@ watch(kind, () => {
 
 <template>
   <div>
-    <div class="row spread">
+    <div class="page-head">
       <h1>Gêneros, categorias e tags</h1>
-      <button
-        class="btn btn-primary"
+      <UiButton
+        variant="primary"
+        :icon="Plus"
         @click="edit('new')"
       >
         Novo
-      </button>
+      </UiButton>
     </div>
     <div
       class="tabs"
@@ -99,62 +115,74 @@ watch(kind, () => {
         type="checkbox"
       > Mostrar excluídos</label>
     </div>
-    <NamedEditor
-      v-if="editing"
-      :key="editing === 'new' ? 'new' : editing.id"
-      kind="term"
-      :initial="editing === 'new' ? null : editing"
-      :busy="busy"
-      :error="error"
-      @save="save"
-      @cancel="editing = null"
-    />
+    <UiDialog
+      v-model:open="editorOpen"
+      :title="editing === 'new' ? NEW_TITLE[kind] : editing ? `Editar “${editing.name}”` : ''"
+      size="md"
+      persistent
+    >
+      <NamedEditor
+        v-if="editing"
+        :key="editing === 'new' ? 'new' : editing.id"
+        kind="term"
+        :initial="editing === 'new' ? null : editing"
+        :busy="busy"
+        :error="error"
+        @save="save"
+        @cancel="editing = null"
+      />
+    </UiDialog>
     <StateBlock
-      :pending="list.pending.value && !list.data.value"
-      :error="list.error.value"
-      :empty="!rows.length"
+      :error="list.error.value && !list.data.value ? list.error.value : null"
       @retry="list.refresh"
     >
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Nome</th><th>Slug</th><th>Descrição</th><th><span class="sr-only">Ações</span></th></tr></thead>
-          <tbody>
-            <tr
-              v-for="t in rows"
-              :key="t.id"
-              :class="{ deleted: t.deletedAt }"
+      <UiDataTable
+        v-model:density="density"
+        :columns="COLUMNS"
+        :rows="rows"
+        :row-key="t => t.id"
+        :row-class="t => (t.deletedAt ? 'deleted' : undefined)"
+        :loading="list.pending.value"
+        :label="KINDS.find(k => k.kind === kind)!.label"
+        empty-title="Nada por aqui."
+        empty-description="Mude o filtro ou crie um novo."
+        :empty-icon="Tags"
+      >
+        <template #toolbar>
+          <span>{{ rows.length }} registro(s)</span>
+        </template>
+        <template #cell-slug="{ row }">
+          <code>{{ row.slug }}</code>
+        </template>
+        <template #cell-description="{ row }">
+          <span class="muted">{{ row.description }}</span>
+        </template>
+        <template #cell-actions="{ row }">
+          <span class="row-actions">
+            <UiBadge
+              v-if="row.deletedAt"
+              tone="danger"
             >
-              <td>
-                {{ t.name }}
-                <span
-                  v-if="t.deletedAt"
-                  class="badge danger"
-                >excluído</span>
-              </td>
-              <td><code>{{ t.slug }}</code></td>
-              <td class="muted">
-                {{ t.description }}
-              </td>
-              <td class="row">
-                <button
-                  v-if="!t.deletedAt"
-                  class="btn btn-sm"
-                  @click="edit(t)"
-                >
-                  Editar
-                </button>
-                <button
-                  class="btn btn-sm"
-                  :class="{ 'btn-danger': !t.deletedAt }"
-                  @click="toggle(t)"
-                >
-                  {{ t.deletedAt ? 'Restaurar' : 'Excluir' }}
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+              excluído
+            </UiBadge>
+            <UiButton
+              v-if="!row.deletedAt"
+              size="sm"
+              variant="ghost"
+              @click="edit(row)"
+            >
+              Editar<span class="sr-only"> {{ row.name }}</span>
+            </UiButton>
+            <UiButton
+              size="sm"
+              :variant="row.deletedAt ? 'secondary' : 'danger'"
+              @click="toggle(row)"
+            >
+              {{ row.deletedAt ? 'Restaurar' : 'Excluir' }}<span class="sr-only"> {{ row.name }}</span>
+            </UiButton>
+          </span>
+        </template>
+      </UiDataTable>
     </StateBlock>
   </div>
 </template>

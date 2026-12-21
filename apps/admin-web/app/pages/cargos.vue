@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Plus } from 'lucide-vue-next'
 import { CREATE_ROLE, DELETE_ROLE, ROLES, UPDATE_ROLE } from '~/graphql/operations'
 import type { PermissionInfo, Role } from '~/graphql/types'
 import { ApiError } from '#web-core/graphql'
@@ -48,6 +49,17 @@ async function save() {
     error.value = e
   }
 }
+const editorOpen = computed({
+  get: () => editing.value !== null,
+  set: (v: boolean) => {
+    if (!v) editing.value = null
+  },
+})
+const COLUMNS: UiColumn[] = [
+  { key: 'name', label: 'Cargo' },
+  { key: 'permissions', label: 'Permissões' },
+  { key: 'actions', label: 'Ações', hideLabel: true, align: 'end' },
+]
 async function remove(r: Role) {
   if (!await confirm({ title: `Excluir o cargo “${r.name}”?`, message: 'O cargo será removido de todos os usuários que o possuem.', confirmLabel: 'Excluir', danger: true, typeToConfirm: r.key })) return
   if (await withFeedback(() => api.request(DELETE_ROLE, { id: r.id }), 'Cargo excluído.')) await list.refresh()
@@ -56,179 +68,195 @@ async function remove(r: Role) {
 
 <template>
   <div>
-    <div class="row spread">
+    <div class="page-head">
       <h1>Cargos e permissões</h1>
-      <button
-        class="btn btn-primary"
+      <UiButton
+        variant="primary"
+        :icon="Plus"
         @click="edit('new')"
       >
         Novo cargo
-      </button>
+      </UiButton>
     </div>
     <StateBlock
       :pending="list.pending.value && !list.data.value"
       :error="list.error.value"
       @retry="list.refresh"
     >
-      <form
-        v-if="editing"
-        class="card block"
-        @submit.prevent="save"
+      <UiDialog
+        v-model:open="editorOpen"
+        :title="editing === 'new' ? 'Novo cargo' : editing ? `Editar “${editing.name}”` : ''"
+        size="lg"
+        persistent
       >
-        <h2>{{ editing === 'new' ? 'Novo cargo' : `Editar “${editing.name}”` }}</h2>
-        <p
-          v-if="generalError"
-          class="alert alert-error"
-          role="alert"
+        <form
+          v-if="editing"
+          @submit.prevent="save"
         >
-          {{ errorMessage(error) }}
-        </p>
-        <div class="grid-2">
-          <div
-            v-if="editing === 'new'"
-            class="field"
+          <p
+            v-if="generalError"
+            class="alert alert-error"
+            role="alert"
           >
-            <label for="chave">Chave *</label>
-            <input
-              id="chave"
-              v-model="form.key"
-              class="input"
-              maxlength="40"
-              required
-              placeholder="ex.: revisor"
-              :aria-invalid="!!fieldError('key')"
+            {{ errorMessage(error) }}
+          </p>
+          <div class="grid-2">
+            <div
+              v-if="editing === 'new'"
+              class="field"
             >
-            <span class="field-error">{{ fieldError('key') }}</span>
+              <label for="chave">Chave *</label>
+              <input
+                id="chave"
+                v-model="form.key"
+                class="input"
+                maxlength="40"
+                required
+                placeholder="ex.: revisor"
+                :aria-invalid="!!fieldError('key')"
+              >
+              <span class="field-error">{{ fieldError('key') }}</span>
+            </div>
+            <div class="field">
+              <label for="nome">Nome *</label>
+              <input
+                id="nome"
+                v-model="form.name"
+                class="input"
+                maxlength="80"
+                required
+                :aria-invalid="!!fieldError('name')"
+              >
+              <span class="field-error">{{ fieldError('name') }}</span>
+            </div>
           </div>
           <div class="field">
-            <label for="nome">Nome *</label>
+            <label for="descricao">Descrição</label>
             <input
-              id="nome"
-              v-model="form.name"
+              id="descricao"
+              v-model="form.description"
               class="input"
-              maxlength="80"
-              required
-              :aria-invalid="!!fieldError('name')"
+              maxlength="300"
             >
-            <span class="field-error">{{ fieldError('name') }}</span>
           </div>
-        </div>
-        <div class="field">
-          <label for="descricao">Descrição</label>
-          <input
-            id="descricao"
-            v-model="form.description"
-            class="input"
-            maxlength="300"
-          >
-        </div>
-        <fieldset class="perms">
-          <legend class="label">
-            Permissões
-          </legend>
-          <label
-            v-for="p in list.data.value?.permissions"
-            :key="p.key"
-          >
-            <input
-              v-model="form.permissions"
-              type="checkbox"
-              :value="p.key"
+          <fieldset class="perms">
+            <legend class="label">
+              Permissões
+            </legend>
+            <label
+              v-for="p in list.data.value?.permissions"
+              :key="p.key"
             >
-            <code>{{ p.key }}</code> <span class="muted">{{ p.description }}</span>
-          </label>
-        </fieldset>
-        <div class="row">
-          <button
-            class="btn btn-primary"
-            :disabled="!form.name.trim() || (editing === 'new' && !form.key.trim())"
-          >
-            Salvar
-          </button>
-          <button
-            type="button"
-            class="btn"
-            @click="editing = null"
-          >
-            Cancelar
-          </button>
-        </div>
-      </form>
+              <input
+                v-model="form.permissions"
+                type="checkbox"
+                :value="p.key"
+              >
+              <code>{{ p.key }}</code> <span class="muted">{{ p.description }}</span>
+            </label>
+          </fieldset>
+          <div class="actions">
+            <UiButton
+              variant="ghost"
+              @click="editing = null"
+            >
+              Cancelar
+            </UiButton>
+            <UiButton
+              type="submit"
+              variant="primary"
+              :disabled="!form.name.trim() || (editing === 'new' && !form.key.trim())"
+            >
+              Salvar
+            </UiButton>
+          </div>
+        </form>
+      </UiDialog>
 
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Cargo</th><th>Permissões</th><th><span class="sr-only">Ações</span></th></tr></thead>
-          <tbody>
-            <tr
-              v-for="r in list.data.value?.roles"
-              :key="r.id"
+      <UiDataTable
+        :columns="COLUMNS"
+        :rows="list.data.value?.roles ?? []"
+        :row-key="r => r.id"
+        :loading="list.pending.value"
+        :density-toggle="false"
+        label="Cargos"
+      >
+        <template #cell-name="{ row }">
+          <strong>{{ row.name }}</strong>
+          <UiBadge
+            v-if="row.isSystem"
+            class="system"
+          >
+            sistema
+          </UiBadge>
+          <div class="cell-sub">
+            <code>{{ row.key }}</code> · {{ row.description }}
+          </div>
+        </template>
+        <template #cell-permissions="{ row }">
+          <span class="perm-list">
+            <code
+              v-for="p in row.permissions"
+              :key="p"
+            >{{ p }}</code>
+          </span>
+        </template>
+        <template #cell-actions="{ row }">
+          <span class="row-actions">
+            <UiButton
+              size="sm"
+              variant="ghost"
+              @click="edit(row)"
             >
-              <td>
-                <strong>{{ r.name }}</strong>
-                <span
-                  v-if="r.isSystem"
-                  class="badge"
-                >sistema</span>
-                <div class="hint">
-                  <code>{{ r.key }}</code> · {{ r.description }}
-                </div>
-              </td>
-              <td class="perm-list">
-                <code
-                  v-for="p in r.permissions"
-                  :key="p"
-                >{{ p }}</code>
-              </td>
-              <td class="row">
-                <button
-                  class="btn btn-sm"
-                  @click="edit(r)"
-                >
-                  Editar
-                </button>
-                <button
-                  v-if="!r.isSystem"
-                  class="btn btn-sm btn-danger"
-                  @click="remove(r)"
-                >
-                  Excluir
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+              Editar<span class="sr-only"> {{ row.name }}</span>
+            </UiButton>
+            <UiButton
+              v-if="!row.isSystem"
+              size="sm"
+              variant="danger"
+              @click="remove(row)"
+            >
+              Excluir<span class="sr-only"> {{ row.name }}</span>
+            </UiButton>
+          </span>
+        </template>
+      </UiDataTable>
     </StateBlock>
   </div>
 </template>
 
 <style scoped>
-.block {
-  margin-bottom: 1rem;
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
-.block h2 {
-  margin-top: 0;
+.system {
+  margin-left: var(--space-1);
 }
 
 .perms {
-  border: 0;
-  padding: 0;
-  margin: 0 0 1rem;
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-1);
+  max-height: 45vh;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
 }
 
 .perm-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.3rem;
+  white-space: normal;
+  gap: var(--space-1);
 }
 
 .perm-list code {
-  font-size: 0.8rem;
-  background: var(--surface-2);
-  padding: 0 0.3rem;
+  padding: 0 var(--space-1);
   border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  font-size: var(--text-xs);
 }
 </style>

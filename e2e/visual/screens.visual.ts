@@ -12,7 +12,7 @@ const reader = loadFixture('reader')
 /**
  * Known rendering noise, in pixels, per screen. On the mobile admin work form
  * the text of one native <select> is antialiased slightly differently in about
- * a third of the runs (~180 px). Remove when phase 8 replaces that form.
+ * a third of the runs (~180 px).
  */
 const NOISE: Record<string, number> = { 'admin-work': 250 }
 const admin = loadFixture('admin')

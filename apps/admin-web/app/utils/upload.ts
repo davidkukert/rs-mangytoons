@@ -106,3 +106,16 @@ export function sendMultipart<T>(o: MultipartOptions): Promise<T> {
     xhr.send(form)
   })
 }
+
+/**
+ * Bytes sent of each file of a batch, from the bytes sent of the whole request
+ * (files go in order; the small multipart overhead is ignored).
+ */
+export function perFileProgress(sizes: readonly number[], loaded: number): number[] {
+  let left = Math.max(0, loaded)
+  return sizes.map((size) => {
+    const done = Math.min(size, left)
+    left -= done
+    return done
+  })
+}
