@@ -42,6 +42,8 @@ Endpoints da API:
 |------|-----|
 | `GET /health` | liveness (processo ativo) |
 | `GET /ready` | readiness (dependências acessíveis) |
+| `POST /graphql` | API GraphQL ([documentação](docs/api/README.md)) |
+| `GET /graphql` | GraphiQL (somente desenvolvimento) |
 
 Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
 produção) e `seed` (fora de produção). Modelo de dados em

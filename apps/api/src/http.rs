@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use axum::{
+    extract::DefaultBodyLimit,
     http::{header, HeaderName, HeaderValue, Method, Request},
     routing::get,
     Router,
@@ -15,7 +16,10 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{health, state::AppState};
+use crate::{graphql_http, health, state::AppState};
+
+/// Maximum size of a JSON GraphQL request body.
+pub const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
 
 pub const REQUEST_ID_HEADER: HeaderName = HeaderName::from_static("x-request-id");
 
@@ -25,6 +29,11 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health::health))
         .route("/ready", get(health::ready))
+        .route(
+            "/graphql",
+            get(graphql_http::graphiql).post(graphql_http::graphql),
+        )
+        .layer(DefaultBodyLimit::max(MAX_JSON_BODY_BYTES))
         .with_state(state)
         .layer(cors)
         .layer(SetResponseHeaderLayer::overriding(

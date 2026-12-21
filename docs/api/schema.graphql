@@ -1,0 +1,234 @@
+enum ContentRating {
+	SAFE
+	SUGGESTIVE
+	MATURE
+}
+
+type Creator {
+	id: ID!
+	slug: String!
+	name: String!
+	altNames: [String!]!
+	bio: String!
+	deletedAt: DateTime
+}
+
+"""
+Implement the DateTime<Utc> scalar
+
+The input/output is a string in RFC3339 format.
+"""
+scalar DateTime
+
+type Health {
+	"""
+	`ok` when every dependency is reachable, `degraded` otherwise.
+	"""
+	status: String!
+	version: String!
+	database: Boolean!
+}
+
+"""
+A scalar that can represent any JSON value.
+"""
+scalar JSON
+
+type PageInfo {
+	hasNextPage: Boolean!
+	"""
+	Pass as `after` to fetch the next page.
+	"""
+	endCursor: String
+}
+
+enum PublicationStatus {
+	DRAFT
+	PUBLISHED
+	ARCHIVED
+}
+
+type Query {
+	"""
+	Service status. Public.
+	"""
+	health: Health!
+	"""
+	The authenticated user, or `null` for anonymous requests.
+	"""
+	me: User
+	"""
+	A work by `id` or `slug`. Returns `null` when missing or not visible to the caller.
+	"""
+	work(id: ID, slug: String): Work
+	"""
+	Paginated catalog listing (max 100 per page).
+	"""
+	works(filter: WorkFilterInput, sort: WorkSort! = UPDATED_DESC, first: Int, after: String): WorkConnection!
+	genres(includeDeleted: Boolean! = false): [Term!]!
+	categories(includeDeleted: Boolean! = false): [Term!]!
+	tags(includeDeleted: Boolean! = false): [Term!]!
+}
+
+enum ReadingDirection {
+	RTL
+	LTR
+	VERTICAL
+}
+
+type Term {
+	id: ID!
+	slug: String!
+	name: String!
+	description: String!
+	createdAt: DateTime!
+	updatedAt: DateTime!
+	deletedAt: DateTime
+}
+
+type User {
+	id: ID!
+	email: String!
+	username: String!
+	displayName: String!
+	status: UserStatus!
+	"""
+	Reader preferences (theme, reading mode...). Free-form JSON object.
+	"""
+	preferences: JSON!
+	roles: [String!]!
+	"""
+	Effective permission keys, e.g. `works.manage`.
+	"""
+	permissions: [String!]!
+	createdAt: DateTime!
+	lastLoginAt: DateTime
+}
+
+enum UserStatus {
+	ACTIVE
+	SUSPENDED
+	BANNED
+}
+
+"""
+A manga, manhwa, manhua or similar work.
+"""
+type Work {
+	id: ID!
+	slug: String!
+	title: String!
+	altTitles: [String!]!
+	synopsis: String!
+	type: WorkType!
+	status: WorkStatus!
+	publicationStatus: PublicationStatus!
+	originalLanguage: String!
+	originCountry: String
+	releaseYear: Int
+	contentRating: ContentRating!
+	readingDirection: ReadingDirection!
+	"""
+	Extra free-form metadata (publisher, links...).
+	"""
+	metadata: JSON!
+	viewCount: Int!
+	publishedAt: DateTime
+	lastChapterAt: DateTime
+	createdAt: DateTime!
+	updatedAt: DateTime!
+	deletedAt: DateTime
+	genres: [Term!]!
+	categories: [Term!]!
+	tags: [Term!]!
+	authors: [Creator!]!
+	artists: [Creator!]!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type WorkConnection {
+	nodes: [Work!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+"""
+Combinable work filters. All provided criteria must match.
+"""
+input WorkFilterInput {
+	"""
+	Matches title, alternative titles, author and artist names.
+	"""
+	search: String
+	types: [WorkType!]
+	statuses: [WorkStatus!]
+	"""
+	Works must have every listed genre.
+	"""
+	genreIds: [ID!]
+	categoryIds: [ID!]
+	tagIds: [ID!]
+	"""
+	Author or artist.
+	"""
+	creatorId: ID
+	"""
+	Original language code, e.g. `ja`.
+	"""
+	language: String
+	"""
+	Administrative: publication statuses to include (default: published). Requires `works.manage`.
+	"""
+	publicationStatuses: [PublicationStatus!]
+	"""
+	Administrative: include soft-deleted works. Requires `works.manage`.
+	"""
+	includeDeleted: Boolean
+	"""
+	Administrative: only soft-deleted works (trash). Requires `works.manage`.
+	"""
+	onlyDeleted: Boolean
+}
+
+enum WorkSort {
+	TITLE_ASC
+	UPDATED_DESC
+	CREATED_DESC
+	POPULAR
+	LATEST_CHAPTER
+}
+
+enum WorkStatus {
+	ONGOING
+	COMPLETED
+	HIATUS
+	CANCELLED
+	UPCOMING
+}
+
+enum WorkType {
+	MANGA
+	MANHWA
+	MANHUA
+	WEBTOON
+	COMIC
+	OTHER
+}
+
+"""
+Directs the executor to include this field or fragment only when the `if` argument is true.
+"""
+directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+"""
+Directs the executor to skip this field or fragment when the `if` argument is true.
+"""
+directive @skip(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+"""
+Provides a scalar specification URL for specifying the behavior of custom scalar types.
+"""
+directive @specifiedBy(url: String!) on SCALAR
+schema {
+	query: Query
+}

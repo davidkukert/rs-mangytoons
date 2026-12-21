@@ -49,6 +49,8 @@ pub struct Config {
     pub cors_allowed_origins: Vec<String>,
     pub database_url: String,
     pub database_max_connections: u32,
+    pub graphql_introspection: bool,
+    pub trust_proxy: bool,
 }
 
 /// Source of configuration values; abstracted so validation can be unit tested.
@@ -147,8 +149,16 @@ impl Config {
             });
         }
 
+        // Introspection is always disabled in production.
+        let graphql_introspection =
+            parse_or(src, "GRAPHQL_INTROSPECTION", !app_env.is_production())?
+                && !app_env.is_production();
+        let trust_proxy = parse_or(src, "TRUST_PROXY", false)?;
+
         Ok(Self {
             app_env,
+            graphql_introspection,
+            trust_proxy,
             bind_addr,
             cors_allowed_origins,
             database_url,
@@ -181,6 +191,17 @@ mod tests {
     fn rejects_invalid_port() {
         let err = Config::from_source(&[("API_PORT", "abc"), DB]).unwrap_err();
         assert!(err.to_string().contains("API_PORT"));
+    }
+
+    #[test]
+    fn introspection_disabled_in_production() {
+        let cfg = Config::from_source(&[
+            ("APP_ENV", "production"),
+            ("GRAPHQL_INTROSPECTION", "true"),
+            DB,
+        ])
+        .unwrap();
+        assert!(!cfg.graphql_introspection);
     }
 
     #[test]

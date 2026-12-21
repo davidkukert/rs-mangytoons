@@ -2,4 +2,5 @@
 //! the pool or inside a transaction.
 
 pub mod terms;
+pub mod users;
 pub mod works;

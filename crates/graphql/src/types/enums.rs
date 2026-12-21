@@ -1,0 +1,75 @@
+//! GraphQL mirrors of domain enums.
+
+use async_graphql::Enum;
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::catalog::WorkType")]
+pub enum WorkType {
+    Manga,
+    Manhwa,
+    Manhua,
+    Webtoon,
+    Comic,
+    Other,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::catalog::WorkStatus")]
+pub enum WorkStatus {
+    Ongoing,
+    Completed,
+    Hiatus,
+    Cancelled,
+    Upcoming,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::catalog::PublicationStatus")]
+pub enum PublicationStatus {
+    Draft,
+    Published,
+    Archived,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::catalog::ContentRating")]
+pub enum ContentRating {
+    Safe,
+    Suggestive,
+    Mature,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::catalog::ReadingDirection")]
+pub enum ReadingDirection {
+    Rtl,
+    Ltr,
+    Vertical,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::catalog::TaxonomyKind")]
+pub enum TaxonomyKind {
+    Genre,
+    Category,
+    Tag,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::identity::UserStatus")]
+pub enum UserStatus {
+    Active,
+    Suspended,
+    Banned,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
+#[graphql(remote = "application::catalog::WorkSort")]
+pub enum WorkSort {
+    TitleAsc,
+    #[default]
+    UpdatedDesc,
+    CreatedDesc,
+    Popular,
+    LatestChapter,
+}

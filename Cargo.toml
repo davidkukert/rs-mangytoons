@@ -11,6 +11,9 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+async-graphql = { version = "7.2", default-features = false, features = ["chrono", "uuid", "dataloader", "graphiql", "tracing"] }
+async-graphql-axum = "7.2"
+base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 axum = { version = "0.8", features = ["macros"] }
 dotenvy = "0.15"
@@ -28,6 +31,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"]
 domain = { path = "crates/domain" }
 infrastructure = { path = "crates/infrastructure" }
 application = { path = "crates/application" }
+graphql = { path = "crates/graphql" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

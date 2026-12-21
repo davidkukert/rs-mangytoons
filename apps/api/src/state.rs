@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use application::App;
+use graphql::AppSchema;
 use infrastructure::Db;
 
 use crate::config::Config;
@@ -8,4 +10,6 @@ use crate::config::Config;
 pub struct AppState {
     pub config: Arc<Config>,
     pub db: Db,
+    pub app: App,
+    pub schema: AppSchema,
 }

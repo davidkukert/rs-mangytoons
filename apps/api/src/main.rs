@@ -1,11 +1,16 @@
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 
-const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed]";
+const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | export-schema]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let _ = dotenvy::dotenv();
+    if std::env::args().nth(1).as_deref() == Some("export-schema") {
+        // Needs no configuration: prints the GraphQL SDL to stdout.
+        print!("{}", graphql::sdl());
+        return Ok(());
+    }
     let config = Config::from_env()?;
     telemetry::init(config.app_env);
 

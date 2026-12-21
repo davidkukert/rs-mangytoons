@@ -1,6 +1,7 @@
 //! Manga platform API: configuration, HTTP server and bootstrap.
 
 pub mod config;
+pub mod graphql_http;
 pub mod health;
 pub mod http;
 pub mod state;
@@ -21,9 +22,19 @@ pub fn connect_db(config: &config::Config) -> anyhow::Result<Db> {
 
 /// Builds the shared application state around an existing pool.
 pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state::AppState> {
+    let app = application::App::new(db.clone(), application::Settings::default());
+    let schema = graphql::build_schema(
+        app.clone(),
+        &graphql::SchemaOptions {
+            introspection: config.graphql_introspection,
+            ..Default::default()
+        },
+    );
     Ok(state::AppState {
         config: Arc::new(config),
         db,
+        app,
+        schema,
     })
 }
 
