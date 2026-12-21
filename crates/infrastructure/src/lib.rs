@@ -2,8 +2,10 @@
 
 pub mod crypto;
 pub mod db;
+pub mod images;
 pub mod mailer;
 pub mod repos;
 pub mod seed;
+pub mod storage;
 
 pub use db::{Db, Tx, MIGRATOR};

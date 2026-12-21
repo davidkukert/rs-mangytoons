@@ -1,0 +1,481 @@
+//! Volumes, chapters, pages and media uploads.
+
+mod common;
+
+use common::{data, error_code, png, Session, TestApp};
+use serde_json::{json, Value};
+use sqlx::PgPool;
+
+/// Seeded published work "a-lamina-do-crepusculo" with 3 published chapters.
+const WORK: &str = "0193f000-0000-7000-8000-000000000501";
+/// Seeded draft work.
+const DRAFT_WORK: &str = "0193f000-0000-7000-8000-000000000505";
+
+const UPLOAD: &str = "mutation($c: ID!, $files: [Upload!]!) { uploadPages(chapterId: $c, files: $files) { id number image { url width height contentType } } }";
+
+fn files(n: usize) -> Vec<(String, String, Vec<u8>)> {
+    (0..n)
+        .map(|i| {
+            (
+                format!("variables.files.{i}"),
+                format!("{i:03}.png"),
+                png(40 + i as u32, 60),
+            )
+        })
+        .collect()
+}
+
+async fn create_chapter(app: &TestApp, s: &Session, work: &str, number: f64) -> String {
+    let d = data(
+        app.as_user(
+            s,
+            "mutation($w: ID!, $i: ChapterInputGql!) { createChapter(workId: $w, input: $i) { id position publicationStatus } }",
+            json!({ "w": work, "i": { "number": number, "title": "Novo" } }),
+        )
+        .await,
+    );
+    assert_eq!(d["createChapter"]["publicationStatus"], "DRAFT");
+    d["createChapter"]["id"].as_str().unwrap().to_string()
+}
+
+async fn chapter_numbers(app: &TestApp, token: Option<&Session>) -> Vec<f64> {
+    let q = "query($w: ID!) { work(id: $w) { chapters(first: 50) { nodes { number } } } }";
+    let res = match token {
+        Some(s) => app.as_user(s, q, json!({ "w": WORK })).await,
+        None => app.gql(q, json!({ "w": WORK })).await,
+    };
+    data(res)["work"]["chapters"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["number"].as_f64().unwrap())
+        .collect()
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn editor_uploads_pages_and_publishes_chapter(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let id = create_chapter(&app, &editor, WORK, 4.0).await;
+
+    // drafts without pages cannot be published
+    let res = app
+        .as_user(
+            &editor,
+            "mutation($id: ID!) { publishChapter(id: $id) { id } }",
+            json!({ "id": id }),
+        )
+        .await;
+    assert_eq!(error_code(&res), "CONFLICT");
+
+    let (status, res) = app
+        .upload(
+            Some(&editor.access),
+            UPLOAD,
+            json!({ "c": id, "files": [null, null, null] }),
+            files(3),
+        )
+        .await;
+    assert_eq!(status, 200, "{res}");
+    let pages = data(res)["uploadPages"].as_array().unwrap().clone();
+    assert_eq!(pages.len(), 3);
+    assert_eq!(pages[0]["number"], 1);
+    assert_eq!(pages[2]["image"]["width"], 42);
+    assert_eq!(pages[0]["image"]["contentType"], "image/png");
+    assert!(pages[0]["image"]["url"]
+        .as_str()
+        .unwrap()
+        .contains("/chapters/"));
+    assert_eq!(app.storage.len(), 3);
+
+    // draft is hidden from the public
+    assert_eq!(chapter_numbers(&app, None).await, vec![1.0, 2.0, 3.0]);
+    let res = app
+        .gql(
+            "query($id: ID!) { chapter(id: $id) { id } }",
+            json!({ "id": id }),
+        )
+        .await;
+    assert!(data(res)["chapter"].is_null());
+
+    data(
+        app.as_user(
+            &editor,
+            "mutation($id: ID!) { publishChapter(id: $id) { publishedAt } }",
+            json!({ "id": id }),
+        )
+        .await,
+    );
+    assert_eq!(chapter_numbers(&app, None).await, vec![1.0, 2.0, 3.0, 4.0]);
+    let d = data(
+        app.gql(
+            "query($id: ID!) { chapter(id: $id) { pageCount pages { number } previous { number } next { id } work { slug latestChapter { number } chapterCount } } }",
+            json!({ "id": id }),
+        )
+        .await,
+    );
+    let ch = &d["chapter"];
+    assert_eq!(ch["pageCount"], 3);
+    assert_eq!(ch["previous"]["number"], 3.0);
+    assert!(ch["next"].is_null());
+    assert_eq!(ch["work"]["latestChapter"]["number"], 4.0);
+    assert_eq!(ch["work"]["chapterCount"], 4);
+
+    let actions: Vec<String> = sqlx::query_scalar(
+        "SELECT action FROM audit_logs WHERE entity_id = $1::uuid ORDER BY created_at, id",
+    )
+    .bind(&id)
+    .fetch_all(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        actions,
+        [
+            "chapter.created",
+            "chapter.pages_added",
+            "chapter.published"
+        ]
+    );
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn uploads_are_validated_and_all_or_nothing(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let id = create_chapter(&app, &editor, WORK, 4.0).await;
+
+    // an SVG/HTML disguised as PNG plus a valid file: nothing is stored
+    let mut f = files(1);
+    f.push((
+        "variables.files.1".into(),
+        "evil.png".into(),
+        b"<svg onload=alert(1)></svg>".to_vec(),
+    ));
+    let (_, res) = app
+        .upload(
+            Some(&editor.access),
+            UPLOAD,
+            json!({ "c": id, "files": [null, null] }),
+            f,
+        )
+        .await;
+    assert_eq!(error_code(&res), "BAD_USER_INPUT");
+    assert_eq!(
+        res["errors"][0]["extensions"]["fields"][0]["field"],
+        "files.1"
+    );
+    assert_eq!(app.storage.len(), 0);
+    let count: i64 = sqlx::query_scalar("SELECT count(*) FROM media")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+
+    // file over MEDIA_MAX_FILE_BYTES (200 kB in tests) is rejected by the parser
+    let big = vec![(
+        "variables.files.0".to_string(),
+        "big.png".to_string(),
+        vec![0u8; 300_000],
+    )];
+    let (status, res) = app
+        .upload(
+            Some(&editor.access),
+            UPLOAD,
+            json!({ "c": id, "files": [null] }),
+            big,
+        )
+        .await;
+    assert_eq!(status, 413, "{res}");
+    assert_eq!(error_code(&res), "PAYLOAD_TOO_LARGE");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn uploads_require_permission(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let reader = app.register("reader1").await;
+    let id = create_chapter(&app, &editor, WORK, 4.0).await;
+
+    let (status, res) = app
+        .upload(None, UPLOAD, json!({ "c": id, "files": [null] }), files(1))
+        .await;
+    assert_eq!(status, 403);
+    assert_eq!(error_code(&res), "FORBIDDEN");
+    let (status, _) = app
+        .upload(
+            Some(&reader.access),
+            UPLOAD,
+            json!({ "c": id, "files": [null] }),
+            files(1),
+        )
+        .await;
+    assert_eq!(status, 403);
+
+    let res = app
+        .as_user(
+            &reader,
+            "mutation($w: ID!) { createChapter(workId: $w, input: { number: 9 }) { id } }",
+            json!({ "w": WORK }),
+        )
+        .await;
+    assert_eq!(error_code(&res), "FORBIDDEN");
+    // hidden chapters are only listed for managers
+    let res = app
+        .as_user(
+            &reader,
+            "query($w: ID!) { work(id: $w) { chapters(includeHidden: true) { totalCount } } }",
+            json!({ "w": WORK }),
+        )
+        .await;
+    assert_eq!(error_code(&res), "FORBIDDEN");
+    assert_eq!(app.storage.len(), 0);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn pages_can_be_reordered_and_deleted(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let id = create_chapter(&app, &editor, WORK, 4.0).await;
+    let (_, res) = app
+        .upload(
+            Some(&editor.access),
+            UPLOAD,
+            json!({ "c": id, "files": [null, null, null] }),
+            files(3),
+        )
+        .await;
+    let ids: Vec<Value> = data(res)["uploadPages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["id"].clone())
+        .collect();
+
+    // incomplete order is rejected
+    let res = app
+        .as_user(
+            &editor,
+            "mutation($c: ID!, $p: [ID!]!) { reorderPages(chapterId: $c, pageIds: $p) { id } }",
+            json!({ "c": id, "p": [ids[0], ids[1]] }),
+        )
+        .await;
+    assert_eq!(error_code(&res), "BAD_USER_INPUT");
+
+    let d = data(
+        app.as_user(
+            &editor,
+            "mutation($c: ID!, $p: [ID!]!) { reorderPages(chapterId: $c, pageIds: $p) { id number image { width } } }",
+            json!({ "c": id, "p": [ids[2], ids[0], ids[1]] }),
+        )
+        .await,
+    );
+    let pages = d["reorderPages"].as_array().unwrap();
+    assert_eq!(pages[0]["id"], ids[2]);
+    assert_eq!(pages[0]["number"], 1);
+    assert_eq!(pages[0]["image"]["width"], 42);
+
+    let d = data(
+        app.as_user(
+            &editor,
+            "mutation($c: ID!, $p: [ID!]!) { deletePages(chapterId: $c, pageIds: $p) { id number } }",
+            json!({ "c": id, "p": [ids[0]] }),
+        )
+        .await,
+    );
+    let pages = d["deletePages"].as_array().unwrap();
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[1]["id"], ids[1]);
+    assert_eq!(pages[1]["number"], 2);
+    let page_count: i32 = sqlx::query_scalar("SELECT page_count FROM chapters WHERE id = $1::uuid")
+        .bind(&id)
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(page_count, 2);
+    let deleted: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM media WHERE deleted_at IS NOT NULL")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(deleted, 1);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn chapters_reorder_delete_restore_and_conflicts(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+
+    // duplicate number in the same language
+    let res = app
+        .as_user(
+            &editor,
+            "mutation($w: ID!) { createChapter(workId: $w, input: { number: 2 }) { id } }",
+            json!({ "w": WORK }),
+        )
+        .await;
+    assert_eq!(error_code(&res), "CONFLICT");
+
+    let all = data(
+        app.as_user(&editor, "query($w: ID!) { work(id: $w) { chapters(includeHidden: true) { nodes { id number } } } }", json!({ "w": WORK }))
+            .await,
+    );
+    let ids: Vec<Value> = all["work"]["chapters"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["id"].clone())
+        .collect();
+
+    data(
+        app.as_user(
+            &editor,
+            "mutation($w: ID!, $c: [ID!]!) { reorderChapters(workId: $w, chapterIds: $c) { id position } }",
+            json!({ "w": WORK, "c": [ids[2], ids[1], ids[0]] }),
+        )
+        .await,
+    );
+    assert_eq!(chapter_numbers(&app, None).await, vec![3.0, 2.0, 1.0]);
+
+    data(
+        app.as_user(
+            &editor,
+            "mutation($id: ID!) { deleteChapter(id: $id) { deletedAt } }",
+            json!({ "id": ids[0] }),
+        )
+        .await,
+    );
+    assert_eq!(chapter_numbers(&app, None).await, vec![3.0, 2.0]);
+    data(
+        app.as_user(
+            &editor,
+            "mutation($id: ID!) { restoreChapter(id: $id) { deletedAt } }",
+            json!({ "id": ids[0] }),
+        )
+        .await,
+    );
+    assert_eq!(chapter_numbers(&app, None).await, vec![3.0, 2.0, 1.0]);
+
+    // newest first + pagination
+    let d = data(
+        app.gql(
+            "query($w: ID!) { work(id: $w) { chapters(first: 2, descending: true) { totalCount pageInfo { hasNextPage endCursor } nodes { number } } } }",
+            json!({ "w": WORK }),
+        )
+        .await,
+    );
+    let c = &d["work"]["chapters"];
+    assert_eq!(c["totalCount"], 3);
+    assert_eq!(c["nodes"][0]["number"], 1.0);
+    assert_eq!(c["pageInfo"]["hasNextPage"], true);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn chapters_of_draft_works_are_hidden(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let id = create_chapter(&app, &editor, DRAFT_WORK, 1.0).await;
+    app.upload(
+        Some(&editor.access),
+        UPLOAD,
+        json!({ "c": id, "files": [null] }),
+        files(1),
+    )
+    .await;
+    data(
+        app.as_user(
+            &editor,
+            "mutation($id: ID!) { publishChapter(id: $id) { id } }",
+            json!({ "id": id }),
+        )
+        .await,
+    );
+
+    let res = app
+        .gql(
+            "query($id: ID!) { chapter(id: $id) { id } }",
+            json!({ "id": id }),
+        )
+        .await;
+    assert!(data(res)["chapter"].is_null());
+    let res = app
+        .as_user(
+            &editor,
+            "query($id: ID!) { chapter(id: $id) { pages { number } } }",
+            json!({ "id": id }),
+        )
+        .await;
+    assert_eq!(data(res)["chapter"]["pages"][0]["number"], 1);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn volumes_and_covers(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let v = data(
+        app.as_user(
+            &editor,
+            "mutation($w: ID!) { createVolume(workId: $w, input: { number: 1, title: \"Início\" }) { id number } }",
+            json!({ "w": WORK }),
+        )
+        .await,
+    );
+    let vid = v["createVolume"]["id"].clone();
+    let res = app
+        .as_user(
+            &editor,
+            "mutation($w: ID!) { createVolume(workId: $w, input: { number: 1 }) { id } }",
+            json!({ "w": WORK }),
+        )
+        .await;
+    assert_eq!(error_code(&res), "CONFLICT");
+
+    let chapter = create_chapter(&app, &editor, WORK, 5.0).await;
+    let d = data(
+        app.as_user(
+            &editor,
+            "mutation($id: ID!, $v: ID) { updateChapter(id: $id, input: { volumeId: $v, title: \"Renomeado\" }) { volumeId title } }",
+            json!({ "id": chapter, "v": vid }),
+        )
+        .await,
+    );
+    assert_eq!(d["updateChapter"]["volumeId"], vid);
+    assert_eq!(d["updateChapter"]["title"], "Renomeado");
+
+    let q = "mutation($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { width height url } } }";
+    let f = vec![(
+        "variables.f".to_string(),
+        "cover.png".to_string(),
+        png(36, 54),
+    )];
+    let (_, res) = app
+        .upload(Some(&editor.access), q, json!({ "w": WORK, "f": null }), f)
+        .await;
+    let cover = data(res)["setWorkCover"]["cover"].clone();
+    assert_eq!(cover["width"], 36);
+    assert!(cover["url"].as_str().unwrap().contains("/cover/"));
+
+    // replacing the cover soft-deletes the previous one
+    let f = vec![(
+        "variables.f".to_string(),
+        "cover2.png".to_string(),
+        png(40, 60),
+    )];
+    app.upload(Some(&editor.access), q, json!({ "w": WORK, "f": null }), f)
+        .await;
+    let deleted: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM media WHERE kind = 'cover' AND deleted_at IS NOT NULL",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(deleted, 1);
+    let d = data(
+        app.gql(
+            "query($w: ID!) { work(id: $w) { cover { width } volumes { title } } }",
+            json!({ "w": WORK }),
+        )
+        .await,
+    );
+    assert_eq!(d["work"]["cover"]["width"], 40);
+    assert_eq!(d["work"]["volumes"][0]["title"], "Início");
+}

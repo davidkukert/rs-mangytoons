@@ -65,6 +65,7 @@ O cursor codifica a ordenação usada; reutilizá-lo com outra ordenação gera
 | Profundidade da query | 15 |
 | Complexidade | 2000 (listas paginadas multiplicam pelo `first`) |
 | Corpo JSON | 1 MiB |
+| Upload multipart | `MEDIA_MAX_FILE_BYTES` por arquivo (20 MiB), `MAX_UPLOAD_REQUEST_BYTES` por requisição (256 MiB), até 200 arquivos |
 | Itens em filtros de lista | 10–20 por campo |
 | Busca textual | 200 caracteres |
 
@@ -128,4 +129,57 @@ mutation($id: ID!) { updateWork(id: $id, input: { releaseYear: null, tagIds: [] 
 mutation($ids: [ID!]!) { bulkWorkAction(ids: $ids, action: ARCHIVE) { succeeded failed { id code message } } }
 query { works(filter: { onlyDeleted: true, publicationStatuses: [DRAFT, PUBLISHED, ARCHIVED] }) { nodes { id title deletedAt } } }
 query { auditLogs(filter: { entityType: "work" }, first: 20) { nodes { action changes createdAt actor { username } } } }
+```
+```
+
+## Capítulos, páginas e mídia
+
+Leitura pública: `work { chapters(first, after, descending) { nodes { ... } } }` lista
+capítulos publicados de obras publicadas em ordem de leitura (`position`); `chapter(id)`
+retorna `null` quando o capítulo não é visível. Cada capítulo expõe `pages { number image { url width height } }`,
+`previous`/`next` e `work`. A obra expõe `cover`, `latestChapter`, `chapterCount` e `volumes`.
+
+As URLs de imagem são **assinadas e temporárias** (S3 SigV4). Elas valem por pelo menos
+`MEDIA_URL_TTL_SECONDS` e permanecem idênticas dentro de uma janela de TTL/2, o que permite
+cache no navegador/CDN. Não armazene URLs: consulte novamente quando expirarem.
+
+| Operação | Mutation | Permissão |
+|----------|----------|-----------|
+| Volumes | `createVolume/updateVolume/deleteVolume/restoreVolume` | `chapters.manage` |
+| Criar capítulo (rascunho, no fim da ordem) | `createChapter(workId, input)` | `chapters.manage` |
+| Editar | `updateChapter(id, input)` (`volumeId: null` desvincula) | `chapters.manage` |
+| Publicar / despublicar (exige páginas) | `publishChapter(id)` / `unpublishChapter(id)` | `works.publish` |
+| Lixeira / restaurar | `deleteChapter(id)` / `restoreChapter(id)` | `chapters.manage` |
+| Reordenar (lista completa) | `reorderChapters(workId, chapterIds)` | `chapters.manage` |
+| Enviar páginas (anexa em ordem) | `uploadPages(chapterId, files)` | `chapters.manage` + `media.upload` |
+| Reordenar / remover páginas | `reorderPages(chapterId, pageIds)` / `deletePages(chapterId, pageIds)` | `chapters.manage` |
+| Capa | `setWorkCover(workId, file)` / `removeWorkCover(workId)` | `works.manage` + `media.upload` |
+
+Listar rascunhos e excluídos: `chapters(includeHidden: true)` (exige `chapters.manage`).
+Número de capítulo é único por obra e idioma (`CONFLICT` em duplicidade) e pode ser
+fracionário (`10.5`).
+
+### Uploads
+
+Seguem a [GraphQL multipart request spec](https://github.com/jaydenseric/graphql-multipart-request-spec):
+campos `operations`, `map` e um campo por arquivo. Requisições multipart só são aceitas de
+usuários autenticados com `media.upload` (senão `403 FORBIDDEN` antes de ler o corpo).
+
+- Tipos aceitos: JPEG, PNG, WebP e GIF, detectados pela **assinatura do arquivo**, nunca
+  pelo nome ou `Content-Type` informado (SVG/HTML são rejeitados).
+- Dimensões entre 16 e 32 000 px por lado e no máximo 120 MP.
+- Validação tudo-ou-nada: se qualquer arquivo for inválido nada é gravado e o erro
+  `BAD_USER_INPUT` indica `fields: [{ field: "files.<índice>", message }]`.
+- Arquivo ou requisição acima do limite: HTTP 413 `PAYLOAD_TOO_LARGE`.
+- Chaves no storage: `works/<obra>/chapters/<capítulo>/<mídia>.<ext>` e
+  `works/<obra>/cover/<mídia>.<ext>`; o banco guarda tamanho, dimensões e SHA-256.
+- Páginas/capas removidas são marcadas como excluídas; `api media-gc [DIAS]` apaga do
+  storage as mídias excluídas há mais de `DIAS` (padrão 7) e não referenciadas.
+
+```bash
+curl http://127.0.0.1:8787/graphql \
+  -H "Authorization: Bearer $TOKEN" \
+  -F operations='{"query":"mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { number } }","variables":{"c":"<id>","f":[null,null]}}' \
+  -F map='{"0":["variables.f.0"],"1":["variables.f.1"]}' \
+  -F 0=@001.png -F 1=@002.png
 ```

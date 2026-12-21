@@ -1,14 +1,20 @@
 use async_graphql::{Context, Json, Object, ID};
 use domain::catalog::{CreatorRole, TaxonomyKind, Work};
 
+use application::PageRequest;
+
 use super::{
+    content::{ChapterNode, ImageNode, VolumeNode},
     enums::{ContentRating, PublicationStatus, ReadingDirection, WorkStatus, WorkType},
+    pagination::Connection,
     term::{CreatorNode, TermNode},
 };
 use crate::{
     context::CtxExt,
-    error::GqlResult,
-    loaders::{load_err, WorkCreatorsKey, WorkTermsKey},
+    error::{GqlResult, ResultExt},
+    loaders::{
+        load_err, ChapterCountKey, LatestChapterKey, MediaKey, WorkCreatorsKey, WorkTermsKey,
+    },
     scalars::{id_of, DateTime},
 };
 
@@ -117,5 +123,77 @@ impl WorkNode {
     }
     async fn artists(&self, ctx: &Context<'_>) -> GqlResult<Vec<CreatorNode>> {
         self.creators(ctx, CreatorRole::Artist).await
+    }
+    /// Cover image with a signed URL.
+    async fn cover(&self, ctx: &Context<'_>) -> GqlResult<Option<ImageNode>> {
+        let Some(id) = self.0.cover_media_id else {
+            return Ok(None);
+        };
+        let media = ctx
+            .loaders()
+            .catalog
+            .load_one(MediaKey(id))
+            .await
+            .map_err(load_err)?;
+        Ok(media.map(|m| {
+            let url = ctx.app().media_url(&m);
+            ImageNode::new(&m, url)
+        }))
+    }
+    /// Number of published chapters.
+    async fn chapter_count(&self, ctx: &Context<'_>) -> GqlResult<i64> {
+        Ok(ctx
+            .loaders()
+            .catalog
+            .load_one(ChapterCountKey(self.0.id))
+            .await
+            .map_err(load_err)?
+            .unwrap_or(0))
+    }
+    /// Most recent published chapter in reading order.
+    async fn latest_chapter(&self, ctx: &Context<'_>) -> GqlResult<Option<ChapterNode>> {
+        Ok(ctx
+            .loaders()
+            .catalog
+            .load_one(LatestChapterKey(self.0.id))
+            .await
+            .map_err(load_err)?
+            .map(ChapterNode))
+    }
+    async fn volumes(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = false)] include_deleted: bool,
+    ) -> GqlResult<Vec<VolumeNode>> {
+        let list = ctx
+            .app()
+            .list_volumes(ctx.actor(), self.0.id, include_deleted)
+            .await
+            .gql()?;
+        Ok(list.into_iter().map(VolumeNode).collect())
+    }
+    /// Chapters in reading order (`descending` for newest first). Drafts and
+    /// deleted chapters (`includeHidden`) require `chapters.manage`.
+    #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
+    async fn chapters(
+        &self,
+        ctx: &Context<'_>,
+        first: Option<i32>,
+        after: Option<String>,
+        #[graphql(default = false)] descending: bool,
+        #[graphql(default = false)] include_hidden: bool,
+    ) -> GqlResult<Connection<ChapterNode>> {
+        let page = ctx
+            .app()
+            .list_chapters(
+                ctx.actor(),
+                self.0.id,
+                include_hidden,
+                descending,
+                PageRequest::new(first, after),
+            )
+            .await
+            .gql()?;
+        Ok(Connection::from_page(page, ChapterNode))
     }
 }

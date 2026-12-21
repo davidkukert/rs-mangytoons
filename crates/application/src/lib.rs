@@ -9,6 +9,7 @@ pub mod audit;
 pub mod auth;
 pub mod catalog;
 pub mod catalog_admin;
+pub mod content;
 pub mod error;
 pub mod pagination;
 pub mod rate_limit;

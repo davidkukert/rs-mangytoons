@@ -1,7 +1,7 @@
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 
-const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | export-schema]";
+const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | media-gc [DAYS] | export-schema]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -50,7 +50,27 @@ async fn main() -> anyhow::Result<()> {
             application::seed::run(&db)
                 .await
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
-            seed_admin(&db).await
+            seed_admin(&db).await?;
+            let email =
+                std::env::var("SEED_ADMIN_EMAIL").unwrap_or_else(|_| "admin@example.local".into());
+            let state = build_state(config, db).await?;
+            let count = application::seed::sample_media(&state.app, &email)
+                .await
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            println!("uploaded {count} sample images");
+            Ok(())
+        }
+        "media-gc" => {
+            let days: i32 = args.get(1).map(|v| v.parse()).transpose()?.unwrap_or(7);
+            anyhow::ensure!(days >= 1, "retention must be at least one day");
+            let state = build_state(config, db).await?;
+            let removed = state
+                .app
+                .collect_media_garbage(days)
+                .await
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            tracing::info!(removed, days, "media garbage collected");
+            Ok(())
         }
         _ => anyhow::bail!("unknown command '{command}'. {USAGE}"),
     }

@@ -35,10 +35,20 @@ pub struct Check {
 
 /// Readiness: dependencies required to serve traffic are reachable.
 pub async fn ready(State(state): State<AppState>) -> impl IntoResponse {
-    let checks = vec![Check {
-        name: "database",
-        ok: infrastructure::db::ping(&state.db).await,
-    }];
+    let (database, storage) = tokio::join!(
+        infrastructure::db::ping(&state.db),
+        state.app.storage.is_healthy()
+    );
+    let checks = vec![
+        Check {
+            name: "database",
+            ok: database,
+        },
+        Check {
+            name: "storage",
+            ok: storage,
+        },
+    ];
     let ok = checks.iter().all(|c| c.ok);
     let code = if ok {
         StatusCode::OK

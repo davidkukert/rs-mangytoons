@@ -61,6 +61,69 @@ enum BulkWorkAction {
 	RESTORE
 }
 
+type Chapter {
+	id: ID!
+	workId: ID!
+	volumeId: ID
+	"""
+	Chapter number (may be fractional, e.g. 10.5).
+	"""
+	number: Float!
+	"""
+	Human friendly number: `12` or `12.5`.
+	"""
+	displayNumber: String!
+	title: String!
+	language: String!
+	"""
+	Reading order within the work (1-based).
+	"""
+	position: Int!
+	publicationStatus: ChapterStatus!
+	pageCount: Int!
+	publishedAt: DateTime
+	createdAt: DateTime!
+	updatedAt: DateTime!
+	deletedAt: DateTime
+	"""
+	Pages with signed image URLs, in order.
+	"""
+	pages: [Page!]!
+	previous: Chapter
+	next: Chapter
+	work: Work
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ChapterConnection {
+	nodes: [Chapter!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+input ChapterInputGql {
+	"""
+	Required on creation. May be fractional (10.5).
+	"""
+	number: Float
+	title: String
+	"""
+	Language code; default `pt-BR`.
+	"""
+	language: String
+	"""
+	`null` detaches the chapter from its volume.
+	"""
+	volumeId: ID
+}
+
+enum ChapterStatus {
+	DRAFT
+	PUBLISHED
+}
+
 enum ContentRating {
 	SAFE
 	SUGGESTIVE
@@ -129,6 +192,21 @@ type Health {
 	status: String!
 	version: String!
 	database: Boolean!
+}
+
+"""
+A stored image with a temporary, signed URL.
+"""
+type Image {
+	id: ID!
+	"""
+	Signed URL; valid for at least the configured TTL (default 1 h).
+	"""
+	url: String!
+	width: Int!
+	height: Int!
+	contentType: String!
+	byteSize: Int!
 }
 
 """
@@ -249,6 +327,60 @@ type Mutation {
 	updateCreator(id: ID!, input: CreatorInput!): Creator!
 	deleteCreator(id: ID!): Creator!
 	restoreCreator(id: ID!): Creator!
+	"""
+	Requires `chapters.manage`.
+	"""
+	createVolume(workId: ID!, input: VolumeInput!): Volume!
+	updateVolume(id: ID!, input: VolumeInput!): Volume!
+	deleteVolume(id: ID!): Volume!
+	restoreVolume(id: ID!): Volume!
+	"""
+	Creates a draft chapter at the end of the reading order. Requires `chapters.manage`.
+	"""
+	createChapter(workId: ID!, input: ChapterInputGql!): Chapter!
+	updateChapter(id: ID!, input: ChapterInputGql!): Chapter!
+	"""
+	Requires `works.publish`; the chapter must have pages.
+	"""
+	publishChapter(id: ID!): Chapter!
+	unpublishChapter(id: ID!): Chapter!
+	"""
+	Soft delete.
+	"""
+	deleteChapter(id: ID!): Chapter!
+	restoreChapter(id: ID!): Chapter!
+	"""
+	Sets the reading order; must list every (non-deleted) chapter of the work.
+	"""
+	reorderChapters(workId: ID!, chapterIds: [ID!]!): [Chapter!]!
+	"""
+	Appends pages (multipart upload, in order). JPEG, PNG, WebP or GIF;
+	the real file type, size and dimensions are validated. Requires
+	`chapters.manage` and `media.upload`.
+	"""
+	uploadPages(chapterId: ID!, files: [Upload!]!): [Page!]!
+	"""
+	Sets the page order; must list every page of the chapter.
+	"""
+	reorderPages(chapterId: ID!, pageIds: [ID!]!): [Page!]!
+	"""
+	Removes pages (bulk) and renumbers the rest.
+	"""
+	deletePages(chapterId: ID!, pageIds: [ID!]!): [Page!]!
+	"""
+	Replaces the cover image (multipart upload).
+	"""
+	setWorkCover(workId: ID!, file: Upload!): Work!
+	removeWorkCover(workId: ID!): Work!
+}
+
+type Page {
+	id: ID!
+	"""
+	1-based position in the chapter.
+	"""
+	number: Int!
+	image: Image!
 }
 
 type PageInfo {
@@ -299,6 +431,11 @@ type Query {
 	genres(includeDeleted: Boolean! = false): [Term!]!
 	categories(includeDeleted: Boolean! = false): [Term!]!
 	tags(includeDeleted: Boolean! = false): [Term!]!
+	"""
+	A chapter visible to the caller (published chapter of a public work, or
+	any chapter for `chapters.manage`).
+	"""
+	chapter(id: ID!): Chapter
 	"""
 	Requires `users.read`.
 	"""
@@ -425,6 +562,11 @@ input UpdateWorkInput {
 	artistIds: [ID!]
 }
 
+"""
+A multipart file upload
+"""
+scalar Upload
+
 type User {
 	id: ID!
 	email: String!
@@ -482,6 +624,19 @@ type UserSummary {
 	displayName: String!
 }
 
+type Volume {
+	id: ID!
+	workId: ID!
+	number: Int!
+	title: String!
+	deletedAt: DateTime
+}
+
+input VolumeInput {
+	number: Int
+	title: String
+}
+
 """
 A manga, manhwa, manhua or similar work.
 """
@@ -514,6 +669,24 @@ type Work {
 	tags: [Term!]!
 	authors: [Creator!]!
 	artists: [Creator!]!
+	"""
+	Cover image with a signed URL.
+	"""
+	cover: Image
+	"""
+	Number of published chapters.
+	"""
+	chapterCount: Int!
+	"""
+	Most recent published chapter in reading order.
+	"""
+	latestChapter: Chapter
+	volumes(includeDeleted: Boolean! = false): [Volume!]!
+	"""
+	Chapters in reading order (`descending` for newest first). Drafts and
+	deleted chapters (`includeHidden`) require `chapters.manage`.
+	"""
+	chapters(first: Int, after: String, descending: Boolean! = false, includeHidden: Boolean! = false): ChapterConnection!
 }
 
 """

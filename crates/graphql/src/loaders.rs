@@ -102,6 +102,92 @@ impl Loader<WorkCreatorsKey> for CatalogLoader {
     }
 }
 
+/// Stored media by id (covers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MediaKey(pub Uuid);
+
+impl Loader<MediaKey> for CatalogLoader {
+    type Value = domain::content::Media;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[MediaKey],
+    ) -> Result<HashMap<MediaKey, domain::content::Media>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let list = self.app.media_by_ids(&ids).await.map_err(Arc::new)?;
+        Ok(list.into_iter().map(|m| (MediaKey(m.id), m)).collect())
+    }
+}
+
+/// Number of public chapters of a work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ChapterCountKey(pub Uuid);
+
+impl Loader<ChapterCountKey> for CatalogLoader {
+    type Value = i64;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ChapterCountKey],
+    ) -> Result<HashMap<ChapterCountKey, i64>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self
+            .app
+            .public_chapter_counts(&ids)
+            .await
+            .map_err(Arc::new)?;
+        Ok(ids
+            .into_iter()
+            .map(|id| (ChapterCountKey(id), found.get(&id).copied().unwrap_or(0)))
+            .collect())
+    }
+}
+
+/// Latest public chapter of a work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LatestChapterKey(pub Uuid);
+
+impl Loader<LatestChapterKey> for CatalogLoader {
+    type Value = domain::content::Chapter;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[LatestChapterKey],
+    ) -> Result<HashMap<LatestChapterKey, domain::content::Chapter>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self
+            .app
+            .latest_public_chapters(&ids)
+            .await
+            .map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|(k, v)| (LatestChapterKey(k), v))
+            .collect())
+    }
+}
+
+/// Chapter by id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ChapterKey(pub Uuid);
+
+impl Loader<ChapterKey> for CatalogLoader {
+    type Value = domain::content::Chapter;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ChapterKey],
+    ) -> Result<HashMap<ChapterKey, domain::content::Chapter>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let list = self.app.chapters_by_ids(&ids).await.map_err(Arc::new)?;
+        Ok(list.into_iter().map(|c| (ChapterKey(c.id), c)).collect())
+    }
+}
+
 pub struct UserLoader {
     app: App,
 }

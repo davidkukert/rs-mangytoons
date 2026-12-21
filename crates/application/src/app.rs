@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use infrastructure::{mailer::Mailer, Db};
+use infrastructure::{mailer::Mailer, storage::ObjectStorage, Db};
 
 use crate::rate_limit::RateLimiter;
 
@@ -13,6 +13,10 @@ pub struct Settings {
     pub password_reset_ttl: Duration,
     /// Base URL of the reader app, used in e-mail links.
     pub reader_public_url: String,
+    /// Minimum validity of signed media URLs.
+    pub media_url_ttl: Duration,
+    /// Maximum accepted size of one uploaded image.
+    pub media_max_file_bytes: usize,
 }
 
 impl Default for Settings {
@@ -23,6 +27,8 @@ impl Default for Settings {
             refresh_token_ttl: Duration::from_secs(30 * 24 * 3600),
             password_reset_ttl: Duration::from_secs(3600),
             reader_public_url: "http://localhost:3000".into(),
+            media_url_ttl: Duration::from_secs(3600),
+            media_max_file_bytes: 20 * 1024 * 1024,
         }
     }
 }
@@ -34,15 +40,22 @@ pub struct App {
     pub settings: Arc<Settings>,
     pub mailer: Arc<dyn Mailer>,
     pub rate_limiter: Arc<RateLimiter>,
+    pub storage: Arc<dyn ObjectStorage>,
 }
 
 impl App {
-    pub fn new(db: Db, settings: Settings, mailer: Arc<dyn Mailer>) -> Self {
+    pub fn new(
+        db: Db,
+        settings: Settings,
+        mailer: Arc<dyn Mailer>,
+        storage: Arc<dyn ObjectStorage>,
+    ) -> Self {
         Self {
             db,
             settings: Arc::new(settings),
             mailer,
             rate_limiter: Arc::new(RateLimiter::default()),
+            storage,
         }
     }
 }

@@ -33,7 +33,7 @@ pub fn router(state: AppState) -> Router {
             "/graphql",
             get(graphql_http::graphiql).post(graphql_http::graphql),
         )
-        .layer(DefaultBodyLimit::max(MAX_JSON_BODY_BYTES))
+        .layer(DefaultBodyLimit::disable())
         .with_state(state)
         .layer(cors)
         .layer(SetResponseHeaderLayer::overriding(

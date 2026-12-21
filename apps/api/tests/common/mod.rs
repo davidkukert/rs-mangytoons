@@ -6,7 +6,7 @@ use axum::{
     http::{header, Request},
     Router,
 };
-use infrastructure::mailer::MemoryMailer;
+use infrastructure::{mailer::MemoryMailer, storage::MemoryStorage};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -16,6 +16,7 @@ pub struct TestApp {
     pub router: Router,
     pub pool: PgPool,
     pub mailer: Arc<MemoryMailer>,
+    pub storage: Arc<MemoryStorage>,
 }
 
 pub const PASSWORD: &str = "test-password-123";
@@ -25,6 +26,12 @@ pub fn test_config() -> api::config::Config {
         ("APP_ENV", "development"),
         ("DATABASE_URL", "postgres://unused@localhost/unused"),
         ("CORS_ALLOWED_ORIGINS", "http://localhost:3000"),
+        ("S3_ENDPOINT", "http://127.0.0.1:1"),
+        ("S3_BUCKET", "test-media"),
+        ("S3_ACCESS_KEY", "test"),
+        ("S3_SECRET_KEY", "test-secret"),
+        ("MEDIA_MAX_FILE_BYTES", "200000"),
+        ("MAX_UPLOAD_REQUEST_BYTES", "2000000"),
     ])
     .unwrap()
 }
@@ -32,13 +39,16 @@ pub fn test_config() -> api::config::Config {
 impl TestApp {
     pub async fn new(pool: PgPool) -> Self {
         let mailer = Arc::new(MemoryMailer::default());
-        let state = api::build_state_with_mailer(test_config(), pool.clone(), mailer.clone())
-            .await
-            .unwrap();
+        let storage = Arc::new(MemoryStorage::default());
+        let state =
+            api::build_state_with(test_config(), pool.clone(), mailer.clone(), storage.clone())
+                .await
+                .unwrap();
         Self {
             router: api::http::router(state),
             pool,
             mailer,
+            storage,
         }
     }
 
@@ -135,6 +145,71 @@ impl TestApp {
     pub async fn as_user(&self, s: &Session, query: &str, variables: Value) -> Value {
         self.gql_with(query, variables, Some(&s.access)).await
     }
+
+    /// GraphQL multipart request (spec: operations + map + files). Each file
+    /// is `(variable path, file name, bytes)`, e.g. `("variables.files.0", ..)`.
+    /// Returns the HTTP status and the parsed body.
+    pub async fn upload(
+        &self,
+        token: Option<&str>,
+        query: &str,
+        variables: Value,
+        files: Vec<(String, String, Vec<u8>)>,
+    ) -> (u16, Value) {
+        let boundary = "----mangytoons-test-boundary";
+        let mut body: Vec<u8> = Vec::new();
+        let mut part = |name: &str, filename: Option<&str>, content: &[u8]| {
+            body.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+            match filename {
+                Some(f) => body.extend_from_slice(
+                    format!("Content-Disposition: form-data; name=\"{name}\"; filename=\"{f}\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes(),
+                ),
+                None => body.extend_from_slice(
+                    format!("Content-Disposition: form-data; name=\"{name}\"\r\n\r\n").as_bytes(),
+                ),
+            }
+            body.extend_from_slice(content);
+            body.extend_from_slice(b"\r\n");
+        };
+        let operations = json!({ "query": query, "variables": variables }).to_string();
+        part("operations", None, operations.as_bytes());
+        let map: serde_json::Map<String, Value> = files
+            .iter()
+            .enumerate()
+            .map(|(i, (path, _, _))| (i.to_string(), json!([path])))
+            .collect();
+        part("map", None, Value::Object(map).to_string().as_bytes());
+        for (i, (_, name, bytes)) in files.iter().enumerate() {
+            part(&i.to_string(), Some(name), bytes);
+        }
+        body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+
+        let mut req = Request::post("/graphql").header(
+            header::CONTENT_TYPE,
+            format!("multipart/form-data; boundary={boundary}"),
+        );
+        if let Some(t) = token {
+            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        let res = self
+            .router
+            .clone()
+            .oneshot(req.body(Body::from(body)).unwrap())
+            .await
+            .unwrap();
+        let status = res.status().as_u16();
+        let bytes = axum::body::to_bytes(res.into_body(), 10 * 1024 * 1024)
+            .await
+            .unwrap();
+        let value = serde_json::from_slice(&bytes)
+            .unwrap_or_else(|_| panic!("non-JSON response: {}", String::from_utf8_lossy(&bytes)));
+        (status, value)
+    }
+}
+
+/// A valid PNG of the given size.
+pub fn png(width: u32, height: u32) -> Vec<u8> {
+    infrastructure::images::encode_png(width, height, |x, y| [(x % 256) as u8, (y % 256) as u8, 90])
 }
 
 pub fn session_from(v: &Value) -> Session {

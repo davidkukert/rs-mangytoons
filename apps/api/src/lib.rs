@@ -13,6 +13,7 @@ use anyhow::Context;
 use infrastructure::{
     db::DbConfig,
     mailer::{FileMailer, Mailer, NoopMailer},
+    storage::{ObjectStorage, S3Config, S3Storage},
     Db,
 };
 
@@ -24,29 +25,55 @@ pub fn connect_db(config: &config::Config) -> anyhow::Result<Db> {
     .context("invalid database configuration")
 }
 
+/// Builds the S3 storage adapter; creates the bucket when allowed.
+pub async fn connect_storage(config: &config::Config) -> anyhow::Result<Arc<dyn ObjectStorage>> {
+    let c = &config.storage;
+    let storage = S3Storage::new(&S3Config {
+        endpoint: c.endpoint.clone(),
+        public_endpoint: c.public_endpoint.clone(),
+        region: c.region.clone(),
+        bucket: c.bucket.clone(),
+        access_key: c.access_key.clone(),
+        secret_key: c.secret_key.clone(),
+    })
+    .map_err(|e| anyhow::anyhow!(e))
+    .context("invalid storage configuration")?;
+    if c.auto_create_bucket {
+        if let Err(e) = storage.ensure_bucket().await {
+            tracing::warn!(error = %e, "could not ensure the storage bucket exists");
+        }
+    }
+    Ok(Arc::new(storage))
+}
+
 /// Builds the shared application state around an existing pool, with the
-/// mailer selected by configuration.
+/// mailer and storage selected by configuration.
 pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state::AppState> {
     let mailer: Arc<dyn Mailer> = match config.mailer {
         config::MailerKind::File => Arc::new(FileMailer::new(&config.mail_outbox_dir)),
         config::MailerKind::Disabled => Arc::new(NoopMailer),
     };
-    build_state_with_mailer(config, db, mailer).await
+    let storage = connect_storage(&config).await?;
+    build_state_with(config, db, mailer, storage).await
 }
 
-pub async fn build_state_with_mailer(
+/// Builds the state with explicit adapters (used by tests).
+pub async fn build_state_with(
     config: config::Config,
     db: Db,
     mailer: Arc<dyn Mailer>,
+    storage: Arc<dyn ObjectStorage>,
 ) -> anyhow::Result<state::AppState> {
     let settings = application::Settings {
         access_token_ttl: Duration::from_secs(config.access_token_ttl_secs),
         refresh_token_ttl: Duration::from_secs(config.refresh_token_ttl_secs),
         password_reset_ttl: Duration::from_secs(config.password_reset_ttl_secs),
         reader_public_url: config.reader_public_url.clone(),
+        media_url_ttl: Duration::from_secs(config.media_url_ttl_secs),
+        media_max_file_bytes: config.media_max_file_bytes,
         ..Default::default()
     };
-    let app = application::App::new(db.clone(), settings, mailer);
+    let app = application::App::new(db.clone(), settings, mailer, storage);
     let schema = graphql::build_schema(
         app.clone(),
         &graphql::SchemaOptions {

@@ -4,15 +4,17 @@
 use std::{net::SocketAddr, time::Instant};
 
 use application::{auth::TokenProblem, Actor};
+use async_graphql::http::MultipartOptions;
 use async_graphql::{
     http::GraphiQLSource, ErrorExtensionValues, Response as GqlResponse, ServerError,
 };
-use async_graphql_axum::{GraphQLRequest, GraphQLResponse};
+use async_graphql_axum::GraphQLResponse;
 use axum::{
-    extract::{ConnectInfo, FromRequest, Request, State},
+    extract::{ConnectInfo, Request, State},
     http::{header, HeaderMap, StatusCode},
     response::{Html, IntoResponse, Response},
 };
+use domain::Permission;
 
 use crate::{http::REQUEST_ID_HEADER, state::AppState};
 
@@ -57,15 +59,10 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
         },
     };
 
-    let gql_request =
-        match GraphQLRequest::<async_graphql_axum::rejection::GraphQLRejection>::from_request(
-            req, &state,
-        )
-        .await
-        {
-            Ok(r) => r.into_inner(),
-            Err(rejection) => return rejection.into_response(),
-        };
+    let gql_request = match read_request(&state, &actor, &headers, req).await {
+        Ok(r) => r,
+        Err(resp) => return resp,
+    };
     let operation = gql_request
         .operation_name
         .clone()
@@ -82,6 +79,83 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
         "graphql request"
     );
     GraphQLResponse::from(response).into_response()
+}
+
+/// Reads and parses the body with explicit limits: JSON bodies are capped at
+/// 1 MiB; multipart (uploads) is accepted only from users allowed to upload
+/// media, with per-file and per-request limits.
+async fn read_request(
+    state: &AppState,
+    actor: &Actor,
+    headers: &HeaderMap,
+    req: Request,
+) -> Result<async_graphql::Request, Response> {
+    let content_type = header_str(headers, header::CONTENT_TYPE.as_str()).map(str::to_owned);
+    let multipart = content_type
+        .as_deref()
+        .is_some_and(|c| c.starts_with("multipart/form-data"));
+    let request_id = header_str(headers, REQUEST_ID_HEADER.as_str());
+    if multipart && !actor.has(Permission::MediaUpload) {
+        return Err(error_response(
+            StatusCode::FORBIDDEN,
+            "FORBIDDEN",
+            "Uploads require the media.upload permission",
+            request_id,
+        ));
+    }
+    let max_file = state.config.media_max_file_bytes;
+    let limit = if multipart {
+        state.config.max_upload_request_bytes
+    } else {
+        crate::http::MAX_JSON_BODY_BYTES
+    };
+    let bytes = match axum::body::to_bytes(req.into_body(), limit).await {
+        Ok(b) => b,
+        Err(_) => {
+            return Err(error_response(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "PAYLOAD_TOO_LARGE",
+                "Request body too large",
+                request_id,
+            ))
+        }
+    };
+    let opts = MultipartOptions::default()
+        .max_file_size(max_file)
+        .max_num_files(200);
+    async_graphql::http::receive_body(
+        content_type,
+        async_graphql::futures_util::io::Cursor::new(bytes.to_vec()),
+        opts,
+    )
+    .await
+    .map_err(|e| {
+        let (status, code) = match e {
+            async_graphql::ParseRequestError::PayloadTooLarge => {
+                (StatusCode::PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE")
+            }
+            _ => (StatusCode::BAD_REQUEST, "BAD_REQUEST"),
+        };
+        error_response(status, code, &e.to_string(), request_id)
+    })
+}
+
+fn error_response(
+    status: StatusCode,
+    code: &str,
+    message: &str,
+    request_id: Option<&str>,
+) -> Response {
+    let mut err = ServerError::new(message, None);
+    let mut ext = ErrorExtensionValues::default();
+    ext.set("code", code);
+    if let Some(id) = request_id {
+        ext.set("requestId", id);
+    }
+    err.extensions = Some(ext);
+    let mut resp = GraphQLResponse::from(GqlResponse::from_errors(vec![err])).into_response();
+    *resp.status_mut() = status;
+    resp
 }
 
 /// Ensures every error has `extensions.code` and `extensions.requestId`.

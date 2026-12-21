@@ -76,6 +76,36 @@ pub struct Config {
     pub mailer: MailerKind,
     pub mail_outbox_dir: String,
     pub reader_public_url: String,
+    pub storage: StorageConfig,
+    pub media_url_ttl_secs: u64,
+    pub media_max_file_bytes: usize,
+    pub max_upload_request_bytes: usize,
+}
+
+/// S3-compatible object storage. The secret key is never logged.
+#[derive(Clone)]
+pub struct StorageConfig {
+    pub endpoint: String,
+    pub public_endpoint: Option<String>,
+    pub region: String,
+    pub bucket: String,
+    pub access_key: String,
+    pub secret_key: String,
+    /// Create the bucket at startup when missing (never in production).
+    pub auto_create_bucket: bool,
+}
+
+impl std::fmt::Debug for StorageConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StorageConfig")
+            .field("endpoint", &self.endpoint)
+            .field("public_endpoint", &self.public_endpoint)
+            .field("region", &self.region)
+            .field("bucket", &self.bucket)
+            .field("access_key", &"<redacted>")
+            .field("secret_key", &"<redacted>")
+            .finish()
+    }
 }
 
 /// Source of configuration values; abstracted so validation can be unit tested.
@@ -208,7 +238,59 @@ impl Config {
             "http://localhost:3000".to_string(),
         )?;
 
+        let endpoint = required(src, "S3_ENDPOINT")?;
+        let public_endpoint = src.get("S3_PUBLIC_ENDPOINT");
+        for (name, url) in [
+            ("S3_ENDPOINT", Some(&endpoint)),
+            ("S3_PUBLIC_ENDPOINT", public_endpoint.as_ref()),
+        ] {
+            if let Some(url) = url {
+                if !(url.starts_with("http://") || url.starts_with("https://")) {
+                    return Err(ConfigError::Invalid {
+                        name,
+                        reason: "must be an http(s) URL".into(),
+                    });
+                }
+            }
+        }
+        let storage = StorageConfig {
+            endpoint,
+            public_endpoint,
+            region: parse_or(src, "S3_REGION", "us-east-1".to_string())?,
+            bucket: required(src, "S3_BUCKET")?,
+            access_key: required(src, "S3_ACCESS_KEY")?,
+            secret_key: required(src, "S3_SECRET_KEY")?,
+            auto_create_bucket: parse_or(src, "S3_AUTO_CREATE_BUCKET", !app_env.is_production())?
+                && !app_env.is_production(),
+        };
+        let media_url_ttl_secs: u64 = parse_or(src, "MEDIA_URL_TTL_SECONDS", 3600)?;
+        if !(60..=7 * 86400 / 2).contains(&media_url_ttl_secs) {
+            return Err(ConfigError::Invalid {
+                name: "MEDIA_URL_TTL_SECONDS",
+                reason: "must be between 60 and 302400".into(),
+            });
+        }
+        let media_max_file_bytes: usize = parse_or(src, "MEDIA_MAX_FILE_BYTES", 20 * 1024 * 1024)?;
+        if !(1024..=100 * 1024 * 1024).contains(&media_max_file_bytes) {
+            return Err(ConfigError::Invalid {
+                name: "MEDIA_MAX_FILE_BYTES",
+                reason: "must be between 1 KiB and 100 MiB".into(),
+            });
+        }
+        let max_upload_request_bytes: usize =
+            parse_or(src, "MAX_UPLOAD_REQUEST_BYTES", 256 * 1024 * 1024)?;
+        if max_upload_request_bytes < media_max_file_bytes {
+            return Err(ConfigError::Invalid {
+                name: "MAX_UPLOAD_REQUEST_BYTES",
+                reason: "must be at least MEDIA_MAX_FILE_BYTES".into(),
+            });
+        }
+
         Ok(Self {
+            storage,
+            media_url_ttl_secs,
+            media_max_file_bytes,
+            max_upload_request_bytes,
             app_env,
             graphql_introspection,
             trust_proxy,
@@ -231,6 +313,10 @@ mod tests {
     use super::*;
 
     const DB: (&str, &str) = ("DATABASE_URL", "postgres://u:p@localhost/db");
+    const S3E: (&str, &str) = ("S3_ENDPOINT", "http://127.0.0.1:9000");
+    const S3B: (&str, &str) = ("S3_BUCKET", "media");
+    const S3A: (&str, &str) = ("S3_ACCESS_KEY", "key");
+    const S3S: (&str, &str) = ("S3_SECRET_KEY", "very-secret");
 
     #[test]
     fn database_url_is_required() {
@@ -241,14 +327,15 @@ mod tests {
 
     #[test]
     fn defaults_are_applied() {
-        let cfg = Config::from_source(&[("APP_ENV", "development"), DB]).unwrap();
+        let cfg =
+            Config::from_source(&[("APP_ENV", "development"), DB, S3E, S3B, S3A, S3S]).unwrap();
         assert_eq!(cfg.bind_addr.port(), 8787);
         assert!(cfg.cors_allowed_origins.is_empty());
     }
 
     #[test]
     fn rejects_invalid_port() {
-        let err = Config::from_source(&[("API_PORT", "abc"), DB]).unwrap_err();
+        let err = Config::from_source(&[("API_PORT", "abc"), DB, S3E, S3B, S3A, S3S]).unwrap_err();
         assert!(err.to_string().contains("API_PORT"));
     }
 
@@ -259,6 +346,10 @@ mod tests {
             ("GRAPHQL_INTROSPECTION", "true"),
             ("MAILER", "disabled"),
             DB,
+            S3E,
+            S3B,
+            S3A,
+            S3S,
         ])
         .unwrap();
         assert!(!cfg.graphql_introspection);
@@ -266,7 +357,9 @@ mod tests {
 
     #[test]
     fn rejects_wildcard_cors() {
-        assert!(Config::from_source(&[("CORS_ALLOWED_ORIGINS", "*"), DB]).is_err());
+        assert!(
+            Config::from_source(&[("CORS_ALLOWED_ORIGINS", "*"), DB, S3E, S3B, S3A, S3S]).is_err()
+        );
     }
 
     #[test]
@@ -277,6 +370,10 @@ mod tests {
                 "http://localhost:3000/, https://admin.example.com",
             ),
             DB,
+            S3E,
+            S3B,
+            S3A,
+            S3S,
         ])
         .unwrap();
         assert_eq!(
@@ -287,7 +384,8 @@ mod tests {
 
     #[test]
     fn file_mailer_rejected_in_production() {
-        let err = Config::from_source(&[("APP_ENV", "production"), DB]).unwrap_err();
+        let err =
+            Config::from_source(&[("APP_ENV", "production"), DB, S3E, S3B, S3A, S3S]).unwrap_err();
         assert!(err.to_string().contains("MAILER"));
     }
 
@@ -297,8 +395,24 @@ mod tests {
             ("ACCESS_TOKEN_TTL_SECONDS", "900"),
             ("REFRESH_TOKEN_TTL_SECONDS", "600"),
             DB,
+            S3E,
+            S3B,
+            S3A,
+            S3S,
         ])
         .unwrap_err();
         assert!(err.to_string().contains("REFRESH_TOKEN_TTL_SECONDS"));
+    }
+
+    #[test]
+    fn storage_config_is_required_and_redacted() {
+        let err = Config::from_source(&[DB]).unwrap_err();
+        assert!(matches!(err, ConfigError::Missing("S3_ENDPOINT")));
+        let cfg = Config::from_source(&[DB, S3E, S3B, S3A, S3S]).unwrap();
+        assert!(cfg.storage.auto_create_bucket);
+        assert!(!format!("{:?}", cfg).contains("very-secret"));
+        assert!(
+            Config::from_source(&[DB, S3E, S3B, S3A, S3S, ("MEDIA_URL_TTL_SECONDS", "5")]).is_err()
+        );
     }
 }

@@ -13,6 +13,7 @@ application.workspace = true
 async-graphql.workspace = true
 async-graphql-axum.workspace = true
 axum.workspace = true
+domain.workspace = true
 dotenvy.workspace = true
 graphql.workspace = true
 infrastructure.workspace = true

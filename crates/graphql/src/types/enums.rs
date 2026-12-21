@@ -73,3 +73,10 @@ pub enum WorkSort {
     Popular,
     LatestChapter,
 }
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::content::ChapterStatus")]
+pub enum ChapterStatus {
+    Draft,
+    Published,
+}

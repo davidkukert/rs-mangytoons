@@ -1,0 +1,901 @@
+//! Reading content: volumes, chapters, pages and media (covers/pages).
+
+use std::collections::HashMap;
+
+use domain::{
+    content::{Chapter, ChapterStatus, Media, MediaKind, Volume},
+    validation::{validate_language, validate_len},
+    Permission,
+};
+use infrastructure::{
+    crypto, images,
+    repos::{
+        self,
+        content::{ChapterFields, ChapterVisibility, NewMedia, PageWithMedia},
+    },
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::{
+    audit,
+    pagination::{encode_cursor, Page, PageRequest},
+    Actor, App, AppError, AppResult,
+};
+
+pub const MAX_PAGES_PER_UPLOAD: usize = 200;
+pub const MAX_PAGES_PER_CHAPTER: usize = 1000;
+
+/// An uploaded file as received from the client. Only the bytes are trusted
+/// after inspection; the file name is kept as metadata.
+pub struct UploadFile {
+    pub filename: Option<String>,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ChapterInput {
+    pub volume_id: Option<Option<Uuid>>,
+    pub number: Option<f64>,
+    pub title: Option<String>,
+    pub language: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct ChapterCursor(i32, Uuid);
+
+/// A page with its signed URL.
+#[derive(Debug, Clone)]
+pub struct PageView {
+    pub id: Uuid,
+    pub number: i32,
+    pub media: Media,
+    pub url: String,
+}
+
+struct Prepared {
+    media_id: Uuid,
+    key: String,
+    info: images::ImageInfo,
+    size: i64,
+    checksum: String,
+    filename: Option<String>,
+}
+
+fn clean_filename(name: Option<String>) -> Option<String> {
+    name.map(|n| {
+        n.rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .chars()
+            .take(200)
+            .collect::<String>()
+    })
+    .filter(|n| !n.is_empty())
+}
+
+impl App {
+    // ----- visibility --------------------------------------------------------
+
+    fn chapter_visibility(
+        &self,
+        actor: &Actor,
+        include_hidden: bool,
+    ) -> AppResult<ChapterVisibility> {
+        if include_hidden {
+            actor.require(Permission::ChaptersManage)?;
+            return Ok(ChapterVisibility {
+                include_unpublished: true,
+                include_deleted: true,
+            });
+        }
+        Ok(ChapterVisibility::default())
+    }
+
+    /// Whether `chapter` (and its work) can be read by the actor.
+    async fn chapter_readable(&self, actor: &Actor, chapter: &Chapter) -> AppResult<bool> {
+        if actor.has(Permission::ChaptersManage) {
+            return Ok(true);
+        }
+        if chapter.deleted_at.is_some() || chapter.publication_status != ChapterStatus::Published {
+            return Ok(false);
+        }
+        let work = repos::works::find_by_id(&self.db, chapter.work_id).await?;
+        Ok(work.is_some_and(|w| w.is_publicly_visible()))
+    }
+
+    async fn work_for_management(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+    ) -> AppResult<domain::catalog::Work> {
+        actor.require(Permission::ChaptersManage)?;
+        let work = repos::works::find_by_id(&self.db, work_id)
+            .await?
+            .ok_or(AppError::NotFound("work"))?;
+        if work.deleted_at.is_some() {
+            return Err(AppError::Conflict(
+                "work is deleted; restore it first".into(),
+            ));
+        }
+        Ok(work)
+    }
+
+    async fn chapter_for_management(&self, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
+        actor.require(Permission::ChaptersManage)?;
+        repos::content::find_chapter(&self.db, id)
+            .await?
+            .ok_or(AppError::NotFound("chapter"))
+    }
+
+    // ----- media URLs ----------------------------------------------------------
+
+    /// Temporary, signed URL of a stored object.
+    pub fn media_url(&self, media: &Media) -> String {
+        self.storage
+            .presign_get(&media.storage_key, self.settings.media_url_ttl)
+    }
+
+    pub async fn media_by_ids(&self, ids: &[Uuid]) -> AppResult<Vec<Media>> {
+        Ok(repos::content::find_media_many(&self.db, ids).await?)
+    }
+
+    // ----- volumes -------------------------------------------------------------
+
+    pub async fn list_volumes(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+        include_deleted: bool,
+    ) -> AppResult<Vec<Volume>> {
+        if include_deleted {
+            actor.require(Permission::ChaptersManage)?;
+        }
+        Ok(repos::content::volumes_of(&self.db, work_id, include_deleted).await?)
+    }
+
+    pub async fn save_volume(
+        &self,
+        actor: &Actor,
+        work_id: Option<Uuid>,
+        id: Option<Uuid>,
+        number: Option<i32>,
+        title: Option<String>,
+    ) -> AppResult<Volume> {
+        actor.require(Permission::ChaptersManage)?;
+        let before = match id {
+            Some(id) => Some(
+                repos::content::find_volume(&self.db, id)
+                    .await?
+                    .ok_or(AppError::NotFound("volume"))?,
+            ),
+            None => None,
+        };
+        let work_id = before
+            .as_ref()
+            .map(|v| v.work_id)
+            .or(work_id)
+            .ok_or(AppError::NotFound("work"))?;
+        self.work_for_management(actor, work_id).await?;
+        let number = number
+            .or(before.as_ref().map(|v| v.number))
+            .ok_or_else(|| AppError::validation("number", "required"))?;
+        if !(0..=100_000).contains(&number) {
+            return Err(AppError::validation(
+                "number",
+                "must be between 0 and 100000",
+            ));
+        }
+        let title = title
+            .or(before.as_ref().map(|v| v.title.clone()))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        validate_len("title", &title, 0, 300)?;
+        let vid = id.unwrap_or_else(domain::new_id);
+        let mut tx = self.db.begin().await?;
+        let vol = repos::content::upsert_volume(&mut *tx, vid, work_id, number, &title)
+            .await
+            .map_err(|e| {
+                if infrastructure::db::is_unique_violation(&e) {
+                    AppError::Conflict(format!("volume {number} already exists"))
+                } else {
+                    e.into()
+                }
+            })?;
+        let action = if before.is_some() {
+            "volume.updated"
+        } else {
+            "volume.created"
+        };
+        audit::record(
+            &mut *tx,
+            actor,
+            action,
+            "volume",
+            Some(vid),
+            json!({ "workId": work_id, "number": number, "title": title }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(vol)
+    }
+
+    pub async fn set_volume_deleted(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        deleted: bool,
+    ) -> AppResult<Volume> {
+        actor.require(Permission::ChaptersManage)?;
+        repos::content::find_volume(&self.db, id)
+            .await?
+            .ok_or(AppError::NotFound("volume"))?;
+        let mut tx = self.db.begin().await?;
+        let vol = repos::content::set_volume_deleted(&mut *tx, id, deleted).await?;
+        let action = if deleted {
+            "volume.deleted"
+        } else {
+            "volume.restored"
+        };
+        audit::record(
+            &mut *tx,
+            actor,
+            action,
+            "volume",
+            Some(id),
+            json!({ "number": vol.number }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(vol)
+    }
+
+    // ----- chapters ------------------------------------------------------------
+
+    /// Chapters of a work in reading order. Hidden (draft/deleted) chapters
+    /// require `chapters.manage`.
+    pub async fn list_chapters(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+        include_hidden: bool,
+        descending: bool,
+        page: PageRequest,
+    ) -> AppResult<Page<Chapter>> {
+        let vis = self.chapter_visibility(actor, include_hidden)?;
+        let size = page.size()?;
+        let after = page.cursor::<ChapterCursor>()?.map(|c| (c.0, c.1));
+        let rows = repos::content::chapters_of(&self.db, work_id, vis, descending, after, size + 1)
+            .await?;
+        let total = repos::content::count_chapters(&self.db, work_id, vis).await?;
+        Ok(Page::from_rows(
+            rows,
+            size,
+            total,
+            |c| encode_cursor(&ChapterCursor(c.position, c.id)),
+            |c| c,
+        ))
+    }
+
+    pub async fn get_chapter(&self, actor: &Actor, id: Uuid) -> AppResult<Option<Chapter>> {
+        let Some(chapter) = repos::content::find_chapter(&self.db, id).await? else {
+            return Ok(None);
+        };
+        Ok(self
+            .chapter_readable(actor, &chapter)
+            .await?
+            .then_some(chapter))
+    }
+
+    pub async fn chapters_by_ids(&self, ids: &[Uuid]) -> AppResult<Vec<Chapter>> {
+        Ok(repos::content::find_chapters(&self.db, ids).await?)
+    }
+
+    /// Previous/next chapter in reading order, as visible to the actor.
+    pub async fn adjacent_chapter(
+        &self,
+        actor: &Actor,
+        chapter: &Chapter,
+        next: bool,
+    ) -> AppResult<Option<Chapter>> {
+        let vis = if actor.has(Permission::ChaptersManage) {
+            ChapterVisibility {
+                include_unpublished: true,
+                include_deleted: false,
+            }
+        } else {
+            ChapterVisibility::default()
+        };
+        Ok(repos::content::neighbour(&self.db, chapter, vis, next).await?)
+    }
+
+    pub async fn public_chapter_counts(&self, work_ids: &[Uuid]) -> AppResult<HashMap<Uuid, i64>> {
+        Ok(repos::content::public_chapter_counts(&self.db, work_ids).await?)
+    }
+
+    pub async fn latest_public_chapters(
+        &self,
+        work_ids: &[Uuid],
+    ) -> AppResult<HashMap<Uuid, Chapter>> {
+        let list = repos::content::latest_public_chapters(&self.db, work_ids).await?;
+        Ok(list.into_iter().map(|c| (c.work_id, c)).collect())
+    }
+
+    async fn validate_chapter_fields(&self, work_id: Uuid, f: &ChapterFields<'_>) -> AppResult<()> {
+        let mut errs = domain::error::Validator::new();
+        errs.check(
+            f.number.is_finite() && (0.0..=100_000.0).contains(&f.number),
+            "number",
+            "must be between 0 and 100000",
+        );
+        errs.add(validate_len("title", f.title, 0, 300));
+        errs.add(validate_language("language", f.language));
+        errs.finish()?;
+        if let Some(vid) = f.volume_id {
+            let vol = repos::content::find_volume(&self.db, vid).await?;
+            if !vol.is_some_and(|v| v.work_id == work_id && v.deleted_at.is_none()) {
+                return Err(AppError::validation(
+                    "volumeId",
+                    "volume does not belong to this work",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn create_chapter(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+        input: ChapterInput,
+    ) -> AppResult<Chapter> {
+        self.work_for_management(actor, work_id).await?;
+        let title = input.title.unwrap_or_default().trim().to_string();
+        let language = input
+            .language
+            .unwrap_or_else(|| "pt-BR".into())
+            .trim()
+            .to_string();
+        let number = input
+            .number
+            .ok_or_else(|| AppError::validation("number", "required"))?;
+        let fields = ChapterFields {
+            volume_id: input.volume_id.flatten(),
+            number,
+            title: &title,
+            language: &language,
+        };
+        self.validate_chapter_fields(work_id, &fields).await?;
+        let id = domain::new_id();
+        let mut tx = self.db.begin().await?;
+        let ch = repos::content::insert_chapter(&mut tx, id, work_id, &fields, actor.user_id)
+            .await
+            .map_err(|e| {
+                if infrastructure::db::is_unique_violation(&e) {
+                    AppError::Conflict(format!("chapter {number} ({language}) already exists"))
+                } else {
+                    e.into()
+                }
+            })?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.created",
+            "chapter",
+            Some(id),
+            json!({ "workId": work_id, "number": number, "title": title }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    pub async fn update_chapter(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        input: ChapterInput,
+    ) -> AppResult<Chapter> {
+        let before = self.chapter_for_management(actor, id).await?;
+        if before.deleted_at.is_some() {
+            return Err(AppError::Conflict(
+                "chapter is deleted; restore it first".into(),
+            ));
+        }
+        let title = input
+            .title
+            .unwrap_or_else(|| before.title.clone())
+            .trim()
+            .to_string();
+        let language = input
+            .language
+            .unwrap_or_else(|| before.language.clone())
+            .trim()
+            .to_string();
+        let fields = ChapterFields {
+            volume_id: input.volume_id.unwrap_or(before.volume_id),
+            number: input.number.unwrap_or(before.number),
+            title: &title,
+            language: &language,
+        };
+        self.validate_chapter_fields(before.work_id, &fields)
+            .await?;
+        let mut tx = self.db.begin().await?;
+        let ch = repos::content::update_chapter(&mut *tx, id, &fields, actor.user_id)
+            .await
+            .map_err(|e| {
+                if infrastructure::db::is_unique_violation(&e) {
+                    AppError::Conflict(format!(
+                        "chapter {} ({language}) already exists",
+                        fields.number
+                    ))
+                } else {
+                    e.into()
+                }
+            })?;
+        let changes = domain::audit::diff(
+            &json!({ "number": before.number, "title": before.title, "language": before.language, "volumeId": before.volume_id }),
+            &json!({ "number": ch.number, "title": ch.title, "language": ch.language, "volumeId": ch.volume_id }),
+        );
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.updated",
+            "chapter",
+            Some(id),
+            changes,
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    pub async fn set_chapter_status(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        status: ChapterStatus,
+    ) -> AppResult<Chapter> {
+        actor.require(Permission::WorksPublish)?;
+        let before = self.chapter_for_management(actor, id).await?;
+        if before.deleted_at.is_some() {
+            return Err(AppError::Conflict(
+                "chapter is deleted; restore it first".into(),
+            ));
+        }
+        if status == ChapterStatus::Published && before.page_count == 0 {
+            return Err(AppError::Conflict(
+                "a chapter needs pages before being published".into(),
+            ));
+        }
+        let mut tx = self.db.begin().await?;
+        let ch = repos::content::set_chapter_status(&mut *tx, id, status, actor.user_id).await?;
+        repos::content::refresh_work_last_chapter(&mut *tx, ch.work_id).await?;
+        let action = if status == ChapterStatus::Published {
+            "chapter.published"
+        } else {
+            "chapter.unpublished"
+        };
+        audit::record(
+            &mut *tx,
+            actor,
+            action,
+            "chapter",
+            Some(id),
+            json!({ "workId": ch.work_id }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    pub async fn set_chapter_deleted(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        deleted: bool,
+    ) -> AppResult<Chapter> {
+        let before = self.chapter_for_management(actor, id).await?;
+        if before.deleted_at.is_some() == deleted {
+            return Ok(before);
+        }
+        let mut tx = self.db.begin().await?;
+        let ch = repos::content::set_chapter_deleted(&mut *tx, id, deleted, actor.user_id)
+            .await
+            .map_err(|e| {
+                if infrastructure::db::is_unique_violation(&e) {
+                    AppError::Conflict("another chapter now uses this number".into())
+                } else {
+                    e.into()
+                }
+            })?;
+        repos::content::refresh_work_last_chapter(&mut *tx, ch.work_id).await?;
+        let action = if deleted {
+            "chapter.deleted"
+        } else {
+            "chapter.restored"
+        };
+        audit::record(
+            &mut *tx,
+            actor,
+            action,
+            "chapter",
+            Some(id),
+            json!({ "workId": ch.work_id, "number": ch.number }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    /// Sets the reading order. `ordered_ids` must list every live chapter.
+    pub async fn reorder_chapters(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+        ordered_ids: &[Uuid],
+    ) -> AppResult<Vec<Chapter>> {
+        self.work_for_management(actor, work_id).await?;
+        let mut live = repos::content::live_chapter_ids(&self.db, work_id).await?;
+        let mut given = ordered_ids.to_vec();
+        live.sort();
+        given.sort();
+        given.dedup();
+        if live != given || given.len() != ordered_ids.len() {
+            return Err(AppError::validation(
+                "chapterIds",
+                "must list every chapter of the work exactly once",
+            ));
+        }
+        let mut tx = self.db.begin().await?;
+        repos::content::reorder_chapters(&mut tx, work_id, ordered_ids).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.reordered",
+            "work",
+            Some(work_id),
+            json!({ "order": ordered_ids }),
+        )
+        .await?;
+        tx.commit().await?;
+        let vis = ChapterVisibility {
+            include_unpublished: true,
+            include_deleted: false,
+        };
+        Ok(repos::content::chapters_of(&self.db, work_id, vis, false, None, 10_000).await?)
+    }
+
+    // ----- pages -----------------------------------------------------------------
+
+    pub async fn chapter_pages(
+        &self,
+        actor: &Actor,
+        chapter: &Chapter,
+    ) -> AppResult<Vec<PageView>> {
+        if !self.chapter_readable(actor, chapter).await? {
+            return Err(AppError::NotFound("chapter"));
+        }
+        let rows = repos::content::pages_of(&self.db, chapter.id).await?;
+        Ok(rows.into_iter().map(|p| self.page_view(p)).collect())
+    }
+
+    fn page_view(&self, p: PageWithMedia) -> PageView {
+        let url = self.media_url(&p.media);
+        PageView {
+            id: p.page_id,
+            number: p.page_number,
+            media: p.media,
+            url,
+        }
+    }
+
+    /// Validates every file before storing any of them (all-or-nothing).
+    fn prepare_uploads(
+        &self,
+        files: Vec<UploadFile>,
+        key_prefix: &str,
+    ) -> AppResult<Vec<(Prepared, Vec<u8>)>> {
+        let mut errors = Vec::new();
+        let mut out = Vec::new();
+        for (i, f) in files.into_iter().enumerate() {
+            match images::inspect(&f.bytes, self.settings.media_max_file_bytes) {
+                Ok(info) => {
+                    let media_id = domain::new_id();
+                    let key = format!("{key_prefix}/{media_id}.{}", info.extension);
+                    let prepared = Prepared {
+                        media_id,
+                        key,
+                        size: f.bytes.len() as i64,
+                        checksum: crypto::sha256_hex(&f.bytes),
+                        filename: clean_filename(f.filename),
+                        info,
+                    };
+                    out.push((prepared, f.bytes));
+                }
+                Err(e) => errors.push(domain::FieldError {
+                    field: format!("files.{i}"),
+                    message: e.to_string(),
+                }),
+            }
+        }
+        if !errors.is_empty() {
+            return Err(AppError::Validation(errors));
+        }
+        Ok(out)
+    }
+
+    async fn store_all(&self, prepared: &mut [(Prepared, Vec<u8>)]) -> AppResult<()> {
+        let mut stored: Vec<String> = Vec::new();
+        for (p, bytes) in prepared.iter_mut() {
+            if let Err(e) = self
+                .storage
+                .put(&p.key, std::mem::take(bytes), p.info.content_type)
+                .await
+            {
+                self.delete_objects(&stored).await;
+                return Err(AppError::internal(e));
+            }
+            stored.push(p.key.clone());
+        }
+        Ok(())
+    }
+
+    async fn delete_objects(&self, keys: &[String]) {
+        for k in keys {
+            if let Err(e) = self.storage.delete(k).await {
+                tracing::warn!(error = %e, key = %k, "failed to delete stored object");
+            }
+        }
+    }
+
+    fn new_media<'a>(&self, actor: &Actor, kind: MediaKind, p: &'a Prepared) -> NewMedia<'a> {
+        NewMedia {
+            id: p.media_id,
+            kind,
+            storage_key: &p.key,
+            content_type: p.info.content_type,
+            byte_size: p.size,
+            width: p.info.width as i32,
+            height: p.info.height as i32,
+            checksum_sha256: &p.checksum,
+            original_filename: p.filename.as_deref(),
+            created_by: actor.user_id,
+        }
+    }
+
+    /// Appends pages to a chapter, in the given order.
+    pub async fn upload_pages(
+        &self,
+        actor: &Actor,
+        chapter_id: Uuid,
+        files: Vec<UploadFile>,
+    ) -> AppResult<Vec<PageView>> {
+        actor.require(Permission::MediaUpload)?;
+        let chapter = self.chapter_for_management(actor, chapter_id).await?;
+        if chapter.deleted_at.is_some() {
+            return Err(AppError::Conflict(
+                "chapter is deleted; restore it first".into(),
+            ));
+        }
+        if files.is_empty() || files.len() > MAX_PAGES_PER_UPLOAD {
+            return Err(AppError::validation(
+                "files",
+                &format!("send 1 to {MAX_PAGES_PER_UPLOAD} files"),
+            ));
+        }
+        if chapter.page_count as usize + files.len() > MAX_PAGES_PER_CHAPTER {
+            return Err(AppError::validation(
+                "files",
+                &format!("a chapter holds at most {MAX_PAGES_PER_CHAPTER} pages"),
+            ));
+        }
+        let mut prepared = self.prepare_uploads(
+            files,
+            &format!("works/{}/chapters/{}", chapter.work_id, chapter.id),
+        )?;
+        self.store_all(&mut prepared).await?;
+        let keys: Vec<String> = prepared.iter().map(|(p, _)| p.key.clone()).collect();
+
+        let result: AppResult<()> = async {
+            let mut tx = self.db.begin().await?;
+            let start: i32 = repos::content::page_ids_of(&mut *tx, chapter_id)
+                .await?
+                .len() as i32;
+            for (i, (p, _)) in prepared.iter().enumerate() {
+                repos::content::insert_media(&mut *tx, &self.new_media(actor, MediaKind::Page, p))
+                    .await?;
+                repos::content::insert_page(&mut *tx, chapter_id, p.media_id, start + i as i32 + 1)
+                    .await?;
+            }
+            repos::content::sync_page_count(&mut tx, chapter_id).await?;
+            audit::record(
+                &mut *tx,
+                actor,
+                "chapter.pages_added",
+                "chapter",
+                Some(chapter_id),
+                json!({ "count": prepared.len() }),
+            )
+            .await?;
+            tx.commit().await?;
+            Ok(())
+        }
+        .await;
+        if let Err(e) = result {
+            self.delete_objects(&keys).await;
+            return Err(e);
+        }
+        let rows = repos::content::pages_of(&self.db, chapter_id).await?;
+        Ok(rows.into_iter().map(|p| self.page_view(p)).collect())
+    }
+
+    /// Sets the page order; `ordered_ids` must list every page of the chapter.
+    pub async fn reorder_pages(
+        &self,
+        actor: &Actor,
+        chapter_id: Uuid,
+        ordered_ids: &[Uuid],
+    ) -> AppResult<Vec<PageView>> {
+        self.chapter_for_management(actor, chapter_id).await?;
+        let mut current = repos::content::page_ids_of(&self.db, chapter_id).await?;
+        let mut given = ordered_ids.to_vec();
+        current.sort();
+        given.sort();
+        given.dedup();
+        if current != given || given.len() != ordered_ids.len() {
+            return Err(AppError::validation(
+                "pageIds",
+                "must list every page of the chapter exactly once",
+            ));
+        }
+        let mut tx = self.db.begin().await?;
+        repos::content::renumber_pages(&mut tx, chapter_id, ordered_ids).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.pages_reordered",
+            "chapter",
+            Some(chapter_id),
+            json!({ "count": ordered_ids.len() }),
+        )
+        .await?;
+        tx.commit().await?;
+        let rows = repos::content::pages_of(&self.db, chapter_id).await?;
+        Ok(rows.into_iter().map(|p| self.page_view(p)).collect())
+    }
+
+    /// Removes pages (bulk); their media is soft-deleted and remaining pages renumbered.
+    pub async fn delete_pages(
+        &self,
+        actor: &Actor,
+        chapter_id: Uuid,
+        page_ids: &[Uuid],
+    ) -> AppResult<Vec<PageView>> {
+        self.chapter_for_management(actor, chapter_id).await?;
+        if page_ids.is_empty() || page_ids.len() > MAX_PAGES_PER_CHAPTER {
+            return Err(AppError::validation("pageIds", "provide at least one page"));
+        }
+        let mut tx = self.db.begin().await?;
+        let media = repos::content::delete_pages(&mut tx, chapter_id, page_ids).await?;
+        if media.len() != page_ids.len() {
+            return Err(AppError::validation(
+                "pageIds",
+                "some pages do not belong to this chapter",
+            ));
+        }
+        repos::works::soft_delete_media(&mut *tx, &media).await?;
+        let remaining = repos::content::page_ids_of(&mut *tx, chapter_id).await?;
+        repos::content::renumber_pages(&mut tx, chapter_id, &remaining).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.pages_deleted",
+            "chapter",
+            Some(chapter_id),
+            json!({ "pageIds": page_ids, "mediaIds": media }),
+        )
+        .await?;
+        tx.commit().await?;
+        let rows = repos::content::pages_of(&self.db, chapter_id).await?;
+        Ok(rows.into_iter().map(|p| self.page_view(p)).collect())
+    }
+
+    // ----- covers ----------------------------------------------------------------
+
+    pub async fn set_work_cover(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+        file: UploadFile,
+    ) -> AppResult<domain::catalog::Work> {
+        actor.require(Permission::MediaUpload)?;
+        actor.require(Permission::WorksManage)?;
+        let work = repos::works::find_by_id(&self.db, work_id)
+            .await?
+            .ok_or(AppError::NotFound("work"))?;
+        let mut prepared = self.prepare_uploads(vec![file], &format!("works/{work_id}/cover"))?;
+        self.store_all(&mut prepared).await?;
+        let (p, _) = &prepared[0];
+        let result: AppResult<()> = async {
+            let mut tx = self.db.begin().await?;
+            repos::content::insert_media(&mut *tx, &self.new_media(actor, MediaKind::Cover, p))
+                .await?;
+            repos::works::set_cover(&mut *tx, work_id, Some(p.media_id)).await?;
+            if let Some(old) = work.cover_media_id {
+                repos::works::soft_delete_media(&mut *tx, &[old]).await?;
+            }
+            audit::record(
+                &mut *tx,
+                actor,
+                "work.cover_changed",
+                "work",
+                Some(work_id),
+                json!({ "before": work.cover_media_id, "after": p.media_id }),
+            )
+            .await?;
+            tx.commit().await?;
+            Ok(())
+        }
+        .await;
+        if let Err(e) = result {
+            self.delete_objects(std::slice::from_ref(&p.key)).await;
+            return Err(e);
+        }
+        repos::works::find_by_id(&self.db, work_id)
+            .await?
+            .ok_or(AppError::NotFound("work"))
+    }
+
+    pub async fn remove_work_cover(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+    ) -> AppResult<domain::catalog::Work> {
+        actor.require(Permission::WorksManage)?;
+        let work = repos::works::find_by_id(&self.db, work_id)
+            .await?
+            .ok_or(AppError::NotFound("work"))?;
+        let Some(old) = work.cover_media_id else {
+            return Ok(work);
+        };
+        let mut tx = self.db.begin().await?;
+        repos::works::set_cover(&mut *tx, work_id, None).await?;
+        repos::works::soft_delete_media(&mut *tx, &[old]).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "work.cover_removed",
+            "work",
+            Some(work_id),
+            json!({ "before": old }),
+        )
+        .await?;
+        tx.commit().await?;
+        repos::works::find_by_id(&self.db, work_id)
+            .await?
+            .ok_or(AppError::NotFound("work"))
+    }
+
+    /// Deletes stored objects of media soft-deleted more than `days` ago.
+    /// Returns how many objects were removed.
+    pub async fn collect_media_garbage(&self, days: i32) -> AppResult<usize> {
+        let mut removed = 0;
+        loop {
+            let batch = repos::content::garbage_media(&self.db, days, 200).await?;
+            if batch.is_empty() {
+                return Ok(removed);
+            }
+            for m in batch {
+                self.storage
+                    .delete(&m.storage_key)
+                    .await
+                    .map_err(AppError::internal)?;
+                repos::content::delete_media_row(&self.db, m.id).await?;
+                removed += 1;
+            }
+        }
+    }
+}

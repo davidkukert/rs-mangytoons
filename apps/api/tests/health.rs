@@ -2,13 +2,29 @@ use axum::{body::Body, http::Request};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
+use std::sync::Arc;
+
+use infrastructure::{mailer::NoopMailer, storage::MemoryStorage};
+
 async fn app(pool: PgPool) -> axum::Router {
     let config = api::config::Config::from_source(&[
         ("APP_ENV", "development"),
         ("DATABASE_URL", "postgres://unused@localhost/unused"),
+        ("S3_ENDPOINT", "http://127.0.0.1:1"),
+        ("S3_BUCKET", "test-media"),
+        ("S3_ACCESS_KEY", "test"),
+        ("S3_SECRET_KEY", "test-secret"),
     ])
     .unwrap();
-    api::http::router(api::build_state(config, pool).await.unwrap())
+    let state = api::build_state_with(
+        config,
+        pool,
+        Arc::new(NoopMailer),
+        Arc::new(MemoryStorage::default()),
+    )
+    .await
+    .unwrap();
+    api::http::router(state)
 }
 
 async fn get_json(app: axum::Router, path: &str) -> (u16, serde_json::Value) {
@@ -35,6 +51,7 @@ async fn ready_endpoint_checks_database(pool: PgPool) {
     assert_eq!(status, 200);
     assert_eq!(json["checks"][0]["name"], "database");
     assert_eq!(json["checks"][0]["ok"], true);
+    assert_eq!(json["checks"][1]["name"], "storage");
 
     pool.close().await;
     let (status, json) = get_json(app(pool).await, "/ready").await;
