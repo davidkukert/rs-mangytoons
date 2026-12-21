@@ -1,0 +1,58 @@
+groups:
+  - name: mangytoons-api
+    rules:
+      - alert: ApiDown
+        expr: up{job="mangytoons-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "API is not answering /metrics"
+          runbook: "docs/operations/deploy.md#incidentes"
+
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{route="/graphql",status="5xx"}[5m]))
+            / clamp_min(sum(rate(http_requests_total{route="/graphql"}[5m])), 1e-9) > 0.02
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "More than 2% of GraphQL requests fail with 5xx"
+
+      - alert: GraphqlErrorsHigh
+        expr: |
+          rate(graphql_operations_with_errors_total[10m])
+            / clamp_min(rate(graphql_operations_total[10m]), 1e-9) > 0.10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 10% of GraphQL operations return errors"
+
+      - alert: ApiSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{route="/graphql"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 GraphQL latency above 1s"
+
+      - alert: RateLimitSpike
+        expr: rate(http_rate_limited_total[5m]) > 5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Many requests rejected by the rate limit (abuse or limit too low)"
+
+      - alert: DatabasePoolExhausted
+        expr: db_pool_connections{state="idle"} == 0 and db_pool_connections{state="open"} > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "No idle database connections for 5 minutes"
+
+      - alert: ApiRestarted
+        expr: mangytoons_uptime_seconds < 300
+        for: 0m
+        labels: { severity: info }
+        annotations:
+          summary: "API restarted in the last 5 minutes"

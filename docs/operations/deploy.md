@@ -1,0 +1,268 @@
+# Deploy, rollback e recuperação
+
+Este guia cobre a implantação de produção (e de staging, com as mesmas regras) a
+partir de [`deploy/`](../../deploy). O ambiente de desenvolvimento continua no
+`compose.yaml` da raiz.
+
+## Visão geral
+
+```text
+                 ┌────────────── host (Docker) ──────────────────────────┐
+ Internet ─443─► │ proxy (Caddy: TLS, HSTS, compressão, logs JSON)       │
+                 │   leitor.<domínio> ─► reader (nginx, SPA estática)    │
+                 │   admin.<domínio>  ─► admin  (nginx, SPA; IPs opcionais)│
+                 │   api.<domínio>    ─► api    (Rust, :8787)            │
+                 │   media.<domínio>  ─► storage (S3, só GET/HEAD)        │
+                 │ migrate (job único antes da API)                      │
+                 │ postgres / storage  (perfis opcionais: auto-hospedados)│
+                 │ prometheus (perfil "observability", alertas)          │
+                 └───────────────────────────────────────────────────────┘
+```
+
+| Imagem | Origem | Observações |
+|--------|--------|-------------|
+| `mangytoons-api` | `apps/api/Dockerfile` | distroless, usuário sem privilégios, `api healthcheck` embutido; também executa `migrate`, `bootstrap-admin` e `media-gc` |
+| `mangytoons-reader` | `deploy/web/Dockerfile` (`APP=reader-web`) | nginx sem root; `API_URL` injetada na inicialização; CSP calculada a partir do HTML gerado |
+| `mangytoons-admin` | `deploy/web/Dockerfile` (`APP=admin-web`) | igual ao leitor |
+
+A **mesma imagem** roda em staging e produção. O que muda é só a configuração
+(arquivos `deploy/.env` e `deploy/api.env`). As imagens são publicadas pelo
+workflow [`release.yml`](../../.github/workflows/release.yml), que dispara em tags
+`vX.Y.Z` (tags `X.Y.Z`, `X.Y` e `sha-…`) e em `main` (tag `main`, para staging).
+Cada aplicação tem sua imagem e seu serviço: podem ser implantadas e revertidas
+**independentemente**.
+
+## Ambientes e configuração
+
+| Arquivo | Uso |
+|---------|-----|
+| `.env.example` (raiz) | desenvolvimento; documenta todas as variáveis da API |
+| `deploy/env/production.env.example` → `deploy/.env` | variáveis da stack: imagens, domínios, TLS, senhas dos serviços auto-hospedados |
+| `deploy/env/api.production.env.example` → `deploy/api.env` | configuração da API em produção |
+| `deploy/env/*staging*.env.example` | o mesmo para staging (`APP_ENV=staging`, domínios e bucket próprios) |
+
+Regras aplicadas pela própria API quando `APP_ENV=production`:
+
+- GraphiQL e introspecção ficam desligados;
+- o bucket não é criado automaticamente;
+- `MAILER=file` é recusado: use `smtp` (ou `disabled`, sem recuperação de senha);
+- `/metrics` exige `METRICS_TOKEN`;
+- logs saem em JSON.
+
+Segredos (senhas do banco, chaves S3, SMTP, `METRICS_TOKEN`) ficam **apenas** em
+`deploy/.env` e `deploy/api.env`. Esses arquivos estão no `.gitignore` e devem ter
+permissão `600`. Para gerar valores, use `openssl rand -base64 32`.
+
+## Primeira implantação
+
+1. **Host:** Linux com Docker Engine e o plugin Compose. Portas 80 e 443 abertas.
+   Registros DNS A/AAAA de `READER_DOMAIN`, `ADMIN_DOMAIN`, `API_DOMAIN` e
+   `MEDIA_DOMAIN` apontando para o host.
+2. **Configuração:**
+   ```bash
+   cd deploy
+   cp env/production.env.example .env
+   cp env/api.production.env.example api.env
+   chmod 600 .env api.env
+   # preencha todos os valores
+   ```
+   `CORS_ALLOWED_ORIGINS` deve listar exatamente as origens do leitor e do painel.
+   `S3_PUBLIC_ENDPOINT` deve ser `https://<MEDIA_DOMAIN>`.
+3. **Banco e storage.** Escolha uma das duas opções:
+   - **Gerenciados (recomendado):** aponte `DATABASE_URL` (com `sslmode=require`) e
+     `S3_ENDPOINT` para os serviços do provedor. Nesse caso, `S3_PUBLIC_ENDPOINT`
+     pode ser o domínio público do bucket ou de uma CDN. Os perfis `db` e `storage`
+     não são usados.
+   - **Auto-hospedados:** use `--profile db --profile storage`. Crie o bucket uma
+     vez:
+     ```bash
+     docker compose --profile storage up -d storage
+     docker run --rm --network mangytoons-production_default \
+       -e AWS_ACCESS_KEY_ID=... -e AWS_SECRET_ACCESS_KEY=... -e AWS_DEFAULT_REGION=us-east-1 \
+       amazon/aws-cli:2.27.0 --endpoint-url http://storage:9000 s3 mb s3://mangytoons-media
+     ```
+4. **Subir a stack:**
+   ```bash
+   docker compose --profile db --profile storage up -d     # sem perfis com serviços gerenciados
+   docker compose ps                                        # tudo "healthy"; migrate "exited (0)"
+   ```
+   O serviço `migrate` aplica as migrações pendentes e termina. A API só inicia
+   depois que ele termina com sucesso.
+5. **Primeiro administrador.** A senha é gerada e mostrada uma única vez:
+   ```bash
+   docker compose run --rm migrate bootstrap-admin ops@example.com
+   ```
+   Entre no painel, troque a senha e crie as contas da equipe com os cargos
+   adequados. Contas de pessoas não devem ficar com o cargo `admin`.
+6. **Smoke test:** veja abaixo.
+7. **Observabilidade:** opcional, com `docker compose --profile observability up -d`.
+
+## Migrações no deploy
+
+- As migrações são **sempre** executadas pelo job `migrate`, com a imagem da nova
+  versão, antes da API subir. Elas rodam numa transação e falham sem aplicar nada
+  pela metade. O SQLx registra o checksum de cada migração: uma migração já
+  aplicada que tenha sido alterada impede a execução.
+- Toda migração precisa ser **compatível com a versão anterior** da API
+  (expand/contract). Por exemplo: adicionar coluna anulável ou índice e só remover
+  colunas em uma versão seguinte. É isso que torna o rollback da aplicação seguro
+  sem reverter o banco.
+- **Antes de migrar em produção, faça um backup** (`deploy/scripts/backup.sh`).
+- `migrate-down` é recusado em produção de propósito. Uma migração problemática se
+  corrige com uma nova migração ou com a restauração do backup.
+
+## Atualização (deploy de uma nova versão)
+
+```bash
+cd deploy
+scripts/backup.sh                                   # 1. backup
+sed -i 's/:0.1.0/:0.2.0/' .env                      # 2. novas tags (ou só a da app alterada)
+docker compose pull                                 # 3. baixa as imagens
+docker compose up -d                                # 4. migrate → api → frontends
+docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
+```
+
+O `docker compose up -d` recria apenas os serviços com imagem ou configuração
+alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.
+
+## Rollback
+
+1. Volte a tag da aplicação afetada em `deploy/.env` (por exemplo,
+   `API_IMAGE=…:0.1.0`) e rode `docker compose up -d`. O job `migrate` da versão
+   antiga não desfaz nada: as migrações novas continuam aplicadas, e a versão
+   anterior funciona com elas porque toda migração precisa ser compatível com a
+   versão anterior (seção "Migrações no deploy").
+2. Execute o smoke test.
+3. Só restaure o backup se a nova versão tiver corrompido dados. Isso causa perda
+   do que foi gravado depois do backup. Veja "Recuperação".
+
+Frontends não guardam estado. Reverter uma imagem do leitor ou do painel é imediato
+e independente da API, desde que o contrato GraphQL usado continue existindo.
+Mudanças de schema também seguem expand/contract.
+
+## Smoke test
+
+```bash
+SMOKE_LOGIN=leitor-smoke SMOKE_PASSWORD=... node deploy/scripts/smoke.mjs \
+  --api https://api.example.com --reader https://leitor.example.com --admin https://admin.example.com
+```
+
+O script verifica:
+
+- `/health` e `/ready` (banco e storage);
+- os cabeçalhos de segurança;
+- que `/metrics` não fica exposto;
+- que os dois frontends respondem: shell da SPA, `API_URL` substituída, CSP e
+  assets;
+- o catálogo;
+- com uma conta de leitor dedicada: o login, o perfil e a leitura de um capítulo,
+  incluindo o download da imagem assinada.
+
+Se algo falhar, a saída de erro é diferente de zero. O script não imprime segredos.
+
+## Backups
+
+| O quê | Como | Frequência sugerida |
+|-------|------|---------------------|
+| Banco | `pg_dump` em formato custom (`database.dump`), verificado com `pg_restore --list` | diária, e antes de todo deploy |
+| Mídia | cópia completa do bucket para `media/` (`rclone`, transferida por `tar` sem *bind mounts*) | diária |
+| Integridade | `SHA256SUMS` de todos os arquivos | a cada backup |
+
+```bash
+deploy/scripts/backup.sh /srv/backups/mangytoons       # BACKUP_KEEP=14 por padrão
+```
+
+- Os scripts leem `deploy/api.env` e funcionam tanto com serviços gerenciados
+  quanto com os auto-hospedados (entram na rede da stack quando ela existe).
+  Precisam apenas de `bash`, Docker, `tar`, `sha256sum` e `openssl` no host.
+- Para buckets grandes, prefira a replicação ou o versionamento do provedor (ou
+  `rclone sync` para um destino persistente) em vez de cópias completas diárias.
+- Copie os backups para **fora do host**, por exemplo um bucket em outra região,
+  com retenção e versionamento.
+- Com banco gerenciado, mantenha também o PITR do provedor. O `pg_dump` serve como
+  cópia lógica independente.
+- Os objetos de mídia são imutáveis: cada envio gera uma chave nova. Um bucket com
+  versionamento já protege contra exclusões acidentais. O `media-gc` só apaga
+  mídias excluídas há mais de N dias.
+
+### Teste de restauração
+
+```bash
+deploy/scripts/restore-test.sh /srv/backups/mangytoons/20261221T030000Z
+```
+
+O script restaura o dump num PostgreSQL temporário e descartável e compara a
+contagem de linhas das tabelas principais com o banco em produção. Não altera a
+produção. Rode-o **mensalmente** e depois de mudanças de versão do PostgreSQL.
+
+## Recuperação
+
+**Restauração completa** (perda do banco ou do bucket, ou dados corrompidos):
+
+```bash
+cd deploy
+docker compose stop api                           # sem escritas durante a restauração
+scripts/restore.sh /srv/backups/mangytoons/<carimbo>   # pede confirmação ("restore")
+docker compose up -d                              # migrate aplica migrações mais novas que o backup
+node scripts/smoke.mjs ...
+```
+
+- O banco é restaurado numa única transação (`--single-transaction --clean`). Se
+  falhar, nada muda.
+- Depois de restaurar, as sessões e tokens de redefinição gravados após o backup
+  deixam de existir: os usuários precisam entrar de novo.
+- **Novo host:** instale o Docker, copie `deploy/` com `.env` e `api.env` (de um
+  cofre de segredos), suba com os perfis `db` e `storage`, crie o bucket e rode
+  `restore.sh`.
+
+## Observabilidade
+
+- **Health checks:**
+  - `GET /health` (processo) e `GET /ready` (banco e storage), usados pelo Docker
+    (`api healthcheck`) e pelo Caddy (`health_uri`);
+  - `/healthz` nos frontends.
+- **Logs:**
+  - JSON em produção (API e Caddy), rotacionados pelo Docker (10 MB × 5 por
+    serviço). Para centralizar, use um coletor que leia os logs do Docker (Loki,
+    Vector, Fluent Bit…);
+  - a API registra método, rota, status, latência e o `request_id` também
+    devolvido no cabeçalho `x-request-id`;
+  - tokens, senhas e corpos de e-mail nunca são registrados.
+- **Métricas:**
+  - perfil `observability`: Prometheus coleta `/metrics` pela rede interna, com o
+    token em um *secret*. `/metrics` não é exposto pelo proxy;
+  - lista de métricas em [`docs/api/README.md`](../api/README.md#métricas).
+- **Alertas:** [`deploy/observability/alerts.yml`](../../deploy/observability/alerts.yml)
+  define estes alertas:
+  - API fora do ar;
+  - mais de 2% de 5xx;
+  - mais de 10% de operações GraphQL com erro;
+  - p95 acima de 1 s;
+  - pico de requisições bloqueadas pelo limite de taxa;
+  - pool do banco esgotado;
+  - reinício da API.
+
+  Configure o Alertmanager (ou o equivalente do seu provedor) para enviar os
+  alertas a e-mail ou chat.
+
+### Incidentes
+
+| Sintoma | Verificar |
+|---------|-----------|
+| `ApiDown` / 502 no proxy | `docker compose ps`, `docker compose logs api --tail 200`; `/ready` mostra se o banco ou o storage caiu |
+| `migrate` falhou | `docker compose logs migrate`; corrija com uma nova versão ou volte a tag. A API antiga continua no ar |
+| Imagens não carregam | `S3_PUBLIC_ENDPOINT`, DNS e TLS de `MEDIA_DOMAIN`; relógio do host (as URLs assinadas dependem da hora) |
+| Muitos 429 | ataque ou `RATE_LIMIT_PER_MINUTE` baixo demais; com `TRUST_PROXY=true`, confirme que o proxy é o único a definir `X-Forwarded-For` |
+
+## Escala e limites conhecidos
+
+- Os limites de taxa e o cache de taxonomias vivem **na memória de cada processo**
+  (ver [`docs/security.md`](../security.md)). Com várias réplicas da API, cada uma
+  tem seus próprios contadores. Para escalar horizontalmente, mova-os para um
+  armazenamento compartilhado, como Redis.
+- A API é *stateless* fora desses pontos, e os frontends são arquivos estáticos.
+  Ambos podem ir para um orquestrador ou CDN sem mudanças no código.
+
+## Checklist de release
+
+Veja [`release-checklist.md`](release-checklist.md).

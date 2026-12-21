@@ -1,0 +1,20 @@
+# Keep build contexts small and free of secrets.
+.git
+**/target
+**/node_modules
+**/.nuxt
+**/.output
+**/.nitro
+**/.cache
+**/dist
+**/coverage
+e2e/test-results
+e2e/playwright-report
+.env
+.env.*
+!.env.example
+**/*.pem
+**/*.key
+.dev-mail
+backups
+*.log

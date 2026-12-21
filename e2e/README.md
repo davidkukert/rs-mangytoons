@@ -25,6 +25,13 @@ Variáveis:
 - `E2E_API_URL` (padrão `http://127.0.0.1:8787/graphql`);
 - `E2E_ADMIN_LOGIN` e `E2E_ADMIN_PASSWORD`. Sem senha, os testes do painel são
   ignorados.
+- `E2E_IGNORE_HTTPS_ERRORS=1` aceita certificados de uma CA privada (stack local ou
+  de staging com `TLS=internal`). Junto com ela, use `NODE_TLS_REJECT_UNAUTHORIZED=0`
+  para as chamadas diretas à API.
+
+Contra uma stack de produção ou staging, sem o seed de desenvolvimento, rode só
+`tests/admin.spec.ts`: ele cria o próprio conteúdo. Os demais testes dependem das
+obras do seed.
 
 Os dados criados (obras com título iniciado por `Obra E2E` e tags `tag-e2e-*`) são
 removidos no final (`teardown.ts`). As contas de leitor criadas pelos testes

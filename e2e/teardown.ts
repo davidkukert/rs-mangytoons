@@ -1,7 +1,7 @@
 import { ADMIN_LOGIN, ADMIN_PASSWORD, E2E_PREFIX } from './env'
 import { gql } from './helpers'
 
-/** Removes works and tags created by the tests from the target database. */
+/** Removes works, tags and genres created by the tests from the target database. */
 export default async function teardown() {
   if (!ADMIN_PASSWORD) return
   const { login } = await gql<{ login: { accessToken: string } }>(
@@ -17,8 +17,13 @@ export default async function teardown() {
     if (!w.deletedAt) await gql('mutation($id: ID!) { deleteWork(id: $id) { id } }', { id: w.id }, t)
     await gql('mutation($id: ID!) { purgeWork(id: $id) }', { id: w.id }, t)
   }
-  const { tags } = await gql<{ tags: { id: string, name: string }[] }>('{ tags { id name } }', {}, t)
+  const { tags, genres } = await gql<{ tags: { id: string, name: string }[], genres: { id: string, name: string }[] }>(
+    '{ tags { id name } genres { id name } }', {}, t,
+  )
   for (const tag of tags.filter(x => x.name.startsWith('tag-e2e-'))) {
     await gql('mutation($id: ID!) { deleteTerm(kind: TAG, id: $id) { id } }', { id: tag.id }, t)
+  }
+  for (const genre of genres.filter(x => x.name.startsWith('genero-e2e-'))) {
+    await gql('mutation($id: ID!) { deleteTerm(kind: GENRE, id: $id) { id } }', { id: genre.id }, t)
   }
 }

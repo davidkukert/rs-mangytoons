@@ -1,0 +1,57 @@
+# Reverse proxy and TLS termination. Domains and TLS mode come from the
+# environment (see compose.yaml). TLS={email} uses Let's Encrypt/ZeroSSL;
+# TLS=internal uses Caddy's local CA (staging/local tests only).
+{
+	servers {
+		# Only Caddy may set X-Forwarded-For for the API (TRUST_PROXY=true
+		# uses the right-most entry, which Caddy appends).
+		trusted_proxies static private_ranges
+	}
+}
+
+(common) {
+	tls {$TLS}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}
+
+{$READER_DOMAIN} {
+	import common
+	reverse_proxy reader:8080
+}
+
+{$ADMIN_DOMAIN} {
+	import common
+	@blocked not remote_ip {$ADMIN_ALLOWED_IPS}
+	respond @blocked "Forbidden" 403
+	reverse_proxy admin:8080
+}
+
+{$API_DOMAIN} {
+	import common
+	# metrics are scraped on the internal network only
+	respond /metrics 404
+	request_body {
+		max_size 300MB
+	}
+	reverse_proxy api:8787 {
+		health_uri /health
+		health_interval 15s
+	}
+}
+
+# Signed media URLs: the Host header is forwarded unchanged so the SigV4
+# signature (computed for this domain) stays valid.
+{$MEDIA_DOMAIN} {
+	import common
+	@write not method GET HEAD
+	respond @write "Method not allowed" 405
+	reverse_proxy {$MEDIA_UPSTREAM:storage:9000}
+}

@@ -1,0 +1,149 @@
+# Production / staging stack. Run from this directory:
+#   cp env/production.env.example .env       # then fill in every value
+#   docker compose --env-file .env up -d
+# See docs/operations/deploy.md for the full procedure, rollback and backups.
+#
+# Each application has its own image and service: they can be built,
+# deployed and rolled back independently (API_IMAGE, READER_IMAGE, ADMIN_IMAGE).
+name: mangytoons-${ENVIRONMENT:-production}
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  proxy:
+    image: caddy:2.10-alpine
+    <<: *hardening
+    cap_add: [NET_BIND_SERVICE]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      READER_DOMAIN: ${READER_DOMAIN:?}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+      MEDIA_DOMAIN: ${MEDIA_DOMAIN:?}
+      TLS: ${TLS:?set TLS to an ACME e-mail address or to "internal"}
+      ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
+      # host:port of the S3 server behind MEDIA_DOMAIN (self-hosted storage)
+      MEDIA_UPSTREAM: ${MEDIA_UPSTREAM:-storage:9000}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      reader: { condition: service_healthy }
+      admin: { condition: service_healthy }
+
+  # One-shot job: applies pending migrations before a new API version starts.
+  migrate:
+    image: ${API_IMAGE:-mangytoons-api:latest}
+    <<: *hardening
+    restart: "no"
+    command: ["migrate"]
+    env_file: [api.env]
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
+
+  api:
+    image: ${API_IMAGE:-mangytoons-api:latest}
+    <<: *hardening
+    read_only: true
+    env_file: [api.env]
+    environment:
+      TRUST_PROXY: "true"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/api", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  reader:
+    image: ${READER_IMAGE:-mangytoons-reader:latest}
+    <<: *hardening
+    read_only: true
+    tmpfs: ["/tmp", "/var/cache/nginx"]
+    environment:
+      API_URL: https://${API_DOMAIN}${PUBLIC_PORT_SUFFIX:-}/graphql
+      MEDIA_ORIGIN: https://${MEDIA_DOMAIN}${PUBLIC_PORT_SUFFIX:-}
+
+  admin:
+    image: ${ADMIN_IMAGE:-mangytoons-admin:latest}
+    <<: *hardening
+    read_only: true
+    tmpfs: ["/tmp", "/var/cache/nginx"]
+    environment:
+      API_URL: https://${API_DOMAIN}${PUBLIC_PORT_SUFFIX:-}/graphql
+      MEDIA_ORIGIN: https://${MEDIA_DOMAIN}${PUBLIC_PORT_SUFFIX:-}
+
+  # Self-hosted PostgreSQL. With a managed database, point DATABASE_URL in
+  # api.env to it and start without this profile.
+  postgres:
+    image: postgres:16-alpine
+    profiles: [db]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-manga}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-manga}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  # Self-hosted S3-compatible storage. With a managed bucket (S3, R2, ...),
+  # set S3_ENDPOINT/S3_PUBLIC_ENDPOINT in api.env and skip this profile.
+  storage:
+    image: rustfs/rustfs:${RUSTFS_VERSION:-latest}
+    profiles: [storage]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - storagedata:/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observability]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./observability:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    secrets: [metrics_token]
+
+secrets:
+  metrics_token:
+    environment: METRICS_TOKEN
+
+volumes:
+  caddy-data:
+  caddy-config:
+  pgdata:
+  storagedata:
+  prometheus-data:

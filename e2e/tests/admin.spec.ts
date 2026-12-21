@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, E2E_PREFIX } from '../env'
-import { confirmDialog, png, registerReader, trackErrors, uniqueName } from '../helpers'
+import { confirmDialog, gql, png, registerReader, trackErrors, uniqueName } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required for admin tests')
 
@@ -27,7 +27,26 @@ function files() {
   }
 }
 
+/** An empty (production) database has no genres: create one for the workflow. */
+async function ensureGenre() {
+  const { login } = await gql<{ login: { accessToken: string } }>(
+    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }',
+    { l: ADMIN_LOGIN, p: ADMIN_PASSWORD },
+  )
+  const { genres } = await gql<{ genres: { id: string }[] }>('{ genres { id } }', {}, login.accessToken)
+  if (genres.length) return
+  await gql(
+    'mutation($n: String!) { createTerm(kind: GENRE, input: { name: $n }) { id } }',
+    { n: uniqueName('genero-e2e-') },
+    login.accessToken,
+  )
+}
+
 test.describe('admin', () => {
+  test.beforeAll(async () => {
+    if (ADMIN_PASSWORD) await ensureGenre()
+  })
+
   test('readers cannot enter the panel', async ({ page }) => {
     const reader = await registerReader()
     await page.goto(`${ADMIN_URL}/obras`)
@@ -42,7 +61,8 @@ test.describe('admin', () => {
     await page.goto(`${ADMIN_URL}/obras`)
     await signIn(page, ADMIN_LOGIN, ADMIN_PASSWORD)
     await expect(page).toHaveURL(`${ADMIN_URL}/obras`) // ?next= is honoured
-    await expect(page.getByText(/\d+ obra\(s\)/)).toBeVisible()
+    // list loaded (also on an empty production catalog)
+    await expect(page.getByText(/^\d+ obra\(s\)$|^Nenhuma obra encontrada\.$/)).toBeVisible()
 
     const title = uniqueName(`${E2E_PREFIX} `)
     await page.getByRole('link', { name: 'Nova obra' }).click()

@@ -13,7 +13,7 @@ use std::{sync::Arc, time::Duration};
 use anyhow::Context;
 use infrastructure::{
     db::DbConfig,
-    mailer::{FileMailer, Mailer, NoopMailer},
+    mailer::{FileMailer, Mailer, NoopMailer, SmtpMailer},
     storage::{ObjectStorage, S3Config, S3Storage},
     Db,
 };
@@ -53,6 +53,10 @@ pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state
     let mailer: Arc<dyn Mailer> = match config.mailer {
         config::MailerKind::File => Arc::new(FileMailer::new(&config.mail_outbox_dir)),
         config::MailerKind::Disabled => Arc::new(NoopMailer),
+        config::MailerKind::Smtp => {
+            let settings = config.smtp.as_ref().context("SMTP settings missing")?;
+            Arc::new(SmtpMailer::new(settings).map_err(anyhow::Error::msg)?)
+        }
     };
     let storage = connect_storage(&config).await?;
     build_state_with(config, db, mailer, storage).await

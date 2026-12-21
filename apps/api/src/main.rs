@@ -1,7 +1,7 @@
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 
-const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | media-gc [DAYS] | export-schema]";
+const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | export-schema | healthcheck]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -10,6 +10,10 @@ async fn main() -> anyhow::Result<()> {
         // Needs no configuration: prints the GraphQL SDL to stdout.
         print!("{}", graphql::sdl());
         return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("healthcheck") {
+        // Container health probe: no configuration, database or shell needed.
+        return healthcheck().await;
     }
     let config = Config::from_env()?;
     telemetry::init(config.app_env);
@@ -60,6 +64,29 @@ async fn main() -> anyhow::Result<()> {
             println!("uploaded {count} sample images");
             Ok(())
         }
+        "bootstrap-admin" => {
+            // Creates the first administrator (also in production). The
+            // password comes from ADMIN_PASSWORD or is generated and printed once.
+            let email = args
+                .get(1)
+                .context("usage: api bootstrap-admin EMAIL")?
+                .clone();
+            let password = std::env::var("ADMIN_PASSWORD")
+                .ok()
+                .filter(|p| !p.is_empty());
+            let admin = application::seed::ensure_admin(&db, &email, password.as_deref())
+                .await
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            match (admin.created, admin.generated_password) {
+                (false, _) => println!("account {} already exists; nothing changed", admin.email),
+                (true, Some(pw)) => {
+                    println!("created administrator {} with password: {pw}", admin.email);
+                    println!("(store it now and change it after the first sign-in)");
+                }
+                (true, None) => println!("created administrator {}", admin.email),
+            }
+            Ok(())
+        }
         "media-gc" => {
             let days: i32 = args.get(1).map(|v| v.parse()).transpose()?.unwrap_or(7);
             anyhow::ensure!(days >= 1, "retention must be at least one day");
@@ -98,5 +125,32 @@ async fn seed_admin(db: &infrastructure::Db) -> anyhow::Result<()> {
             admin.email
         );
     }
+    Ok(())
+}
+
+/// `GET /health` on the local port; exit code 0 when the API answers 200.
+async fn healthcheck() -> anyhow::Result<()> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let port: u16 = std::env::var("API_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(8787);
+    let probe = async {
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
+        stream
+            .write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+            .await?;
+        let mut buf = vec![0u8; 64];
+        let n = stream.read(&mut buf).await?;
+        anyhow::Ok(String::from_utf8_lossy(&buf[..n]).into_owned())
+    };
+    let head = tokio::time::timeout(std::time::Duration::from_secs(3), probe)
+        .await
+        .context("health check timed out")??;
+    anyhow::ensure!(
+        head.starts_with("HTTP/1.1 200"),
+        "unhealthy: {}",
+        head.lines().next().unwrap_or("")
+    );
     Ok(())
 }

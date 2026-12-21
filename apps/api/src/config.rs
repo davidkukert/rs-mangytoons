@@ -48,6 +48,8 @@ pub enum MailerKind {
     File,
     /// Drops messages (no delivery channel configured).
     Disabled,
+    /// Delivers through an SMTP server (SMTP_* variables).
+    Smtp,
 }
 
 impl FromStr for MailerKind {
@@ -56,7 +58,8 @@ impl FromStr for MailerKind {
         match s.trim().to_ascii_lowercase().as_str() {
             "file" => Ok(Self::File),
             "disabled" | "none" => Ok(Self::Disabled),
-            other => Err(format!("unknown mailer '{other}' (use file|disabled)")),
+            "smtp" => Ok(Self::Smtp),
+            other => Err(format!("unknown mailer '{other}' (use file|smtp|disabled)")),
         }
     }
 }
@@ -74,6 +77,8 @@ pub struct Config {
     pub refresh_token_ttl_secs: u64,
     pub password_reset_ttl_secs: u64,
     pub mailer: MailerKind,
+    /// Present when `mailer` is [`MailerKind::Smtp`].
+    pub smtp: Option<infrastructure::mailer::SmtpSettings>,
     pub mail_outbox_dir: String,
     pub reader_public_url: String,
     pub storage: StorageConfig,
@@ -178,6 +183,53 @@ pub(crate) fn required(src: &dyn Source, name: &'static str) -> Result<String, C
     src.get(name).ok_or(ConfigError::Missing(name))
 }
 
+fn smtp_settings(src: &dyn Source) -> Result<infrastructure::mailer::SmtpSettings, ConfigError> {
+    use infrastructure::mailer::{SmtpSecurity, SmtpSettings};
+    let security = match parse_or(src, "SMTP_SECURITY", "starttls".to_string())?
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "starttls" => SmtpSecurity::StartTls,
+        "tls" => SmtpSecurity::Tls,
+        "none" => SmtpSecurity::None,
+        _ => {
+            return Err(ConfigError::Invalid {
+                name: "SMTP_SECURITY",
+                reason: "use starttls|tls|none".into(),
+            })
+        }
+    };
+    let default_port = match security {
+        SmtpSecurity::Tls => 465,
+        SmtpSecurity::StartTls => 587,
+        SmtpSecurity::None => 25,
+    };
+    let non_empty = |name| src.get(name).filter(|v| !v.trim().is_empty());
+    let username = non_empty("SMTP_USERNAME");
+    let password = non_empty("SMTP_PASSWORD");
+    if username.is_some() != password.is_some() {
+        return Err(ConfigError::Invalid {
+            name: "SMTP_PASSWORD",
+            reason: "SMTP_USERNAME and SMTP_PASSWORD must be set together".into(),
+        });
+    }
+    let from = required(src, "MAIL_FROM")?;
+    if !infrastructure::mailer::is_valid_mailbox(&from) {
+        return Err(ConfigError::Invalid {
+            name: "MAIL_FROM",
+            reason: "must be an address such as \"Mangytoons <no-reply@example.com>\"".into(),
+        });
+    }
+    Ok(SmtpSettings {
+        host: required(src, "SMTP_HOST")?,
+        port: parse_or(src, "SMTP_PORT", default_port)?,
+        security,
+        username,
+        password,
+        from,
+    })
+}
+
 impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
         Self::from_source(&ProcessEnv)
@@ -259,6 +311,11 @@ impl Config {
             });
         }
         let mail_outbox_dir = parse_or(src, "MAIL_OUTBOX_DIR", ".dev-mail".to_string())?;
+        let smtp = if mailer == MailerKind::Smtp {
+            Some(smtp_settings(src)?)
+        } else {
+            None
+        };
         let reader_public_url = parse_or(
             src,
             "READER_PUBLIC_URL",
@@ -339,6 +396,7 @@ impl Config {
             refresh_token_ttl_secs,
             password_reset_ttl_secs,
             mailer,
+            smtp,
             mail_outbox_dir,
             reader_public_url,
             bind_addr,
@@ -428,6 +486,48 @@ mod tests {
         let err =
             Config::from_source(&[("APP_ENV", "production"), DB, S3E, S3B, S3A, S3S]).unwrap_err();
         assert!(err.to_string().contains("MAILER"));
+    }
+
+    #[test]
+    fn smtp_mailer_settings() {
+        let base = [DB, S3E, S3B, S3A, S3S, ("MAILER", "smtp")];
+        let with = |extra: &[(&'static str, &'static str)]| {
+            let mut v: Vec<(&str, &str)> = base.to_vec();
+            v.extend_from_slice(extra);
+            Config::from_source(&v)
+        };
+        assert!(with(&[("MAIL_FROM", "x@example.com")])
+            .unwrap_err()
+            .to_string()
+            .contains("SMTP_HOST"));
+        assert!(with(&[
+            ("SMTP_HOST", "smtp.example.com"),
+            ("MAIL_FROM", "not an address")
+        ])
+        .unwrap_err()
+        .to_string()
+        .contains("MAIL_FROM"));
+        assert!(with(&[
+            ("SMTP_HOST", "smtp.example.com"),
+            ("MAIL_FROM", "x@example.com"),
+            ("SMTP_USERNAME", "user"),
+        ])
+        .unwrap_err()
+        .to_string()
+        .contains("SMTP_PASSWORD"));
+
+        let config = with(&[
+            ("SMTP_HOST", "smtp.example.com"),
+            ("SMTP_SECURITY", "tls"),
+            ("MAIL_FROM", "Mangytoons <no-reply@example.com>"),
+            ("SMTP_USERNAME", "user"),
+            ("SMTP_PASSWORD", "smtp-secret-value"),
+        ])
+        .unwrap();
+        let smtp = config.smtp.as_ref().unwrap();
+        assert_eq!(smtp.port, 465);
+        let debug = format!("{config:?}");
+        assert!(!debug.contains("smtp-secret-value"));
     }
 
     #[test]

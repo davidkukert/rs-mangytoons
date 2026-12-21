@@ -29,3 +29,8 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Deployment (real configuration and backups never go to git)
+/deploy/.env
+/deploy/*.env
+/deploy/backups/

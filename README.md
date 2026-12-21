@@ -85,9 +85,26 @@ e2e/           testes end-to-end e de acessibilidade (Playwright)
 crates/        bibliotecas Rust internas do backend
 migrations/    migrações PostgreSQL (SQLx)
 docs/          arquitetura, ADRs e documentação da API
-scripts/       scripts de desenvolvimento
+scripts/       scripts de desenvolvimento e teste de carga
+deploy/        produção e staging: compose, proxy (Caddy), imagens web, backups, alertas
 compose.yaml   infraestrutura local
 ```
+
+## Produção
+
+Versão atual: **0.1.0** (MVP, ver [`CHANGELOG.md`](CHANGELOG.md)).
+
+- **Imagens:** uma por aplicação (`api`, `reader`, `admin`), publicadas pelo
+  workflow `release.yml` em tags `vX.Y.Z`. Cada uma é implantada e revertida
+  independentemente.
+- **Stack:** [`deploy/compose.yaml`](deploy/compose.yaml), com:
+  - Caddy (HTTPS automático, HSTS);
+  - migrações em um job separado, antes da API;
+  - PostgreSQL e storage auto-hospedados ou gerenciados;
+  - Prometheus com alertas.
+- **Procedimentos:** [`docs/operations/deploy.md`](docs/operations/deploy.md)
+  (deploy, rollback, backups, teste de restauração, recuperação, observabilidade)
+  e o [checklist de release](docs/operations/release-checklist.md).
 
 ## Convenções
 

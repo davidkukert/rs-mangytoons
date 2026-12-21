@@ -23,7 +23,7 @@ de terceiros não consegue enviar, então CSRF não se aplica (ADR 0005). O cust
 escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitigações:
 
 - os frontends não usam `v-html` nem HTML vindo do usuário;
-- CSP restritiva no proxy (fase 12);
+- CSP restritiva nos frontends, sem `unsafe-inline` (ver "Cabeçalhos e CORS");
 - *access token* de vida curta.
 
 ## Autorização
@@ -80,9 +80,21 @@ A API envia em todas as respostas:
 
 O CORS aceita apenas as origens de `CORS_ALLOWED_ORIGINS`, com os métodos `GET`,
 `POST` e `OPTIONS` e os cabeçalhos `Authorization`, `Content-Type` e `X-Request-Id`.
-Os frontends usam `referrer=no-referrer`. A CSP dos frontends é aplicada pelo proxy
-reverso (fase 12), porque o HTML estático gerado pelo Nuxt inclui um script inline de
-configuração.
+Os frontends usam `referrer=no-referrer`. Em produção, o nginx de cada frontend
+(`deploy/web/`) envia:
+
+- `script-src 'self'` mais os *hashes* SHA-256 dos scripts inline que o Nuxt gera
+  (import map e configuração), calculados na partida do contêiner depois da
+  injeção de `API_URL`. Não há `unsafe-inline`;
+- `connect-src` limitado à origem da API e `img-src` à de mídia;
+- `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` e
+  `frame-ancestors 'none'`;
+- `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy` e `Cross-Origin-Opener-Policy`.
+
+O Caddy termina o TLS e adiciona HSTS. Ele também bloqueia `/metrics` no domínio
+público e, opcionalmente, restringe o painel a redes conhecidas
+(`ADMIN_ALLOWED_IPS`). O domínio de mídia aceita apenas `GET` e `HEAD`.
 
 ## Segredos
 
@@ -110,7 +122,7 @@ configuração.
 
 | Risco | Situação |
 |-------|----------|
-| Limites de taxa em memória, por processo | Aceito para uma instância (ADR 0002). Com várias réplicas, o limite efetivo é multiplicado pelo número delas; a mitigação é limitar também no proxy (fase 12) ou mover para Redis. |
+| Limites de taxa em memória, por processo | Aceito para uma instância (ADR 0002). Com várias réplicas, o limite efetivo é multiplicado pelo número delas; a mitigação é mover os contadores para Redis antes de escalar horizontalmente (ver `docs/operations/deploy.md`). |
 | Cache de taxonomias por processo | Outras réplicas veem mudanças em até 5 min. Aceitável para gêneros, categorias e tags. |
 | Token no `localStorage` (XSS) | Aceito (ADR 0005), mitigado por CSP no proxy, ausência de HTML do usuário e token de vida curta. |
 | `npm audit`: `minimatch` (moderado, ReDoS) em ferramentas de build do Nuxt (`nitropack`/`archiver`, `vue-tsc`) | Não chega ao pacote estático servido aos usuários e só processa padrões do próprio projeto. A correção exige atualização incompatível; reavaliar quando o Nuxt atualizar. O CI falha só com severidade `high` ou maior em dependências de produção. |
