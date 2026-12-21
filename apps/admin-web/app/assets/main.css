@@ -45,8 +45,28 @@ a {
   margin: 0;
 }
 
-.table tr.deleted td {
+.table tr.deleted td,
+.ui-dt tr.deleted td {
   opacity: 0.6;
+}
+
+/* page title row: heading + primary action */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+.cell-sub {
+  color: var(--muted);
+  font-size: var(--text-xs);
 }
 
 .tabs {
@@ -76,6 +96,7 @@ a {
 
 .thumb {
   width: 40px;
+  max-width: none; /* in a narrow table, max-width: 100% would squeeze it to nothing */
   height: 60px;
   object-fit: cover;
   border-radius: var(--radius-xs);

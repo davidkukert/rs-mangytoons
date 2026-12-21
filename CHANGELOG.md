@@ -76,8 +76,27 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   mensagem clara para credenciais erradas (antes aparecia "Invalid input").
 - O botão da conta no cabeçalho tem o nome visível como nome acessível.
 
+### Painel administrativo
+
+- Barra lateral com ícones em grupos (Conteúdo, Pessoas, Sistema), recolhível
+  (lembrada por navegador) e em gaveta no celular e tablet.
+- Barra superior com trilha de navegação, pesquisa rápida (`Ctrl K`/`⌘K`) de
+  seções, obras e usuários por teclado, menu de tema (Sistema, Claro, Escuro) e
+  menu da conta com o cargo por extenso ("Administrador" em vez de "admin").
+- Painel inicial: indicadores com ícone, variação contra o período anterior e
+  link para a lista correspondente (a lixeira abre direto na aba); gráfico de
+  leitores ativos por dia com eixo, valor do dia no hover e pelas setas, tabela
+  e estado "Sem leitores no período"; obras mais lidas com capa; filtro de
+  período segmentado.
+- Nova tabela de dados em obras, usuários, auditoria e no painel: cabeçalho
+  fixo, ordenação pelo cabeçalho, densidade compacta, seleção com barra de
+  ações, skeleton e estados vazios com ícone; links sem sublinhado até o hover.
+- A trilha substitui os links "← Voltar" das páginas de detalhe.
+
 ### API
 
+- `adminDashboard(days)` aceita até 180 dias (para comparar 90 dias com os 90
+  anteriores) e `topWorks` traz `cover`.
 - `myLibrary` aceita `sort: LibrarySort` (`UPDATED_DESC`, padrão;
   `LATEST_CHAPTER`; `TITLE_ASC`) com paginação por cursor em cada ordem.
 
@@ -91,6 +110,7 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   ícones Lucide.
 - O painel passa a usar a mesma paleta do leitor.
 - Galeria dos componentes em `/_ui` (desenvolvimento e testes).
+- `UiDataTable` (ordenação, densidade, seleção, skeleton e estado vazio).
 - `UiLogo`; `UiMenu` com itens marcáveis e títulos de seção; `UiDialog` com
   posicionamento no topo; `UiDrawer` não modal (`:modal="false"`).
 - Stylelint recusa cores, raios, sombras, fontes e z-index fora dos tokens.

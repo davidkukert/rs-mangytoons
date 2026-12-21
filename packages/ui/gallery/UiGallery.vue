@@ -51,6 +51,19 @@ const tab = ref('dados')
 const dialogOpen = ref(false)
 const drawerOpen = ref(false)
 const toast = useUiToast()
+const TABLE_COLUMNS: UiColumn[] = [
+  { key: 'title', label: 'Obra', sortable: true },
+  { key: 'status', label: 'Situação' },
+  { key: 'views', label: 'Leituras', sortable: true, sortDir: 'desc', align: 'end' },
+]
+const tableRows = [
+  { id: '1', title: 'Jardim de Neon', status: 'Publicada', views: '3.410' },
+  { id: '2', title: 'Café na Lua', status: 'Publicada', views: '1.902' },
+  { id: '3', title: 'Rascunho Sem Título', status: 'Rascunho', views: '0' },
+]
+const tableSort = ref<UiSort | null>({ key: 'views', dir: 'desc' })
+const tableSelected = ref<string[]>(['2'])
+const tableDensity = ref<UiDensity>('comfortable')
 const menuItems: UiMenuEntry[] = [
   { label: 'Perfil', icon: User },
   { label: 'Configurações', icon: Settings },
@@ -416,39 +429,54 @@ const menuItems: UiMenuEntry[] = [
       <h2 id="g-tabela">
         Tabela
       </h2>
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th scope="col">
-                Obra
-              </th>
-              <th scope="col">
-                Situação
-              </th>
-              <th scope="col">
-                Leituras
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Jardim de Neon</td>
-              <td>
-                <UiBadge tone="ok">
-                  Publicada
-                </UiBadge>
-              </td>
-              <td>3.410</td>
-            </tr>
-            <tr>
-              <td>Rascunho Sem Título</td>
-              <td><UiBadge>Rascunho</UiBadge></td>
-              <td>0</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <UiDataTable
+        v-model:sort="tableSort"
+        v-model:selected="tableSelected"
+        v-model:density="tableDensity"
+        :columns="TABLE_COLUMNS"
+        :rows="tableRows"
+        :row-key="r => r.id"
+        :select-label="r => `Selecionar ${r.title}`"
+        label="Obras (exemplo)"
+        selectable
+      >
+        <template #toolbar>
+          {{ tableRows.length }} obras
+        </template>
+        <template #bulk="{ count, clear }">
+          <strong>{{ count }} selecionada(s)</strong>
+          <UiButton size="sm">
+            Publicar
+          </UiButton>
+          <UiButton
+            size="sm"
+            variant="link"
+            @click="clear"
+          >
+            Limpar seleção
+          </UiButton>
+        </template>
+        <template #cell-title="{ row }">
+          <a href="#g-tabela">{{ row.title }}</a>
+        </template>
+        <template #cell-status="{ row }">
+          <UiBadge :tone="row.status === 'Publicada' ? 'ok' : 'neutral'">
+            {{ row.status }}
+          </UiBadge>
+        </template>
+        <template #footer>
+          <span>Mostrando 3 de 3</span>
+        </template>
+      </UiDataTable>
+      <UiDataTable
+        :columns="TABLE_COLUMNS"
+        :rows="[]"
+        :row-key="r => r.id"
+        :density-toggle="false"
+        label="Tabela vazia (exemplo)"
+        empty-title="Nenhuma obra encontrada"
+        empty-description="Tente outro filtro."
+      />
     </section>
 
     <section

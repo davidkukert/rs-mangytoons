@@ -16,6 +16,10 @@ interface Detail { chapter: (ChapterRow & { work: { id: string, title: string, s
 const detail = useAsync(() => api.request<Detail>(CHAPTER_DETAIL, { id: chapterId }))
 const chapter = computed(() => detail.data.value?.chapter ?? null)
 useHead(() => ({ title: `${chapter.value ? chapterLabel(chapter.value) : 'Capítulo'} — Mangytoons Admin` }))
+useTrail(() => [
+  { label: chapter.value?.work?.title ?? '', to: `/obras/${workId}?aba=conteudo` },
+  { label: chapter.value ? chapterLabel(chapter.value) : '' },
+])
 
 const pages = ref<PageRow[]>([])
 const savedOrder = ref<string[]>([])
@@ -156,7 +160,6 @@ async function deleteSelected() {
 
 <template>
   <div>
-    <p><NuxtLink :to="`/obras/${workId}?aba=conteudo`">← {{ chapter?.work?.title ?? 'Obra' }}</NuxtLink></p>
     <StateBlock
       :pending="detail.pending.value && !chapter"
       :error="detail.error.value"

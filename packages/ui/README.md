@@ -41,6 +41,7 @@ Para ler a cor resolvida em JavaScript, use `getComputedStyle(el).backgroundColo
 | `UiDialog` | Diálogo modal (foco preso, Esc, retorno do foco); `persistent` impede fechar clicando fora; `placement="top"` para buscas (acima do teclado virtual) |
 | `UiDrawer` | Gaveta lateral ou inferior (`side`); `:modal="false"` deixa a página visível e utilizável atrás (ajustes com pré-visualização) |
 | `UiMenu` | Menu de ações (`items: UiMenuEntry[]`) com navegação por setas; `title` no topo, itens com `heading` (título de seção), `separated` e `checked` (item marcável, ex.: tema ativo). O gatilho (slot `trigger`) deve ser um `<button>` |
+| `UiDataTable` | Tabela de dados: `columns: UiColumn[]` (`sortable`, `sortDir`, `align`, `width`, `hideLabel`), `rows`, `rowKey`, `label`; `v-model:sort` (o pai ordena; `aria-sort` no cabeçalho), `v-model:density` (`comfortable`/`compact`), `selectable` + `v-model:selected` + `selectLabel`, `loading` (skeleton; com linhas, esmaece), estado vazio (`emptyTitle`, `emptyDescription`, `emptyIcon`). Slots `cell-<key>`, `toolbar`, `bulk`, `footer`, `empty`. O cabeçalho fica fixo abaixo de `--ui-dt-sticky-top` |
 | `UiTabs` | Abas; o conteúdo de cada aba vai num slot com o nome do `value` |
 | `UiTooltip` | Dica curta no hover e no foco |
 | `UiToastHost` + `useUiToast()` | Notificações temporárias (`success`, `error`, `info`) |

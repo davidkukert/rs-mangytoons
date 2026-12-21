@@ -1,9 +1,12 @@
-use async_graphql::{Context, Object, SimpleObject, ID};
+use async_graphql::{ComplexObject, Context, Object, SimpleObject, ID};
+use uuid::Uuid;
 
 use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
+    loaders::{load_err, MediaKey},
     scalars::{id_of, DateTime},
+    types::content::ImageNode,
 };
 
 #[derive(SimpleObject)]
@@ -40,6 +43,7 @@ pub struct DailyActivity {
 }
 
 #[derive(SimpleObject)]
+#[graphql(complex)]
 pub struct TopWork {
     pub id: ID,
     pub title: String,
@@ -47,6 +51,28 @@ pub struct TopWork {
     pub view_count: i64,
     pub favorites: i64,
     pub last_chapter_at: Option<DateTime>,
+    #[graphql(skip)]
+    pub cover_media_id: Option<Uuid>,
+}
+
+#[ComplexObject]
+impl TopWork {
+    /// The work's cover (thumbnail in the dashboard table).
+    async fn cover(&self, ctx: &Context<'_>) -> GqlResult<Option<ImageNode>> {
+        let Some(id) = self.cover_media_id else {
+            return Ok(None);
+        };
+        let media = ctx
+            .loaders()
+            .catalog
+            .load_one(MediaKey(id))
+            .await
+            .map_err(load_err)?;
+        Ok(media.map(|m| {
+            let url = ctx.app().media_url(&m);
+            ImageNode::new(&m, url)
+        }))
+    }
 }
 
 #[derive(SimpleObject)]
@@ -65,7 +91,7 @@ impl DashboardQuery {
     async fn admin_dashboard(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default = 14, validator(minimum = 1, maximum = 90))] days: i32,
+        #[graphql(default = 14, validator(minimum = 1, maximum = 180))] days: i32,
     ) -> GqlResult<AdminDashboard> {
         let d = ctx.app().dashboard(ctx.actor(), days).await.gql()?;
         let t = d.totals;
@@ -108,6 +134,7 @@ impl DashboardQuery {
                     view_count: w.view_count,
                     favorites: w.favorites,
                     last_chapter_at: w.last_chapter_at,
+                    cover_media_id: w.cover_media_id,
                 })
                 .collect(),
         })

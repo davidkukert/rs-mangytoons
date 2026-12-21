@@ -42,3 +42,26 @@ export interface UiTab {
   icon?: Component
   count?: number
 }
+
+/** A column of UiDataTable. Cells render `row[key]` unless a `#cell-<key>` slot is given. */
+export interface UiColumn {
+  key: string
+  label: string
+  /** the table can be sorted by this column (the parent does the sorting) */
+  sortable?: boolean
+  /** direction of the first click on this column (default: ascending) */
+  sortDir?: UiSortDir
+  align?: 'start' | 'end' | 'center'
+  /** CSS width, e.g. '6rem' */
+  width?: string
+  /** the label is only for screen readers (e.g. a thumbnail column) */
+  hideLabel?: boolean
+}
+
+export type UiSortDir = 'asc' | 'desc'
+export interface UiSort {
+  key: string
+  dir: UiSortDir
+}
+
+export type UiDensity = 'compact' | 'comfortable'

@@ -103,7 +103,7 @@ test.describe('admin', () => {
     await confirmDialog(page, 'Publicar')
     await expect(page.locator('.head .badge', { hasText: 'Publicado' })).toBeVisible()
 
-    await page.getByRole('link', { name: `← ${title}` }).click()
+    await page.getByRole('navigation', { name: 'Trilha' }).getByRole('link', { name: title }).click()
     await page.getByRole('button', { name: 'Publicar' }).click()
     await confirmDialog(page, 'Publicar')
     await expect(page.locator('.head .badge', { hasText: 'Publicada' })).toBeVisible()
@@ -155,7 +155,8 @@ test.describe('admin', () => {
     await page.getByLabel('Entidade', { exact: true }).selectOption('user')
     await expect(page.getByText('user.status_changed').first()).toBeVisible()
 
-    await page.getByRole('button', { name: 'Sair' }).click()
+    await page.getByRole('button', { name: /Conta de/ }).click()
+    await page.getByRole('menuitem', { name: 'Sair' }).click()
     await expect(page).toHaveURL(/\/entrar/)
     expect(errors).toEqual([])
   })

@@ -14,10 +14,14 @@ pub struct Dashboard {
     pub top_works: Vec<TopWork>,
 }
 
+/// Longest period the dashboard covers (twice the longest preset, so the
+/// panel can compare a period with the one before it).
+pub const MAX_DAYS: i32 = 180;
+
 impl App {
     pub async fn dashboard(&self, actor: &Actor, days: i32) -> AppResult<Dashboard> {
         actor.require(Permission::DashboardRead)?;
-        let days = days.clamp(1, 90);
+        let days = days.clamp(1, MAX_DAYS);
         Ok(Dashboard {
             totals: repos::dashboard::totals(&self.db).await?,
             activity: repos::dashboard::daily_activity(&self.db, days).await?,

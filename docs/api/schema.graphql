@@ -803,6 +803,10 @@ type TopWork {
 	viewCount: Int!
 	favorites: Int!
 	lastChapterAt: DateTime
+	"""
+	The work's cover (thumbnail in the dashboard table).
+	"""
+	cover: Image
 }
 
 input UpdateProfileInput {

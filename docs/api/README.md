@@ -251,7 +251,7 @@ mutation($i: ReadingProgressInput!) {
 
 ## Painel (dashboard)
 
-`adminDashboard(days: Int = 14)` (permissão `dashboard.read`, `days` entre 1 e 90)
+`adminDashboard(days: Int = 14)` (permissão `dashboard.read`, `days` entre 1 e 180; `topWorks` traz `cover`)
 retorna:
 
 - `totals`: obras por estado de publicação e na lixeira, capítulos publicados,

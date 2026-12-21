@@ -6,7 +6,7 @@ use common::{data, error_code, TestApp};
 use serde_json::json;
 use sqlx::PgPool;
 
-const Q: &str = "query { adminDashboard(days: 7) { totals { worksPublished worksDraft chaptersPublished usersTotal usersNewLast7Days readersActiveLast7Days sessionsActive } activity { day newUsers chaptersPublished activeReaders } topWorks { slug viewCount favorites } } }";
+const Q: &str = "query { adminDashboard(days: 7) { totals { worksPublished worksDraft chaptersPublished usersTotal usersNewLast7Days readersActiveLast7Days sessionsActive } activity { day newUsers chaptersPublished activeReaders } topWorks { slug viewCount favorites cover { width } } } }";
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]
 async fn dashboard_requires_permission_and_reports_totals(pool: PgPool) {
@@ -32,6 +32,22 @@ async fn dashboard_requires_permission_and_reports_totals(pool: PgPool) {
     assert_eq!(activity.len(), 7);
     assert_eq!(activity[6]["newUsers"], 2, "today is the last day");
     assert_eq!(d["topWorks"].as_array().unwrap().len(), 5);
+    // seeded works have no cover in tests: the field is there and null
+    assert!(d["topWorks"][0]["cover"].is_null());
+
+    // the panel compares a period with the previous one: up to 180 days
+    let d = data(
+        app.as_user(
+            &moderator,
+            "query { adminDashboard(days: 180) { activity { day } } }",
+            json!({}),
+        )
+        .await,
+    );
+    assert_eq!(
+        d["adminDashboard"]["activity"].as_array().unwrap().len(),
+        180
+    );
 
     let res = app
         .gql_with(

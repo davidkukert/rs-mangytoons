@@ -91,12 +91,14 @@ pub struct TopWork {
     pub view_count: i64,
     pub favorites: i64,
     pub last_chapter_at: Option<Timestamp>,
+    pub cover_media_id: Option<Uuid>,
 }
 
 pub async fn top_works<'e>(db: impl PgExecutor<'e>, limit: i64) -> sqlx::Result<Vec<TopWork>> {
     sqlx::query_as::<_, TopWork>(
         "SELECT w.id, w.title, w.slug, w.view_count, \
-           (SELECT count(*) FROM favorites f WHERE f.work_id = w.id) AS favorites, w.last_chapter_at \
+           (SELECT count(*) FROM favorites f WHERE f.work_id = w.id) AS favorites, w.last_chapter_at, \
+           w.cover_media_id \
          FROM works w WHERE w.deleted_at IS NULL ORDER BY w.view_count DESC, w.id DESC LIMIT $1",
     )
     .bind(limit)

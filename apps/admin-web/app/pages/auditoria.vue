@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ScrollText } from 'lucide-vue-next'
 import { AUDIT_LOGS } from '~/graphql/operations'
 import type { AuditEntry, Connection } from '~/graphql/types'
 
@@ -30,6 +31,15 @@ function entityLink(a: AuditEntry): string | null {
   if (a.entityType === 'user') return `/usuarios/${a.entityId}`
   return null
 }
+
+const density = useTableDensity()
+const COLUMNS: UiColumn[] = [
+  { key: 'createdAt', label: 'Quando' },
+  { key: 'actor', label: 'Quem' },
+  { key: 'action', label: 'Ação' },
+  { key: 'entityType', label: 'Entidade' },
+  { key: 'changes', label: 'Alterações' },
+]
 </script>
 
 <template>
@@ -76,64 +86,67 @@ function entityLink(a: AuditEntry): string | null {
       </div>
     </div>
     <StateBlock
-      :pending="list.pending.value"
-      :error="list.error.value"
-      :empty="!list.rows.value.length"
-      empty-text="Nenhum registro encontrado."
+      :error="list.error.value && !list.rows.value.length ? list.error.value : null"
       @retry="list.refresh"
     >
-      <p class="muted">
-        {{ list.total.value }} registro(s)
-      </p>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Entidade</th><th>Alterações</th></tr></thead>
-          <tbody>
-            <tr
-              v-for="a in list.rows.value"
-              :key="a.id"
-            >
-              <td class="nowrap">
-                {{ formatDateTime(a.createdAt) }}
-              </td>
-              <td>
-                <NuxtLink
-                  v-if="a.actor"
-                  :to="`/usuarios/${a.actor.id}`"
-                >
-                  {{ a.actor.username }}
-                </NuxtLink>
-                <span
-                  v-else
-                  class="muted"
-                >sistema</span>
-              </td>
-              <td><code>{{ a.action }}</code></td>
-              <td>
-                {{ a.entityType }}
-                <NuxtLink
-                  v-if="entityLink(a)"
-                  :to="entityLink(a)!"
-                  class="hint"
-                >
-                  abrir
-                </NuxtLink>
-              </td>
-              <td><AuditChanges :changes="a.changes" /></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="more">
-        <button
+      <UiDataTable
+        v-model:density="density"
+        :columns="COLUMNS"
+        :rows="list.rows.value"
+        :row-key="a => a.id"
+        :loading="list.pending.value"
+        label="Registros de auditoria"
+        empty-title="Nenhum registro encontrado."
+        empty-description="Mude os filtros."
+        :empty-icon="ScrollText"
+      >
+        <template #toolbar>
+          <span>{{ list.total.value }} registro(s)</span>
+        </template>
+        <template #cell-createdAt="{ row }">
+          <span class="nowrap">{{ formatDateTime(row.createdAt) }}</span>
+        </template>
+        <template #cell-actor="{ row }">
+          <NuxtLink
+            v-if="row.actor"
+            :to="`/usuarios/${row.actor.id}`"
+          >
+            {{ row.actor.username }}
+          </NuxtLink>
+          <span
+            v-else
+            class="muted"
+          >sistema</span>
+        </template>
+        <template #cell-action="{ row }">
+          <code>{{ row.action }}</code>
+        </template>
+        <template #cell-entityType="{ row }">
+          {{ row.entityType }}
+          <NuxtLink
+            v-if="entityLink(row)"
+            :to="entityLink(row)!"
+            class="cell-sub"
+          >
+            abrir<span class="sr-only"> {{ row.entityType }}</span>
+          </NuxtLink>
+        </template>
+        <template #cell-changes="{ row }">
+          <AuditChanges :changes="row.changes" />
+        </template>
+        <template
           v-if="list.hasMore.value"
-          class="btn"
-          :disabled="list.loadingMore.value"
-          @click="list.loadMore"
+          #footer
         >
-          Carregar mais
-        </button>
-      </div>
+          <span>Mostrando {{ list.rows.value.length }} de {{ list.total.value }}</span>
+          <UiButton
+            :loading="list.loadingMore.value"
+            @click="list.loadMore"
+          >
+            Carregar mais
+          </UiButton>
+        </template>
+      </UiDataTable>
     </StateBlock>
   </div>
 </template>

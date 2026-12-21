@@ -1,7 +1,7 @@
 {
-  "now": 1797872978367,
+  "now": 1797883567193,
   "storage": {
-    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T17:24:38.303356600+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T17:09:38.303356600+00:00\"}"
+    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T20:21:06.986179200+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T20:06:06.986179200+00:00\"}"
   },
   "pages": {
     "dashboard": "/",
@@ -37,7 +37,7 @@
         }
       }
     },
-    "6b2de3317aa01865da45": {
+    "722635c9a63db12c3ce6": {
       "data": {
         "adminDashboard": {
           "totals": {
@@ -50,15 +50,99 @@
             "chaptersDeleted": 0,
             "pages": 72,
             "mediaBytes": 945470,
-            "mediaPendingGc": 40,
-            "usersTotal": 38,
-            "usersActive": 28,
-            "usersSuspended": 10,
-            "usersNewLast7Days": 38,
-            "readersActiveLast7Days": 8,
-            "sessionsActive": 89
+            "mediaPendingGc": 56,
+            "usersTotal": 74,
+            "usersActive": 60,
+            "usersSuspended": 14,
+            "usersNewLast7Days": 74,
+            "readersActiveLast7Days": 14,
+            "sessionsActive": 181
           },
           "activity": [
+            {
+              "day": "2026-11-24",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-11-25",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-11-26",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-11-27",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-11-28",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-11-29",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-11-30",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-12-01",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-12-02",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-12-03",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-12-04",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-12-05",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-12-06",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
+            {
+              "day": "2026-12-07",
+              "newUsers": 0,
+              "chaptersPublished": 0,
+              "activeReaders": 0
+            },
             {
               "day": "2026-12-08",
               "newUsers": 0,
@@ -139,9 +223,9 @@
             },
             {
               "day": "2026-12-21",
-              "newUsers": 38,
+              "newUsers": 74,
               "chaptersPublished": 0,
-              "activeReaders": 8
+              "activeReaders": 14
             }
           ],
           "topWorks": [
@@ -149,9 +233,14 @@
               "id": "0193f000-0000-7000-8000-000000000502",
               "title": "Jardim de Neon",
               "slug": "jardim-de-neon",
-              "viewCount": 3424,
-              "favorites": 8,
-              "lastChapterAt": "2026-12-20T10:35:26.048790+00:00"
+              "viewCount": 3437,
+              "favorites": 12,
+              "lastChapterAt": "2026-12-20T10:35:26.048790+00:00",
+              "cover": {
+                "url": "https://media.fixture/67ce02ea649ec32d.png",
+                "width": 360,
+                "height": 540
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000501",
@@ -159,7 +248,12 @@
               "slug": "a-lamina-do-crepusculo",
               "viewCount": 1520,
               "favorites": 0,
-              "lastChapterAt": "2026-12-19T10:35:26.048790+00:00"
+              "lastChapterAt": "2026-12-19T10:35:26.048790+00:00",
+              "cover": {
+                "url": "https://media.fixture/3df8ba9b3bda8714.png",
+                "width": 360,
+                "height": 540
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000503",
@@ -167,7 +261,12 @@
               "slug": "o-ultimo-dragao-de-jade",
               "viewCount": 980,
               "favorites": 0,
-              "lastChapterAt": "2026-09-22T10:35:26.048790+00:00"
+              "lastChapterAt": "2026-09-22T10:35:26.048790+00:00",
+              "cover": {
+                "url": "https://media.fixture/5661054e9d8a034d.png",
+                "width": 360,
+                "height": 540
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000504",
@@ -175,7 +274,12 @@
               "slug": "cafe-na-lua",
               "viewCount": 410,
               "favorites": 0,
-              "lastChapterAt": "2026-11-21T10:35:26.048790+00:00"
+              "lastChapterAt": "2026-11-21T10:35:26.048790+00:00",
+              "cover": {
+                "url": "https://media.fixture/fe6360bef5f2ceae.png",
+                "width": 360,
+                "height": 540
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000505",
@@ -183,7 +287,12 @@
               "slug": "rascunho-sem-titulo",
               "viewCount": 0,
               "favorites": 0,
-              "lastChapterAt": null
+              "lastChapterAt": null,
+              "cover": {
+                "url": "https://media.fixture/80d14e1701422cbb.png",
+                "width": 360,
+                "height": 540
+              }
             }
           ]
         }
@@ -301,13 +410,13 @@
           "contentRating": "SAFE",
           "readingDirection": "LTR",
           "chapterCount": 0,
+          "authors": [],
+          "artists": [],
           "cover": {
             "url": "https://media.fixture/80d14e1701422cbb.png",
             "width": 360,
             "height": 540
           },
-          "authors": [],
-          "artists": [],
           "genres": [],
           "categories": [],
           "tags": []
@@ -316,6 +425,80 @@
     },
     "4ec9bfb5c62d028e166d": {
       "data": {
+        "tags": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000303",
+            "slug": "artes-marciais",
+            "name": "Artes marciais",
+            "description": "",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000305",
+            "slug": "culinaria",
+            "name": "Culinária",
+            "description": "",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000304",
+            "slug": "cyberpunk",
+            "name": "Cyberpunk",
+            "description": "",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000306",
+            "slug": "dragoes",
+            "name": "Dragões",
+            "description": "",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000302",
+            "slug": "escola",
+            "name": "Escola",
+            "description": "",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000301",
+            "slug": "magia",
+            "name": "Magia",
+            "description": "",
+            "deletedAt": null
+          }
+        ],
+        "categories": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000204",
+            "slug": "josei",
+            "name": "Josei",
+            "description": "Público adulto feminino",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000202",
+            "slug": "seinen",
+            "name": "Seinen",
+            "description": "Público adulto",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000203",
+            "slug": "shoujo",
+            "name": "Shoujo",
+            "description": "Público jovem feminino",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000201",
+            "slug": "shounen",
+            "name": "Shounen",
+            "description": "Público jovem masculino",
+            "deletedAt": null
+          }
+        ],
         "genres": [
           {
             "id": "0193f000-0000-7000-8000-000000000102",
@@ -380,80 +563,6 @@
             "description": "O cotidiano",
             "deletedAt": null
           }
-        ],
-        "categories": [
-          {
-            "id": "0193f000-0000-7000-8000-000000000204",
-            "slug": "josei",
-            "name": "Josei",
-            "description": "Público adulto feminino",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000202",
-            "slug": "seinen",
-            "name": "Seinen",
-            "description": "Público adulto",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000203",
-            "slug": "shoujo",
-            "name": "Shoujo",
-            "description": "Público jovem feminino",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000201",
-            "slug": "shounen",
-            "name": "Shounen",
-            "description": "Público jovem masculino",
-            "deletedAt": null
-          }
-        ],
-        "tags": [
-          {
-            "id": "0193f000-0000-7000-8000-000000000303",
-            "slug": "artes-marciais",
-            "name": "Artes marciais",
-            "description": "",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000305",
-            "slug": "culinaria",
-            "name": "Culinária",
-            "description": "",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000304",
-            "slug": "cyberpunk",
-            "name": "Cyberpunk",
-            "description": "",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000306",
-            "slug": "dragoes",
-            "name": "Dragões",
-            "description": "",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000302",
-            "slug": "escola",
-            "name": "Escola",
-            "description": "",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000301",
-            "slug": "magia",
-            "name": "Magia",
-            "description": "",
-            "deletedAt": null
-          }
         ]
       }
     },
@@ -504,10 +613,10 @@
     }
   },
   "media": {
-    "fe6360bef5f2ceae.png": "image/png",
-    "80d14e1701422cbb.png": "image/png",
     "67ce02ea649ec32d.png": "image/png",
     "3df8ba9b3bda8714.png": "image/png",
-    "5661054e9d8a034d.png": "image/png"
+    "5661054e9d8a034d.png": "image/png",
+    "fe6360bef5f2ceae.png": "image/png",
+    "80d14e1701422cbb.png": "image/png"
   }
 }

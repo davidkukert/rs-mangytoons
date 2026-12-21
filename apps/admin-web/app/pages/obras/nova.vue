@@ -2,6 +2,7 @@
 import { CREATE_WORK } from '~/graphql/operations'
 
 useHead({ title: 'Nova obra — Mangytoons Admin' })
+useTrail(() => [{ label: 'Nova obra' }])
 const api = useApi()
 const toast = useToast()
 const busy = ref(false)
@@ -26,7 +27,6 @@ async function create(input: Record<string, unknown>) {
 
 <template>
   <div>
-    <p><NuxtLink to="/obras">← Obras</NuxtLink></p>
     <h1>Nova obra</h1>
     <section class="card">
       <WorkForm

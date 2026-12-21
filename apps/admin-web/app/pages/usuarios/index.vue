@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Users } from 'lucide-vue-next'
 import { USERS } from '~/graphql/operations'
 import type { Connection, UserRow } from '~/graphql/types'
 
@@ -16,6 +17,17 @@ const list = usePagedList<UserRow>(async (after) => {
   roles.value = d.roles
   return d.users
 }, [filter])
+
+const density = useTableDensity()
+const COLUMNS: UiColumn[] = [
+  { key: 'username', label: 'Usuário' },
+  { key: 'email', label: 'E-mail' },
+  { key: 'roles', label: 'Cargos' },
+  { key: 'status', label: 'Situação' },
+  { key: 'createdAt', label: 'Criada' },
+  { key: 'lastLoginAt', label: 'Último acesso' },
+]
+const roleName = (key: string) => roles.value.find(r => r.key === key)?.name ?? ROLE_LABEL[key] ?? key
 </script>
 
 <template>
@@ -72,48 +84,56 @@ const list = usePagedList<UserRow>(async (after) => {
       </div>
     </div>
     <StateBlock
-      :pending="list.pending.value"
-      :error="list.error.value"
-      :empty="!list.rows.value.length"
-      empty-text="Nenhum usuário encontrado."
+      :error="list.error.value && !list.rows.value.length ? list.error.value : null"
       @retry="list.refresh"
     >
-      <p class="muted">
-        {{ list.total.value }} conta(s)
-      </p>
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Usuário</th><th>E-mail</th><th>Cargos</th><th>Situação</th><th>Criada</th><th>Último acesso</th></tr></thead>
-          <tbody>
-            <tr
-              v-for="u in list.rows.value"
-              :key="u.id"
-            >
-              <td>
-                <NuxtLink :to="`/usuarios/${u.id}`">{{ u.username }}</NuxtLink>
-                <div class="hint">
-                  {{ u.displayName }}
-                </div>
-              </td>
-              <td>{{ u.email }}</td>
-              <td>{{ u.roles.join(', ') }}</td>
-              <td><UserStatusBadge :status="u.status" /></td>
-              <td>{{ formatDateTime(u.createdAt) }}</td>
-              <td>{{ relativeTime(u.lastLoginAt) || '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="more">
-        <button
+      <UiDataTable
+        v-model:density="density"
+        :columns="COLUMNS"
+        :rows="list.rows.value"
+        :row-key="u => u.id"
+        :loading="list.pending.value"
+        label="Usuários"
+        empty-title="Nenhum usuário encontrado."
+        empty-description="Mude a busca ou os filtros."
+        :empty-icon="Users"
+      >
+        <template #toolbar>
+          <span>{{ list.total.value }} conta(s)</span>
+        </template>
+        <template #cell-username="{ row }">
+          <NuxtLink :to="`/usuarios/${row.id}`">
+            {{ row.username }}
+          </NuxtLink>
+          <div class="cell-sub">
+            {{ row.displayName }}
+          </div>
+        </template>
+        <template #cell-roles="{ row }">
+          {{ row.roles.map(roleName).join(', ') }}
+        </template>
+        <template #cell-status="{ row }">
+          <UserStatusBadge :status="row.status" />
+        </template>
+        <template #cell-createdAt="{ row }">
+          {{ formatDateTime(row.createdAt) }}
+        </template>
+        <template #cell-lastLoginAt="{ row }">
+          {{ relativeTime(row.lastLoginAt) || '—' }}
+        </template>
+        <template
           v-if="list.hasMore.value"
-          class="btn"
-          :disabled="list.loadingMore.value"
-          @click="list.loadMore"
+          #footer
         >
-          Carregar mais
-        </button>
-      </div>
+          <span>Mostrando {{ list.rows.value.length }} de {{ list.total.value }}</span>
+          <UiButton
+            :loading="list.loadingMore.value"
+            @click="list.loadMore"
+          >
+            Carregar mais
+          </UiButton>
+        </template>
+      </UiDataTable>
     </StateBlock>
   </div>
 </template>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowedNav, homeFor, requiredFor } from '../../app/utils/navigation'
+import { allowedNav, homeFor, navSections, requiredFor, roleSummary, sectionFor } from '../../app/utils/navigation'
 import { batchFiles, buildMultipartFields, checkFiles, naturalCompare } from '../../app/utils/upload'
 import { moveItem, orderChanged } from '../../app/utils/reorder'
 import { formatBytes } from '../../app/utils/format'
@@ -69,5 +69,30 @@ describe('reorder helpers', () => {
     expect(formatBytes(512)).toBe('512 B')
     expect(formatBytes(1536)).toBe('1.5 KB')
     expect(formatBytes(25 * 1024 * 1024)).toBe('25 MB')
+  })
+})
+
+describe('sidebar sections and roles', () => {
+  it('groups the allowed sections and leaves empty groups out', () => {
+    const editor = ['dashboard.read', 'works.manage', 'taxonomy.manage', 'audit.read']
+    expect(navSections(editor).map(s => [s.group, s.items.map(i => i.to)])).toEqual([
+      [null, ['/']],
+      ['Conteúdo', ['/obras', '/criadores', '/taxonomias']],
+      ['Sistema', ['/auditoria']],
+    ])
+    expect(navSections(['users.read']).map(s => s.group)).toEqual(['Pessoas'])
+  })
+
+  it('finds the section of a page', () => {
+    expect(sectionFor('/obras/123/capitulos/9')?.label).toBe('Obras')
+    expect(sectionFor('/')?.label).toBe('Painel')
+    expect(sectionFor('/nada')).toBeNull()
+  })
+
+  it('names roles for people', () => {
+    expect(roleSummary(['reader', 'admin'])).toBe('Administrador')
+    expect(roleSummary(['reader', 'moderator', 'editor'])).toBe('Editor, Moderador')
+    expect(roleSummary(['reader'])).toBe('Leitor')
+    expect(roleSummary(['curador'])).toBe('curador')
   })
 })

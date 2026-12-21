@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BookOpen, Plus } from 'lucide-vue-next'
 import { BULK_WORKS, WORKS } from '~/graphql/operations'
 import type { BulkResult, Connection, WorkRow } from '~/graphql/types'
 
@@ -7,11 +8,19 @@ const api = useApi()
 const { can } = useSession()
 const { confirm } = useConfirm()
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
 
 const search = ref('')
 const pub = ref<string[]>(['DRAFT', 'PUBLISHED', 'ARCHIVED'])
 const type = ref('')
-const trash = ref(false)
+// the trash tab is in the URL (?aba=lixeira), so the dashboard can link to it
+const trash = computed({
+  get: () => route.query.aba === 'lixeira',
+  set: (v: boolean) => {
+    router.replace({ query: { ...route.query, aba: v ? 'lixeira' : undefined } })
+  },
+})
 const sort = ref('UPDATED_DESC')
 const debounced = useDebounced(search)
 const selected = ref<string[]>([])
@@ -32,10 +41,30 @@ const total = list.total
 const hasMore = list.hasMore
 const loadMore = list.loadMore
 
-const allSelected = computed(() => rows.value.length > 0 && selected.value.length === rows.value.length)
-function toggleAll() {
-  selected.value = allSelected.value ? [] : rows.value.map(r => r.id)
+const density = useTableDensity()
+const COLUMNS: UiColumn[] = [
+  { key: 'cover', label: 'Capa', hideLabel: true, width: '3.5rem' },
+  { key: 'title', label: 'Título', sortable: true },
+  { key: 'type', label: 'Tipo' },
+  { key: 'status', label: 'Situação' },
+  { key: 'publicationStatus', label: 'Publicação' },
+  { key: 'chapterCount', label: 'Capítulos', align: 'end' },
+  { key: 'updatedAt', label: 'Atualizada', sortable: true, sortDir: 'desc' },
+]
+// the API sorts in one direction per field: the header just picks the field
+const COLUMN_SORT: Record<string, { sort: string, dir: UiSortDir }> = {
+  title: { sort: 'TITLE_ASC', dir: 'asc' },
+  updatedAt: { sort: 'UPDATED_DESC', dir: 'desc' },
 }
+const columnSort = computed<UiSort | null>({
+  get: () => {
+    const hit = Object.entries(COLUMN_SORT).find(([, v]) => v.sort === sort.value)
+    return hit ? { key: hit[0], dir: hit[1].dir } : null
+  },
+  set: (v) => {
+    if (v && COLUMN_SORT[v.key]) sort.value = COLUMN_SORT[v.key]!.sort
+  },
+})
 
 type Action = 'PUBLISH' | 'UNPUBLISH' | 'ARCHIVE' | 'DELETE' | 'RESTORE'
 const ACTIONS: { key: Action, label: string, perm: string, danger?: boolean, trash: boolean }[] = [
@@ -74,15 +103,16 @@ async function bulk(a: (typeof ACTIONS)[number]) {
 
 <template>
   <div>
-    <div class="row spread">
+    <div class="page-head">
       <h1>Obras</h1>
-      <NuxtLink
+      <UiButton
         v-if="can('works.manage')"
-        class="btn btn-primary"
+        variant="primary"
         to="/obras/nova"
+        :icon="Plus"
       >
         Nova obra
-      </NuxtLink>
+      </UiButton>
     </div>
 
     <div
@@ -175,117 +205,95 @@ async function bulk(a: (typeof ACTIONS)[number]) {
       </div>
     </div>
 
-    <div
-      v-if="selected.length"
-      class="card row bulkbar"
-      role="region"
-      aria-label="Ações em massa"
-    >
-      <strong>{{ selected.length }} selecionada(s)</strong>
-      <button
-        v-for="a in available"
-        :key="a.key"
-        class="btn btn-sm"
-        :class="{ 'btn-danger': a.danger }"
-        @click="bulk(a)"
-      >
-        {{ a.label }}
-      </button>
-      <button
-        class="btn btn-sm btn-link"
-        @click="selected = []"
-      >
-        Limpar seleção
-      </button>
-    </div>
-
     <StateBlock
-      :pending="list.pending.value"
-      :error="list.error.value"
-      :empty="!rows.length"
-      :empty-text="trash ? 'A lixeira está vazia.' : 'Nenhuma obra encontrada.'"
+      :error="list.error.value && !rows.length ? list.error.value : null"
       @retry="list.refresh"
     >
-      <p class="muted">
-        {{ total }} obra(s)
-      </p>
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>
-                <input
-                  type="checkbox"
-                  :checked="allSelected"
-                  aria-label="Selecionar todas"
-                  @change="toggleAll"
-                >
-              </th>
-              <th />
-              <th>Título</th>
-              <th>Tipo</th>
-              <th>Situação</th>
-              <th>Publicação</th>
-              <th>Capítulos</th>
-              <th>Atualizada</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="w in rows"
-              :key="w.id"
-              :class="{ deleted: w.deletedAt }"
-            >
-              <td>
-                <input
-                  v-model="selected"
-                  type="checkbox"
-                  :value="w.id"
-                  :aria-label="`Selecionar ${w.title}`"
-                >
-              </td>
-              <td>
-                <img
-                  v-if="w.cover"
-                  class="thumb"
-                  :src="w.cover.url"
-                  alt=""
-                  loading="lazy"
-                >
-                <span
-                  v-else
-                  class="thumb"
-                />
-              </td>
-              <td>
-                <NuxtLink :to="`/obras/${w.id}`">{{ w.title }}</NuxtLink>
-                <div class="hint">
-                  /{{ w.slug }}
-                </div>
-              </td>
-              <td>{{ WORK_TYPE_LABEL[w.type] }}</td>
-              <td>{{ WORK_STATUS_LABEL[w.status] }}</td>
-              <td>
-                <PubBadge
-                  :status="w.publicationStatus"
-                  :deleted="!!w.deletedAt"
-                />
-              </td>
-              <td>{{ w.chapterCount }}</td>
-              <td>{{ relativeTime(w.updatedAt) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="more">
-        <button
+      <UiDataTable
+        v-model:sort="columnSort"
+        v-model:selected="selected"
+        v-model:density="density"
+        :columns="COLUMNS"
+        :rows="rows"
+        :row-key="w => w.id"
+        :row-class="w => (w.deletedAt ? 'deleted' : undefined)"
+        :select-label="w => `Selecionar ${w.title}`"
+        :loading="list.pending.value"
+        :selectable="available.length > 0"
+        :label="trash ? 'Obras na lixeira' : 'Obras'"
+        :empty-title="trash ? 'A lixeira está vazia.' : 'Nenhuma obra encontrada.'"
+        :empty-description="trash ? undefined : 'Mude os filtros ou crie uma obra.'"
+        :empty-icon="BookOpen"
+      >
+        <template #toolbar>
+          <span>{{ total }} obra(s)</span>
+        </template>
+        <template #bulk="{ count, clear }">
+          <strong>{{ count }} selecionada(s)</strong>
+          <button
+            v-for="a in available"
+            :key="a.key"
+            class="btn btn-sm"
+            :class="{ 'btn-danger': a.danger }"
+            @click="bulk(a)"
+          >
+            {{ a.label }}
+          </button>
+          <button
+            class="btn btn-sm btn-link"
+            @click="clear"
+          >
+            Limpar seleção
+          </button>
+        </template>
+        <template #cell-cover="{ row }">
+          <img
+            v-if="row.cover"
+            class="thumb"
+            :src="row.cover.url"
+            alt=""
+          >
+          <span
+            v-else
+            class="thumb"
+          />
+        </template>
+        <template #cell-title="{ row }">
+          <NuxtLink :to="`/obras/${row.id}`">
+            {{ row.title }}
+          </NuxtLink>
+          <div class="cell-sub">
+            /{{ row.slug }}
+          </div>
+        </template>
+        <template #cell-type="{ row }">
+          {{ WORK_TYPE_LABEL[row.type] }}
+        </template>
+        <template #cell-status="{ row }">
+          {{ WORK_STATUS_LABEL[row.status] }}
+        </template>
+        <template #cell-publicationStatus="{ row }">
+          <PubBadge
+            :status="row.publicationStatus"
+            :deleted="!!row.deletedAt"
+          />
+        </template>
+        <template #cell-updatedAt="{ row }">
+          {{ relativeTime(row.updatedAt) }}
+        </template>
+        <template
           v-if="hasMore"
-          class="btn"
-          @click="loadMore"
+          #footer
         >
-          Carregar mais
-        </button>
-      </div>
+          <span>Mostrando {{ rows.length }} de {{ total }}</span>
+          <UiButton
+            :loading="list.loadingMore.value"
+            @click="loadMore"
+          >
+            Carregar mais
+          </UiButton>
+        </template>
+      </UiDataTable>
     </StateBlock>
   </div>
 </template>
@@ -300,10 +308,8 @@ async function bulk(a: (typeof ACTIONS)[number]) {
   padding: 0;
 }
 
-.bulkbar {
-  margin-bottom: 1rem;
-  position: sticky;
-  top: 0.5rem;
-  z-index: var(--z-sticky);
+.density-compact .thumb {
+  width: 28px;
+  height: 42px;
 }
 </style>

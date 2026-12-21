@@ -15,12 +15,30 @@ não pode usar.
 - A sessão do painel é independente da do leitor (origens diferentes) e usa o mesmo
   cliente com renovação automática de token (`packages/web-core`).
 
+## Estrutura
+
+- **Barra lateral** com ícones, em grupos (Conteúdo, Pessoas, Sistema; grupos sem
+  seção permitida somem). Recolhível para só ícones (o nome aparece na dica e para
+  leitores de tela), lembrado por navegador (`mt.admin.sidebar`). Abaixo de 960 px
+  vira uma gaveta aberta pelo botão "Abrir menu".
+- **Barra superior**: trilha (seção + passos da página; páginas de detalhe usam
+  `useTrail()`), "Pesquisar" (`Ctrl K`/`⌘K`), menu de tema e menu da conta (nome,
+  cargo legível e "Sair").
+- **Pesquisa rápida** (`CommandPalette`): seções permitidas e "Nova obra" (sem
+  acento ou maiúsculas), obras e usuários a partir de 2 letras, conforme as
+  permissões. Setas, `Home`/`End` e Enter; padrão combobox + listbox.
+- **Tema**: Sistema (padrão), Claro ou Escuro, guardado em `mt.admin.theme`.
+- **Tabelas** (`UiDataTable`): cabeçalho que acompanha a rolagem, ordenação pelo
+  cabeçalho (quando a API permite), densidade confortável/compacta comum a todas
+  (`mt.admin.density`), seleção com barra de ações em massa, skeleton e estado
+  vazio. Links nas células não são sublinhados até o hover.
+
 ## Seções
 
 | Rota | Permissão | Conteúdo |
 |------|-----------|----------|
-| `/` | `dashboard.read` | totais (obras, capítulos, páginas, mídia, usuários, sessões), atividade diária (7–90 dias) e obras mais lidas — query `adminDashboard` |
-| `/obras` | `works.manage` ou `chapters.manage` | busca, filtros por tipo e publicação, ordenação, lixeira, paginação por cursor e ações em massa (`bulkWorkAction`) com confirmação e relatório por item |
+| `/` | `dashboard.read` | indicadores com variação contra o período anterior (pede `2 × dias` à API) e link para a lista; gráfico de leitores ativos por dia (hover e setas mostram o valor do dia, tabela em "Ver tabela", estado "Sem leitores no período"); obras mais lidas com capa — query `adminDashboard`, períodos de 7 a 90 dias |
+| `/obras` | `works.manage` ou `chapters.manage` | busca, filtros por tipo e publicação, ordenação (seletor ou cabeçalho), lixeira (`?aba=lixeira`), paginação por cursor e ações em massa (`bulkWorkAction`) com confirmação e relatório por item |
 | `/obras/nova`, `/obras/:id` | idem | formulário completo (taxonomias e criadores), capa, publicar/despublicar/arquivar/lixeira/restaurar, exclusão definitiva (`content.purge`, exige digitar o slug); abas de volumes e capítulos (criação, ordem de leitura) e histórico de auditoria |
 | `/obras/:id/capitulos/:capitulo` | `chapters.manage` | dados do capítulo, publicação, envio de páginas, reordenação (botões ou arrastar) e remoção em lote |
 | `/criadores` | `taxonomy.manage` | autores e artistas: busca, criação, edição, exclusão e restauração |
@@ -42,11 +60,13 @@ não pode usar.
 
 ## Organização
 
-- `app/utils/` — lógica pura testada em `tests/unit`: navegação/permissões, upload
+- `app/utils/` — lógica pura testada em `tests/unit`: navegação/permissões (grupos,
+  seção da rota, nomes dos cargos), painel (períodos, variação, escala), upload
   (campos multipart, ordenação, validação, lotes), reordenação e formatação.
-- `app/composables/` — `useApi`/`useSession`, `useAsync`, `usePagedList` (cursor),
+- `app/composables/` — `useApi`/`useSession`, `useAdminTheme`, `useTrail`,
+  `useTableDensity`, `useAsync`, `usePagedList` (cursor),
   `useConfirm` (diálogo de confirmação), `useToast`/`withFeedback`, `useUpload`.
-- `app/components/` — `ConfirmDialog` (`<dialog>` modal; ações irreversíveis exigem
+- `app/components/` — `AdminNav`, `CommandPalette`, `ActivityChart`, `ConfirmDialog` (`<dialog>` modal; ações irreversíveis exigem
   digitar um texto), `ToastHost` (região `aria-live`), `StateBlock` (carregando, erro
   com nova tentativa, vazio), `WorkForm`, `MultiPicker`, `NamedEditor`,
   `AuditChanges`, badges.

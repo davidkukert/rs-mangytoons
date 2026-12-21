@@ -42,7 +42,7 @@ withDefaults(defineProps<{
     >Mangytoons<span
       v-if="suffix"
       class="ui-logo-suffix"
-    > {{ suffix }}</span></span>
+    >{{ `\u00A0${suffix}` }}</span></span>
     <span
       v-else
       class="sr-only"

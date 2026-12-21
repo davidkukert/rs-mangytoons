@@ -24,7 +24,7 @@ export const DASHBOARD = `query Dashboard($days: Int!) {
       pages mediaBytes mediaPendingGc usersTotal usersActive usersSuspended usersNewLast7Days readersActiveLast7Days sessionsActive
     }
     activity { day newUsers chaptersPublished activeReaders }
-    topWorks { id title slug viewCount favorites lastChapterAt }
+    topWorks { id title slug viewCount favorites lastChapterAt cover { ${IMAGE} } }
   }
 }`
 
@@ -111,4 +111,14 @@ export const DELETE_ROLE = 'mutation DeleteRole($id: ID!) { deleteRole(id: $id) 
 
 export const AUDIT_LOGS = `query Audit($filter: AuditFilterInput, $after: String) {
   auditLogs(filter: $filter, first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${AUDIT} } }
+}`
+
+/** Quick search (Ctrl+K): a few works and accounts. */
+export const QUICK_WORKS = `query QuickWorks($q: String!) {
+  works(filter: { search: $q, publicationStatuses: [DRAFT, PUBLISHED, ARCHIVED] }, sort: UPDATED_DESC, first: 5) {
+    nodes { id title type publicationStatus cover { ${IMAGE} } }
+  }
+}`
+export const QUICK_USERS = `query QuickUsers($q: String!) {
+  users(filter: { search: $q }, first: 5) { nodes { id username displayName email } }
 }`

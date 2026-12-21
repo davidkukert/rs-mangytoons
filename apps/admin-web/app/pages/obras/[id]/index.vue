@@ -20,6 +20,7 @@ const tab = computed<Tab>(() => (['dados', 'conteudo', 'historico'].includes(Str
 const detail = useAsync(() => api.request<{ work: WorkFull | null }>(WORK, { id }))
 const work = computed(() => detail.data.value?.work ?? null)
 useHead(() => ({ title: `${work.value?.title ?? 'Obra'} — Mangytoons Admin` }))
+useTrail(() => [{ label: work.value?.title ?? '' }])
 const formKey = ref(0)
 
 // ----- data -------------------------------------------------------------------
@@ -183,7 +184,6 @@ onMounted(() => {
 
 <template>
   <div>
-    <p><NuxtLink to="/obras">← Obras</NuxtLink></p>
     <StateBlock
       :pending="detail.pending.value && !work"
       :error="detail.error.value"

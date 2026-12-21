@@ -22,6 +22,7 @@ const allRoles = computed(() => detail.data.value?.roles ?? [])
 const assignable = computed(() => allRoles.value.filter(r => !u.value?.roles.includes(r.key)))
 const roleName = (key: string) => allRoles.value.find(r => r.key === key)?.name ?? key
 useHead(() => ({ title: `${u.value?.username ?? 'Usuário'} — Mangytoons Admin` }))
+useTrail(() => [{ label: u.value?.username ?? '' }])
 const self = computed(() => me.value?.id === id)
 
 const newStatus = ref('')
@@ -63,7 +64,6 @@ async function removeRole(role: string) {
 
 <template>
   <div>
-    <p><NuxtLink to="/usuarios">← Usuários</NuxtLink></p>
     <StateBlock
       :pending="detail.pending.value && !u"
       :error="detail.error.value"
