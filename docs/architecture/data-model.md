@@ -1,0 +1,38 @@
+# Modelo de dados
+
+Migrações em `migrations/` (SQLx, reversíveis). Aplicar: `scripts/dev-api.sh migrate`;
+reverter tudo (somente fora de produção): `cargo run -p api -- migrate-down 0`.
+
+## Convenções
+
+- IDs `UUID` (v7 gerados pela aplicação; `gen_random_uuid()` como padrão no banco).
+- Datas `TIMESTAMPTZ` em UTC: `created_at`, `updated_at`, `deleted_at` (exclusão lógica).
+- Campos de auditoria `created_by` / `updated_by` nas entidades editoriais.
+- Enums como `TEXT` + `CHECK` (fácil de evoluir; espelhados em `crates/domain`).
+- Unicidade de slugs/números via índices únicos **parciais** (`WHERE deleted_at IS NULL`).
+
+## Entidades
+
+| Grupo | Tabelas | Observações |
+|-------|---------|-------------|
+| Identidade | `users`, `roles`, `permissions`, `role_permissions`, `user_roles` | E-mail/username únicos (case-insensitive). Cargos de sistema: `admin`, `editor`, `moderator`, `reader`. |
+| Sessões | `sessions`, `password_reset_tokens` | Somente hashes SHA-256 de tokens. |
+| Segurança/auditoria | `security_events`, `audit_logs` | Eventos de login/sessão; alterações administrativas com diff antes/depois. |
+| Catálogo | `works`, `creators`, `work_creators`, `genres`, `categories`, `tags`, `work_genres`, `work_categories`, `work_tags` | Autor e artista são `creators` com papel (`author`/`artist`) na relação. `works.search_text` + índice trigram para busca. |
+| Conteúdo | `volumes`, `chapters`, `pages`, `media` | `chapters.position` define a ordem; `pages.page_number` é único por capítulo (restrição adiável para reordenação). `media` guarda só metadados e a chave do objeto S3. |
+| Usuário | `library_entries`, `favorites`, `reading_progress`, `reading_history` | Progresso por (usuário, obra) com `client_updated_at` para resolver conflitos. Histórico por (usuário, capítulo). |
+
+## Estratégia de exclusão lógica
+
+| Entidade | Exclusão | Restauração | Física |
+|----------|----------|-------------|--------|
+| Obras, criadores, gêneros, categorias, tags, volumes, capítulos | `deleted_at = now()` | `deleted_at = NULL` (falha com conflito se o slug/número já foi reutilizado) | apenas com `content.purge` |
+| Mídia | `deleted_at` + remoção da página | — | limpeza de objetos órfãos (rotina futura) |
+| Usuários | status `suspended`/`banned`; `deleted_at` reservado para anonimização | alteração de status | — |
+| Dados do leitor (biblioteca, favoritos, progresso) | remoção física (dados do próprio usuário) | — | — |
+
+## Seed de desenvolvimento
+
+`scripts/dev-api.sh seed` aplica migrações e insere dados **fictícios** e idempotentes
+(gêneros, categorias, tags, criadores, 5 obras — uma em rascunho — e capítulos).
+Não há credenciais no seed SQL.

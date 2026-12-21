@@ -47,6 +47,8 @@ pub struct Config {
     pub app_env: AppEnv,
     pub bind_addr: SocketAddr,
     pub cors_allowed_origins: Vec<String>,
+    pub database_url: String,
+    pub database_max_connections: u32,
 }
 
 /// Source of configuration values; abstracted so validation can be unit tested.
@@ -88,7 +90,6 @@ where
     }
 }
 
-#[allow(dead_code)]
 pub(crate) fn required(src: &dyn Source, name: &'static str) -> Result<String, ConfigError> {
     src.get(name).ok_or(ConfigError::Missing(name))
 }
@@ -131,10 +132,27 @@ impl Config {
             }
         }
 
+        let database_url = required(src, "DATABASE_URL")?;
+        if !(database_url.starts_with("postgres://") || database_url.starts_with("postgresql://")) {
+            return Err(ConfigError::Invalid {
+                name: "DATABASE_URL",
+                reason: "must be a postgres:// URL".into(),
+            });
+        }
+        let database_max_connections: u32 = parse_or(src, "DATABASE_MAX_CONNECTIONS", 10)?;
+        if database_max_connections == 0 {
+            return Err(ConfigError::Invalid {
+                name: "DATABASE_MAX_CONNECTIONS",
+                reason: "must be greater than zero".into(),
+            });
+        }
+
         Ok(Self {
             app_env,
             bind_addr,
             cors_allowed_origins,
+            database_url,
+            database_max_connections,
         })
     }
 }
@@ -143,30 +161,42 @@ impl Config {
 mod tests {
     use super::*;
 
+    const DB: (&str, &str) = ("DATABASE_URL", "postgres://u:p@localhost/db");
+
+    #[test]
+    fn database_url_is_required() {
+        let err = Config::from_source(&[("APP_ENV", "development")]).unwrap_err();
+        assert!(matches!(err, ConfigError::Missing("DATABASE_URL")));
+        assert!(Config::from_source(&[("DATABASE_URL", "mysql://x")]).is_err());
+    }
+
     #[test]
     fn defaults_are_applied() {
-        let cfg = Config::from_source(&[("APP_ENV", "development")]).unwrap();
+        let cfg = Config::from_source(&[("APP_ENV", "development"), DB]).unwrap();
         assert_eq!(cfg.bind_addr.port(), 8787);
         assert!(cfg.cors_allowed_origins.is_empty());
     }
 
     #[test]
     fn rejects_invalid_port() {
-        let err = Config::from_source(&[("API_PORT", "abc")]).unwrap_err();
+        let err = Config::from_source(&[("API_PORT", "abc"), DB]).unwrap_err();
         assert!(err.to_string().contains("API_PORT"));
     }
 
     #[test]
     fn rejects_wildcard_cors() {
-        assert!(Config::from_source(&[("CORS_ALLOWED_ORIGINS", "*")]).is_err());
+        assert!(Config::from_source(&[("CORS_ALLOWED_ORIGINS", "*"), DB]).is_err());
     }
 
     #[test]
     fn parses_origins() {
-        let cfg = Config::from_source(&[(
-            "CORS_ALLOWED_ORIGINS",
-            "http://localhost:3000/, https://admin.example.com",
-        )])
+        let cfg = Config::from_source(&[
+            (
+                "CORS_ALLOWED_ORIGINS",
+                "http://localhost:3000/, https://admin.example.com",
+            ),
+            DB,
+        ])
         .unwrap();
         assert_eq!(
             cfg.cors_allowed_origins,

@@ -34,8 +34,11 @@ pub struct Check {
 }
 
 /// Readiness: dependencies required to serve traffic are reachable.
-pub async fn ready(State(_state): State<AppState>) -> impl IntoResponse {
-    let checks: Vec<Check> = Vec::new();
+pub async fn ready(State(state): State<AppState>) -> impl IntoResponse {
+    let checks = vec![Check {
+        name: "database",
+        ok: infrastructure::db::ping(&state.db).await,
+    }];
     let ok = checks.iter().all(|c| c.ok);
     let code = if ok {
         StatusCode::OK

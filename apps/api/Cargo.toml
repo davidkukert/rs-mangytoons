@@ -9,8 +9,10 @@ publish.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+application.workspace = true
 axum.workspace = true
 dotenvy.workspace = true
+infrastructure.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -19,6 +21,9 @@ tower.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+sqlx.workspace = true
 
 [lints]
 workspace = true

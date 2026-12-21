@@ -1,0 +1,90 @@
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::Timestamp;
+
+text_enum! {
+    pub enum ChapterStatus {
+        Draft => "draft",
+        Published => "published",
+    }
+}
+
+text_enum! {
+    pub enum MediaKind {
+        Cover => "cover",
+        Page => "page",
+        Avatar => "avatar",
+        Other => "other",
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct Volume {
+    pub id: Uuid,
+    pub work_id: Uuid,
+    pub number: i32,
+    pub title: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    pub deleted_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct Chapter {
+    pub id: Uuid,
+    pub work_id: Uuid,
+    pub volume_id: Option<Uuid>,
+    pub number: f64,
+    pub title: String,
+    pub language: String,
+    pub position: i32,
+    pub publication_status: ChapterStatus,
+    pub page_count: i32,
+    pub published_at: Option<Timestamp>,
+    pub created_by: Option<Uuid>,
+    pub updated_by: Option<Uuid>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    pub deleted_at: Option<Timestamp>,
+}
+
+impl Chapter {
+    /// Human friendly chapter number: `12` or `12.5`.
+    pub fn display_number(&self) -> String {
+        if self.number.fract() == 0.0 {
+            format!("{}", self.number as i64)
+        } else {
+            format!("{}", self.number)
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct Media {
+    pub id: Uuid,
+    pub kind: MediaKind,
+    pub storage_key: String,
+    pub content_type: String,
+    pub byte_size: i64,
+    pub width: i32,
+    pub height: i32,
+    pub checksum_sha256: String,
+    pub original_filename: Option<String>,
+    pub created_by: Option<Uuid>,
+    pub created_at: Timestamp,
+    pub deleted_at: Option<Timestamp>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct Page {
+    pub id: Uuid,
+    pub chapter_id: Uuid,
+    pub media_id: Uuid,
+    pub page_number: i32,
+    pub created_at: Timestamp,
+}

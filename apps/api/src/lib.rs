@@ -9,10 +9,21 @@ pub mod telemetry;
 use std::sync::Arc;
 
 use anyhow::Context;
+use infrastructure::{db::DbConfig, Db};
 
-pub async fn build_state(config: config::Config) -> anyhow::Result<state::AppState> {
+pub fn connect_db(config: &config::Config) -> anyhow::Result<Db> {
+    infrastructure::db::connect(&DbConfig {
+        url: config.database_url.clone(),
+        max_connections: config.database_max_connections,
+    })
+    .context("invalid database configuration")
+}
+
+/// Builds the shared application state around an existing pool.
+pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state::AppState> {
     Ok(state::AppState {
         config: Arc::new(config),
+        db,
     })
 }
 

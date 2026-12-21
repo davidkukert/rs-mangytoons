@@ -30,6 +30,7 @@ Os scripts em `scripts/` são Bash (no Windows, use o Git Bash).
 ```bash
 cp .env.example .env          # ajuste senhas/portas locais
 scripts/dev-infra.sh up       # PostgreSQL (:55432) e storage S3 RustFS (:59000)
+scripts/dev-api.sh seed       # aplica migrações e dados fictícios de exemplo
 scripts/dev-api.sh            # API em http://localhost:8787
 scripts/dev-reader.sh         # leitor em http://localhost:3000
 scripts/dev-admin.sh          # painel em http://localhost:3001
@@ -41,6 +42,14 @@ Endpoints da API:
 |------|-----|
 | `GET /health` | liveness (processo ativo) |
 | `GET /ready` | readiness (dependências acessíveis) |
+
+Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
+produção) e `seed` (fora de produção). Modelo de dados em
+[`docs/architecture/data-model.md`](docs/architecture/data-model.md).
+
+Os testes de integração usam o PostgreSQL do compose: cada teste cria um banco
+temporário (`#[sqlx::test]`), por isso `DATABASE_URL` precisa estar definido
+(`scripts/check.sh` carrega o `.env`).
 
 Verificações antes de fechar uma fase: `scripts/check.sh` (fmt, clippy,
 testes Rust, lint/typecheck/testes dos frontends, `git diff --check`).
