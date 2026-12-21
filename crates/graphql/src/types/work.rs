@@ -137,10 +137,7 @@ impl WorkNode {
             .load_one(MediaKey(id))
             .await
             .map_err(load_err)?;
-        Ok(media.map(|m| {
-            let url = ctx.app().media_url(&m);
-            ImageNode::new(&m, url)
-        }))
+        Ok(media.map(|m| ImageNode::signed(ctx.app(), &m)))
     }
     /// Number of users who favorited the work.
     async fn favorite_count(&self, ctx: &Context<'_>) -> GqlResult<i64> {

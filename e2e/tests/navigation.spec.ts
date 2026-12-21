@@ -71,6 +71,29 @@ test.describe('reader navigation (header, search, theme, bottom bar)', () => {
     await expect(page.locator('#conteudo')).toBeFocused()
   })
 
+  test('covers: resized copies, priority for the main one, page announced', async ({ page }) => {
+    await page.goto(READER_URL)
+    await expect(page.getByRole('heading', { name: 'Novos capítulos' })).toBeVisible()
+    // cards: lazy, with the copies the API made on upload (a seeded 360 px
+    // cover; works created by other tests may be narrower)
+    const card = page.locator('.work-card:has(a[href$="/obras/jardim-de-neon"]) .cover img').first()
+    await expect(card).toHaveAttribute('loading', 'lazy')
+    await expect(card).toHaveAttribute('srcset', /-w160\.jpg[^,]* 160w, .*-w320\.jpg[^,]* 320w/)
+    await expect(card).toHaveAttribute('sizes', /45vw/)
+
+    await page.goto(`${READER_URL}/obras/jardim-de-neon`)
+    const cover = page.getByRole('img', { name: 'Capa de Jardim de Neon' })
+    await expect(cover).toHaveAttribute('fetchpriority', 'high')
+    await expect(cover).toHaveAttribute('loading', 'eager')
+    await expect(cover).toHaveAttribute('srcset', / 160w, /)
+    // the blurred backdrop only needs the smallest copy
+    await expect(page.locator('.banner .backdrop img')).toHaveAttribute('src', /-w160\.jpg/)
+
+    // client-side navigation is announced with the new page title
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Catálogo' }).click()
+    await expect(page.locator('.nuxt-route-announcer')).toContainText('Catálogo')
+  })
+
   test('mobile: compact header, bottom navigation and search dialog', async ({ page }) => {
     await page.setViewportSize(MOBILE)
     await page.goto(READER_URL)

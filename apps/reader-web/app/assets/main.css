@@ -14,6 +14,41 @@
   }
 }
 
+/*
+ * First paint before the app starts (app/spa-loading-template.html): the
+ * header bar with the brand, replaced when the app mounts.
+ */
+.spa-shell {
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+.spa-shell-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--header-h);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 1.24rem;
+  font-weight: var(--weight-black);
+  letter-spacing: var(--tracking-tight);
+  box-shadow: 0 var(--border-width) 0 var(--border);
+}
+
+.spa-shell-mark {
+  width: 2rem;
+  height: 2rem;
+}
+
+.spa-shell-bubble {
+  fill: var(--accent);
+}
+
+.spa-shell-letter {
+  stroke: var(--accent-fg);
+}
+
 .auth-form {
   display: grid;
   gap: var(--space-4);

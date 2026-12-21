@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use domain::{
-    content::{Chapter, ChapterStatus, Media, MediaKind, Volume},
+    content::{Chapter, ChapterStatus, Media, MediaKind, MediaVariant, Volume},
     validation::{validate_language, validate_len},
     Permission,
 };
@@ -51,6 +51,15 @@ pub struct PageView {
     pub id: Uuid,
     pub number: i32,
     pub media: Media,
+    pub url: String,
+    pub variants: Vec<SignedVariant>,
+}
+
+/// A resized copy of an image with its temporary URL.
+#[derive(Debug, Clone)]
+pub struct SignedVariant {
+    pub width: i32,
+    pub height: i32,
     pub url: String,
 }
 
@@ -135,6 +144,21 @@ impl App {
     pub fn media_url(&self, media: &Media) -> String {
         self.storage
             .presign_get(&media.storage_key, self.settings.media_url_ttl)
+    }
+
+    /// Temporary URLs of the resized copies of an image, narrowest first.
+    pub fn variant_urls(&self, media: &Media) -> Vec<SignedVariant> {
+        media
+            .variants
+            .iter()
+            .map(|v| SignedVariant {
+                width: v.width,
+                height: v.height,
+                url: self
+                    .storage
+                    .presign_get(&v.storage_key, self.settings.media_url_ttl),
+            })
+            .collect()
     }
 
     pub async fn media_by_ids(&self, ids: &[Uuid]) -> AppResult<Vec<Media>> {
@@ -588,11 +612,13 @@ impl App {
 
     fn page_view(&self, p: PageWithMedia) -> PageView {
         let url = self.media_url(&p.media);
+        let variants = self.variant_urls(&p.media);
         PageView {
             id: p.page_id,
             number: p.page_number,
             media: p.media,
             url,
+            variants,
         }
     }
 
@@ -821,6 +847,7 @@ impl App {
             .await?
             .ok_or(AppError::NotFound("work"))?;
         let mut prepared = self.prepare_uploads(vec![file], &format!("works/{work_id}/cover"))?;
+        let original = prepared[0].1.clone();
         self.store_all(&mut prepared).await?;
         let (p, _) = &prepared[0];
         let result: AppResult<()> = async {
@@ -848,6 +875,7 @@ impl App {
             self.delete_objects(std::slice::from_ref(&p.key)).await;
             return Err(e);
         }
+        self.make_cover_variants(p.media_id, &p.key, original).await;
         repos::works::find_by_id(&self.db, work_id)
             .await?
             .ok_or(AppError::NotFound("work"))
@@ -883,6 +911,79 @@ impl App {
             .ok_or(AppError::NotFound("work"))
     }
 
+    /// Makes and stores the resized copies of a cover. Best effort: on failure
+    /// the cover keeps only the original (logged), the upload still succeeds.
+    async fn make_cover_variants(
+        &self,
+        media_id: Uuid,
+        key: &str,
+        bytes: Vec<u8>,
+    ) -> Vec<MediaVariant> {
+        let copies = match tokio::task::spawn_blocking(move || {
+            images::resized_copies(&bytes, &images::COVER_WIDTHS)
+        })
+        .await
+        {
+            Ok(Ok(copies)) => copies,
+            Ok(Err(e)) => {
+                tracing::warn!(media = %media_id, error = %e, "could not make cover copies");
+                return Vec::new();
+            }
+            Err(e) => {
+                tracing::warn!(media = %media_id, error = %e, "cover copy task failed");
+                return Vec::new();
+            }
+        };
+        let stem = key.rsplit_once('.').map_or(key, |(stem, _)| stem);
+        let mut variants = Vec::with_capacity(copies.len());
+        for c in copies {
+            let variant_key = format!("{stem}-w{}.jpg", c.width);
+            let byte_size = c.bytes.len() as i64;
+            if let Err(e) = self.storage.put(&variant_key, c.bytes, "image/jpeg").await {
+                tracing::warn!(media = %media_id, error = %e, "could not store a cover copy");
+                break;
+            }
+            variants.push(MediaVariant {
+                width: c.width as i32,
+                height: c.height as i32,
+                storage_key: variant_key,
+                content_type: "image/jpeg".into(),
+                byte_size,
+            });
+        }
+        if let Err(e) = repos::content::set_media_variants(&self.db, media_id, &variants).await {
+            tracing::warn!(media = %media_id, error = %e, "could not record cover copies");
+            let keys: Vec<String> = variants.iter().map(|v| v.storage_key.clone()).collect();
+            self.delete_objects(&keys).await;
+            return Vec::new();
+        }
+        variants
+    }
+
+    /// Makes the resized copies of covers uploaded before they existed
+    /// (`api media-variants`). Returns how many covers got copies.
+    pub async fn backfill_cover_variants(&self) -> AppResult<usize> {
+        let covers = repos::content::covers_without_variants(&self.db, 10_000).await?;
+        let mut done = 0;
+        for m in covers {
+            let bytes = match self.storage.get(&m.storage_key).await {
+                Ok(b) => b,
+                Err(e) => {
+                    tracing::warn!(media = %m.id, error = %e, "could not read a cover");
+                    continue;
+                }
+            };
+            if !self
+                .make_cover_variants(m.id, &m.storage_key, bytes)
+                .await
+                .is_empty()
+            {
+                done += 1;
+            }
+        }
+        Ok(done)
+    }
+
     /// Deletes stored objects of media soft-deleted more than `days` ago.
     /// Returns how many objects were removed.
     pub async fn collect_media_garbage(&self, days: i32) -> AppResult<usize> {
@@ -893,6 +994,12 @@ impl App {
                 return Ok(removed);
             }
             for m in batch {
+                for v in &m.variants {
+                    self.storage
+                        .delete(&v.storage_key)
+                        .await
+                        .map_err(AppError::internal)?;
+                }
                 self.storage
                     .delete(&m.storage_key)
                     .await

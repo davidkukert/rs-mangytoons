@@ -250,7 +250,7 @@ async function bulk(a: (typeof ACTIONS)[number]) {
           <img
             v-if="row.cover"
             class="thumb"
-            :src="row.cover.url"
+            :src="smallestUrl(row.cover)"
             alt=""
           >
           <span

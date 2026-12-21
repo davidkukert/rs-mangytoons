@@ -193,7 +193,13 @@ usuários autenticados com `media.upload` (senão `403 FORBIDDEN` antes de ler o
 - Chaves no storage: `works/<obra>/chapters/<capítulo>/<mídia>.<ext>` e
   `works/<obra>/cover/<mídia>.<ext>`; o banco guarda tamanho, dimensões e SHA-256.
 - Páginas/capas removidas são marcadas como excluídas; `api media-gc [DIAS]` apaga do
-  storage as mídias excluídas há mais de `DIAS` (padrão 7) e não referenciadas.
+  storage as mídias excluídas há mais de `DIAS` (padrão 7) e não referenciadas,
+  junto com as cópias reduzidas.
+- Capas ganham cópias JPEG reduzidas no envio (160, 320 e 640 px de largura, só as
+  menores que o original), em `works/<obra>/cover/<mídia>-w<largura>.jpg`.
+  `Image.variants { url width height }` as lista (vazia para páginas); use com
+  `srcset`. Se a geração falhar, a capa é salva só com o original (fica no log).
+  `api media-variants` gera as cópias das capas antigas (rode uma vez ao atualizar).
 
 ```bash
 curl http://127.0.0.1:8787/graphql \

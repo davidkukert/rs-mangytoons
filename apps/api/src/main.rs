@@ -1,7 +1,7 @@
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 
-const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | export-schema | healthcheck]";
+const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | media-variants | export-schema | healthcheck]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -95,6 +95,13 @@ async fn main() -> anyhow::Result<()> {
                 .await
                 .map_err(app_err)?;
             tracing::info!(removed, days, "media garbage collected");
+            Ok(())
+        }
+        "media-variants" => {
+            // Makes the resized copies of covers uploaded before they existed.
+            let state = build_state(config, db).await?;
+            let done = state.app.backfill_cover_variants().await.map_err(app_err)?;
+            tracing::info!(covers = done, "cover copies created");
             Ok(())
         }
         _ => anyhow::bail!("unknown command '{command}'. {USAGE}"),

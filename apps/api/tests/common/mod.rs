@@ -17,6 +17,8 @@ pub struct TestApp {
     pub pool: PgPool,
     pub mailer: Arc<MemoryMailer>,
     pub storage: Arc<MemoryStorage>,
+    /// Use cases, for maintenance commands (`media-gc`, `media-variants`).
+    pub app: application::App,
 }
 
 pub const PASSWORD: &str = "test-password-123";
@@ -57,6 +59,7 @@ impl TestApp {
             .await
             .unwrap();
         Self {
+            app: state.app.clone(),
             router: api::http::router(state),
             pool,
             mailer,

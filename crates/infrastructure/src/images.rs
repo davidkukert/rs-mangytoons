@@ -67,6 +67,64 @@ pub fn inspect(bytes: &[u8], max_bytes: usize) -> Result<ImageInfo, ImageError> 
     })
 }
 
+/// Widths of the resized copies of a cover: list thumbnails, cards and the
+/// work page (2x for dense screens is covered by the next width up).
+pub const COVER_WIDTHS: [u32; 3] = [160, 320, 640];
+
+/// Memory ceiling for decoding an image to make copies (larger images keep
+/// only the original).
+const RESIZE_MAX_ALLOC: u64 = 256 * 1024 * 1024;
+
+/// A resized JPEG copy.
+#[derive(Debug, Clone)]
+pub struct Resized {
+    pub width: u32,
+    pub height: u32,
+    pub bytes: Vec<u8>,
+}
+
+/// JPEG copies of an image at each of `widths` narrower than the original,
+/// keeping the aspect ratio. Transparency is flattened onto white. CPU-bound:
+/// call it from a blocking task.
+pub fn resized_copies(bytes: &[u8], widths: &[u32]) -> Result<Vec<Resized>, ImageError> {
+    use image::{
+        codecs::jpeg::JpegEncoder, imageops::FilterType, ImageReader, Limits, Rgb, RgbImage,
+    };
+
+    let mut reader = ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| ImageError::Unreadable)?;
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(RESIZE_MAX_ALLOC);
+    reader.limits(limits);
+    let img = reader.decode().map_err(|_| ImageError::Unreadable)?;
+    let (w, h) = (img.width(), img.height());
+    let mut out = Vec::new();
+    for &target in widths.iter().filter(|&&t| t < w) {
+        let height =
+            ((u64::from(h) * u64::from(target) + u64::from(w) / 2) / u64::from(w)).max(1) as u32;
+        let rgba = img
+            .resize_exact(target, height, FilterType::Lanczos3)
+            .to_rgba8();
+        let rgb = RgbImage::from_fn(target, height, |x, y| {
+            let [r, g, b, a] = rgba.get_pixel(x, y).0;
+            let blend =
+                |c: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a))) / 255) as u8;
+            Rgb([blend(r), blend(g), blend(b)])
+        });
+        let mut jpeg = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpeg, 82)
+            .encode_image(&rgb)
+            .map_err(|_| ImageError::Unreadable)?;
+        out.push(Resized {
+            width: target,
+            height,
+            bytes: jpeg,
+        });
+    }
+    Ok(out)
+}
+
 /// Encodes a simple RGB PNG (used for development sample pages and tests).
 pub fn encode_png(width: u32, height: u32, pixel: impl Fn(u32, u32) -> [u8; 3]) -> Vec<u8> {
     let mut data = Vec::with_capacity((width * height * 3) as usize);
@@ -89,6 +147,22 @@ pub fn encode_png(width: u32, height: u32, pixel: impl Fn(u32, u32) -> [u8; 3]) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn makes_narrower_jpeg_copies_only() {
+        let png = encode_png(400, 600, |x, _| [(x % 256) as u8, 40, 90]);
+        let copies = resized_copies(&png, &COVER_WIDTHS).unwrap();
+        let sizes: Vec<_> = copies.iter().map(|c| (c.width, c.height)).collect();
+        assert_eq!(sizes, vec![(160, 240), (320, 480)]);
+        for c in &copies {
+            let info = inspect(&c.bytes, usize::MAX).unwrap();
+            assert_eq!(
+                (info.content_type, info.width, info.height),
+                ("image/jpeg", c.width, c.height)
+            );
+        }
+        assert!(resized_copies(b"not an image", &COVER_WIDTHS).is_err());
+    }
 
     #[test]
     fn accepts_png_and_reads_dimensions() {

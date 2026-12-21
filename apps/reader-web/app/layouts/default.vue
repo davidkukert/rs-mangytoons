@@ -27,6 +27,9 @@
 
 .main {
   flex: 1;
+  /* the footer starts below the fold, so loading content doesn't push it
+     around the screen (layout shift) */
+  min-height: calc(100vh - var(--header-h));
   padding-top: var(--space-6);
 }
 

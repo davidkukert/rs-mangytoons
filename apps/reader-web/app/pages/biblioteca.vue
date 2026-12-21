@@ -317,6 +317,7 @@ const EMPTY = computed(() => {
                   class="thumb"
                   :cover="i.work!.cover"
                   :title="i.work!.title"
+                  sizes="2.75rem"
                   decorative
                 />
                 <span class="text">

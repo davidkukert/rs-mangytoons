@@ -1,6 +1,6 @@
 export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
-export interface Image { url: string, width: number, height: number, byteSize?: number }
+export interface Image { url: string, width: number, height: number, byteSize?: number, variants?: { url: string, width: number }[] | null }
 export interface Named { id: string, name: string }
 
 export interface AdminUser {

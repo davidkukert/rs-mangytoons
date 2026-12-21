@@ -13,6 +13,7 @@ async-trait.workspace = true
 base64.workspace = true
 chrono.workspace = true
 domain = { workspace = true, features = ["sqlx"] }
+image.workspace = true
 imagesize.workspace = true
 jiff.workspace = true
 lettre.workspace = true

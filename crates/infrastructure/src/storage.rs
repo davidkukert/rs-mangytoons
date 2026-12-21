@@ -11,6 +11,8 @@ use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle};
 pub trait ObjectStorage: Send + Sync {
     async fn put(&self, key: &str, bytes: Vec<u8>, content_type: &str) -> Result<(), String>;
     async fn delete(&self, key: &str) -> Result<(), String>;
+    /// Reads a stored object (maintenance tasks; not used to serve media).
+    async fn get(&self, key: &str) -> Result<Vec<u8>, String>;
     /// Temporary read URL valid for at least `ttl`.
     fn presign_get(&self, key: &str, ttl: Duration) -> String;
     async fn is_healthy(&self) -> bool;
@@ -86,6 +88,26 @@ impl ObjectStorage for S3Storage {
             return Err(format!("storage put returned {}", res.status()));
         }
         Ok(())
+    }
+
+    async fn get(&self, key: &str) -> Result<Vec<u8>, String> {
+        let url = self
+            .bucket
+            .get_object(Some(&self.credentials), key)
+            .sign(Self::SIGN_TTL);
+        let res = self
+            .http
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| format!("storage get failed: {e}"))?;
+        if !res.status().is_success() {
+            return Err(format!("storage get returned {}", res.status()));
+        }
+        res.bytes()
+            .await
+            .map(|b| b.to_vec())
+            .map_err(|e| format!("storage get failed: {e}"))
     }
 
     async fn delete(&self, key: &str) -> Result<(), String> {
@@ -177,6 +199,11 @@ impl ObjectStorage for MemoryStorage {
     async fn delete(&self, key: &str) -> Result<(), String> {
         self.objects.lock().map_err(|e| e.to_string())?.remove(key);
         Ok(())
+    }
+    async fn get(&self, key: &str) -> Result<Vec<u8>, String> {
+        MemoryStorage::get(self, key)
+            .map(|(bytes, _)| bytes)
+            .ok_or_else(|| format!("no object {key}"))
     }
     fn presign_get(&self, key: &str, ttl: Duration) -> String {
         format!("memory://media/{key}?expires_in={}", ttl.as_secs())

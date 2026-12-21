@@ -2,7 +2,7 @@
 
 export interface Term { id: string, slug: string, name: string }
 export interface Creator { id: string, name: string }
-export interface Image { url: string, width: number, height: number }
+export interface Image { url: string, width: number, height: number, variants?: { url: string, width: number }[] | null }
 export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
 

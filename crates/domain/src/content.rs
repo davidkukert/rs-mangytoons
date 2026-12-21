@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::Timestamp;
@@ -77,6 +77,20 @@ pub struct Media {
     pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
+    /// Smaller copies, narrowest first (empty when none were generated).
+    #[cfg_attr(feature = "sqlx", sqlx(json))]
+    pub variants: Vec<MediaVariant>,
+}
+
+/// A resized copy of a stored image.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaVariant {
+    pub width: i32,
+    pub height: i32,
+    pub storage_key: String,
+    pub content_type: String,
+    pub byte_size: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -85,7 +85,7 @@ const readTo = computed(() => {
       <img
         v-if="current.cover"
         :key="current.id"
-        :src="current.cover.url"
+        :src="smallestUrl(current.cover)"
         alt=""
         class="backdrop-img"
       >
@@ -114,6 +114,7 @@ const readTo = computed(() => {
             <WorkCover
               :cover="current.cover"
               :title="current.title"
+              sizes="(max-width: 47.99rem) 7rem, 13rem"
               eager
               decorative
             />

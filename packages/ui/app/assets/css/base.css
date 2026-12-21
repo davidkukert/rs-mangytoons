@@ -625,6 +625,31 @@ table.table {
   }
 }
 
+/* ---------- route transitions ---------- */
+
+/* opacity only: a transform would re-anchor fixed bars while it runs */
+.page-enter-active {
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.page-enter-from {
+  opacity: 0;
+}
+
+/* ---------- Windows high contrast (forced colors) ---------- */
+
+/* backgrounds are dropped in this mode: the highlighted item of a menu or
+   list and the active page need an outline to stay visible */
+@media (forced-colors: active) {
+  [data-highlighted],
+  [role='option'][aria-selected='true'],
+  .ui-multi-option.active,
+  [aria-current='page'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 /* ---------- motion preferences ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

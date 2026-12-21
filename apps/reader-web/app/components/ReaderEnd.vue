@@ -57,6 +57,7 @@ onBeforeUnmount(stop)
           class="thumb"
           :cover="chapter.work.cover"
           :title="chapter.work.title"
+          sizes="4rem"
           decorative
         />
         <div>

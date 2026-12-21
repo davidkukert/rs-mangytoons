@@ -14,8 +14,10 @@ identidade visual compartilhada pelo leitor e pelo painel. Os dois apps a usam c
 | `app/components/Ui*.vue` | Componentes (importados automaticamente) |
 | `app/composables/useUiToast.ts` | Fila de notificações exibida por `<UiToastHost>` |
 | `app/utils/ui.ts` | Tipos compartilhados (`UiOption`, `UiMenuEntry`, `UiTab`, `UiTone`) |
+| `app/utils/images.ts` | `srcsetOf(image)` e `smallestUrl(image, minWidth)` para as cópias reduzidas das capas (`Image.variants`) |
 | `gallery/UiGallery.vue` | Galeria em `/_ui` (só em desenvolvimento ou com `NUXT_UI_GALLERY=1`) |
 | `tests/contrast.test.ts` | Contraste WCAG AA de todos os pares de tokens, nos três temas |
+| `tests/images.test.ts` | `srcset` e escolha da menor cópia |
 
 ## Temas
 
@@ -51,6 +53,17 @@ Para ler a cor resolvida em JavaScript, use `getComputedStyle(el).backgroundColo
 Os primitivos acessíveis (diálogo, menu, abas, tooltip, toast) vêm do
 [Reka UI](https://reka-ui.com/), e os ícones do [Lucide](https://lucide.dev/)
 (`lucide-vue-next`). Ícones decorativos levam `aria-hidden="true"`.
+
+Quando usar cada componente e cada token:
+[`docs/frontend/design-system.md`](../../docs/frontend/design-system.md).
+
+## Comportamentos globais
+
+- Transição de página: fade de entrada curto (`pageTransition` no
+  `nuxt.config.ts`, classes `.page-*` em `base.css`); com movimento reduzido, nada.
+- Foco: `:focus-visible` com contorno de 3 px em `--focus` para tudo.
+- Alto contraste (`forced-colors`): itens destacados (`[data-highlighted]`,
+  opções selecionadas, `aria-current="page"`) ganham contorno.
 
 ## Regras
 

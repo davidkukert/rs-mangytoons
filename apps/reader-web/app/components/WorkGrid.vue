@@ -5,12 +5,14 @@ import type { WorkCard } from '~/graphql/types'
  * Works as a cover grid or a dense list. Columns keep a consistent cover size
  * (they never stretch to fill a row with few results). `skeletons` renders
  * placeholders with the same geometry, so results do not shift on load.
+ * `eager`: how many of the first covers load at once (above the fold).
  */
 withDefaults(defineProps<{
   works: WorkCard[]
   view?: 'grid' | 'list'
   skeletons?: number
-}>(), { view: 'grid', skeletons: 0 })
+  eager?: number
+}>(), { view: 'grid', skeletons: 0, eager: 0 })
 </script>
 
 <template>
@@ -48,11 +50,12 @@ withDefaults(defineProps<{
     :class="view"
   >
     <li
-      v-for="w in works"
+      v-for="(w, i) in works"
       :key="w.id"
     >
       <WorkCard
         :work="w"
+        :eager="i < eager"
         :variant="view === 'list' ? 'compact' : 'poster'"
       />
     </li>

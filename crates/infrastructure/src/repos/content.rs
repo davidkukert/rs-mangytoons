@@ -12,7 +12,8 @@ pub const CHAPTER_COLUMNS: &str = "c.id, c.work_id, c.volume_id, c.number, c.tit
     c.position, c.publication_status, c.page_count, c.published_at, c.created_by, c.updated_by, \
     c.created_at, c.updated_at, c.deleted_at";
 const MEDIA_COLUMNS: &str = "m.id, m.kind, m.storage_key, m.content_type, m.byte_size, m.width, \
-    m.height, m.checksum_sha256, m.original_filename, m.created_by, m.created_at, m.deleted_at";
+    m.height, m.checksum_sha256, m.original_filename, m.created_by, m.created_at, m.deleted_at, \
+    m.variants";
 
 // ----- volumes ---------------------------------------------------------------
 
@@ -402,6 +403,35 @@ pub async fn insert_media<'e>(db: impl PgExecutor<'e>, m: &NewMedia<'_>) -> sqlx
     .bind(m.original_filename)
     .bind(m.created_by)
     .fetch_one(db)
+    .await
+}
+
+/// Records the resized copies of an image (replaces any previous list).
+pub async fn set_media_variants<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    variants: &[domain::content::MediaVariant],
+) -> sqlx::Result<()> {
+    sqlx::query("UPDATE media SET variants = $2 WHERE id = $1")
+        .bind(id)
+        .bind(sqlx::types::Json(variants))
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Live covers that have no resized copies yet (for `api media-variants`).
+pub async fn covers_without_variants<'e>(
+    db: impl PgExecutor<'e>,
+    limit: i64,
+) -> sqlx::Result<Vec<Media>> {
+    sqlx::query_as::<_, Media>(&format!(
+        "SELECT {MEDIA_COLUMNS} FROM media m \
+         WHERE m.kind = 'cover' AND m.deleted_at IS NULL AND m.variants = '[]'::jsonb \
+         ORDER BY m.created_at LIMIT $1"
+    ))
+    .bind(limit)
+    .fetch_all(db)
     .await
 }
 

@@ -88,4 +88,28 @@ test.describe('accessibility (axe, WCAG 2.1 AA) and responsiveness', () => {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow, 'admin page body must not scroll sideways (tables scroll inside their wrapper)').toBeLessThanOrEqual(1)
   })
+
+  // WCAG 1.4.4 / 1.4.10: a 1280 px window at 200% zoom is a 640 CSS px
+  // viewport with twice the pixel density; at 400% it is 320 px.
+  test('zoom: 200% and 400% reflow without sideways scrolling', async ({ browser }) => {
+    for (const width of [640, 320]) {
+      const context = await browser.newContext({ viewport: { width, height: 400 }, deviceScaleFactor: 1280 / width })
+      const page = await context.newPage()
+      for (const [path, ready] of [
+        ['/', 'Novos capítulos'],
+        ['/catalogo', 'Catálogo'],
+        ['/obras/jardim-de-neon', 'Jardim de Neon'],
+        ['/entrar', 'Entrar'],
+      ] as const) {
+        await page.goto(`${READER_URL}${path}`)
+        await expect(page.getByRole('heading', { name: ready }).first()).toBeVisible()
+        await page.waitForLoadState('networkidle')
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+        expect(overflow, `${path} at ${width} px`).toBeLessThanOrEqual(1)
+        // nothing of the header is pushed off screen
+        await expect(page.getByRole('banner').getByRole('link', { name: /Mangytoons/ }).first()).toBeInViewport()
+      }
+      await context.close()
+    }
+  })
 })

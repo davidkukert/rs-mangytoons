@@ -24,6 +24,12 @@ esac
 html=/tmp/site
 rm -rf "$html" && cp -r /usr/share/nginx/html "$html"
 find "$html" -name '*.html' -exec sed -i "s#__MANGYTOONS_API_URL__#${API_URL}#g" {} +
+# preconnect to the media storage (reader), or no tag when it is not set
+if [ -n "$MEDIA_ORIGIN" ]; then
+  find "$html" -name '*.html' -exec sed -i "s#__MANGYTOONS_MEDIA_ORIGIN__#${MEDIA_ORIGIN}#g" {} +
+else
+  find "$html" -name '*.html' -exec sed -i 's#<link rel="preconnect" href="__MANGYTOONS_MEDIA_ORIGIN__"[^>]*>##g' {} +
+fi
 
 # origin of the API (scheme://host[:port]) for connect-src
 api_origin=$(printf '%s' "$API_URL" | sed -E 's#^(https?://[^/]+).*#\1#')

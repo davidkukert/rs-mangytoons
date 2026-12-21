@@ -166,7 +166,7 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
         >
           <img
             v-if="work.cover"
-            :src="work.cover.url"
+            :src="smallestUrl(work.cover)"
             alt=""
           >
         </div>
@@ -174,6 +174,7 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
           class="cover"
           :cover="work.cover"
           :title="work.title"
+          sizes="(max-width: 47.99rem) 7.5rem, 15rem"
           eager
         />
         <div class="info">

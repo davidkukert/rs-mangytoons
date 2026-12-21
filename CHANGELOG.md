@@ -75,6 +75,17 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   números ou símbolos), erros em português por campo com foco no primeiro e
   mensagem clara para credenciais erradas (antes aparecia "Invalid input").
 - O botão da conta no cabeçalho tem o nome visível como nome acessível.
+- Capas com `srcset` (cópias de 160, 320 e 640 px) e `sizes` por contexto;
+  capa principal com prioridade alta, as 6 primeiras do catálogo sem atraso e
+  fundos desfocados e miniaturas com a menor cópia.
+- Esqueleto do cabeçalho no HTML inicial e tema salvo aplicado antes da
+  primeira pintura (sem piscar o tema do sistema); `preconnect` para a API e o
+  storage de mídia; o rodapé não "pula" mais quando o conteúdo chega.
+- Fade curto entre páginas e anúncio do título da nova página para leitores de
+  tela; contorno nos itens destacados no alto contraste do Windows.
+- Sem rolagem lateral a 400% de zoom: abaixo de 360 px o "Entrar" fica só na
+  barra inferior. Título "Resultados" (oculto) no catálogo, para a hierarquia
+  de títulos.
 
 ### Painel administrativo
 
@@ -114,6 +125,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - `adminDashboard(days)` aceita até 180 dias (para comparar 90 dias com os 90
   anteriores) e `topWorks` traz `cover`.
+- Capas ganham cópias JPEG reduzidas no envio (`Image.variants`), apagadas
+  junto pelo `media-gc`; `api media-variants` gera as das capas antigas.
 - `myLibrary` aceita `sort: LibrarySort` (`UPDATED_DESC`, padrão;
   `LATEST_CHAPTER`; `TITLE_ASC`) com paginação por cursor em cada ordem.
 
@@ -129,6 +142,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Galeria dos componentes em `/_ui` (desenvolvimento e testes).
 - `UiDataTable` (ordenação, densidade, seleção, skeleton e estado vazio).
 - `UiMultiCombobox` (seleção múltipla com busca, chips e criação opcional).
+- `srcsetOf`/`smallestUrl` para imagens responsivas; transição de página;
+  regras de `forced-colors`; guia em `docs/frontend/design-system.md`.
 - `UiLogo`; `UiMenu` com itens marcáveis e títulos de seção; `UiDialog` com
   posicionamento no topo; `UiDrawer` não modal (`:modal="false"`).
 - Stylelint recusa cores, raios, sombras, fontes e z-index fora dos tokens.

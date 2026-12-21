@@ -126,6 +126,7 @@ async function signOut() {
             :to="signInLink"
             size="sm"
             variant="ghost"
+            class="sign-in"
           >
             Entrar
           </UiButton>
@@ -298,6 +299,13 @@ async function signOut() {
   }
 
   .desktop-only {
+    display: none;
+  }
+}
+
+/* very narrow screens (or 400% zoom): "Entrar" stays in the bottom bar */
+@media (width < 360px) {
+  .sign-in {
     display: none;
   }
 }

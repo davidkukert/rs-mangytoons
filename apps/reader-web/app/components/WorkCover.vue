@@ -1,8 +1,18 @@
 <script setup lang="ts">
 import type { Image } from '~/graphql/types'
 
-/** `decorative`: the title is already next to the cover (cards), so alt is empty. */
-defineProps<{ cover: Image | null, title: string, eager?: boolean, decorative?: boolean }>()
+/**
+ * `decorative`: the title is already next to the cover (cards), so alt is empty.
+ * `sizes`: rendered width, so the browser picks the right copy from `srcset`.
+ * `eager`: above the fold (also raises the fetch priority, for LCP).
+ */
+withDefaults(defineProps<{
+  cover: Image | null
+  title: string
+  eager?: boolean
+  decorative?: boolean
+  sizes?: string
+}>(), { sizes: '12rem' })
 const failed = ref(false)
 </script>
 
@@ -11,6 +21,8 @@ const failed = ref(false)
     <img
       v-if="cover && !failed"
       :src="cover.url"
+      :srcset="srcsetOf(cover)"
+      :sizes="srcsetOf(cover) ? sizes : undefined"
       :width="cover.width"
       :height="cover.height"
       :alt="decorative ? '' : `Capa de ${title}`"

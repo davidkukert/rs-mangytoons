@@ -441,7 +441,7 @@ async fn volumes_and_covers(pool: PgPool) {
     assert_eq!(d["updateChapter"]["volumeId"], vid);
     assert_eq!(d["updateChapter"]["title"], "Renomeado");
 
-    let q = "mutation($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { width height url } } }";
+    let q = "mutation($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { width height url variants { width height url } } } }";
     let f = vec![(
         "variables.f".to_string(),
         "cover.png".to_string(),
@@ -453,6 +453,8 @@ async fn volumes_and_covers(pool: PgPool) {
     let cover = data(res)["setWorkCover"]["cover"].clone();
     assert_eq!(cover["width"], 36);
     assert!(cover["url"].as_str().unwrap().contains("/cover/"));
+    // too narrow for copies
+    assert_eq!(cover["variants"], json!([]));
 
     // replacing the cover soft-deletes the previous one
     let f = vec![(
@@ -478,4 +480,70 @@ async fn volumes_and_covers(pool: PgPool) {
     );
     assert_eq!(d["work"]["cover"]["width"], 40);
     assert_eq!(d["work"]["volumes"][0]["title"], "Início");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn covers_get_resized_copies_that_gc_removes(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let q = "mutation($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { width url variants { width height url } } } }";
+    let upload = |name: &str, w, h| vec![("variables.f".to_string(), name.to_string(), png(w, h))];
+    let (_, res) = app
+        .upload(
+            Some(&editor.access),
+            q,
+            json!({ "w": WORK, "f": null }),
+            upload("big.png", 400, 600),
+        )
+        .await;
+    let cover = data(res)["setWorkCover"]["cover"].clone();
+    let sizes: Vec<(i64, i64)> = cover["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| (v["width"].as_i64().unwrap(), v["height"].as_i64().unwrap()))
+        .collect();
+    assert_eq!(sizes, vec![(160, 240), (320, 480)]);
+    assert!(cover["variants"][0]["url"]
+        .as_str()
+        .unwrap()
+        .ends_with("-w160.jpg?expires_in=3600"));
+    assert_eq!(app.storage.len(), 3);
+
+    // the public query exposes the same copies
+    let d = data(
+        app.gql(
+            "query($w: ID!) { work(id: $w) { cover { variants { width } } } }",
+            json!({ "w": WORK }),
+        )
+        .await,
+    );
+    assert_eq!(d["work"]["cover"]["variants"][1]["width"], 320);
+
+    // replacing the cover; once the old one is collected, its copies go too
+    app.upload(
+        Some(&editor.access),
+        q,
+        json!({ "w": WORK, "f": null }),
+        upload("next.png", 200, 300),
+    )
+    .await;
+    assert_eq!(app.storage.len(), 3 + 2);
+    sqlx::query(
+        "UPDATE media SET deleted_at = now() - interval '30 days' WHERE deleted_at IS NOT NULL",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(app.app.collect_media_garbage(7).await.unwrap(), 1);
+    assert_eq!(app.storage.len(), 2);
+
+    // covers stored before copies existed are filled in by `media-variants`
+    sqlx::query("UPDATE media SET variants = '[]'::jsonb")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(app.app.backfill_cover_variants().await.unwrap(), 1);
+    assert_eq!(app.app.backfill_cover_variants().await.unwrap(), 0);
+    assert_eq!(app.storage.len(), 2);
 }

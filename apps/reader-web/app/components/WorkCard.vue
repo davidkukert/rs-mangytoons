@@ -58,6 +58,7 @@ const percent = computed(() => (props.progress == null ? null : Math.round(props
           :cover="work.cover"
           :title="work.title"
           :eager="eager"
+          :sizes="variant === 'poster' ? '(max-width: 47.99rem) 45vw, 12rem' : '4rem'"
           decorative
         />
         <span

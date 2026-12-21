@@ -226,7 +226,7 @@ const TOP_COLUMNS: UiColumn[] = [
             <img
               v-if="row.cover"
               class="thumb"
-              :src="row.cover.url"
+              :src="smallestUrl(row.cover)"
               alt=""
             >
             <span

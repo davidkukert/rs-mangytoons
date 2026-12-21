@@ -1,4 +1,7 @@
-use application::content::PageView;
+use application::{
+    content::{PageView, SignedVariant},
+    App,
+};
 use async_graphql::{Context, Object, SimpleObject, ID};
 use domain::content::{Chapter, Media, Volume};
 
@@ -20,10 +23,24 @@ pub struct ImageNode {
     pub height: i32,
     pub content_type: String,
     pub byte_size: i64,
+    /// Smaller JPEG copies, narrowest first (covers: 160, 320 and 640 px
+    /// wide, when the original is wider). Empty for pages and older covers
+    /// until `api media-variants` runs. Use with `srcset`.
+    pub variants: Vec<ImageVariantNode>,
+}
+
+/// A resized copy of an image.
+#[derive(SimpleObject)]
+#[graphql(name = "ImageVariant")]
+pub struct ImageVariantNode {
+    /// Signed URL, like `Image.url`.
+    pub url: String,
+    pub width: i32,
+    pub height: i32,
 }
 
 impl ImageNode {
-    pub fn new(media: &Media, url: String) -> Self {
+    pub fn new(media: &Media, url: String, variants: Vec<SignedVariant>) -> Self {
         Self {
             id: id_of(media.id),
             url,
@@ -31,7 +48,20 @@ impl ImageNode {
             height: media.height,
             content_type: media.content_type.clone(),
             byte_size: media.byte_size,
+            variants: variants
+                .into_iter()
+                .map(|v| ImageVariantNode {
+                    url: v.url,
+                    width: v.width,
+                    height: v.height,
+                })
+                .collect(),
         }
+    }
+
+    /// Signs the original and its copies.
+    pub fn signed(app: &App, media: &Media) -> Self {
+        Self::new(media, app.media_url(media), app.variant_urls(media))
     }
 }
 
@@ -49,7 +79,7 @@ impl From<PageView> for PageNode {
         Self {
             id: id_of(p.id),
             number: p.number,
-            image: ImageNode::new(&p.media, p.url),
+            image: ImageNode::new(&p.media, p.url, p.variants),
         }
     }
 }

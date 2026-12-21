@@ -1,6 +1,6 @@
 /** GraphQL documents used by the reader. */
 
-const IMAGE = 'url width height'
+const IMAGE = 'url width height variants { url width }'
 const CHAPTER_REF = 'id displayNumber title'
 const WORK_CARD = `id slug title type status cover { ${IMAGE} } latestChapter { ${CHAPTER_REF} publishedAt }`
 const USER = 'id email username displayName roles createdAt'

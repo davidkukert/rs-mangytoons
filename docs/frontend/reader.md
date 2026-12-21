@@ -64,5 +64,40 @@ do início e "Continuar" passa a apontar para o próximo capítulo.
 
 Link "pular para o conteúdo", landmarks, rótulos em todos os campos, foco visível,
 `aria-live` para carregamento e status de salvamento, `aria-pressed`/`aria-expanded` nos
-controles e respeito a `prefers-reduced-motion`. O cabeçalho `Referrer-Policy: no-referrer`
+controles e respeito a `prefers-reduced-motion`. Após cada navegação o
+`<NuxtRouteAnnouncer>` lê o título da nova página; destaques de menus e listas têm
+contorno no alto contraste do Windows (`forced-colors`). Testes automáticos: axe nas
+páginas principais e nos três temas, e reflow sem rolagem lateral a 200% (640 px)
+e 400% (320 px) de zoom; abaixo de 360 px o "Entrar" fica só na barra inferior. O cabeçalho `Referrer-Policy: no-referrer`
 (meta) evita vazar URLs assinadas e tokens de redefinição.
+
+## Desempenho
+
+- **Primeira pintura:** o `index.html` já traz o esqueleto do cabeçalho
+  (`app/spa-loading-template.html`, estilos em `main.css`) e um script que aplica o
+  tema salvo antes de pintar (sem "piscar" o tema do sistema). O script é uma linha
+  sem `<`, para a CSP por hash da imagem web.
+- **Conexões:** `preconnect` para a API (origem de `NUXT_PUBLIC_API_URL`) e, na
+  imagem web, para o storage de mídia (`MEDIA_ORIGIN`).
+- **Imagens:** `WorkCover` usa `srcset` com as cópias da API e um `sizes` por
+  contexto (cartão, destaque, página da obra, miniaturas). A capa principal da obra
+  e do destaque carrega com `fetchpriority="high"`; no catálogo as 6 primeiras capas
+  carregam de imediato e o resto com `loading="lazy"`. Fundos desfocados e
+  miniaturas usam a menor cópia (`smallestUrl`).
+- **Estabilidade:** o conteúdo ocupa pelo menos a altura da tela, então o rodapé não
+  "pula" quando os dados chegam (CLS 0 nas telas medidas).
+
+Lighthouse 12, celular (4G lento simulado e CPU 4×), build local, dezembro de 2026:
+
+| Tela | Desempenho | Acessibilidade | Boas práticas | LCP | CLS |
+|------|-----------:|---------------:|--------------:|----:|----:|
+| Início | 73–82 | 100 | 100 | 3,9–4,7 s | 0 |
+| Obra | 75–78 | 100 | 100 | 4,4–4,5 s | 0 |
+| Catálogo | 80–82 | 100 | 100 | 4,1 s | 0–0,02 |
+
+A meta de desempenho ≥ 90 não é atingida: numa SPA (ADR 0005) a capa só é pedida
+depois de baixar e executar o app (~130 KB gzip) e de a consulta GraphQL voltar,
+e o Lighthouse simulado soma essa cadeia. Na medição sem simulação a primeira
+pintura sai em ~0,25 s e o LCP em ~1,6 s. Chegar a 90 exige pré-renderizar as
+páginas públicas (SSR ou geração estática com dados), uma mudança de arquitetura
+ainda não decidida.

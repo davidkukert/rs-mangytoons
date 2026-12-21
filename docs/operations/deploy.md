@@ -21,8 +21,8 @@ partir de [`deploy/`](../../deploy). O ambiente de desenvolvimento continua no
 
 | Imagem | Origem | Observações |
 |--------|--------|-------------|
-| `mangytoons-api` | `apps/api/Dockerfile` | distroless, usuário sem privilégios, `api healthcheck` embutido; também executa `migrate`, `bootstrap-admin` e `media-gc` |
-| `mangytoons-reader` | `deploy/web/Dockerfile` (`APP=reader-web`) | nginx sem root; `API_URL` injetada na inicialização; CSP calculada a partir do HTML gerado |
+| `mangytoons-api` | `apps/api/Dockerfile` | distroless, usuário sem privilégios, `api healthcheck` embutido; também executa `migrate`, `bootstrap-admin`, `media-gc` e `media-variants` |
+| `mangytoons-reader` | `deploy/web/Dockerfile` (`APP=reader-web`) | nginx sem root; `API_URL` injetada na inicialização; CSP calculada a partir do HTML gerado; `MEDIA_ORIGIN` (se definida) entra na CSP e vira `preconnect` para as capas |
 | `mangytoons-admin` | `deploy/web/Dockerfile` (`APP=admin-web`) | igual ao leitor |
 
 A **mesma imagem** roda em staging e produção. O que muda é só a configuração
@@ -120,6 +120,14 @@ sed -i 's/:0.1.0/:0.2.0/' .env                      # 2. novas tags (ou só a da
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
+```
+
+Na primeira atualização para a 0.2, gere as cópias reduzidas das capas já
+enviadas (as novas ganham cópias no envio; sem isso, as antigas só perdem o
+`srcset`):
+
+```bash
+docker compose run --rm migrate media-variants
 ```
 
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração

@@ -1,6 +1,6 @@
 const USER = 'id email username displayName permissions roles'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
-const IMAGE = 'url width height'
+const IMAGE = 'url width height variants { url width }'
 const WORK_ROW = `id slug title type status publicationStatus updatedAt deletedAt chapterCount cover { ${IMAGE} }`
 const WORK_FULL = `${WORK_ROW} altTitles synopsis originalLanguage originCountry releaseYear contentRating readingDirection
   genres { id name } categories { id name } tags { id name } authors { id name } artists { id name }`

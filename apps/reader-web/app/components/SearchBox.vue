@@ -185,7 +185,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         <span class="thumb">
           <img
             v-if="s.cover"
-            :src="s.cover.url"
+            :src="smallestUrl(s.cover)"
             alt=""
             loading="lazy"
           >

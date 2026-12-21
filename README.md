@@ -15,7 +15,25 @@ acessam banco ou storage: falam apenas com a API GraphQL.
 
 Leia [`docs/architecture/overview.md`](docs/architecture/overview.md) para a visão
 geral e [`docs/decisions/`](docs/decisions) para as decisões registradas (ADRs).
-O plano completo está em [`plano-desenvolvimento.md`](plano-desenvolvimento.md).
+O plano completo está em [`plano-desenvolvimento.md`](plano-desenvolvimento.md);
+o redesenho, em [`plano-melhorias.md`](plano-melhorias.md), e o guia visual, em
+[`docs/frontend/design-system.md`](docs/frontend/design-system.md).
+
+## Telas
+
+Capturas com o conteúdo fictício do `api seed` (capas e páginas geradas).
+
+| Leitor: início (tema escuro) | Leitor: página da obra |
+|---|---|
+| ![Início do leitor com obra em destaque e novos capítulos](docs/images/leitor-inicio.png) | ![Página da obra com capa, sinopse e capítulos](docs/images/leitor-obra.png) |
+
+| Catálogo no celular | Leitura vertical no celular |
+|---|---|
+| ![Catálogo com filtros e capas em grade, no celular](docs/images/leitor-celular.png) | ![Visualizador de capítulo com barra superior e progresso](docs/images/leitor-capitulo.png) |
+
+| Painel: início | Painel: edição da obra |
+|---|---|
+| ![Painel administrativo com indicadores e gráfico de leitores](docs/images/painel-inicio.png) | ![Formulário da obra em seções com pré-visualização](docs/images/painel-obra.png) |
 
 ## Pré-requisitos
 
@@ -51,8 +69,9 @@ Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md). Painel:
 [`docs/frontend/admin.md`](docs/frontend/admin.md).
 
 Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
-produção), `seed` (fora de produção) e `media-gc [dias]` (remove do storage mídias
-excluídas há mais de N dias). Modelo de dados em
+produção), `seed` (fora de produção), `media-gc [dias]` (remove do storage mídias
+excluídas há mais de N dias, com as cópias reduzidas) e `media-variants` (gera as
+cópias reduzidas das capas enviadas antes da 0.2). Modelo de dados em
 [`docs/architecture/data-model.md`](docs/architecture/data-model.md).
 
 Os testes de integração usam o PostgreSQL do compose: cada teste cria um banco

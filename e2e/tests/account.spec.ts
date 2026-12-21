@@ -88,7 +88,7 @@ test.describe('account screens', () => {
     await expect(page.getByLabel('E-mail da conta')).toHaveAccessibleDescription('Informe o e-mail.')
     await page.getByLabel('E-mail da conta').fill('alguem@example.com')
     await page.getByRole('button', { name: 'Enviar link' }).click()
-    await expect(page.getByRole('status')).toContainText('Se existir uma conta com alguem@example.com')
+    await expect(page.getByRole('status').filter({ hasText: 'Se existir uma conta' })).toContainText('alguem@example.com')
     await expectAccessible(page, 'recovery sent')
 
     await page.goto(`${READER_URL}/redefinir-senha`)

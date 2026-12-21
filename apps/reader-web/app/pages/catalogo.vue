@@ -268,6 +268,9 @@ function onFiltersButton() {
           </button>
         </div>
 
+        <h2 class="sr-only">
+          Resultados
+        </h2>
         <div :aria-busy="first.pending.value">
           <WorkGrid
             v-if="first.pending.value"
@@ -297,6 +300,7 @@ function onFiltersButton() {
             <WorkGrid
               :works="works"
               :view="view"
+              :eager="view === 'grid' ? 6 : 0"
             />
             <div class="more">
               <p
