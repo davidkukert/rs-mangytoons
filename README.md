@@ -46,6 +46,8 @@ Endpoints da API:
 | `POST /graphql` | API GraphQL ([documentação](docs/api/README.md)) |
 | `GET /graphql` | GraphiQL (somente desenvolvimento) |
 
+Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md).
+
 Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
 produção), `seed` (fora de produção) e `media-gc [dias]` (remove do storage mídias
 excluídas há mais de N dias). Modelo de dados em

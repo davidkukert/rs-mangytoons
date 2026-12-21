@@ -1,0 +1,108 @@
+/** GraphQL documents used by the reader. */
+
+const IMAGE = 'url width height'
+const CHAPTER_REF = 'id displayNumber title'
+const WORK_CARD = `id slug title type status cover { ${IMAGE} } latestChapter { ${CHAPTER_REF} publishedAt }`
+const USER = 'id email username displayName roles createdAt'
+const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
+
+export const HOME = `query Home($signedIn: Boolean!) {
+  latest: works(sort: LATEST_CHAPTER, first: 12) { nodes { ${WORK_CARD} } }
+  popular: works(sort: POPULAR, first: 12) { nodes { ${WORK_CARD} } }
+  recommendedWorks(limit: 12) @include(if: $signedIn) { ${WORK_CARD} }
+  continueReading(limit: 8) @include(if: $signedIn) {
+    pageNumber completed
+    chapter { ${CHAPTER_REF} pageCount next { ${CHAPTER_REF} } }
+    work { ${WORK_CARD} }
+  }
+}`
+
+export const CATALOG = `query Catalog($filter: WorkFilterInput, $sort: WorkSort!, $after: String) {
+  works(filter: $filter, sort: $sort, first: 24, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor } nodes { ${WORK_CARD} }
+  }
+}`
+
+export const TAXONOMIES = `query Taxonomies { genres { id slug name } }`
+
+export const WORK_DETAIL = `query WorkDetail($slug: String!) {
+  work(slug: $slug) {
+    ${WORK_CARD}
+    altTitles synopsis releaseYear contentRating readingDirection originalLanguage chapterCount favoriteCount
+    genres { id slug name } categories { id slug name } tags { id slug name }
+    authors { id name } artists { id name }
+    viewer { inLibrary libraryStatus isFavorite progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
+  }
+}`
+
+export const WORK_CHAPTERS = `query WorkChapters($id: ID!, $after: String, $descending: Boolean!) {
+  work(id: $id) {
+    chapters(first: 50, after: $after, descending: $descending) {
+      totalCount pageInfo { hasNextPage endCursor }
+      nodes { ${CHAPTER_REF} pageCount publishedAt readState { pageNumber completed } }
+    }
+  }
+}`
+
+export const FIRST_CHAPTER = `query FirstChapter($id: ID!) { work(id: $id) { chapters(first: 1) { nodes { id } } } }`
+
+export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
+  chapter(id: $id) {
+    ${CHAPTER_REF} pageCount
+    pages { number image { ${IMAGE} } }
+    readState { pageNumber completed }
+    previous { ${CHAPTER_REF} }
+    next { ${CHAPTER_REF} }
+    work { id slug title readingDirection }
+  }
+}`
+
+export const UPDATE_PROGRESS = `mutation UpdateProgress($i: ReadingProgressInput!) {
+  updateReadingProgress(input: $i) { applied progress { pageNumber completed chapter { id } } }
+}`
+
+export const SET_LIBRARY = `mutation SetLibrary($w: ID!, $s: LibraryStatus!) { setLibraryStatus(workId: $w, status: $s) { status } }`
+export const REMOVE_LIBRARY = `mutation RemoveLibrary($w: ID!) { removeFromLibrary(workId: $w) }`
+export const ADD_FAVORITE = `mutation AddFavorite($w: ID!) { addFavorite(workId: $w) { createdAt } }`
+export const REMOVE_FAVORITE = `mutation RemoveFavorite($w: ID!) { removeFavorite(workId: $w) }`
+
+export const MY_LIBRARY = `query MyLibrary($status: LibraryStatus, $after: String) {
+  myLibrary(status: $status, first: 24, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { status updatedAt work { ${WORK_CARD} viewer { progress { pageNumber chapter { ${CHAPTER_REF} } } } } }
+  }
+}`
+
+export const MY_FAVORITES = `query MyFavorites($after: String) {
+  myFavorites(first: 24, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor } nodes { createdAt work { ${WORK_CARD} } }
+  }
+}`
+
+export const MY_HISTORY = `query MyHistory($after: String) {
+  myReadingHistory(first: 30, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { pageNumber completed lastReadAt chapter { ${CHAPTER_REF} pageCount } work { id slug title cover { ${IMAGE} } } }
+  }
+}`
+
+export const CLEAR_HISTORY = `mutation ClearHistory { clearReadingHistory }`
+
+export const ME = `query Me { me { ${USER} } }`
+export const LOGIN = `mutation Login($login: String!, $password: String!) { login(input: { login: $login, password: $password }) { ${AUTH} } }`
+export const REGISTER = `mutation Register($i: RegisterInputGql!) { register(input: $i) { ${AUTH} } }`
+export const LOGOUT = `mutation Logout { logout }`
+export const LOGOUT_ALL = `mutation LogoutAll { logoutAll }`
+export const REQUEST_RESET = `mutation RequestReset($email: String!) { requestPasswordReset(email: $email) }`
+export const RESET_PASSWORD = `mutation ResetPassword($token: String!, $password: String!) { resetPassword(token: $token, newPassword: $password) }`
+export const CHANGE_PASSWORD = `mutation ChangePassword($current: String!, $next: String!) { changePassword(currentPassword: $current, newPassword: $next) }`
+export const UPDATE_PROFILE = `mutation UpdateProfile($name: String!) { updateProfile(input: { displayName: $name }) { ${USER} } }`
+
+export const PROFILE = `query Profile {
+  mySessions { id createdAt lastUsedAt userAgent ip current }
+  myReadingStats {
+    chaptersCompleted chaptersStarted worksStarted pagesRead favorites activeDaysLast30 lastReadAt
+    library { total reading planToRead completed onHold dropped }
+  }
+}`
+export const REVOKE_SESSION = `mutation RevokeSession($id: ID!) { revokeSession(id: $id) }`

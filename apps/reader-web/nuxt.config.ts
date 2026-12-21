@@ -8,7 +8,13 @@ export default defineNuxtConfig({
     head: {
       title: 'Mangytoons',
       htmlAttrs: { lang: 'pt-BR' },
-      meta: [{ name: 'viewport', content: 'width=device-width, initial-scale=1' }],
+      meta: [
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        { name: 'description', content: 'Leia mangás, manhwas e manhuas.' },
+        { name: 'theme-color', content: '#fbfbfd' },
+        // signed media URLs and reset tokens must not leak through Referer
+        { name: 'referrer', content: 'no-referrer' },
+      ],
     },
   },
   css: ['~/assets/main.css'],

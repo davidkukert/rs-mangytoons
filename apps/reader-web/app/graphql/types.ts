@@ -1,0 +1,113 @@
+/** Shapes of the data the reader requests (subset of docs/api/schema.graphql). */
+
+export interface Term { id: string, slug: string, name: string }
+export interface Creator { id: string, name: string }
+export interface Image { url: string, width: number, height: number }
+export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
+export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
+
+export type LibraryStatus = 'READING' | 'PLAN_TO_READ' | 'COMPLETED' | 'ON_HOLD' | 'DROPPED'
+export type WorkDirectionValue = 'RTL' | 'LTR' | 'VERTICAL'
+
+export interface ChapterRef {
+  id: string
+  displayNumber: string
+  title: string
+}
+
+export interface ProgressRef {
+  pageNumber: number
+  completed: boolean
+  chapter: (ChapterRef & { next?: ChapterRef | null }) | null
+}
+
+/** Where "continue reading" should go: the next chapter once one is finished. */
+export function resumeTarget(p: ProgressRef | null | undefined): { chapter: ChapterRef, page: number | null } | null {
+  if (!p?.chapter) return null
+  if (p.completed && p.chapter.next) return { chapter: p.chapter.next, page: null }
+  return { chapter: p.chapter, page: p.completed ? null : p.pageNumber }
+}
+
+export interface WorkCard {
+  id: string
+  slug: string
+  title: string
+  type: string
+  status: string
+  cover: Image | null
+  latestChapter: (ChapterRef & { publishedAt: string | null }) | null
+}
+
+export interface WorkDetail extends WorkCard {
+  altTitles: string[]
+  synopsis: string
+  releaseYear: number | null
+  contentRating: string
+  readingDirection: WorkDirectionValue
+  originalLanguage: string
+  chapterCount: number
+  favoriteCount: number
+  genres: Term[]
+  categories: Term[]
+  tags: Term[]
+  authors: Creator[]
+  artists: Creator[]
+  viewer: {
+    inLibrary: boolean
+    libraryStatus: LibraryStatus | null
+    isFavorite: boolean
+    progress: ProgressRef | null
+  } | null
+}
+
+export interface ChapterListItem extends ChapterRef {
+  pageCount: number
+  publishedAt: string | null
+  readState: { pageNumber: number, completed: boolean } | null
+}
+
+export interface ReaderChapter extends ChapterRef {
+  pageCount: number
+  pages: { number: number, image: Image }[]
+  readState: { pageNumber: number, completed: boolean } | null
+  previous: ChapterRef | null
+  next: ChapterRef | null
+  work: { id: string, slug: string, title: string, readingDirection: WorkDirectionValue } | null
+}
+
+export interface User {
+  id: string
+  email: string
+  username: string
+  displayName: string
+  roles: string[]
+  createdAt: string
+}
+
+export interface AuthPayload {
+  accessToken: string
+  refreshToken: string
+  accessTokenExpiresAt: string
+  refreshTokenExpiresAt: string
+  user: User
+}
+
+export interface SessionInfo {
+  id: string
+  createdAt: string
+  lastUsedAt: string
+  userAgent: string | null
+  ip: string | null
+  current: boolean
+}
+
+export interface ReadingStats {
+  chaptersCompleted: number
+  chaptersStarted: number
+  worksStarted: number
+  pagesRead: number
+  favorites: number
+  activeDaysLast30: number
+  lastReadAt: string | null
+  library: { total: number, reading: number, planToRead: number, completed: number, onHold: number, dropped: number }
+}
