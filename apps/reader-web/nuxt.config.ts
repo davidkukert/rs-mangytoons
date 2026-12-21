@@ -16,9 +16,16 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'description', content: 'Leia mangás, manhwas e manhuas.' },
-        { name: 'theme-color', content: '#fbfbfd' },
+        // updated at runtime to the active theme's background (useTheme)
+        { name: 'theme-color', content: '#0f0e14' },
         // signed media URLs and reset tokens must not leak through Referer
         { name: 'referrer', content: 'no-referrer' },
+      ],
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
     },
   },

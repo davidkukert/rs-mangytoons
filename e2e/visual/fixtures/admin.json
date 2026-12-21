@@ -1,7 +1,7 @@
 {
-  "now": 1797863143447,
+  "now": 1797866081508,
   "storage": {
-    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T14:40:43.384226800+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T14:25:43.384226800+00:00\"}"
+    "admin.mt.session": "{\"accessToken\":\"fixture-token\",\"refreshToken\":\"fixture-token\",\"accessTokenExpiresAt\":\"2026-12-21T15:29:41.443950400+00:00\",\"refreshTokenExpiresAt\":\"2027-01-20T15:14:41.443950400+00:00\"}"
   },
   "pages": {
     "dashboard": "/",
@@ -50,13 +50,13 @@
             "chaptersDeleted": 0,
             "pages": 72,
             "mediaBytes": 439081,
-            "mediaPendingGc": 4,
-            "usersTotal": 4,
-            "usersActive": 3,
-            "usersSuspended": 1,
-            "usersNewLast7Days": 4,
-            "readersActiveLast7Days": 0,
-            "sessionsActive": 9
+            "mediaPendingGc": 16,
+            "usersTotal": 16,
+            "usersActive": 12,
+            "usersSuspended": 4,
+            "usersNewLast7Days": 16,
+            "readersActiveLast7Days": 3,
+            "sessionsActive": 35
           },
           "activity": [
             {
@@ -139,9 +139,9 @@
             },
             {
               "day": "2026-12-21",
-              "newUsers": 4,
+              "newUsers": 16,
               "chaptersPublished": 0,
-              "activeReaders": 0
+              "activeReaders": 3
             }
           ],
           "topWorks": [
@@ -149,8 +149,8 @@
               "id": "0193f000-0000-7000-8000-000000000502",
               "title": "Jardim de Neon",
               "slug": "jardim-de-neon",
-              "viewCount": 3410,
-              "favorites": 0,
+              "viewCount": 3416,
+              "favorites": 3,
               "lastChapterAt": "2026-12-20T10:35:26.048790+00:00"
             },
             {
@@ -207,12 +207,12 @@
               "publicationStatus": "DRAFT",
               "updatedAt": "2026-12-21T10:37:56.108358+00:00",
               "deletedAt": null,
+              "chapterCount": 0,
               "cover": {
                 "url": "https://media.fixture/529b3950a238ac07.png",
                 "width": 360,
                 "height": 540
-              },
-              "chapterCount": 0
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000504",
@@ -223,12 +223,12 @@
               "publicationStatus": "PUBLISHED",
               "updatedAt": "2026-12-21T10:37:53.991053+00:00",
               "deletedAt": null,
+              "chapterCount": 3,
               "cover": {
                 "url": "https://media.fixture/4f23e7065115719d.png",
                 "width": 360,
                 "height": 540
-              },
-              "chapterCount": 3
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000503",
@@ -239,12 +239,12 @@
               "publicationStatus": "PUBLISHED",
               "updatedAt": "2026-12-21T10:37:51.841188+00:00",
               "deletedAt": null,
+              "chapterCount": 3,
               "cover": {
                 "url": "https://media.fixture/b3b827732393e09e.png",
                 "width": 360,
                 "height": 540
-              },
-              "chapterCount": 3
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000502",
@@ -255,12 +255,12 @@
               "publicationStatus": "PUBLISHED",
               "updatedAt": "2026-12-21T10:37:49.706764+00:00",
               "deletedAt": null,
+              "chapterCount": 3,
               "cover": {
                 "url": "https://media.fixture/5c2f25ab9e47e79b.png",
                 "width": 360,
                 "height": 540
-              },
-              "chapterCount": 3
+              }
             },
             {
               "id": "0193f000-0000-7000-8000-000000000501",
@@ -271,12 +271,12 @@
               "publicationStatus": "PUBLISHED",
               "updatedAt": "2026-12-21T10:37:47.506725+00:00",
               "deletedAt": null,
+              "chapterCount": 3,
               "cover": {
                 "url": "https://media.fixture/1d747190faf55acf.png",
                 "width": 360,
                 "height": 540
-              },
-              "chapterCount": 3
+              }
             }
           ]
         }
@@ -300,12 +300,12 @@
           "releaseYear": null,
           "contentRating": "SAFE",
           "readingDirection": "LTR",
-          "chapterCount": 0,
           "cover": {
             "url": "https://media.fixture/529b3950a238ac07.png",
             "width": 360,
             "height": 540
           },
+          "chapterCount": 0,
           "authors": [],
           "artists": [],
           "genres": [],
@@ -381,6 +381,36 @@
             "deletedAt": null
           }
         ],
+        "categories": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000204",
+            "slug": "josei",
+            "name": "Josei",
+            "description": "Público adulto feminino",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000202",
+            "slug": "seinen",
+            "name": "Seinen",
+            "description": "Público adulto",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000203",
+            "slug": "shoujo",
+            "name": "Shoujo",
+            "description": "Público jovem feminino",
+            "deletedAt": null
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000201",
+            "slug": "shounen",
+            "name": "Shounen",
+            "description": "Público jovem masculino",
+            "deletedAt": null
+          }
+        ],
         "tags": [
           {
             "id": "0193f000-0000-7000-8000-000000000303",
@@ -422,36 +452,6 @@
             "slug": "magia",
             "name": "Magia",
             "description": "",
-            "deletedAt": null
-          }
-        ],
-        "categories": [
-          {
-            "id": "0193f000-0000-7000-8000-000000000204",
-            "slug": "josei",
-            "name": "Josei",
-            "description": "Público adulto feminino",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000202",
-            "slug": "seinen",
-            "name": "Seinen",
-            "description": "Público adulto",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000203",
-            "slug": "shoujo",
-            "name": "Shoujo",
-            "description": "Público jovem feminino",
-            "deletedAt": null
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000201",
-            "slug": "shounen",
-            "name": "Shounen",
-            "description": "Público jovem masculino",
             "deletedAt": null
           }
         ]
@@ -504,10 +504,10 @@
     }
   },
   "media": {
-    "4f23e7065115719d.png": "image/png",
     "529b3950a238ac07.png": "image/png",
-    "b3b827732393e09e.png": "image/png",
     "5c2f25ab9e47e79b.png": "image/png",
+    "b3b827732393e09e.png": "image/png",
+    "4f23e7065115719d.png": "image/png",
     "1d747190faf55acf.png": "image/png"
   }
 }

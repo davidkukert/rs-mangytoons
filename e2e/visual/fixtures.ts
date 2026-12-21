@@ -25,6 +25,8 @@ export interface Fixture {
 
 export const FIXTURE_DIR = new URL('./fixtures/', import.meta.url)
 export const MEDIA_ORIGIN = 'https://media.fixture'
+/** term typed in the header search when recording and when comparing */
+export const SEARCH_TERM = 'jard'
 /** where each app keeps its session tokens (web-core session-store) */
 export const SESSION_KEYS: Record<FixtureApp, string> = { reader: 'mt.session', admin: 'admin.mt.session' }
 

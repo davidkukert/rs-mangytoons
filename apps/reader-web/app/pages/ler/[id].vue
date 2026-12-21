@@ -254,7 +254,6 @@ onBeforeUnmount(() => {
 const MODE_LABEL: Record<ReaderMode, string> = { vertical: 'Vertical (rolagem)', horizontal: 'Horizontal (rolagem)', paged: 'Página a página' }
 const DIR_LABEL: Record<ReaderDirection, string> = { ltr: 'Esquerda → direita', rtl: 'Direita → esquerda' }
 const FIT_LABEL: Record<ReaderFit, string> = { screen: 'Ajustar à tela', width: 'Ajustar à largura', height: 'Ajustar à altura', original: 'Tamanho original' }
-const THEME_LABEL = { light: 'Claro', dark: 'Escuro', sepia: 'Sépia' } as const
 
 const imgStyle = computed(() => pageImageStyle(mode.value, settings.value.fit, settings.value.zoom))
 

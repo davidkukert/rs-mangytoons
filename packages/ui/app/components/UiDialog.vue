@@ -13,7 +13,9 @@ withDefaults(defineProps<{
   size?: 'sm' | 'md' | 'lg'
   /** clicking outside does not close (forms with unsaved data) */
   persistent?: boolean
-}>(), { size: 'md' })
+  /** `top`: near the top of the screen (search, above the on-screen keyboard) */
+  placement?: 'center' | 'top'
+}>(), { size: 'md', placement: 'center' })
 </script>
 
 <template>
@@ -28,7 +30,7 @@ withDefaults(defineProps<{
       <DialogOverlay class="ui-overlay" />
       <DialogContent
         class="ui-dialog"
-        :class="`size-${size}`"
+        :class="[`size-${size}`, `place-${placement}`]"
         @pointer-down-outside="persistent && $event.preventDefault()"
         @interact-outside="persistent && $event.preventDefault()"
       >
@@ -123,8 +125,16 @@ withDefaults(defineProps<{
   color: var(--muted);
 }
 
+.ui-dialog.place-top {
+  top: var(--space-4);
+  transform: translateX(-50%);
+  animation-name: ui-dialog-in-top;
+}
+
+/* room for focus rings of controls touching the scroll container's edges */
 .ui-dialog-body {
-  margin-top: var(--space-4);
+  margin: var(--space-3) calc(-1 * var(--space-1)) 0;
+  padding: var(--space-1);
   overflow-y: auto;
 }
 
@@ -134,6 +144,18 @@ withDefaults(defineProps<{
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-6);
+}
+
+@keyframes ui-dialog-in-top {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
 }
 
 @keyframes ui-dialog-in {

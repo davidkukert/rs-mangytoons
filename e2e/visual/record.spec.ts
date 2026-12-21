@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, READER_URL } from '../env'
-import { FIXTURE_DIR, MEDIA_ORIGIN, SESSION_KEYS, fixturePath, requestKey, type Fixture, type FixtureApp } from './fixtures'
+import { FIXTURE_DIR, MEDIA_ORIGIN, SEARCH_TERM, SESSION_KEYS, fixturePath, requestKey, type Fixture, type FixtureApp } from './fixtures'
 
 /**
  * Records the API traffic of the screens covered by the visual tests.
@@ -77,6 +77,12 @@ test('record the reader screens', async ({ page, request }) => {
   rec.attach(page)
   await page.goto(`${READER_URL}/`)
   await settle(page)
+  // header search suggestions (visual/screens.visual.ts types the same term)
+  await page.locator('#busca').fill(SEARCH_TERM)
+  await expect(page.getByRole('option').first()).toBeVisible()
+  await settle(page)
+  await page.goto(`${READER_URL}/sobre`)
+  await settle(page)
   await page.goto(`${READER_URL}/catalogo`)
   await settle(page)
   const work = await page.locator('a[href^="/obras/"]').first().getAttribute('href')
@@ -87,7 +93,7 @@ test('record the reader screens', async ({ page, request }) => {
   expect(chapter).toBeTruthy()
   await page.goto(`${READER_URL}${chapter}`)
   await settle(page)
-  await rec.save('reader', { home: '/', catalog: '/catalogo', work: work!, chapter: chapter! }, {}, request)
+  await rec.save('reader', { home: '/', catalog: '/catalogo', work: work!, chapter: chapter!, about: '/sobre' }, {}, request)
 })
 
 test('record the admin screens', async ({ page, request }) => {

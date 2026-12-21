@@ -23,6 +23,10 @@ export const CATALOG = `query Catalog($filter: WorkFilterInput, $sort: WorkSort!
   }
 }`
 
+export const SEARCH_SUGGESTIONS = `query SearchSuggestions($q: String!) {
+  works(filter: { search: $q }, sort: POPULAR, first: 6) { totalCount nodes { id slug title type cover { ${IMAGE} } } }
+}`
+
 export const TAXONOMIES = `query Taxonomies { genres { id slug name } }`
 
 export const WORK_DETAIL = `query WorkDetail($slug: String!) {

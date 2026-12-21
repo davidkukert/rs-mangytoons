@@ -1,26 +1,51 @@
 <script setup lang="ts">
+import { BookMarked, LogOut, Monitor, Moon, Palette, Search, Sun, User } from 'lucide-vue-next'
+
+/**
+ * Site header.
+ * - wide (≥ 1024px): logo, main navigation, search field with suggestions,
+ *   theme/user menu, sign-in and sign-up;
+ * - tablet (768–1023px): the search field becomes a button (dialog) and
+ *   sign-up stays in the footer and on the sign-in page;
+ * - mobile (< 768px): one compact row (logo, search, account); navigation
+ *   moves to <AppBottomNav>.
+ */
 const { user, signedIn, logout } = useSession()
-const { theme, themes, set } = useTheme()
+const { preference, preferences, set: setTheme } = useTheme()
 const route = useRoute()
 const router = useRouter()
-const search = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const menuOpen = ref(false)
+const searchOpen = ref(false)
 
-const THEME_LABEL = { light: 'Claro', dark: 'Escuro', sepia: 'Sépia' } as const
+const THEME_ICON = { dark: Moon, light: Sun, sepia: Palette, system: Monitor } as const
 
-function submit() {
-  router.push({ path: '/catalogo', query: search.value.trim() ? { q: search.value.trim() } : {} })
-}
+const themeItems = computed<UiMenuEntry[]>(() =>
+  preferences.map((p, i) => ({
+    label: THEME_LABEL[p],
+    icon: THEME_ICON[p],
+    checked: preference.value === p,
+    heading: i === 0 ? 'Tema' : undefined,
+    onSelect: () => setTheme(p),
+  })),
+)
+
+const userItems = computed<UiMenuEntry[]>(() => [
+  { label: 'Perfil', icon: User, to: '/perfil' },
+  { label: 'Biblioteca', icon: BookMarked, to: '/biblioteca' },
+  ...themeItems.value.map((t, i) => ({ ...t, separated: i === 0 })),
+  { label: 'Sair', icon: LogOut, danger: true, separated: true, onSelect: signOut },
+])
+
+const initials = computed(() => {
+  const words = (user.value?.displayName ?? '').trim().split(/\s+/).filter(Boolean)
+  return ((words[0]?.[0] ?? '') + (words.length > 1 ? words[words.length - 1]![0] : '')).toUpperCase() || '?'
+})
+
+const signInLink = computed(() => ({ path: '/entrar', query: route.path !== '/' && route.path !== '/entrar' ? { next: route.fullPath } : {} }))
 
 async function signOut() {
-  menuOpen.value = false
   await logout()
   router.push('/')
 }
-
-watch(() => route.fullPath, () => {
-  menuOpen.value = false
-})
 </script>
 
 <template>
@@ -29,96 +54,107 @@ watch(() => route.fullPath, () => {
       <NuxtLink
         to="/"
         class="brand"
-      >Mangytoons</NuxtLink>
+        aria-label="Mangytoons — início"
+      >
+        <UiLogo />
+      </NuxtLink>
+
       <nav
         aria-label="Principal"
-        class="nav"
+        class="nav desktop-only"
       >
+        <NuxtLink to="/">Início</NuxtLink>
         <NuxtLink to="/catalogo">Catálogo</NuxtLink>
-        <NuxtLink
-          v-if="signedIn"
-          to="/biblioteca"
-        >Biblioteca</NuxtLink>
+        <NuxtLink to="/biblioteca">Biblioteca</NuxtLink>
       </nav>
-      <form
-        role="search"
-        class="search"
-        @submit.prevent="submit"
-      >
-        <label
-          for="busca"
-          class="sr-only"
-        >Buscar obras</label>
-        <input
-          id="busca"
-          v-model="search"
-          class="input"
-          type="search"
-          placeholder="Buscar obras…"
-          maxlength="200"
-        >
-      </form>
-      <label
-        class="sr-only"
-        for="tema"
-      >Tema</label>
-      <select
-        id="tema"
-        class="input theme"
-        :value="theme"
-        @change="set(($event.target as HTMLSelectElement).value as 'light' | 'dark' | 'sepia')"
-      >
-        <option
-          v-for="t in themes"
-          :key="t"
-          :value="t"
-        >
-          {{ THEME_LABEL[t] }}
-        </option>
-      </select>
-      <div
-        v-if="signedIn"
-        class="user"
-      >
-        <button
-          class="btn btn-ghost"
-          :aria-expanded="menuOpen"
-          aria-controls="menu-usuario"
-          @click="menuOpen = !menuOpen"
-        >
-          {{ user?.displayName }}
-        </button>
-        <ul
-          v-show="menuOpen"
-          id="menu-usuario"
-          class="menu card"
-        >
-          <li><NuxtLink to="/perfil">Perfil</NuxtLink></li>
-          <li><NuxtLink to="/biblioteca">Biblioteca</NuxtLink></li>
-          <li>
-            <button
-              class="linklike"
-              @click="signOut"
-            >
-              Sair
-            </button>
-          </li>
-        </ul>
+
+      <div class="search wide-only">
+        <SearchBox id="busca" />
       </div>
-      <div
-        v-else
-        class="row"
-      >
-        <NuxtLink
-          class="btn btn-sm"
-          :to="{ path: '/entrar', query: route.path !== '/' ? { next: route.fullPath } : {} }"
-        >Entrar</NuxtLink>
-        <NuxtLink
-          class="btn btn-sm btn-primary"
-          to="/cadastro"
-        >Criar conta</NuxtLink>
+
+      <div class="actions">
+        <button
+          type="button"
+          class="btn btn-ghost btn-icon narrow-only"
+          aria-label="Buscar obras"
+          @click="searchOpen = true"
+        >
+          <Search
+            :size="20"
+            aria-hidden="true"
+          />
+        </button>
+
+        <UiMenu
+          v-if="signedIn"
+          :items="userItems"
+          :title="user?.displayName"
+        >
+          <template #trigger>
+            <button
+              type="button"
+              class="account"
+              :aria-label="`Conta de ${user?.displayName}`"
+            >
+              <span
+                class="avatar"
+                aria-hidden="true"
+              >{{ initials }}</span>
+              <span
+                class="account-name wide-only"
+                aria-hidden="true"
+              >{{ user?.displayName }}</span>
+            </button>
+          </template>
+        </UiMenu>
+
+        <template v-else>
+          <UiMenu :items="themeItems">
+            <template #trigger>
+              <button
+                type="button"
+                class="btn btn-ghost btn-icon"
+                aria-label="Tema"
+              >
+                <component
+                  :is="THEME_ICON[preference]"
+                  :size="20"
+                  aria-hidden="true"
+                />
+              </button>
+            </template>
+          </UiMenu>
+          <UiButton
+            :to="signInLink"
+            size="sm"
+            variant="ghost"
+          >
+            Entrar
+          </UiButton>
+          <UiButton
+            to="/cadastro"
+            size="sm"
+            variant="primary"
+            class="wide-only"
+          >
+            Criar conta
+          </UiButton>
+        </template>
       </div>
     </div>
+
+    <UiDialog
+      v-model:open="searchOpen"
+      title="Buscar"
+      placement="top"
+    >
+      <SearchBox
+        id="busca-movel"
+        autofocus
+        inline
+        @navigate="searchOpen = false"
+      />
+    </UiDialog>
   </header>
 </template>
 
@@ -126,82 +162,131 @@ watch(() => route.fullPath, () => {
 .header {
   position: sticky;
   top: 0;
+  height: var(--header-h);
   z-index: var(--z-header);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: var(--border-width) solid var(--border);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px);
 }
 
 .bar {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 3.75rem;
-  flex-wrap: wrap;
-  padding-block: 0.4rem;
+  gap: var(--space-6);
+  height: 100%;
 }
 
 .brand {
-  font-weight: 800;
-  font-size: 1.2rem;
-  color: var(--accent);
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--radius-md);
   text-decoration: none;
 }
 
 .nav {
   display: flex;
-  gap: 0.9rem;
+  gap: var(--space-1);
 }
 
 .nav a {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  color: var(--muted);
+  font-weight: var(--weight-semibold);
   text-decoration: none;
-  font-weight: 600;
+  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
 }
 
-.nav a.router-link-active {
-  color: var(--accent);
+.nav a:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+
+.nav a[aria-current='page'] {
+  color: var(--fg);
+  background: var(--surface-2);
 }
 
 .search {
-  flex: 1 1 12rem;
+  flex: 1;
+  max-width: 28rem;
+  margin-left: auto;
 }
 
-.theme {
-  width: auto;
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
-.user {
-  position: relative;
+.search + .actions {
+  margin-left: 0;
 }
 
-.menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 0.3rem);
-  min-width: 10rem;
-  list-style: none;
-  margin: 0;
-  padding: 0.5rem;
-  display: grid;
-  gap: 0.2rem;
-}
-
-.menu a,
-.linklike {
-  display: block;
-  width: 100%;
-  padding: 0.4rem 0.6rem;
-  border-radius: var(--radius-sm);
-  text-decoration: none;
-  background: none;
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
   border: 0;
-  font: inherit;
-  color: inherit;
-  text-align: left;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
-.menu a:hover,
-.linklike:hover {
+.account:hover {
   background: var(--surface-2);
+}
+
+.account-name {
+  max-width: 10rem;
+  padding-right: var(--space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.narrow-only {
+  display: none;
+}
+
+@media (width < 1024px) {
+  .wide-only {
+    display: none;
+  }
+
+  .narrow-only {
+    display: inline-flex;
+  }
+
+  /* the hidden search field no longer pushes the actions to the right */
+  .search + .actions {
+    margin-left: auto;
+  }
+}
+
+@media (width < 768px) {
+  .bar {
+    gap: var(--space-2);
+  }
+
+  .desktop-only {
+    display: none;
+  }
 }
 </style>

@@ -30,6 +30,10 @@ export interface UiMenuEntry {
   disabled?: boolean
   /** draws a separator above this entry */
   separated?: boolean
+  /** section title shown above this entry (after the separator) */
+  heading?: string
+  /** makes it a checkable item (e.g. the active theme); shows a check mark */
+  checked?: boolean
 }
 
 export interface UiTab {

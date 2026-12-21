@@ -1,0 +1,55 @@
+<script setup lang="ts">
+useHead({ title: 'Termos de uso — Mangytoons' })
+</script>
+
+<template>
+  <article class="prose">
+    <p class="eyebrow">
+      Mangytoons
+    </p>
+    <h1>Termos de uso</h1>
+    <p class="muted">
+      Resumo das regras de uso desta plataforma.
+    </p>
+    <h2>Conta</h2>
+    <p>
+      Você é responsável pela sua conta e pela senha usada nela. Use uma senha
+      exclusiva, com pelo menos 10 caracteres, e encerre as sessões de
+      dispositivos que você não reconhece na página de perfil.
+    </p>
+    <h2>Conteúdo</h2>
+    <p>
+      As obras pertencem aos seus autores e são publicadas com autorização.
+      Não é permitido copiar, redistribuir ou publicar o conteúdo em outros
+      lugares sem permissão dos titulares.
+    </p>
+    <h2>Dados pessoais</h2>
+    <p>
+      Guardamos apenas o necessário para a sua conta funcionar: e-mail, nome de
+      exibição, biblioteca, favoritos e progresso de leitura. Você pode limpar o
+      histórico de leitura a qualquer momento.
+    </p>
+    <h2>Uso adequado</h2>
+    <p>
+      Contas usadas para abuso, automação excessiva ou tentativa de acesso
+      indevido podem ser suspensas.
+    </p>
+  </article>
+</template>
+
+<style scoped>
+.prose {
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
+.prose h1 {
+  margin-top: var(--space-1);
+  font-size: var(--text-4xl);
+}
+
+.prose h2 {
+  margin-top: var(--space-8);
+  font-size: var(--text-xl);
+}
+</style>

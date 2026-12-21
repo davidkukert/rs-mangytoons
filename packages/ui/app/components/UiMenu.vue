@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui'
+import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuItemIndicator, DropdownMenuLabel, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from 'reka-ui'
+import { Check } from 'lucide-vue-next'
 
 /**
  * Menu button (arrow keys, typeahead, Esc). The `trigger` slot must be a
@@ -8,6 +9,8 @@ import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenu
 withDefaults(defineProps<{
   items: UiMenuEntry[]
   align?: 'start' | 'center' | 'end'
+  /** content shown above the items (e.g. who is signed in) */
+  title?: string
 }>(), { align: 'end' })
 
 function select(item: UiMenuEntry) {
@@ -28,15 +31,49 @@ function select(item: UiMenuEntry) {
         :side-offset="6"
         :collision-padding="8"
       >
+        <DropdownMenuLabel
+          v-if="title"
+          class="ui-menu-title"
+        >
+          {{ title }}
+        </DropdownMenuLabel>
         <template
           v-for="(item, i) in items"
           :key="i"
         >
           <DropdownMenuSeparator
-            v-if="item.separated && i > 0"
+            v-if="item.separated && (i > 0 || title)"
             class="ui-menu-separator"
           />
+          <DropdownMenuLabel
+            v-if="item.heading"
+            class="ui-menu-heading"
+          >
+            {{ item.heading }}
+          </DropdownMenuLabel>
+          <DropdownMenuCheckboxItem
+            v-if="item.checked !== undefined"
+            class="ui-menu-item"
+            :model-value="item.checked"
+            :disabled="item.disabled"
+            @select="select(item)"
+          >
+            <component
+              :is="item.icon"
+              v-if="item.icon"
+              :size="16"
+              aria-hidden="true"
+            />
+            {{ item.label }}
+            <DropdownMenuItemIndicator class="ui-menu-check">
+              <Check
+                :size="16"
+                aria-hidden="true"
+              />
+            </DropdownMenuItemIndicator>
+          </DropdownMenuCheckboxItem>
           <DropdownMenuItem
+            v-else
             class="ui-menu-item"
             :class="{ danger: item.danger }"
             :disabled="item.disabled"
@@ -98,6 +135,30 @@ function select(item: UiMenuEntry) {
 
 .ui-menu-item.danger[data-highlighted] {
   background: var(--danger-soft);
+}
+
+.ui-menu-title {
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 16rem;
+}
+
+.ui-menu-heading {
+  padding: var(--space-1-5) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+.ui-menu-check {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--accent);
 }
 
 .ui-menu-separator {

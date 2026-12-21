@@ -37,9 +37,10 @@ Para ler a cor resolvida em JavaScript, use `getComputedStyle(el).backgroundColo
 | `UiCard` | Superfície com `header`/`footer`; `interactive` eleva no hover |
 | `UiSkeleton` | Espaço reservado de carregamento (bloco ou `lines`) |
 | `UiEmptyState` | Lista vazia ou busca sem resultados, com ações |
-| `UiDialog` | Diálogo modal (foco preso, Esc, retorno do foco); `persistent` impede fechar clicando fora |
+| `UiLogo` | Marca (balão com "M") + nome; `markOnly`, `size`, `suffix` (ex.: "admin") |
+| `UiDialog` | Diálogo modal (foco preso, Esc, retorno do foco); `persistent` impede fechar clicando fora; `placement="top"` para buscas (acima do teclado virtual) |
 | `UiDrawer` | Gaveta lateral ou inferior (`side`) |
-| `UiMenu` | Menu de ações (`items: UiMenuEntry[]`) com navegação por setas |
+| `UiMenu` | Menu de ações (`items: UiMenuEntry[]`) com navegação por setas; `title` no topo, itens com `heading` (título de seção), `separated` e `checked` (item marcável, ex.: tema ativo). O gatilho (slot `trigger`) deve ser um `<button>` |
 | `UiTabs` | Abas; o conteúdo de cada aba vai num slot com o nome do `value` |
 | `UiTooltip` | Dica curta no hover e no foco |
 | `UiToastHost` + `useUiToast()` | Notificações temporárias (`success`, `error`, `info`) |

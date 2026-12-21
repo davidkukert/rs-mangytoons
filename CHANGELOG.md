@@ -5,6 +5,17 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Leitor
+
+- Nova identidade: logotipo, favicon, ícones de app (PWA) e manifesto.
+- Cabeçalho redesenhado: navegação principal, busca com sugestões (obras e
+  "ver todos os resultados") navegável por teclado, menu da conta com avatar e
+  menu de tema; no tablet a busca abre em diálogo e, no celular, o cabeçalho
+  ocupa uma linha só (56 px) e a navegação vai para uma barra inferior fixa.
+- Tema escuro como padrão para novos visitantes, com a opção "Sistema" (segue o
+  sistema operacional) além de claro, escuro e sépia.
+- Rodapé com links úteis e as novas páginas "Sobre" e "Termos de uso".
+
 ### Design system
 
 - Nova camada compartilhada `packages/ui` (Nuxt layer) usada pelo leitor e pelo
@@ -15,6 +26,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   ícones Lucide.
 - O painel passa a usar a mesma paleta do leitor.
 - Galeria dos componentes em `/_ui` (desenvolvimento e testes).
+- `UiLogo`; `UiMenu` com itens marcáveis e títulos de seção; `UiDialog` com
+  posicionamento no topo.
 - Stylelint recusa cores, raios, sombras, fontes e z-index fora dos tokens.
 - Teste de contraste WCAG AA dos tokens e axe da galeria nos três temas.
 - Regressão visual com Playwright em contêiner, com dados gravados, para a galeria

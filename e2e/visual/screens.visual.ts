@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { ADMIN_URL, READER_URL } from '../env'
-import { loadFixture, replay } from './fixtures'
+import { loadFixture, replay, SEARCH_TERM } from './fixtures'
 import { shot } from './shoot'
 
 /**
@@ -38,4 +38,29 @@ for (const theme of ['light', 'dark'] as const) {
       expect(missing, 'requests without a recording').toEqual([])
     })
   }
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`reader header menus ${theme}`, async ({ page }) => {
+    await page.addInitScript(t => localStorage.setItem('mt.theme', t), theme)
+    const { missing } = await replay(page, 'reader')
+    await page.goto(`${READER_URL}/`)
+    await expect(page.getByRole('heading', { name: 'Novos capítulos' })).toBeVisible()
+    // search suggestions (below 1024px the field opens in a dialog)
+    const searchButton = page.getByRole('button', { name: 'Buscar obras' })
+    const viaDialog = await searchButton.isVisible()
+    if (viaDialog) await searchButton.click()
+    await page.getByRole('combobox', { name: 'Buscar obras' }).fill(SEARCH_TERM)
+    await expect(page.getByRole('option').first()).toBeVisible()
+    await shot(page, `reader-search-${theme}`, false)
+    // Esc closes the suggestions, clears the text and (mobile) closes the dialog
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    if (viaDialog) await page.keyboard.press('Escape')
+    // theme menu (visitors)
+    await page.getByRole('button', { name: 'Tema' }).click()
+    await expect(page.getByRole('menu')).toBeVisible()
+    await shot(page, `reader-theme-menu-${theme}`, false)
+    expect(missing, 'requests without a recording').toEqual([])
+  })
 }

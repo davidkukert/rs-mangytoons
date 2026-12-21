@@ -3,6 +3,17 @@
  * (.btn, .input, .field, .card, .chip, .badge...) come from packages/ui.
  */
 
+:root {
+  --header-h: 4rem;
+  --bottom-nav-h: 3.5rem;
+}
+
+@media (width < 768px) {
+  :root {
+    --header-h: 3.5rem;
+  }
+}
+
 .auth-card {
   width: min(420px, 100%);
   margin: var(--space-12) auto;

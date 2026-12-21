@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="app">
     <a
       href="#conteudo"
       class="skip-link"
@@ -7,22 +7,36 @@
     <AppHeader />
     <main
       id="conteudo"
-      class="container"
+      class="container main"
       tabindex="-1"
     >
       <slot />
     </main>
-    <footer class="container footer muted">
-      <p>Mangytoons — conteúdo próprio, licenciado ou autorizado.</p>
-    </footer>
+    <AppFooter />
+    <AppBottomNav />
   </div>
 </template>
 
 <style scoped>
-.footer {
-  padding-block: 2rem;
-  font-size: 0.85rem;
-  border-top: 1px solid var(--border);
-  margin-top: 3rem;
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.main {
+  flex: 1;
+  padding-top: var(--space-6);
+}
+
+.main:focus {
+  outline: none;
+}
+
+@media (width < 768px) {
+  /* room for the fixed bottom navigation */
+  .app {
+    padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+  }
 }
 </style>
