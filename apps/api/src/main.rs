@@ -51,16 +51,14 @@ async fn main() -> anyhow::Result<()> {
             infrastructure::db::migrate(&db)
                 .await
                 .context("migration failed")?;
-            application::seed::run(&db)
-                .await
-                .map_err(|e| anyhow::anyhow!("{e}"))?;
+            application::seed::run(&db).await.map_err(app_err)?;
             seed_admin(&db).await?;
             let email =
                 std::env::var("SEED_ADMIN_EMAIL").unwrap_or_else(|_| "admin@example.local".into());
             let state = build_state(config, db).await?;
             let count = application::seed::sample_media(&state.app, &email)
                 .await
-                .map_err(|e| anyhow::anyhow!("{e}"))?;
+                .map_err(app_err)?;
             println!("uploaded {count} sample images");
             Ok(())
         }
@@ -76,7 +74,7 @@ async fn main() -> anyhow::Result<()> {
                 .filter(|p| !p.is_empty());
             let admin = application::seed::ensure_admin(&db, &email, password.as_deref())
                 .await
-                .map_err(|e| anyhow::anyhow!("{e}"))?;
+                .map_err(app_err)?;
             match (admin.created, admin.generated_password) {
                 (false, _) => println!("account {} already exists; nothing changed", admin.email),
                 (true, Some(pw)) => {
@@ -95,7 +93,7 @@ async fn main() -> anyhow::Result<()> {
                 .app
                 .collect_media_garbage(days)
                 .await
-                .map_err(|e| anyhow::anyhow!("{e}"))?;
+                .map_err(app_err)?;
             tracing::info!(removed, days, "media garbage collected");
             Ok(())
         }
@@ -110,7 +108,7 @@ async fn seed_admin(db: &infrastructure::Db) -> anyhow::Result<()> {
     let password = std::env::var("SEED_ADMIN_PASSWORD").ok();
     let admin = application::seed::ensure_admin(db, &email, password.as_deref())
         .await
-        .map_err(|e| anyhow::anyhow!("{e}"))?;
+        .map_err(app_err)?;
     if !admin.created {
         println!("admin account {} already exists", admin.email);
     } else if let Some(pw) = admin.generated_password {
@@ -153,4 +151,20 @@ async fn healthcheck() -> anyhow::Result<()> {
         head.lines().next().unwrap_or("")
     );
     Ok(())
+}
+
+/// CLI rendering of application errors: validation failures name the field
+/// and the rule (e.g. "password: must have at least 10 characters").
+fn app_err(e: application::AppError) -> anyhow::Error {
+    match e {
+        application::AppError::Validation(fields) => anyhow::anyhow!(
+            "validation failed: {}",
+            fields
+                .iter()
+                .map(|f| format!("{}: {}", f.field, f.message))
+                .collect::<Vec<_>>()
+                .join("; ")
+        ),
+        other => anyhow::anyhow!("{other}"),
+    }
 }
