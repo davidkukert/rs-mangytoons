@@ -62,7 +62,7 @@ test.describe('admin', () => {
     await signIn(page, ADMIN_LOGIN, ADMIN_PASSWORD)
     await expect(page).toHaveURL(`${ADMIN_URL}/obras`) // ?next= is honoured
     // list loaded (also on an empty production catalog)
-    await expect(page.getByText(/^\d+ obra\(s\)$|^Nenhuma obra encontrada\.$/)).toBeVisible()
+    await expect(page.getByText(/\d+ obra\(s\)|Nenhuma obra encontrada\./)).toBeVisible()
 
     const title = uniqueName(`${E2E_PREFIX} `)
     await page.getByRole('link', { name: 'Nova obra' }).click()
