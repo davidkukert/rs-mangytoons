@@ -59,8 +59,9 @@ Quando usar cada componente e cada token:
 
 ## Comportamentos globais
 
-- Transição de página: fade de entrada curto (`pageTransition` no
-  `nuxt.config.ts`, classes `.page-*` em `base.css`); com movimento reduzido, nada.
+- Entrada de página: fade curto em CSS no conteúdo de `#conteudo` (`base.css`),
+  sem `<Transition>` do Vue, para a página anterior sair do DOM na hora (nada de
+  clicar numa página que está saindo); com movimento reduzido, nada.
 - Foco: `:focus-visible` com contorno de 3 px em `--focus` para tudo.
 - Alto contraste (`forced-colors`): itens destacados (`[data-highlighted]`,
   opções selecionadas, `aria-current="page"`) ganham contorno.

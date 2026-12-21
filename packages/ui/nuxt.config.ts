@@ -36,8 +36,4 @@ export default defineNuxtConfig({
       }
     },
   ],
-  app: {
-    // short fade-in between pages (base.css); the old page leaves at once
-    pageTransition: { name: 'page', mode: 'out-in' },
-  },
 })

@@ -108,7 +108,8 @@ test.describe('admin', () => {
     await expect(page.locator('.head .badge', { hasText: 'Publicado' })).toBeVisible()
 
     await page.getByRole('navigation', { name: 'Trilha' }).getByRole('link', { name: title }).click()
-    await page.getByRole('button', { name: 'Publicar' }).click()
+    // exact: "Despublicar" also contains "publicar"
+    await page.getByRole('button', { name: 'Publicar', exact: true }).click()
     await confirmDialog(page, 'Publicar')
     await expect(page.locator('.head .badge', { hasText: 'Publicada' })).toBeVisible()
 

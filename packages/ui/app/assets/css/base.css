@@ -627,13 +627,14 @@ table.table {
 
 /* ---------- route transitions ---------- */
 
-/* opacity only: a transform would re-anchor fixed bars while it runs */
-.page-enter-active {
-  transition: opacity var(--duration-base) var(--ease-out);
-}
-
-.page-enter-from {
-  opacity: 0;
+/*
+ * Each page fades in when it mounts. A CSS animation instead of a Vue
+ * <Transition>: the old page leaves the DOM at once, so nothing can be
+ * clicked on a page that is going away. Opacity only: a transform would
+ * re-anchor fixed bars while it runs.
+ */
+#conteudo > * {
+  animation: ui-fade-in var(--duration-base) var(--ease-out);
 }
 
 /* ---------- Windows high contrast (forced colors) ---------- */
