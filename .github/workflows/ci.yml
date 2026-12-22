@@ -81,10 +81,16 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   e2e:
-    name: End-to-end and accessibility
+    name: End-to-end and accessibility (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     needs: [rust, web]
     timeout-minutes: 30
+    # each part has an API of its own: faster, and under the limit of sign-ins
+    # per address, which the whole suite in one place exceeds
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -131,17 +137,19 @@ jobs:
           npm ci
           npx tsc --noEmit -p .
           npx playwright install --with-deps chromium
-          npx playwright test
+          npx playwright test --shard=${{ matrix.shard }}/3
       - name: Visual regression (Playwright container, recorded data)
+        if: matrix.shard == 3
         run: bash e2e/scripts/visual.sh
       - name: Smoke load test (catalog)
+        if: matrix.shard == 3
         run: node scripts/load-test.mjs --scenario catalog --concurrency 8 --duration 10
       - if: failure()
         run: tail -n 200 api.log || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: e2e/playwright-report
           retention-days: 7
       - uses: actions/upload-artifact@v4
