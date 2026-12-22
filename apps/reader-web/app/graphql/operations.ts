@@ -48,7 +48,7 @@ export const WORK_DETAIL = `query WorkDetail($slug: String!) {
     genres { id slug name } categories { id slug name } tags { id slug name }
     authors { id name } artists { id name }
     volumes { id number title }
-    viewer { inLibrary libraryStatus isFavorite progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
+    viewer { inLibrary libraryStatus isFavorite notificationsMuted progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
   }
 }`
 
@@ -82,6 +82,19 @@ export const SET_LIBRARY = `mutation SetLibrary($w: ID!, $s: LibraryStatus!) { s
 export const REMOVE_LIBRARY = `mutation RemoveLibrary($w: ID!) { removeFromLibrary(workId: $w) }`
 export const ADD_FAVORITE = `mutation AddFavorite($w: ID!) { addFavorite(workId: $w) { createdAt } }`
 export const REMOVE_FAVORITE = `mutation RemoveFavorite($w: ID!) { removeFavorite(workId: $w) }`
+
+export const SET_MUTED = `mutation SetMuted($w: ID!, $m: Boolean!) { setWorkMuted(workId: $w, muted: $m) }`
+
+export const UNREAD_NOTIFICATIONS = `query UnreadNotifications { unreadNotificationCount }`
+export const MY_NOTIFICATIONS = `query MyNotifications($first: Int!, $after: String) {
+  unreadNotificationCount
+  myNotifications(first: $first, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { id createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } }
+  }
+}`
+export const MARK_NOTIFICATIONS = `mutation MarkNotifications($ids: [ID!]!) { markNotificationsRead(ids: $ids) }`
+export const MARK_ALL_NOTIFICATIONS = `mutation MarkAllNotifications { markAllNotificationsRead }`
 
 export const MY_LIBRARY = `query MyLibrary($status: LibraryStatus, $sort: LibrarySort, $after: String) {
   myLibrary(status: $status, sort: $sort, first: 24, after: $after) {

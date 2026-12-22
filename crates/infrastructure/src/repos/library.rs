@@ -11,9 +11,10 @@ use uuid::Uuid;
 use domain::Timestamp;
 
 /// Works visible to readers (joined as `w`).
-const VISIBLE_WORK: &str = "w.deleted_at IS NULL AND w.publication_status = 'published'";
+pub(super) const VISIBLE_WORK: &str = "w.deleted_at IS NULL AND w.publication_status = 'published'";
 /// Chapters visible to readers (joined as `c`).
-const VISIBLE_CHAPTER: &str = "c.deleted_at IS NULL AND c.publication_status = 'published'";
+pub(super) const VISIBLE_CHAPTER: &str =
+    "c.deleted_at IS NULL AND c.publication_status = 'published'";
 
 const PROGRESS_COLUMNS: &str =
     "rp.user_id, rp.work_id, rp.chapter_id, rp.page_number, rp.completed, \

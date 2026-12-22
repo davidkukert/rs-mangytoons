@@ -2,6 +2,7 @@ pub mod audit;
 pub mod content;
 pub mod enums;
 pub mod library;
+pub mod notification;
 pub mod pagination;
 pub mod system;
 pub mod term;

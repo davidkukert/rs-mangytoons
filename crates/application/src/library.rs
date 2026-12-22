@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    pagination::{encode_cursor, Page, PageRequest},
+    pagination::{encode_cursor, Page, PageRequest, TimeCursor},
     Actor, App, AppError, AppResult,
 };
 
@@ -24,9 +24,6 @@ pub use infrastructure::repos::library::{LibrarySort, ReadingStats};
 
 /// Client clocks may run ahead; updates further in the future are clamped.
 const MAX_CLOCK_SKEW_SECS: i64 = 300;
-
-#[derive(Serialize, Deserialize)]
-struct TimeCursor(Timestamp, Uuid);
 
 /// Library cursor: the sort it belongs to, the sort key and the work id.
 #[derive(Serialize, Deserialize)]
@@ -59,12 +56,13 @@ pub struct ProgressOutcome {
 pub struct ViewerWorkState {
     pub library: Option<LibraryEntry>,
     pub favorite: bool,
+    pub muted: bool,
     pub progress: Option<ReadingProgress>,
 }
 
 impl App {
     /// Ensures the work is readable by the actor.
-    async fn readable_work(
+    pub(crate) async fn readable_work(
         &self,
         actor: &Actor,
         work_id: Uuid,
@@ -248,6 +246,7 @@ impl App {
         if first_read {
             repos::library::increment_views(&mut tx, chapter.work_id).await?;
         }
+        repos::notifications::mark_chapter_read(&mut *tx, user, chapter.id).await?;
         let outcome = match (written, stored) {
             (Some(p), _) => ProgressOutcome {
                 progress: p,
@@ -345,6 +344,7 @@ impl App {
         let entries = repos::library::entries_for(&self.db, user, work_ids).await?;
         let favorites = repos::library::favorites_for(&self.db, user, work_ids).await?;
         let progress = repos::library::progress_for(&self.db, user, work_ids).await?;
+        let muted = repos::notifications::muted_among(&self.db, user, work_ids).await?;
         let mut out: HashMap<Uuid, ViewerWorkState> = work_ids
             .iter()
             .map(|id| (*id, ViewerWorkState::default()))
@@ -355,6 +355,9 @@ impl App {
         }
         for w in favorites {
             out.entry(w).or_default().favorite = true;
+        }
+        for w in muted {
+            out.entry(w).or_default().muted = true;
         }
         for p in progress {
             let id = p.work_id;

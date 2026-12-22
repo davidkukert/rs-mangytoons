@@ -565,6 +565,43 @@ type Mutation {
 	Clears history (of one work, or all). Returns how many entries were removed.
 	"""
 	clearReadingHistory(workId: ID): Int!
+	"""
+	At most 100 ids. Returns how many were unread (idempotent). Reading a
+	chapter also marks its notification.
+	"""
+	markNotificationsRead(ids: [ID!]!): Int!
+	"""
+	Returns how many were unread (idempotent).
+	"""
+	markAllNotificationsRead: Int!
+	"""
+	Stops or resumes notifications about one work. Returns the new state
+	(idempotent).
+	"""
+	setWorkMuted(workId: ID!, muted: Boolean!): Boolean!
+}
+
+"""
+A new chapter of a work the user follows.
+"""
+type Notification {
+	id: ID!
+	createdAt: DateTime!
+	"""
+	`null` while unread.
+	"""
+	readAt: DateTime
+	chapter: Chapter
+	work: Work
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type NotificationConnection {
+	nodes: [Notification!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
 }
 
 type Page {
@@ -660,6 +697,12 @@ type Query {
 	for anonymous users.
 	"""
 	recommendedWorks(limit: Int! = 12): [Work!]!
+	"""
+	New chapters of the works the signed-in user reads ("reading" in the
+	library) or favorited, newest first. Kept for 90 days.
+	"""
+	myNotifications(first: Int, after: String): NotificationConnection!
+	unreadNotificationCount: Int!
 	"""
 	Requires `users.read`.
 	"""
@@ -1102,6 +1145,10 @@ type WorkViewerState {
 	inLibrary: Boolean!
 	libraryStatus: LibraryStatus
 	isFavorite: Boolean!
+	"""
+	Whether the user silenced the notifications of this work.
+	"""
+	notificationsMuted: Boolean!
 	progress: ReadingProgress
 }
 

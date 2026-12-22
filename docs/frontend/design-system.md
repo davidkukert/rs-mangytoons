@@ -62,6 +62,7 @@ não precisam tratar "flash" de tema. Teste sempre nos três: a galeria aceita
 | Tarefa curta sem sair da tela | `UiDialog` (`persistent` se houver formulário) | Página nova para um campo só |
 | Ajustes com a página visível atrás | `UiDrawer` com `:modal="false"` | Diálogo que esconde o que está sendo ajustado |
 | Ações de um item | `UiMenu` (gatilho é um `<button>`) | Muitos botões por linha |
+| Conteúdo curto preso a um botão (ex.: notificações) | `UiPopover` | `UiMenu` com algo que não é ação |
 | Retorno de uma ação | `useUiToast()` (o painel tem o atalho `useToast()`; sucesso ou erro, some sozinho) | Alerta permanente para algo que já passou |
 | Erro que exige atenção na tela | `.alert` com `role="alert"`, ou erro do campo no `UiField` | Toast para erro de validação |
 | Carregando | `UiSkeleton` com a forma final; `UiSpinner` só dentro de botões e áreas pequenas | Tela em branco ou spinner de página inteira |

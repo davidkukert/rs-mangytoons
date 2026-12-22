@@ -6,6 +6,7 @@ pub mod content;
 pub mod creators;
 pub mod dashboard;
 pub mod library;
+pub mod notifications;
 pub mod password_resets;
 pub mod roles;
 pub mod security_events;

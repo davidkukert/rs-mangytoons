@@ -145,6 +145,10 @@ async fn publish_locked(
     )
     .await?;
     repos::content::refresh_work_last_chapter(&mut *conn, ch.work_id).await?;
+    // only the first publication: fixing and republishing is not news
+    if before.published_at.is_none() {
+        repos::notifications::notify_followers(&mut *conn, ch.work_id, ch.id).await?;
+    }
     let mut changes = json!({ "workId": ch.work_id });
     // no user behind it: the periodic job
     if actor.user_id.is_none() {

@@ -7,7 +7,20 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ### Atualização
 
-- Migração nova, compatível com a 0.2.0: `chapters.scheduled_at`.
+- Migrações novas, compatíveis com a 0.2.0: `chapters.scheduled_at`,
+  `notifications` e `notification_mutes`.
+
+### Notificações de novos capítulos
+
+- Quem tem a obra como "Lendo" ou nos favoritos é avisado na primeira publicação
+  de cada capítulo, imediata ou agendada. Sino com contagem no cabeçalho, painel
+  com os recentes e página "Notificações" (`/notificacoes`), com os capítulos da
+  mesma obra agrupados por dia.
+- Ler o capítulo marca o aviso como lido; também há "Marcar tudo como lido" e
+  "Silenciar avisos" na página da obra. Os avisos são apagados após 90 dias.
+- API: `myNotifications`, `unreadNotificationCount`, `markNotificationsRead`,
+  `markAllNotificationsRead`, `setWorkMuted` e
+  `WorkViewerState.notificationsMuted`.
 
 ### Importação em lote
 

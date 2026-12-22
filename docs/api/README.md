@@ -239,6 +239,23 @@ Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(w
 `addFavorite(workId)`, `removeFavorite(workId)`, `resetReadingProgress(workId)`,
 `clearReadingHistory(workId?)`.
 
+### Notificações
+
+Na **primeira** publicação de um capítulo, imediata ou agendada, a mesma transação
+cria um aviso para cada usuário com a obra em `READING` ou nos favoritos que não a
+silenciou. Obra ainda não pública não avisa ninguém, e republicar não avisa de
+novo. Avisos de capítulos despublicados ou excluídos somem da lista e da contagem.
+
+| Operação | Observação |
+|----------|------------|
+| `myNotifications(first, after)` | do mais novo para o mais antigo; `readAt` nulo = não lido; guardados por 90 dias |
+| `unreadNotificationCount` | consulta leve, para o contador |
+| `markNotificationsRead(ids)` | até 100 ids; os de outra conta são ignorados |
+| `markAllNotificationsRead` | todos os do usuário |
+| `setWorkMuted(workId, muted)` | silencia ou volta a avisar; estado em `Work.viewer.notificationsMuted` |
+
+`updateReadingProgress` também marca como lido o aviso do capítulo.
+
 ### Progresso e sincronização
 
 ```graphql

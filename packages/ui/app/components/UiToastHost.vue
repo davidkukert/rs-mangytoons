@@ -48,7 +48,10 @@ const ICONS = { ok: CircleCheck, danger: CircleAlert, warn: TriangleAlert, info:
         />
       </ToastClose>
     </ToastRoot>
-    <ToastViewport class="ui-toast-viewport" />
+    <ToastViewport
+      label="Avisos ({hotkey})"
+      class="ui-toast-viewport"
+    />
   </ToastProvider>
 </template>
 

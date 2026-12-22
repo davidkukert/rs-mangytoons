@@ -20,6 +20,10 @@ pub struct PageInfo {
     name = "ReadingHistoryConnection",
     params(super::library::HistoryEntryNode)
 ))]
+#[graphql(concrete(
+    name = "NotificationConnection",
+    params(super::notification::NotificationNode)
+))]
 #[graphql(concrete(name = "CreatorConnection", params(super::term::CreatorNode)))]
 #[graphql(concrete(name = "UserConnection", params(super::user::UserNode)))]
 #[graphql(concrete(name = "AuditLogConnection", params(super::audit::AuditLogNode)))]

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { BookmarkCheck, BookmarkPlus, Heart, Share2 } from 'lucide-vue-next'
-import { ADD_FAVORITE, FIRST_CHAPTER, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, WORK_DETAIL } from '~/graphql/operations'
+import { Bell, BellOff, BookmarkCheck, BookmarkPlus, Heart, Share2 } from 'lucide-vue-next'
+import { ADD_FAVORITE, FIRST_CHAPTER, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, SET_MUTED, WORK_DETAIL } from '~/graphql/operations'
 import { resumeTarget, type ChapterRef, type LibraryStatus, type WorkCard, type WorkDetail } from '~/graphql/types'
 
 const api = useApi()
@@ -60,6 +60,26 @@ async function toggleFavorite() {
   catch (e) {
     w.viewer.isFavorite = !fav
     w.favoriteCount += fav ? -1 : 1
+    actionError.value = e
+  }
+}
+
+// new chapters are announced to who reads or favorited the work
+const mutable = computed(() => {
+  const v = work.value?.viewer
+  return !!v && (v.isFavorite || v.libraryStatus === 'READING' || v.notificationsMuted)
+})
+async function toggleMuted() {
+  const w = work.value
+  if (!w?.viewer) return
+  const muted = !w.viewer.notificationsMuted
+  actionError.value = null
+  w.viewer.notificationsMuted = muted
+  try {
+    await api.request(SET_MUTED, { w: w.id, m: muted })
+  }
+  catch (e) {
+    w.viewer.notificationsMuted = !muted
     actionError.value = e
   }
 }
@@ -298,6 +318,24 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
                   <Heart
                     :size="20"
                     :fill="work.viewer.isFavorite ? 'currentColor' : 'none'"
+                    aria-hidden="true"
+                  />
+                </button>
+              </UiTooltip>
+              <UiTooltip
+                v-if="mutable"
+                :content="work.viewer.notificationsMuted ? 'Voltar a avisar sobre capítulos novos' : 'Silenciar avisos de capítulos novos'"
+              >
+                <button
+                  class="btn btn-lg btn-icon"
+                  type="button"
+                  aria-label="Silenciar avisos"
+                  :aria-pressed="work.viewer.notificationsMuted"
+                  @click="toggleMuted"
+                >
+                  <component
+                    :is="work.viewer.notificationsMuted ? BellOff : Bell"
+                    :size="20"
                     aria-hidden="true"
                   />
                 </button>

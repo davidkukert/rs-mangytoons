@@ -64,6 +64,7 @@ export interface WorkDetail extends WorkCard {
     inLibrary: boolean
     libraryStatus: LibraryStatus | null
     isFavorite: boolean
+    notificationsMuted: boolean
     progress: ProgressRef | null
   } | null
 }

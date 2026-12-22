@@ -83,6 +83,8 @@ async function signOut() {
           />
         </button>
 
+        <NotificationBell v-if="signedIn" />
+
         <UiMenu
           v-if="signedIn"
           :items="userItems"

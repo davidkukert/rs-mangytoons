@@ -8,6 +8,7 @@ mod catalog_admin;
 mod content;
 mod dashboard;
 mod library;
+mod notifications;
 mod system;
 
 use async_graphql::MergedObject;
@@ -21,6 +22,7 @@ pub struct QueryRoot(
     catalog::CatalogQuery,
     content::ContentQuery,
     library::LibraryQuery,
+    notifications::NotificationQuery,
     admin::AdminQuery,
     dashboard::DashboardQuery,
 );
@@ -33,4 +35,5 @@ pub struct MutationRoot(
     catalog_admin::CatalogAdminMutation,
     content::ContentMutation,
     library::LibraryMutation,
+    notifications::NotificationMutation,
 );

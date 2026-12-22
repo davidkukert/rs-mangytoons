@@ -10,6 +10,7 @@ pub mod content;
 pub mod error;
 pub mod identity;
 pub mod library;
+pub mod notification;
 pub mod permission;
 pub mod validation;
 

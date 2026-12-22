@@ -103,7 +103,8 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
         .with_context(|| format!("failed to bind {addr}"))?;
     tracing::info!(%addr, env = state.config.app_env.as_str(), "api listening");
     let (stop, stopped) = tokio::sync::watch::channel(());
-    let job = tokio::spawn(jobs::publish_scheduled(state.clone(), stopped));
+    let publishing = tokio::spawn(jobs::publish_scheduled(state.clone(), stopped.clone()));
+    let cleaning = tokio::spawn(jobs::clean_notifications(state.clone(), stopped));
     axum::serve(
         listener,
         http::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -112,7 +113,7 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     .await?;
     // let a run in progress finish before exiting
     drop(stop);
-    let _ = job.await;
+    let _ = tokio::join!(publishing, cleaning);
     Ok(())
 }
 

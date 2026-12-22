@@ -163,6 +163,10 @@ impl WorkViewerStateNode {
     async fn is_favorite(&self) -> bool {
         self.0.favorite
     }
+    /// Whether the user silenced the notifications of this work.
+    async fn notifications_muted(&self) -> bool {
+        self.0.muted
+    }
     async fn progress(&self) -> Option<ReadingProgressNode> {
         self.0.progress.clone().map(ReadingProgressNode)
     }

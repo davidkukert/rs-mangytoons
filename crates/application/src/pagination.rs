@@ -1,12 +1,18 @@
 //! Cursor pagination helpers. Cursors are opaque base64url-encoded JSON.
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use serde::{de::DeserializeOwned, Serialize};
+use domain::Timestamp;
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::{AppError, AppResult};
 
 pub const DEFAULT_PAGE_SIZE: i32 = 20;
 pub const MAX_PAGE_SIZE: i32 = 100;
+
+/// Position in a list ordered by time, then id.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct TimeCursor(pub Timestamp, pub Uuid);
 
 #[derive(Debug, Clone, Default)]
 pub struct PageRequest {
