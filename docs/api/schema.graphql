@@ -329,7 +329,11 @@ type CommentConnection {
 }
 
 input CommentInput {
-	chapterId: ID!
+	"""
+	Either the chapter or the list.
+	"""
+	chapterId: ID
+	listId: ID
 	"""
 	The comment being answered; replies cannot be answered.
 	"""
@@ -381,11 +385,11 @@ type CommentSettings {
 }
 
 """
-The comments section of a chapter for the current viewer.
+The comments section of a chapter or list for the current viewer.
 """
 type CommentSpace {
 	"""
-	Off in the site or in the work: show nothing.
+	Off in the site, in the work or in the list: show nothing.
 	"""
 	enabled: Boolean!
 	"""
@@ -654,6 +658,45 @@ enum ListDecision {
 	RESTORE
 }
 
+"""
+What an invitation is for.
+"""
+type ListInvitation {
+	listId: ID!
+	title: String!
+	"""
+	Display name of who made the list.
+	"""
+	owner: String
+	"""
+	The viewer already edits it.
+	"""
+	joined: Boolean!
+}
+
+"""
+A new link, only shown this once.
+"""
+type ListInviteLink {
+	token: String!
+	expiresAt: DateTime!
+}
+
+"""
+Someone who edits the works of a list with its owner.
+"""
+type ListMember {
+	"""
+	Of the participation; see `removeListMember`.
+	"""
+	id: ID!
+	name: String!
+	"""
+	It is the viewer.
+	"""
+	me: Boolean!
+}
+
 input LoginInput {
 	"""
 	E-mail or username.
@@ -689,15 +732,20 @@ type ModeratedComment {
 	`null` when the account was removed.
 	"""
 	author: CommentAuthor
-	chapterId: ID!
-	chapterDisplayNumber: String!
-	chapterTitle: String!
-	workId: ID!
-	workTitle: String!
+	"""
+	The chapter and its work, or the list.
+	"""
+	chapterId: ID
+	chapterDisplayNumber: String
+	chapterTitle: String
+	workId: ID
+	workTitle: String
 	"""
 	Comments are on in the work.
 	"""
-	workCommentsEnabled: Boolean!
+	workCommentsEnabled: Boolean
+	listId: ID
+	listTitle: String
 }
 
 """
@@ -1112,6 +1160,24 @@ type Mutation {
 	"""
 	reorderList(id: ID!, workIds: [ID!]!): ReadingList!
 	"""
+	A link that lets others edit the works, for 7 days, in place of the last
+	one. Only the owner.
+	"""
+	createListInvite(id: ID!): ListInviteLink!
+	cancelListInvite(id: ID!): Boolean!
+	"""
+	Accepts an invitation (up to 20 people in a list).
+	"""
+	joinList(token: String!): ReadingList!
+	"""
+	The owner takes someone out, or the viewer leaves. Works stay.
+	"""
+	removeListMember(id: ID!): Boolean!
+	"""
+	Turns comments on the list on or off. Only the owner; nothing is erased.
+	"""
+	setListComments(id: ID!, enabled: Boolean!): ReadingList!
+	"""
 	Publishes the list or makes it private. With banned words in its name
 	or description it goes to `IN_REVIEW` first. Fails with `FORBIDDEN`
 	while the viewer is suspended and `CONFLICT` where public lists are off.
@@ -1439,14 +1505,14 @@ type Query {
 	categories(includeDeleted: Boolean! = false): [Term!]!
 	tags(includeDeleted: Boolean! = false): [Term!]!
 	"""
-	Whether the chapter takes comments, how many it has and whether the
+	Whether the chapter or list takes comments, how many it has and whether the
 	viewer may write.
 	"""
-	commentSpace(chapterId: ID!): CommentSpace!
+	commentSpace(chapterId: ID, listId: ID): CommentSpace!
 	"""
-	Comments of a chapter, newest first. `totalCount` leaves replies out.
+	Comments of a chapter or list, newest first. `totalCount` leaves replies out.
 	"""
-	comments(chapterId: ID!, first: Int, after: String): CommentConnection!
+	comments(chapterId: ID, listId: ID, first: Int, after: String): CommentConnection!
 	"""
 	`null` when it is not in sight.
 	"""
@@ -1541,11 +1607,20 @@ type Query {
 	"""
 	myLists: [ReadingList!]!
 	"""
-	Ids of the viewer's lists that have the work.
+	Ids of the lists the viewer can edit that have the work.
 	"""
 	myListsWith(workId: ID!): [ID!]!
 	"""
-	`null` when it does not exist or is not public.
+	Lists of others the viewer helps with, the most recently changed first.
+	"""
+	mySharedLists: [ReadingList!]!
+	"""
+	`null` when the link expired or was cancelled.
+	"""
+	listInvitation(token: String!): ListInvitation
+	"""
+	`null` when it does not exist, or is not public nor shared with the
+	viewer.
 	"""
 	readingList(id: ID!): ReadingList
 	"""
@@ -1690,6 +1765,23 @@ type ReadingList {
 	Only for its owner; `null` for the others.
 	"""
 	state: ReadingListState
+	"""
+	The viewer can add, remove and order its works.
+	"""
+	canEdit: Boolean!
+	"""
+	Who else edits the works, for the people in the list; `null` for the
+	others.
+	"""
+	members: [ListMember!]
+	"""
+	When the invitation link expires, for the owner while there is one.
+	"""
+	inviteExpiresAt: DateTime
+	"""
+	The owner wants comments while it is public; see also `commentSpace`.
+	"""
+	commentsEnabled: Boolean!
 	likeCount: Int!
 	"""
 	The viewer liked it.

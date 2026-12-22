@@ -250,7 +250,7 @@ async function lift(u: string) {
 
 .card h3 {
   margin: var(--space-3) 0 0;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
 }
 
 .people {

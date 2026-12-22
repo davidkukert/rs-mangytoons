@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { Ban, Flag, Pencil, Trash2 } from 'lucide-vue-next'
 import { ADD_COMMENT, COMMENT_REPLIES, DELETE_COMMENT, EDIT_COMMENT, REPORT_COMMENT } from '~/graphql/operations'
-import type { Connection, ReaderComment } from '~/graphql/types'
+import type { CommentPlace, Connection, ReaderComment } from '~/graphql/types'
 
 /** One comment with its actions and, for the first level, its replies. */
 defineOptions({ name: 'CommentItem' })
 const props = defineProps<{
   comment: ReaderComment
-  chapterId: string
+  place: CommentPlace
   /** may the viewer write here */
   canWrite: boolean
   isReply?: boolean
@@ -96,7 +96,7 @@ onMounted(() => {
   if (props.expanded && props.comment.replyCount) void loadReplies()
 })
 async function reply(body: string, spoiler: boolean) {
-  const d = await api.request<{ addComment: ReaderComment }>(ADD_COMMENT, { i: { chapterId: props.chapterId, parentId: props.comment.id, body, spoiler } })
+  const d = await api.request<{ addComment: ReaderComment }>(ADD_COMMENT, { i: { ...props.place, parentId: props.comment.id, body, spoiler } })
   if (!open.value && props.comment.replyCount) await loadReplies()
   open.value = true
   if (!replies.value.some(r => r.id === d.addComment.id)) replies.value.push(d.addComment)
@@ -316,7 +316,7 @@ function onReplyCount(n: number) {
           v-for="(r, i) in replies"
           :key="r.id"
           :comment="r"
-          :chapter-id="chapterId"
+          :place="place"
           :can-write="canWrite"
           is-reply
           @update="replies[i] = $event"

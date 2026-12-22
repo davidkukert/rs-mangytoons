@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ArrowUpDown, Ban, Flag, Globe, Heart, Lock, Pencil, Share2, Trash2, X } from 'lucide-vue-next'
+import { ArrowUpDown, Ban, Flag, Globe, Heart, Lock, Pencil, Share2, Trash2, Users, X } from 'lucide-vue-next'
 import { DELETE_LIST, READING_LIST, REORDER_LIST, SET_LIST_LIKED, SET_LIST_PUBLIC, SET_WORK_IN_LIST } from '~/graphql/operations'
-import type { Connection, ReadingListState, ReadingListTexts, WorkCard } from '~/graphql/types'
+import type { Connection, ListMember, ReadingListState, ReadingListTexts, WorkCard } from '~/graphql/types'
 
 const api = useApi()
 const route = useRoute()
@@ -10,7 +10,7 @@ const share = useShare()
 const toast = useUiToast()
 const id = computed(() => String(route.params.id))
 
-interface Detail extends ReadingListTexts { mine: boolean, owner: string | null, ownerProfileId: string | null, reported: boolean, liked: boolean, likeCount: number, works: Connection<WorkCard> }
+interface Detail extends ReadingListTexts { mine: boolean, canEdit: boolean, members: ListMember[] | null, inviteExpiresAt: string | null, commentsEnabled: boolean, owner: string | null, ownerProfileId: string | null, reported: boolean, liked: boolean, likeCount: number, works: Connection<WorkCard> }
 const publicListsEnabled = ref(true)
 const works = ref<WorkCard[]>([])
 // at most 200 works, 50 at a time (query complexity)
@@ -86,6 +86,17 @@ function reported() {
 
 // ----- organizing: every change is saved at once, one request at a time --------------
 const organizing = ref(false)
+async function toggleOrganizing() {
+  organizing.value = !organizing.value
+  // others may have changed it in the meantime
+  if (list.value?.members?.length || !list.value?.mine) await refresh()
+}
+const people = ref(false)
+async function left() {
+  toast.push({ title: 'Você saiu da lista', tone: 'ok' })
+  if (state.value === 'PUBLIC') await refresh()
+  else await navigateTo({ path: '/biblioteca', query: { aba: 'listas' } }, { replace: true })
+}
 const failed = ref('')
 let sending = false
 let waiting = false
@@ -216,7 +227,7 @@ async function destroy() {
         </p>
         <div class="actions">
           <button
-            v-if="!list.mine"
+            v-if="!list.mine && state === 'PUBLIC'"
             class="btn btn-sm like"
             type="button"
             :aria-pressed="list.liked"
@@ -246,13 +257,31 @@ async function destroy() {
           >
             {{ isPublic ? 'Tornar privada' : 'Tornar pública' }}
           </UiButton>
+          <UiButton
+            v-if="list.canEdit"
+            size="sm"
+            :icon="Users"
+            @click="people = true"
+          >
+            Participantes<span v-if="list.members?.length"> · {{ list.members.length + 1 }}</span>
+          </UiButton>
+          <UiButton
+            v-if="list.canEdit && works.length"
+            id="organizar"
+            size="sm"
+            :icon="ArrowUpDown"
+            :aria-pressed="organizing"
+            @click="toggleOrganizing"
+          >
+            {{ organizing ? 'Concluir' : 'Organizar' }}
+          </UiButton>
           <template v-if="!list.mine">
             <span
               v-if="list.reported"
               class="hint"
             >Denunciada</span>
             <UiButton
-              v-else
+              v-else-if="state === 'PUBLIC'"
               size="sm"
               variant="ghost"
               :icon="Flag"
@@ -272,16 +301,6 @@ async function destroy() {
             </UiButton>
           </template>
           <template v-else>
-            <UiButton
-              v-if="works.length"
-              id="organizar"
-              size="sm"
-              :icon="ArrowUpDown"
-              :aria-pressed="organizing"
-              @click="organizing = !organizing"
-            >
-              {{ organizing ? 'Concluir' : 'Organizar' }}
-            </UiButton>
             <UiButton
               size="sm"
               :icon="Pencil"
@@ -311,7 +330,7 @@ async function destroy() {
       <UiEmptyState
         v-if="!works.length"
         title="Esta lista está vazia"
-        :description="list.mine ? 'Na página de uma obra, use “Adicionar a uma lista”.' : 'Quem criou ainda não adicionou obras.'"
+        :description="list.canEdit ? 'Na página de uma obra, use “Adicionar a uma lista”.' : 'Quem criou ainda não adicionou obras.'"
       >
         <UiButton
           to="/catalogo"
@@ -321,7 +340,7 @@ async function destroy() {
         </UiButton>
       </UiEmptyState>
       <UiOrderedList
-        v-else-if="organizing"
+        v-else-if="organizing && list.canEdit"
         :model-value="works"
         label="Obras da lista"
         @update:model-value="saveOrder"
@@ -354,6 +373,25 @@ async function destroy() {
         :eager="6"
       />
 
+      <ListComments
+        v-if="state === 'PUBLIC' && publicListsEnabled"
+        :id="id"
+        :key="id"
+        v-model:enabled="list.commentsEnabled"
+        :mine="list.mine"
+      />
+
+      <ListPeopleDialog
+        v-if="list.members"
+        :id="id"
+        v-model:open="people"
+        v-model:members="list.members"
+        v-model:expires="list.inviteExpiresAt"
+        :title="list.title"
+        :owner="list.owner"
+        :mine="list.mine"
+        @left="left"
+      />
       <TextReportDialog
         :id="id"
         v-model:open="reporting"

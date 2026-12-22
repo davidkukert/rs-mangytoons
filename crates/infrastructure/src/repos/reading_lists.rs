@@ -14,7 +14,7 @@ use super::{profiles::OPEN, showcase::PUBLIC_WORK, works::WORK_COLUMNS};
 
 const COLUMNS: &str = "l.id, l.user_id, l.title, l.description, l.is_public, l.version, l.words, \
     l.approved_version, l.refused_at, l.hidden_at, l.queued_at, l.created_at, l.updated_at, \
-    l.published_at, l.like_count";
+    l.published_at, l.like_count, l.comments_enabled";
 /// Anyone can open it now.
 pub(super) const LISTED: &str = "(l.is_public AND l.hidden_at IS NULL \
       AND (cardinality(l.words) = 0 OR l.approved_version IS NOT DISTINCT FROM l.version) \
@@ -236,7 +236,7 @@ pub async fn previews<'e>(
     Ok(out)
 }
 
-/// Which of the user's lists have the work.
+/// Which of the lists the user can edit have the work.
 pub async fn with_work<'e>(
     db: impl PgExecutor<'e>,
     user: Uuid,
@@ -244,7 +244,8 @@ pub async fn with_work<'e>(
 ) -> sqlx::Result<Vec<Uuid>> {
     sqlx::query_scalar(
         "SELECT l.id FROM reading_lists l JOIN reading_list_works lw ON lw.list_id = l.id \
-         WHERE l.user_id = $1 AND lw.work_id = $2",
+         WHERE lw.work_id = $2 AND (l.user_id = $1 OR (l.hidden_at IS NULL \
+           AND EXISTS (SELECT 1 FROM list_members m WHERE m.list_id = l.id AND m.user_id = $1)))",
     )
     .bind(user)
     .bind(work)
@@ -626,5 +627,143 @@ pub async fn count_liked_by<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Re
     )))
     .bind(user)
     .fetch_one(db)
+    .await
+}
+
+pub async fn set_comments<'e>(db: impl PgExecutor<'e>, id: Uuid, on: bool) -> sqlx::Result<()> {
+    sqlx::query("UPDATE reading_lists SET comments_enabled = $2 WHERE id = $1")
+        .bind(id)
+        .bind(on)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+// ----- lists edited by a group ------------------------------------------------------
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Member {
+    pub id: Uuid,
+    pub list_id: Uuid,
+    pub user_id: Uuid,
+    pub name: String,
+}
+
+const MEMBER: &str =
+    "SELECT m.id, m.list_id, m.user_id, u.display_name AS name FROM list_members m \
+    JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL";
+
+/// In the order they came.
+pub async fn members<'e>(db: impl PgExecutor<'e>, list: Uuid) -> sqlx::Result<Vec<Member>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "{MEMBER} WHERE m.list_id = $1 ORDER BY m.joined_at, m.id"
+    )))
+    .bind(list)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn member<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<Member>> {
+    sqlx::query_as(AssertSqlSafe(format!("{MEMBER} WHERE m.id = $1")))
+        .bind(id)
+        .fetch_optional(db)
+        .await
+}
+
+pub async fn is_member<'e>(db: impl PgExecutor<'e>, list: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM list_members WHERE list_id = $1 AND user_id = $2)",
+    )
+    .bind(list)
+    .bind(user)
+    .fetch_one(db)
+    .await
+}
+
+/// The list must be locked, so the limit holds.
+pub async fn add_member<'e>(db: impl PgExecutor<'e>, list: Uuid, user: Uuid) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO list_members (list_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    )
+    .bind(list)
+    .bind(user)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn remove_member<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM list_members WHERE id = $1")
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Lists of others the user helps with, the most recently changed first.
+pub async fn shared_with<'e>(
+    db: impl PgExecutor<'e>,
+    user: Uuid,
+) -> sqlx::Result<Vec<ReadingList>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l JOIN list_members m ON m.list_id = l.id \
+         WHERE m.user_id = $1 AND l.hidden_at IS NULL ORDER BY l.updated_at DESC, l.id"
+    )))
+    .bind(user)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn set_invite<'e>(
+    db: impl PgExecutor<'e>,
+    list: Uuid,
+    token_hash: &[u8],
+    expires_at: Timestamp,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO list_invites (list_id, token_hash, expires_at) VALUES ($1, $2, $3) \
+         ON CONFLICT (list_id) DO UPDATE SET token_hash = $2, expires_at = $3, created_at = now()",
+    )
+    .bind(list)
+    .bind(token_hash)
+    .bind(expires_at)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn cancel_invite<'e>(db: impl PgExecutor<'e>, list: Uuid) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM list_invites WHERE list_id = $1")
+        .bind(list)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// When the link of the list stops working, while there is one.
+pub async fn invite_expiry<'e>(
+    db: impl PgExecutor<'e>,
+    list: Uuid,
+) -> sqlx::Result<Option<Timestamp>> {
+    sqlx::query_scalar(
+        "SELECT expires_at FROM list_invites WHERE list_id = $1 AND expires_at > now()",
+    )
+    .bind(list)
+    .fetch_optional(db)
+    .await
+}
+
+/// The list a valid link is for, unless a moderator hid it.
+pub async fn invited_to<'e>(
+    db: impl PgExecutor<'e>,
+    token_hash: &[u8],
+) -> sqlx::Result<Option<ReadingList>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l JOIN list_invites i ON i.list_id = l.id \
+         WHERE i.token_hash = $1 AND i.expires_at > now() AND l.hidden_at IS NULL \
+           AND EXISTS (SELECT 1 FROM users o WHERE o.id = l.user_id AND o.status = 'active' AND o.deleted_at IS NULL)"
+    )))
+    .bind(token_hash)
+    .fetch_optional(db)
     .await
 }

@@ -55,6 +55,36 @@ impl ReadingListNode {
     async fn state(&self, ctx: &Context<'_>) -> Option<ReadingListState> {
         (ctx.actor().user_id == Some(self.0.user_id)).then(|| self.0.state().into())
     }
+    /// The viewer can add, remove and order its works.
+    async fn can_edit(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        ctx.app().can_edit_list(ctx.actor(), &self.0).await.gql()
+    }
+    /// Who else edits the works, for the people in the list; `null` for the
+    /// others.
+    async fn members(&self, ctx: &Context<'_>) -> GqlResult<Option<Vec<ListMember>>> {
+        let me = ctx.actor().user_id;
+        let members = ctx.app().list_members(ctx.actor(), &self.0).await.gql()?;
+        Ok(members.map(|list| {
+            list.into_iter()
+                .map(|m| ListMember {
+                    id: id_of(m.id),
+                    name: m.name,
+                    me: me == Some(m.user_id),
+                })
+                .collect()
+        }))
+    }
+    /// When the invitation link expires, for the owner while there is one.
+    async fn invite_expires_at(&self, ctx: &Context<'_>) -> GqlResult<Option<DateTime>> {
+        ctx.app()
+            .list_invite_expiry(ctx.actor(), &self.0)
+            .await
+            .gql()
+    }
+    /// The owner wants comments while it is public; see also `commentSpace`.
+    async fn comments_enabled(&self) -> bool {
+        self.0.comments_enabled
+    }
     async fn like_count(&self) -> i32 {
         self.0.like_count
     }
@@ -108,6 +138,34 @@ impl ReadingListNode {
             .map_err(load_err)?
             .unwrap_or_default())
     }
+}
+
+/// Someone who edits the works of a list with its owner.
+#[derive(SimpleObject)]
+pub struct ListMember {
+    /// Of the participation; see `removeListMember`.
+    pub id: ID,
+    pub name: String,
+    /// It is the viewer.
+    pub me: bool,
+}
+
+/// A new link, only shown this once.
+#[derive(SimpleObject)]
+pub struct ListInviteLink {
+    pub token: String,
+    pub expires_at: DateTime,
+}
+
+/// What an invitation is for.
+#[derive(SimpleObject)]
+pub struct ListInvitation {
+    pub list_id: ID,
+    pub title: String,
+    /// Display name of who made the list.
+    pub owner: Option<String>,
+    /// The viewer already edits it.
+    pub joined: bool,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

@@ -2,16 +2,17 @@
 
 use std::collections::HashMap;
 
+use chrono::{Duration, Utc};
 use domain::{
     catalog::Work,
     comment::{clean_comment, CommentReason},
     notification::NotificationKind,
     reading_list::*,
     validation::validate_len,
-    Permission,
+    Permission, Timestamp,
 };
-use infrastructure::repos;
-pub use infrastructure::repos::reading_lists::QueuedList;
+pub use infrastructure::repos::reading_lists::{Member, QueuedList};
+use infrastructure::{crypto, repos};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -57,11 +58,53 @@ impl App {
         list.listed || actor.user_id == Some(list.user_id)
     }
 
-    /// `None` when it does not exist or is not public.
+    /// `None` when it does not exist, or is not public nor shared with the actor.
     pub async fn reading_list(&self, actor: &Actor, id: Uuid) -> AppResult<Option<ReadingList>> {
-        Ok(repos::reading_lists::find(&self.db, id)
+        let Some(list) = repos::reading_lists::find(&self.db, id).await? else {
+            return Ok(None);
+        };
+        Ok(
+            (self.may_see_list(actor, &list) || self.helps_with(&self.db, actor, &list).await?)
+                .then_some(list),
+        )
+    }
+
+    /// One of the people the owner lets change the works. A hidden list is
+    /// only for its owner.
+    async fn helps_with<'e>(
+        &self,
+        db: impl infrastructure::db::PgExecutor<'e>,
+        actor: &Actor,
+        list: &ReadingList,
+    ) -> AppResult<bool> {
+        match actor.user_id {
+            Some(u) if list.hidden_at.is_none() => {
+                Ok(repos::reading_lists::is_member(db, list.id, u).await?)
+            }
+            _ => Ok(false),
+        }
+    }
+
+    pub async fn can_edit_list(&self, actor: &Actor, list: &ReadingList) -> AppResult<bool> {
+        Ok(actor.user_id == Some(list.user_id) || self.helps_with(&self.db, actor, list).await?)
+    }
+
+    /// The list, locked, for the owner or someone who helps with it. Taking a
+    /// person out waits for the same lock.
+    async fn editable_list(
+        &self,
+        tx: &mut infrastructure::db::PgConnection,
+        actor: &Actor,
+        id: Uuid,
+    ) -> AppResult<ReadingList> {
+        let user = actor.require_user()?;
+        let list = repos::reading_lists::lock(&mut *tx, id)
             .await?
-            .filter(|l| self.may_see_list(actor, l)))
+            .ok_or(LIST)?;
+        if list.user_id != user && !self.helps_with(&mut *tx, actor, &list).await? {
+            return Err(LIST);
+        }
+        Ok(list)
     }
 
     /// Only call it with lists the actor can see.
@@ -149,7 +192,7 @@ impl App {
         work: Uuid,
         present: bool,
     ) -> AppResult<ReadingList> {
-        let user = actor.require_user()?;
+        actor.require_user()?;
         if present {
             repos::works::find_by_id(&self.db, work)
                 .await?
@@ -157,10 +200,7 @@ impl App {
                 .ok_or(AppError::NotFound("work"))?;
         }
         let mut tx = self.db.begin().await?;
-        let list = repos::reading_lists::lock(&mut *tx, id)
-            .await?
-            .filter(|l| l.user_id == user)
-            .ok_or(LIST)?;
+        let list = self.editable_list(&mut tx, actor, id).await?;
         let changed = if present {
             repos::reading_lists::add(&mut *tx, id, work).await?
         } else {
@@ -190,18 +230,169 @@ impl App {
         id: Uuid,
         works: &[Uuid],
     ) -> AppResult<ReadingList> {
-        let user = actor.require_user()?;
+        actor.require_user()?;
         if works.len() > MAX_LIST_WORKS as usize {
             return Err(AppError::validation("workIds", "too many works"));
         }
         let works = crate::catalog_admin::dedup(works);
         let mut tx = self.db.begin().await?;
+        self.editable_list(&mut tx, actor, id).await?;
+        repos::reading_lists::reorder(&mut *tx, id, &works).await?;
+        let list = repos::reading_lists::touch(&mut *tx, id).await?;
+        tx.commit().await?;
+        Ok(list)
+    }
+
+    // ----- lists edited by a group ----------------------------------------
+
+    /// Lists of others the actor helps with.
+    pub async fn my_shared_lists(&self, actor: &Actor) -> AppResult<Vec<ReadingList>> {
+        let user = actor.require_user()?;
+        Ok(repos::reading_lists::shared_with(&self.db, user).await?)
+    }
+
+    /// The people who help, for the ones in the list; `None` for the others.
+    pub async fn list_members(
+        &self,
+        actor: &Actor,
+        list: &ReadingList,
+    ) -> AppResult<Option<Vec<Member>>> {
+        if !self.can_edit_list(actor, list).await? {
+            return Ok(None);
+        }
+        Ok(Some(
+            repos::reading_lists::members(&self.db, list.id).await?,
+        ))
+    }
+
+    /// When the link of the list expires; only its owner knows.
+    pub async fn list_invite_expiry(
+        &self,
+        actor: &Actor,
+        list: &ReadingList,
+    ) -> AppResult<Option<Timestamp>> {
+        if actor.user_id != Some(list.user_id) {
+            return Ok(None);
+        }
+        Ok(repos::reading_lists::invite_expiry(&self.db, list.id).await?)
+    }
+
+    /// A new link, in place of the last one. It is only known now: the
+    /// database keeps its hash.
+    pub async fn create_list_invite(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+    ) -> AppResult<(String, Timestamp)> {
+        let user = actor.require_user()?;
+        let mut tx = self.db.begin().await?;
         repos::reading_lists::lock(&mut *tx, id)
             .await?
             .filter(|l| l.user_id == user)
             .ok_or(LIST)?;
-        repos::reading_lists::reorder(&mut *tx, id, &works).await?;
-        let list = repos::reading_lists::touch(&mut *tx, id).await?;
+        let token = crypto::generate_token("inv");
+        let expires = Utc::now() + Duration::days(LIST_INVITE_DAYS);
+        repos::reading_lists::set_invite(&mut *tx, id, &crypto::token_hash(&token), expires)
+            .await?;
+        tx.commit().await?;
+        Ok((token, expires))
+    }
+
+    pub async fn cancel_list_invite(&self, actor: &Actor, id: Uuid) -> AppResult<()> {
+        let user = actor.require_user()?;
+        let mut tx = self.db.begin().await?;
+        repos::reading_lists::lock(&mut *tx, id)
+            .await?
+            .filter(|l| l.user_id == user)
+            .ok_or(LIST)?;
+        repos::reading_lists::cancel_invite(&mut *tx, id).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// What a link is for, before accepting it. `None` when it expired or was
+    /// cancelled.
+    pub async fn list_of_invite(&self, token: &str) -> AppResult<Option<ReadingList>> {
+        Ok(repos::reading_lists::invited_to(&self.db, &crypto::token_hash(token)).await?)
+    }
+
+    /// Repeating changes nothing.
+    pub async fn join_list(&self, actor: &Actor, token: &str) -> AppResult<ReadingList> {
+        const INVITE: AppError = AppError::NotFound("invite");
+        let user = actor.require_user()?;
+        let hash = crypto::token_hash(token);
+        let found = repos::reading_lists::invited_to(&self.db, &hash)
+            .await?
+            .ok_or(INVITE)?;
+        if found.user_id == user {
+            return Ok(found);
+        }
+        let mut tx = self.db.begin().await?;
+        // blocking someone waits for the same pair
+        repos::profiles::lock_pair(&mut tx, user, found.user_id).await?;
+        repos::reading_lists::lock(&mut *tx, found.id)
+            .await?
+            .ok_or(INVITE)?;
+        // cancelled or replaced in the meantime
+        let list = repos::reading_lists::invited_to(&mut *tx, &hash)
+            .await?
+            .ok_or(INVITE)?;
+        if repos::profiles::is_blocked(&mut *tx, list.user_id, user).await?
+            || repos::profiles::is_blocked(&mut *tx, user, list.user_id).await?
+        {
+            return Err(INVITE);
+        }
+        if !repos::reading_lists::is_member(&mut *tx, list.id, user).await? {
+            let members = repos::reading_lists::members(&mut *tx, list.id).await?;
+            if members.len() as i64 >= MAX_LIST_MEMBERS {
+                return Err(AppError::Conflict(format!(
+                    "at most {MAX_LIST_MEMBERS} people"
+                )));
+            }
+            repos::reading_lists::add_member(&mut *tx, list.id, user).await?;
+        }
+        tx.commit().await?;
+        Ok(list)
+    }
+
+    /// The owner takes someone out, or the person leaves. The works they
+    /// added stay.
+    pub async fn remove_list_member(&self, actor: &Actor, id: Uuid) -> AppResult<()> {
+        const MEMBER: AppError = AppError::NotFound("member");
+        let user = actor.require_user()?;
+        let member = repos::reading_lists::member(&self.db, id)
+            .await?
+            .ok_or(MEMBER)?;
+        let mut tx = self.db.begin().await?;
+        let list = repos::reading_lists::lock(&mut *tx, member.list_id)
+            .await?
+            .ok_or(MEMBER)?;
+        if list.user_id != user && member.user_id != user {
+            return Err(MEMBER);
+        }
+        repos::reading_lists::remove_member(&mut *tx, id).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Whether others can comment on the list while it is public. Nothing is
+    /// erased.
+    pub async fn set_list_comments(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        on: bool,
+    ) -> AppResult<ReadingList> {
+        let user = actor.require_user()?;
+        let mut tx = self.db.begin().await?;
+        repos::reading_lists::lock(&mut *tx, id)
+            .await?
+            .filter(|l| l.user_id == user)
+            .ok_or(LIST)?;
+        repos::reading_lists::set_comments(&mut *tx, id, on).await?;
+        let list = repos::reading_lists::find(&mut *tx, id)
+            .await?
+            .ok_or(LIST)?;
         tx.commit().await?;
         Ok(list)
     }

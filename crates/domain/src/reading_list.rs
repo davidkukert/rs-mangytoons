@@ -7,6 +7,9 @@ use crate::Timestamp;
 
 pub const MAX_LISTS: i64 = 50;
 pub const MAX_LIST_WORKS: i64 = 200;
+/// Besides the owner.
+pub const MAX_LIST_MEMBERS: i64 = 20;
+pub const LIST_INVITE_DAYS: i64 = 7;
 pub const MAX_LIST_TITLE: usize = 80;
 pub const MAX_LIST_DESCRIPTION: usize = 500;
 
@@ -31,6 +34,8 @@ pub struct ReadingList {
     /// First time it was made public.
     pub published_at: Option<Timestamp>,
     pub like_count: i32,
+    /// The owner wants comments on it.
+    pub comments_enabled: bool,
     /// Anyone can open it now: public, accepted, of an active account and
     /// with public lists on in the site.
     pub listed: bool,

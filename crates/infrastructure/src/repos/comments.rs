@@ -1,23 +1,35 @@
 use std::collections::HashMap;
 
 use domain::{
-    comment::{Comment, CommentReason},
+    comment::{Comment, CommentPlace, CommentReason},
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgExecutor};
 use uuid::Uuid;
 
-const COLUMNS: &str = "c.id, c.work_id, c.chapter_id, c.parent_id, c.user_id, c.body, c.spoiler, \
+const COLUMNS: &str =
+    "c.id, c.work_id, c.chapter_id, c.list_id, c.parent_id, c.user_id, c.body, c.spoiler, \
     c.version, c.created_at, c.edited_at, c.hidden_at, c.deleted_at, c.queued_at, c.words";
 const VISIBLE: &str = "c.hidden_at IS NULL AND c.deleted_at IS NULL";
-/// Comments of what is in the trash wait there with it.
-const LIVE: &str = "EXISTS (SELECT 1 FROM chapters ch JOIN works w ON w.id = ch.work_id \
-    WHERE ch.id = c.chapter_id AND ch.deleted_at IS NULL AND w.deleted_at IS NULL)";
+/// Comments of what is in the trash, or of a list that is private again, wait
+/// there with it.
+const LIVE: &str = "(EXISTS (SELECT 1 FROM chapters ch JOIN works w ON w.id = ch.work_id \
+    WHERE ch.id = c.chapter_id AND ch.deleted_at IS NULL AND w.deleted_at IS NULL) \
+    OR EXISTS (SELECT 1 FROM reading_lists l WHERE l.id = c.list_id AND l.is_public))";
+
+/// The column of the place and its id.
+fn place(p: CommentPlace) -> (&'static str, Uuid) {
+    match p {
+        CommentPlace::Chapter(id) => ("c.chapter_id", id),
+        CommentPlace::List(id) => ("c.list_id", id),
+    }
+}
 
 pub struct NewComment<'a> {
     pub id: Uuid,
-    pub work_id: Uuid,
-    pub chapter_id: Uuid,
+    pub place: CommentPlace,
+    /// Of the chapter.
+    pub work_id: Option<Uuid>,
     pub parent_id: Option<Uuid>,
     pub user_id: Uuid,
     pub body: &'a str,
@@ -27,19 +39,24 @@ pub struct NewComment<'a> {
 }
 
 pub async fn insert<'e>(db: impl PgExecutor<'e>, c: &NewComment<'_>) -> sqlx::Result<Comment> {
+    let (chapter, list) = match c.place {
+        CommentPlace::Chapter(id) => (Some(id), None),
+        CommentPlace::List(id) => (None, Some(id)),
+    };
     sqlx::query_as::<_, Comment>(AssertSqlSafe(format!(
-        "INSERT INTO comments AS c (id, work_id, chapter_id, parent_id, user_id, body, spoiler, words, queued_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN cardinality($8) > 0 THEN now() END) \
+        "INSERT INTO comments AS c (id, work_id, chapter_id, parent_id, user_id, body, spoiler, words, list_id, queued_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CASE WHEN cardinality($8) > 0 THEN now() END) \
          RETURNING {COLUMNS}"
     )))
     .bind(c.id)
     .bind(c.work_id)
-    .bind(c.chapter_id)
+    .bind(chapter)
     .bind(c.parent_id)
     .bind(c.user_id)
     .bind(c.body)
     .bind(c.spoiler)
     .bind(c.words)
+    .bind(list)
     .fetch_one(db)
     .await
 }
@@ -189,7 +206,7 @@ pub struct CommentView {
     pub blocked: bool,
 }
 
-/// What each viewer finds in a chapter: visible comments, their own hidden
+/// What each viewer finds in a conversation: visible comments, their own hidden
 /// ones and removed ones that still hold replies.
 fn shown() -> String {
     format!(
@@ -204,22 +221,23 @@ const VIEW: &str = "u.display_name AS author, \
     EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $2 AND b.blocked_id = c.user_id) AS blocked";
 const AUTHOR: &str = "LEFT JOIN users u ON u.id = c.user_id AND u.deleted_at IS NULL";
 
-/// Comments of a chapter, the newest first.
-pub async fn in_chapter<'e>(
+/// Comments of a chapter or list, the newest first.
+pub async fn in_place<'e>(
     db: impl PgExecutor<'e>,
-    chapter: Uuid,
+    at: CommentPlace,
     viewer: Option<Uuid>,
     after: Option<(Timestamp, Uuid)>,
     limit: i64,
 ) -> sqlx::Result<Vec<CommentView>> {
     let shown = shown();
+    let (column, id) = place(at);
     sqlx::query_as::<_, CommentView>(AssertSqlSafe(format!(
         "SELECT {COLUMNS}, {VIEW} FROM comments c {AUTHOR} \
-         WHERE c.chapter_id = $1 AND c.parent_id IS NULL AND {shown} \
+         WHERE {column} = $1 AND c.parent_id IS NULL AND {shown} \
            AND ($3::timestamptz IS NULL OR (c.created_at, c.id) < ($3, $4)) \
          ORDER BY c.created_at DESC, c.id DESC LIMIT $5"
     )))
-    .bind(chapter)
+    .bind(id)
     .bind(viewer)
     .bind(after.map(|a| a.0))
     .bind(after.map(|a| a.1))
@@ -266,13 +284,14 @@ pub async fn view<'e>(
     .await
 }
 
-/// Visible comments of a chapter: `(threads, threads and replies)`.
-pub async fn count<'e>(db: impl PgExecutor<'e>, chapter: Uuid) -> sqlx::Result<(i64, i64)> {
+/// Visible comments of a chapter or list: `(threads, threads and replies)`.
+pub async fn count<'e>(db: impl PgExecutor<'e>, at: CommentPlace) -> sqlx::Result<(i64, i64)> {
+    let (column, id) = place(at);
     sqlx::query_as(AssertSqlSafe(format!(
         "SELECT count(*) FILTER (WHERE c.parent_id IS NULL), count(*) FROM comments c \
-         WHERE c.chapter_id = $1 AND {VISIBLE}"
+         WHERE {column} = $1 AND {VISIBLE}"
     )))
-    .bind(chapter)
+    .bind(id)
     .fetch_one(db)
     .await
 }
@@ -287,11 +306,13 @@ pub struct QueuedComment {
     pub display_name: Option<String>,
     pub username: Option<String>,
     pub suspended: bool,
-    pub work_title: String,
+    /// The work and the chapter, or the list.
+    pub work_title: Option<String>,
     /// Comments are on in the work.
-    pub work_enabled: bool,
-    pub chapter_number: f64,
-    pub chapter_title: String,
+    pub work_enabled: Option<bool>,
+    pub chapter_number: Option<f64>,
+    pub chapter_title: Option<String>,
+    pub list_title: Option<String>,
 }
 
 /// The queue, oldest first, or what is hidden, latest first.
@@ -309,9 +330,10 @@ pub async fn queue<'e>(
     sqlx::query_as::<_, QueuedComment>(AssertSqlSafe(format!(
         "SELECT {COLUMNS}, u.display_name, u.username, \
            EXISTS (SELECT 1 FROM comment_suspensions s WHERE s.user_id = c.user_id AND (s.until IS NULL OR s.until > now())) AS suspended, \
-           w.title AS work_title, w.comments_enabled AS work_enabled, ch.number AS chapter_number, ch.title AS chapter_title \
-         FROM comments c JOIN chapters ch ON ch.id = c.chapter_id JOIN works w ON w.id = c.work_id {AUTHOR} \
-         WHERE {at} IS NOT NULL AND c.deleted_at IS NULL AND ch.deleted_at IS NULL AND w.deleted_at IS NULL \
+           w.title AS work_title, w.comments_enabled AS work_enabled, ch.number AS chapter_number, ch.title AS chapter_title, rl.title AS list_title \
+         FROM comments c LEFT JOIN chapters ch ON ch.id = c.chapter_id LEFT JOIN works w ON w.id = c.work_id \
+           LEFT JOIN reading_lists rl ON rl.id = c.list_id {AUTHOR} \
+         WHERE {at} IS NOT NULL AND c.deleted_at IS NULL AND {LIVE} \
            AND ($1::timestamptz IS NULL OR ({at}, c.id) {cmp} ($1, $2)) \
          ORDER BY {at} {order}, c.id {order} LIMIT $3"
     )))

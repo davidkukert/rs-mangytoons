@@ -98,9 +98,9 @@ export const REPORT_PROBLEM = 'mutation ReportProblem($i: ReportInput!) { report
 
 // ----- comments -----
 const COMMENT_FIELDS = 'id state body author spoiler createdAt editedAt replyCount mine reported blocked authorProfileId'
-export const COMMENT_SPACE = 'query CommentSpace($id: ID!) { commentSpace(chapterId: $id) { enabled count suspension { until } } }'
-export const COMMENTS = `query Comments($id: ID!, $after: String) {
-  comments(chapterId: $id, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } }
+export const COMMENT_SPACE = 'query CommentSpace($chapterId: ID, $listId: ID) { commentSpace(chapterId: $chapterId, listId: $listId) { enabled count suspension { until } } }'
+export const COMMENTS = `query Comments($chapterId: ID, $listId: ID, $after: String) {
+  comments(chapterId: $chapterId, listId: $listId, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } }
 }`
 export const COMMENT = `query Comment($id: ID!) { comment(id: $id) { ${COMMENT_FIELDS} } }`
 export const COMMENT_REPLIES = `query CommentReplies($id: ID!, $after: String) {
@@ -173,15 +173,16 @@ export const PROFILE = `query Profile {
 export const REVOKE_SESSION = `mutation RevokeSession($id: ID!) { revokeSession(id: $id) }`
 
 // ----- the reader's lists --------------------------------------------------------------
-export const MY_LISTS = `query MyLists { myLists { id title description state updatedAt workCount previews { id title cover { ${IMAGE} } } } }`
+const LIST_CARD = `id title description state updatedAt workCount owner previews { id title cover { ${IMAGE} } }`
+export const MY_LISTS = `query MyLists { myLists { ${LIST_CARD} } mySharedLists { ${LIST_CARD} } }`
 export const READING_LIST = `query ReadingList($id: ID!, $after: String) {
   publicListsEnabled
   readingList(id: $id) {
-    id title description state mine owner ownerProfileId reported liked likeCount
+    id title description state mine canEdit members { id name me } inviteExpiresAt commentsEnabled owner ownerProfileId reported liked likeCount
     works(first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${WORK_CARD} } }
   }
 }`
-export const LISTS_FOR_WORK = `query ListsForWork($w: ID!) { myLists { id title workCount } myListsWith(workId: $w) }`
+export const LISTS_FOR_WORK = `query ListsForWork($w: ID!) { myLists { id title workCount } mySharedLists { id title workCount } myListsWith(workId: $w) }`
 export const SAVE_LIST = `mutation SaveList($id: ID, $t: String!, $d: String!) { saveList(id: $id, title: $t, description: $d) { id title description state } }`
 export const SET_LIST_PUBLIC = `mutation SetListPublic($id: ID!, $p: Boolean!) { setListPublic(id: $id, public: $p) { state } }`
 export const SET_LIST_LIKED = `mutation SetListLiked($id: ID!, $l: Boolean!) { setListLiked(id: $id, liked: $l) { liked likeCount } }`
@@ -189,6 +190,12 @@ export const REPORT_LIST = `mutation ReportList($id: ID!, $r: CommentReason!) { 
 export const DELETE_LIST = `mutation DeleteList($id: ID!) { deleteList(id: $id) }`
 export const SET_WORK_IN_LIST = `mutation SetWorkInList($l: ID!, $w: ID!, $p: Boolean!) { setWorkInList(listId: $l, workId: $w, present: $p) { workCount } }`
 export const REORDER_LIST = `mutation ReorderList($id: ID!, $w: [ID!]!) { reorderList(id: $id, workIds: $w) { id } }`
+export const CREATE_LIST_INVITE = 'mutation CreateListInvite($id: ID!) { createListInvite(id: $id) { token expiresAt } }'
+export const CANCEL_LIST_INVITE = 'mutation CancelListInvite($id: ID!) { cancelListInvite(id: $id) }'
+export const LIST_INVITATION = 'query ListInvitation($t: String!) { listInvitation(token: $t) { listId title owner joined } }'
+export const JOIN_LIST = 'mutation JoinList($t: String!) { joinList(token: $t) { id } }'
+export const REMOVE_LIST_MEMBER = 'mutation RemoveListMember($id: ID!) { removeListMember(id: $id) }'
+export const SET_LIST_COMMENTS = 'mutation SetListComments($id: ID!, $e: Boolean!) { setListComments(id: $id, enabled: $e) { commentsEnabled } }'
 
 // ----- public profiles, following and blocking -------------------------------------------
 const MY_PROFILE_FIELDS = 'id state isPublic bio showLists showSince followerCount'

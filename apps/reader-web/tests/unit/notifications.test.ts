@@ -40,6 +40,11 @@ describe('groupNotifications', () => {
     ])
   })
 
+  it('leads to the list where the answer is', () => {
+    const [day] = groupNotifications([{ ...item('1', 'a', 1, 21, 10), work: null, chapter: null, kind: 'COMMENT_REPLY', actor: 'Ana', commentId: 'x', list: { id: 'l', title: 'Terror curto' } }], NOW)
+    expect(day!.groups[0]).toMatchObject({ title: 'Terror curto', text: 'Ana respondeu ao seu comentário na lista', to: '/listas/l?comentario=x' })
+  })
+
   it('tells about lists of people followed and the own profile', () => {
     const plain = { createdAt: item('1', 'a', 1, 21, 10).createdAt, readAt: null, chapter: null, work: null }
     const [day] = groupNotifications([

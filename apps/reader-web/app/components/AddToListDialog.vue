@@ -2,11 +2,11 @@
 import { Plus } from 'lucide-vue-next'
 import { LISTS_FOR_WORK, SAVE_LIST, SET_WORK_IN_LIST } from '~/graphql/operations'
 
-/** Chooses in which of the reader's lists the work is; each choice is saved at once. */
+/** Chooses in which of the lists the reader edits the work is; each choice is saved at once. */
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ workId: string, title: string }>()
 
-interface Row { id: string, title: string, workCount: number }
+interface Row { id: string, title: string, workCount: number, shared?: boolean }
 const api = useApi()
 const lists = ref<Row[]>([])
 const chosen = ref<string[]>([])
@@ -20,8 +20,8 @@ async function load() {
   loading.value = true
   loadError.value = null
   try {
-    const d = await api.request<{ myLists: Row[], myListsWith: string[] }>(LISTS_FOR_WORK, { w: props.workId })
-    lists.value = d.myLists
+    const d = await api.request<{ myLists: Row[], mySharedLists: Row[], myListsWith: string[] }>(LISTS_FOR_WORK, { w: props.workId })
+    lists.value = [...d.myLists, ...d.mySharedLists.map(l => ({ ...l, shared: true }))]
     chosen.value = d.myListsWith
   }
   catch (e) {
@@ -118,7 +118,10 @@ async function create() {
               @change="toggle(l, $event)"
             >
             <span class="name">{{ l.title }}</span>
-            <span class="count">{{ workCountLabel(l.workCount) }}</span>
+            <span
+              class="count"
+              :class="{ below: l.shared }"
+            >{{ l.shared ? 'Em grupo · ' : '' }}{{ workCountLabel(l.workCount) }}</span>
           </label>
         </li>
       </ul>
@@ -203,6 +206,10 @@ async function create() {
 .count {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.below {
+  grid-column: 2 / -1;
 }
 
 .new {

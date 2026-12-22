@@ -67,7 +67,7 @@ export const COMMENT_QUEUE = `query CommentQueue($s: CommentQueueStatus!, $after
     totalCount pageInfo { hasNextPage endCursor }
     nodes {
       id version body spoiler hidden isReply createdAt editedAt words reports { reason count } author { id displayName username suspended }
-      chapterId chapterDisplayNumber chapterTitle workId workTitle workCommentsEnabled
+      chapterId chapterDisplayNumber chapterTitle workId workTitle workCommentsEnabled listId listTitle
     }
   }
 }`

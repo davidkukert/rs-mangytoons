@@ -54,6 +54,13 @@ useHead({ title: 'Termos de uso — Mangytoons' })
       pode copiar a seleção de obras para uma coleção do site, com seu nome.
     </p>
     <p>
+      Você pode convidar pessoas para editar uma lista com um link que vale por 7
+      dias e pode ser cancelado. Os participantes veem o nome de exibição uns dos
+      outros. Quem criou a lista pode remover participantes, e qualquer um pode
+      sair. Uma lista pública aceita comentários, a não ser que quem a criou os
+      desligue.
+    </p>
+    <p>
       O perfil público vem desligado. Se você ligar, ele mostra seu nome de
       exibição, quantas pessoas seguem você e só o que você escolher: um texto
       curto, suas listas públicas e desde quando lê aqui. E-mail, nome de

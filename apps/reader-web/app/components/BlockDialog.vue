@@ -31,7 +31,7 @@ async function block() {
   <UiDialog
     v-model:open="open"
     :title="`Bloquear ${name}?`"
-    description="A pessoa não poderá abrir seu perfil, seguir você nem responder aos seus comentários, e não será avisada. Os comentários dela ficam cobertos para você."
+    description="A pessoa não poderá abrir seu perfil, seguir você, responder aos seus comentários nem participar das suas listas, e não será avisada. Os comentários dela ficam cobertos para você."
     size="sm"
   >
     <template #footer>

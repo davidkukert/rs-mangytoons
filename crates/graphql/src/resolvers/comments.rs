@@ -1,6 +1,7 @@
 use application::comments::CommentView;
 use application::{comments as app, PageRequest};
 use async_graphql::{Context, InputObject, Object, ID};
+use domain::comment::CommentPlace;
 
 use crate::{
     context::CtxExt,
@@ -16,6 +17,19 @@ use crate::{
         pagination::Connection,
     },
 };
+
+/// A conversation is on a chapter or on a list: exactly one of the two.
+fn place(chapter: Option<&ID>, list: Option<&ID>) -> GqlResult<CommentPlace> {
+    match (chapter, list) {
+        (Some(c), None) => Ok(CommentPlace::Chapter(parse_id(c, "chapterId")?)),
+        (None, Some(l)) => Ok(CommentPlace::List(parse_id(l, "listId")?)),
+        _ => Err(application::AppError::validation(
+            "chapterId",
+            "send either chapterId or listId",
+        ))
+        .gql(),
+    }
+}
 
 fn node(ctx: &Context<'_>, view: CommentView) -> CommentNode {
     CommentNode {
@@ -46,15 +60,16 @@ pub struct CommentQuery;
 
 #[Object]
 impl CommentQuery {
-    /// Whether the chapter takes comments, how many it has and whether the
+    /// Whether the chapter or list takes comments, how many it has and whether the
     /// viewer may write.
     async fn comment_space(
         &self,
         ctx: &Context<'_>,
-        chapter_id: ID,
+        chapter_id: Option<ID>,
+        list_id: Option<ID>,
     ) -> GqlResult<CommentSpaceNode> {
-        let id = parse_id(&chapter_id, "chapterId")?;
-        let s = ctx.app().comment_space(ctx.actor(), id).await.gql()?;
+        let at = place(chapter_id.as_ref(), list_id.as_ref())?;
+        let s = ctx.app().comment_space(ctx.actor(), at).await.gql()?;
         Ok(CommentSpaceNode {
             enabled: s.enabled,
             count: s.count,
@@ -62,19 +77,20 @@ impl CommentQuery {
         })
     }
 
-    /// Comments of a chapter, newest first. `totalCount` leaves replies out.
+    /// Comments of a chapter or list, newest first. `totalCount` leaves replies out.
     #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
     async fn comments(
         &self,
         ctx: &Context<'_>,
-        chapter_id: ID,
+        chapter_id: Option<ID>,
+        list_id: Option<ID>,
         first: Option<i32>,
         after: Option<String>,
     ) -> GqlResult<Connection<CommentNode>> {
-        let id = parse_id(&chapter_id, "chapterId")?;
+        let at = place(chapter_id.as_ref(), list_id.as_ref())?;
         let page = ctx
             .app()
-            .chapter_comments(ctx.actor(), id, PageRequest::new(first, after))
+            .comments_at(ctx.actor(), at, PageRequest::new(first, after))
             .await
             .gql()?;
         Ok(Connection::from_page(page, |v| node(ctx, v)))
@@ -152,12 +168,14 @@ impl CommentQuery {
                     }),
                     _ => None,
                 },
-                chapter_id: id_of(c.chapter_id),
-                chapter_display_number: domain::content::display_number(q.chapter_number),
+                chapter_id: c.chapter_id.map(id_of),
+                chapter_display_number: q.chapter_number.map(domain::content::display_number),
                 chapter_title: q.chapter_title,
-                work_id: id_of(c.work_id),
+                work_id: c.work_id.map(id_of),
                 work_title: q.work_title,
                 work_comments_enabled: q.work_enabled,
+                list_id: c.list_id.map(id_of),
+                list_title: q.list_title,
             }
         }))
     }
@@ -182,7 +200,9 @@ impl CommentQuery {
 
 #[derive(InputObject)]
 pub struct CommentInput {
-    pub chapter_id: ID,
+    /// Either the chapter or the list.
+    pub chapter_id: Option<ID>,
+    pub list_id: Option<ID>,
     /// The comment being answered; replies cannot be answered.
     pub parent_id: Option<ID>,
     /// Plain text, up to 1000 characters.
@@ -200,7 +220,7 @@ impl CommentMutation {
     /// `FORBIDDEN` while the viewer is suspended.
     async fn add_comment(&self, ctx: &Context<'_>, input: CommentInput) -> GqlResult<CommentNode> {
         let input = app::CommentInput {
-            chapter_id: parse_id(&input.chapter_id, "chapterId")?,
+            place: place(input.chapter_id.as_ref(), input.list_id.as_ref())?,
             parent_id: input
                 .parent_id
                 .map(|p| parse_id(&p, "parentId"))

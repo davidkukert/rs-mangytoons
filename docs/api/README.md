@@ -238,6 +238,20 @@ existisse. Só quem criou muda a lista.
 | `setListLiked(id, liked)` / `myLikedLists` | listas de outras pessoas; as que deixam de ser públicas somem das curtidas |
 | `publicListsEnabled` / `setPublicListsEnabled(enabled)` | listas públicas no site todo; mudar exige `comments.moderate` |
 
+### Listas em grupo
+
+| Operação | Observações |
+|----------|------------|
+| `createListInvite(id)` / `cancelListInvite(id)` | só quem criou a lista. O link vale por 7 dias; um novo cancela o anterior. O código só aparece na resposta: o banco guarda o hash |
+| `listInvitation(token)` / `joinList(token)` | o que é o convite, sem entrar na conta; entrar na lista (até 20 pessoas além de quem criou) |
+| `mySharedLists` / `ReadingList.canEdit` / `ReadingList.members` | participantes adicionam, removem e ordenam obras; o resto continua só com quem criou. `members` é `null` para quem está de fora |
+| `removeListMember(id)` | quem criou remove alguém, ou a pessoa sai. As obras ficam. Bloquear alguém também tira a pessoa da lista |
+| `setListComments(id, enabled)` | comentários da lista; nada é apagado |
+
+`comments`, `commentSpace` e `addComment` recebem `chapterId` ou `listId`, um dos
+dois. As regras e a moderação são as mesmas; enquanto a lista não é pública, os
+comentários dela ficam guardados.
+
 ### Perfis públicos
 
 O perfil tem um id próprio e nunca mostra e-mail, nome de usuário ou histórico.

@@ -1,14 +1,13 @@
-//! Comments on chapters: conversation, reports and moderation.
+//! Comments on chapters and public lists: conversation, reports and moderation.
 
 use std::collections::HashMap;
 
 use chrono::{Duration, Utc};
 use domain::{
     comment::{
-        clean_comment, find_banned, fold_words, Comment, CommentReason, Moderation,
+        clean_comment, find_banned, fold_words, Comment, CommentPlace, CommentReason, Moderation,
         MAX_BANNED_WORD, MAX_COMMENT,
     },
-    content::Chapter,
     validation::validate_len,
     Permission,
 };
@@ -25,15 +24,24 @@ use crate::{
 };
 
 pub struct CommentInput {
-    pub chapter_id: Uuid,
+    pub place: CommentPlace,
     pub parent_id: Option<Uuid>,
     pub body: String,
     pub spoiler: bool,
 }
 
-/// The comments section of a chapter for the current viewer.
+/// A place the actor can see, as far as comments go.
+struct Venue {
+    /// Comments are on in the site and in the work or list.
+    open: bool,
+    work: Option<Uuid>,
+    /// Who made the list.
+    owner: Option<Uuid>,
+}
+
+/// The comments section of a chapter or list for the current viewer.
 pub struct CommentSpace {
-    /// Comments are on, in the site and in the work.
+    /// Comments are on, in the site and in the work or list.
     pub enabled: bool,
     pub count: i64,
     /// Set while the viewer cannot comment.
@@ -63,37 +71,66 @@ fn view_cursor(v: &CommentView) -> String {
 }
 
 impl App {
-    async fn commented_chapter(&self, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
-        self.get_chapter(actor, id)
-            .await?
-            .ok_or(AppError::NotFound("chapter"))
+    /// `NOT_FOUND` when the actor can't see the chapter or list.
+    async fn venue(&self, actor: &Actor, place: CommentPlace) -> AppResult<Venue> {
+        let site = repos::comments::site_enabled(&self.db).await?;
+        match place {
+            CommentPlace::Chapter(id) => {
+                let chapter = self
+                    .get_chapter(actor, id)
+                    .await?
+                    .ok_or(AppError::NotFound("chapter"))?;
+                let work = repos::comments::work_enabled(&self.db, chapter.work_id).await?;
+                Ok(Venue {
+                    open: site && work.unwrap_or(false),
+                    work: Some(chapter.work_id),
+                    owner: None,
+                })
+            }
+            CommentPlace::List(id) => {
+                let list = self
+                    .reading_list(actor, id)
+                    .await?
+                    .ok_or(AppError::NotFound("list"))?;
+                Ok(Venue {
+                    open: site && list.listed && list.comments_enabled,
+                    work: None,
+                    owner: Some(list.user_id),
+                })
+            }
+        }
     }
 
-    async fn comments_open(&self, work: Uuid) -> AppResult<bool> {
-        let (site, work) = tokio::try_join!(
-            repos::comments::site_enabled(&self.db),
-            repos::comments::work_enabled(&self.db, work),
-        )?;
-        Ok(site && work.unwrap_or(false))
+    async fn venue_of(&self, actor: &Actor, c: &Comment) -> AppResult<Venue> {
+        let place = c.place().ok_or(AppError::NotFound("comment"))?;
+        self.venue(actor, place).await
     }
 
     /// Who may write here now.
-    async fn require_commenter(&self, actor: &Actor, work: Uuid) -> AppResult<Uuid> {
+    async fn require_commenter(&self, actor: &Actor, venue: &Venue) -> AppResult<Uuid> {
         let user = actor.require_user()?;
-        if !self.comments_open(work).await? {
+        if !venue.open {
             return Err(AppError::Conflict("comments are off here".into()));
         }
         if repos::comments::suspension(&self.db, user).await?.is_some() {
             return Err(AppError::Forbidden);
         }
+        if let Some(owner) = venue.owner {
+            if repos::profiles::is_blocked(&self.db, owner, user).await? {
+                return Err(AppError::Forbidden);
+            }
+        }
         Ok(user)
     }
 
-    pub async fn comment_space(&self, actor: &Actor, chapter: Uuid) -> AppResult<CommentSpace> {
-        let chapter = self.commented_chapter(actor, chapter).await?;
-        let enabled = self.comments_open(chapter.work_id).await?;
+    pub async fn comment_space(
+        &self,
+        actor: &Actor,
+        place: CommentPlace,
+    ) -> AppResult<CommentSpace> {
+        let enabled = self.venue(actor, place).await?.open;
         let count = if enabled {
-            repos::comments::count(&self.db, chapter.id).await?.1
+            repos::comments::count(&self.db, place).await?.1
         } else {
             0
         };
@@ -108,22 +145,21 @@ impl App {
         })
     }
 
-    /// Comments of a chapter, newest first; empty while comments are off.
-    pub async fn chapter_comments(
+    /// Comments of a chapter or list, newest first; empty while they are off.
+    pub async fn comments_at(
         &self,
         actor: &Actor,
-        chapter: Uuid,
+        place: CommentPlace,
         page: PageRequest,
     ) -> AppResult<Page<CommentView>> {
         let size = page.size()?;
         let after = page.cursor::<TimeCursor>()?.map(|c| (c.0, c.1));
-        let chapter = self.commented_chapter(actor, chapter).await?;
-        if !self.comments_open(chapter.work_id).await? {
+        if !self.venue(actor, place).await?.open {
             return Ok(Page::from_rows(vec![], size, 0, view_cursor, |v| v));
         }
         let (rows, (total, _)) = tokio::try_join!(
-            repos::comments::in_chapter(&self.db, chapter.id, actor.user_id, after, size + 1),
-            repos::comments::count(&self.db, chapter.id),
+            repos::comments::in_place(&self.db, place, actor.user_id, after, size + 1),
+            repos::comments::count(&self.db, place),
         )?;
         Ok(Page::from_rows(rows, size, total, view_cursor, |v| v))
     }
@@ -134,12 +170,13 @@ impl App {
             return Ok(None);
         };
         let mine = c.user_id.is_some() && c.user_id == actor.user_id;
-        if c.deleted_at.is_some()
-            || (c.hidden_at.is_some() && !mine)
-            || self.get_chapter(actor, c.chapter_id).await?.is_none()
-            || !self.comments_open(c.work_id).await?
-        {
+        if c.deleted_at.is_some() || (c.hidden_at.is_some() && !mine) {
             return Ok(None);
+        }
+        match self.venue_of(actor, &c).await {
+            Ok(v) if v.open => {}
+            Ok(_) | Err(AppError::NotFound(_)) => return Ok(None),
+            Err(e) => return Err(e),
         }
         Ok(Some(
             repos::comments::view(&self.db, id, actor.user_id).await?,
@@ -158,8 +195,7 @@ impl App {
         let comment = repos::comments::find(&self.db, parent)
             .await?
             .ok_or(AppError::NotFound("comment"))?;
-        self.commented_chapter(actor, comment.chapter_id).await?;
-        if !self.comments_open(comment.work_id).await? {
+        if !self.venue_of(actor, &comment).await?.open {
             return Ok(Page::from_rows(vec![], size, 0, view_cursor, |v| v));
         }
         let (rows, parent) = tokio::try_join!(
@@ -186,8 +222,8 @@ impl App {
     pub async fn add_comment(&self, actor: &Actor, input: CommentInput) -> AppResult<CommentView> {
         let user = actor.require_user()?;
         let body = valid_body(&input.body)?;
-        let chapter = self.commented_chapter(actor, input.chapter_id).await?;
-        self.require_commenter(actor, chapter.work_id).await?;
+        let venue = self.venue(actor, input.place).await?;
+        self.require_commenter(actor, &venue).await?;
         self.rate_limiter
             .hit(&format!("comment:{user}"), policy::COMMENTS_PER_USER)?;
         let words = self.banned_in(&body).await?;
@@ -196,7 +232,7 @@ impl App {
             // locked: nobody removes it while the answer goes in
             let parent = repos::comments::lock(&mut *tx, parent)
                 .await?
-                .filter(|p| p.is_visible() && p.chapter_id == chapter.id)
+                .filter(|p| p.is_visible() && p.place() == Some(input.place))
                 .ok_or(AppError::NotFound("comment"))?;
             if let Some(author) = parent.user_id {
                 if repos::profiles::is_blocked(&mut *tx, author, user).await? {
@@ -211,8 +247,8 @@ impl App {
             &mut *tx,
             &NewComment {
                 id: domain::new_id(),
-                work_id: chapter.work_id,
-                chapter_id: chapter.id,
+                place: input.place,
+                work_id: venue.work,
                 parent_id: input.parent_id,
                 user_id: user,
                 body: &body,
@@ -243,8 +279,8 @@ impl App {
             .await?
             .filter(|c| c.user_id == Some(user))
             .ok_or(AppError::NotFound("comment"))?;
-        self.commented_chapter(actor, comment.chapter_id).await?;
-        self.require_commenter(actor, comment.work_id).await?;
+        let venue = self.venue_of(actor, &comment).await?;
+        self.require_commenter(actor, &venue).await?;
         self.rate_limiter
             .hit(&format!("comment:{user}"), policy::COMMENTS_PER_USER)?;
         let words = self.banned_in(&body).await?;
@@ -285,7 +321,7 @@ impl App {
             .await?
             .filter(Comment::is_visible)
             .ok_or(AppError::NotFound("comment"))?;
-        self.commented_chapter(actor, comment.chapter_id).await?;
+        self.venue_of(actor, &comment).await?;
         if comment.user_id == Some(user) {
             return Err(AppError::validation("id", "this comment is yours"));
         }
@@ -387,7 +423,7 @@ impl App {
             name,
             "comment",
             Some(id),
-            json!({ "author": c.user_id, "chapter": c.chapter_id, "words": c.words }),
+            json!({ "author": c.user_id, "chapter": c.chapter_id, "list": c.list_id, "words": c.words }),
         )
         .await?;
         tx.commit().await?;

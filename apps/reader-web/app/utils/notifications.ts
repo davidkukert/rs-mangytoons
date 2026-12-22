@@ -49,15 +49,18 @@ function toGroup(items: NotificationItem[]): NotificationGroup {
   if (n.kind in PROFILE_NOTICE) {
     return { key: n.id, title: 'Seu perfil público', cover: null, text: PROFILE_NOTICE[n.kind as keyof typeof PROFILE_NOTICE], to: '/perfil#h-publico', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
   }
+  if (n.kind === 'COMMENT_REPLY') {
+    const answers = items.length === 1 ? `${n.actor ?? 'Alguém'} respondeu ao seu comentário` : `${items.length} respostas ao seu comentário`
+    const place = n.list
+      ? { title: n.list.title, cover: null, text: `${answers} na lista`, to: `/listas/${n.list.id}` }
+      : { title: n.work!.title, cover: n.work!.cover, text: `${answers} · ${chapterLabel(n.chapter!)}`, to: `/ler/${n.chapter!.id}` }
+    return { ...place, key: n.id, to: `${place.to}?comentario=${n.commentId}`, unreadIds: items.filter(i => !i.readAt).map(i => i.id), createdAt: n.createdAt }
+  }
   if (n.list) {
     return { key: n.id, title: n.list.title, cover: null, text: n.kind === 'NEW_LIST' ? `${n.actor ?? 'Alguém que você segue'} publicou esta lista` : LIST_NOTICE[n.kind as keyof typeof LIST_NOTICE] ?? '', to: `/listas/${n.list.id}`, unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
   }
   if (n.kind === 'REPORT_RESOLVED') {
     return { key: n.id, title: n.work!.title, cover: n.work!.cover, text: `Corrigido: ${chapterLabel(n.chapter!)}`, to: `/ler/${n.chapter!.id}`, unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
-  }
-  if (n.kind === 'COMMENT_REPLY') {
-    const text = items.length === 1 ? `${n.actor ?? 'Alguém'} respondeu ao seu comentário` : `${items.length} respostas ao seu comentário`
-    return { key: n.id, title: n.work!.title, cover: n.work!.cover, text: `${text} · ${chapterLabel(n.chapter!)}`, to: `/ler/${n.chapter!.id}?comentario=${n.commentId}`, unreadIds: items.filter(i => !i.readAt).map(i => i.id), createdAt: n.createdAt }
   }
   const sorted = [...items].sort((a, b) => a.chapter!.number - b.chapter!.number)
   const unread = sorted.filter(i => !i.readAt)

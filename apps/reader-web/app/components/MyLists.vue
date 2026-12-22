@@ -3,11 +3,12 @@ import { ListPlus, Plus } from 'lucide-vue-next'
 import { MY_LIKED_LISTS, MY_LISTS } from '~/graphql/operations'
 import type { Connection, PublicListCard, ReadingListCard, ReadingListTexts } from '~/graphql/types'
 
-/** The reader's own lists and the ones they liked, in the library. */
+/** The reader's own lists, the ones of others they edit and the ones they liked, in the library. */
 const api = useApi()
 const creating = ref(false)
-const { data, error, pending, refresh } = useAsync(() => api.request<{ myLists: ReadingListCard[] }>(MY_LISTS))
+const { data, error, pending, refresh } = useAsync(() => api.request<{ myLists: ReadingListCard[], mySharedLists: ReadingListCard[] }>(MY_LISTS))
 const lists = computed(() => data.value?.myLists ?? [])
+const shared = computed(() => data.value?.mySharedLists ?? [])
 const liked = useMore<PublicListCard>(async after =>
   (await api.request<{ myLikedLists: Connection<PublicListCard> }>(MY_LIKED_LISTS, { after })).myLikedLists)
 const created = (l: ReadingListTexts) => navigateTo(`/listas/${l.id}`)
@@ -63,6 +64,28 @@ const created = (l: ReadingListTexts) => navigateTo(`/listas/${l.id}`)
         </ul>
       </template>
     </StateBlock>
+    <section
+      v-if="shared.length"
+      class="liked"
+      aria-labelledby="h-grupo"
+    >
+      <h2 id="h-grupo">
+        Listas em grupo
+      </h2>
+      <ul class="lists">
+        <li
+          v-for="l in shared"
+          :key="l.id"
+        >
+          <ListCard
+            :to="`/listas/${l.id}`"
+            :title="l.title"
+            :covers="l.previews"
+            :meta="[l.owner && `De ${l.owner}`, workCountLabel(l.workCount)].filter(Boolean).join(' · ')"
+          />
+        </li>
+      </ul>
+    </section>
     <section
       v-if="liked.items.value.length"
       class="liked"

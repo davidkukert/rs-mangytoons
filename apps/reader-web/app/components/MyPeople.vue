@@ -115,7 +115,7 @@ p {
 }
 
 h3 {
-  font-size: var(--text-md);
+  font-size: var(--text-base);
 }
 
 ul {

@@ -45,17 +45,18 @@ fn notices() -> String {
     UNION ALL SELECT id, user_id, work_id, chapter_id, NULL, NULL, NULL, closed_at, notice_read_at, \
       'report_resolved' FROM reports WHERE user_id = $1 AND status = 'resolved' \
         AND closed_at > now() - interval '90 days' \
-    UNION ALL SELECT o.id, o.user_id, m.work_id, m.chapter_id, o.list_id, m.parent_id, \
+    UNION ALL SELECT o.id, o.user_id, m.work_id, m.chapter_id, COALESCE(o.list_id, m.list_id), m.parent_id, \
       COALESCE(m.user_id, CASE WHEN o.kind = 'new_list' THEN l.user_id END), \
       o.created_at, o.read_at, o.kind \
       FROM user_notices o LEFT JOIN comments m ON m.id = o.comment_id \
-        LEFT JOIN reading_lists l ON l.id = o.list_id \
+        LEFT JOIN reading_lists l ON l.id = COALESCE(o.list_id, m.list_id) \
       WHERE o.user_id = $1 AND (o.comment_id IS NULL OR (m.hidden_at IS NULL AND m.deleted_at IS NULL \
         AND (SELECT enabled FROM comment_settings) \
-        AND EXISTS (SELECT 1 FROM works k WHERE k.id = m.work_id AND k.comments_enabled))) \
+        AND (EXISTS (SELECT 1 FROM works k WHERE k.id = m.work_id AND k.comments_enabled) \
+          OR (l.comments_enabled AND {LISTED})))) \
         AND (o.kind <> 'new_list' OR {LISTED}) \
         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1 \
-          AND b.blocked_id IN (m.user_id, l.user_id)))"
+          AND (b.blocked_id = m.user_id OR (o.kind = 'new_list' AND b.blocked_id = l.user_id))))"
     )
 }
 /// Notices about a chapter readers can no longer open are left out.

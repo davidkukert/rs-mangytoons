@@ -388,6 +388,15 @@ pub async fn block(conn: &mut PgConnection, user: Uuid, person: Uuid) -> sqlx::R
     )
     .bind(user)
     .bind(person)
+    .execute(&mut *conn)
+    .await?;
+    // nor edits lists of the other
+    sqlx::query(
+        "DELETE FROM list_members m USING reading_lists l WHERE l.id = m.list_id \
+           AND ((l.user_id = $1 AND m.user_id = $2) OR (l.user_id = $2 AND m.user_id = $1))",
+    )
+    .bind(user)
+    .bind(person)
     .execute(conn)
     .await?;
     Ok(())

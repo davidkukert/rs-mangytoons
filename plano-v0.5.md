@@ -2,7 +2,7 @@
 
 **Objetivo:** deixar os leitores montarem e compartilharem listas e se encontrarem, levar a leitura para o celular e para fora da internet, e abrir uma forma de receita. É bem maior que a v0.4: são 11 fases, com versões de teste no caminho.
 
-> **Situação:** aprovado em 2026-12-22. Fases 1 a 5 concluídas em 2026-12-22.
+> **Situação:** aprovado em 2026-12-22. Fases 1 a 6 concluídas em 2026-12-22.
 
 **Nomes:** "coleções" continuam sendo as da equipe (Vitrine); "listas" são as dos leitores. As duas aparecem na mesma página.
 

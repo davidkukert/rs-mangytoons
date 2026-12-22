@@ -14,13 +14,16 @@ export interface ModeratedComment {
   words: string[]
   reports: { reason: string, count: number }[]
   author: ModeratedAuthor | null
-  chapterId: string
-  chapterDisplayNumber: string
-  chapterTitle: string
-  workId: string
-  workTitle: string
+  /** the chapter and its work, or the list */
+  chapterId: string | null
+  chapterDisplayNumber: string | null
+  chapterTitle: string | null
+  workId: string | null
+  workTitle: string | null
   /** comments are on in the work */
-  workCommentsEnabled: boolean
+  workCommentsEnabled: boolean | null
+  listId: string | null
+  listTitle: string | null
 }
 
 /** A list or a profile: its name and a longer text. */

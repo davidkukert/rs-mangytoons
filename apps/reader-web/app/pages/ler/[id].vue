@@ -387,7 +387,7 @@ function openComments() {
   comments.value = true
 }
 /** Without an answer the chapter simply shows no comments. */
-const space = useAsync(async () => (await api.request<{ commentSpace: CommentSpace }>(COMMENT_SPACE, { id: chapterId })).commentSpace)
+const space = useAsync(async () => (await api.request<{ commentSpace: CommentSpace }>(COMMENT_SPACE, { chapterId })).commentSpace)
 const commentCount = computed(() => (space.data.value?.enabled ? space.data.value.count : null))
 /** The answered comment, from a notice. */
 const answered = computed(() => (typeof route.query.comentario === 'string' ? route.query.comentario : null))
@@ -614,7 +614,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
         <CommentsDrawer
           v-if="space.data.value?.enabled"
           v-model:open="comments"
-          :chapter-id="chapterId"
+          :place="{ chapterId }"
           :space="space.data.value"
           :first="answered"
           @count="onCommentCount"

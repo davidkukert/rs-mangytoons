@@ -16,6 +16,7 @@ pela API.
 | `/ler/:capitulo` | visualizador (`?pagina=N` abre numa página) |
 | `/biblioteca` | abas biblioteca (por status), favoritos, listas e histórico — exige login |
 | `/listas/:id` | lista feita pelo leitor: obras em ordem, organizar (cada mudança é salva na hora), editar, excluir e tornar pública; as públicas abrem para todos, com link para compartilhar e denúncia |
+| `/convite#código` | aceita o convite para editar uma lista; o código vem depois de `#` para não aparecer nos registros do servidor |
 | `/pessoas/:id` | perfil público: texto, listas, seguir, bloquear e denunciar. A pessoa liga e escolhe o que mostrar em `/perfil` |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra, respostas a comentários e decisões sobre listas — exige login. A resposta abre `/ler/:id?comentario=`, já na conversa. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
 | `/perfil` | estatísticas, nome, senha e sessões — exige login |

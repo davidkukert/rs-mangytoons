@@ -72,8 +72,11 @@ export interface ReadingListTexts { id: string, title: string, description: stri
 export interface ReadingListCard extends ReadingListTexts {
   updatedAt: string
   workCount: number
+  owner: string | null
   previews: { id: string, title: string, cover: Image | null }[]
 }
+/** Someone who edits a list with its owner. */
+export interface ListMember { id: string, name: string, me: boolean }
 
 /** Someone's public list. */
 /** The reader's own page and what they chose to show. */
@@ -222,7 +225,10 @@ export interface ReaderComment {
   authorProfileId: string | null
 }
 
-/** The comments section of a chapter for the viewer. */
+/** Where a conversation happens. */
+export type CommentPlace = { chapterId: string } | { listId: string }
+
+/** The comments section of a chapter or list for the viewer. */
 export interface CommentSpace {
   enabled: boolean
   count: number

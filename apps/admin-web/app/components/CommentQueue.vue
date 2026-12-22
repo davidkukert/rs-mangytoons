@@ -18,7 +18,7 @@ const DONE = {
   KEEP: 'Comentário mantido.',
   MARK_SPOILER: 'Comentário marcado como spoiler.',
   HIDE: 'Comentário oculto.',
-  RESTORE: 'Comentário de volta ao capítulo.',
+  RESTORE: 'Comentário de volta ao lugar.',
   DELETE: 'Comentário excluído.',
 }
 const busy = ref<string | null>(null)
@@ -41,9 +41,9 @@ async function toggleWork(c: ModeratedComment) {
 }
 
 const suspending = ref<ModeratedComment['author']>(null)
-const chapterOf = (c: ModeratedComment) => chapterLabel({ displayNumber: c.chapterDisplayNumber, title: c.chapterTitle })
-const notesOf = (c: ModeratedComment) => [...(c.spoiler ? ['Marcado como spoiler'] : []), ...(c.workCommentsEnabled ? [] : ['Comentários desligados na obra'])]
-const metaOf = (c: ModeratedComment) => `${c.workTitle}, ${chapterOf(c)} · ${c.isReply ? 'resposta' : 'comentário'} ${relativeTime(c.createdAt)}${c.editedAt ? ' · editado' : ''}`
+const placeOf = (c: ModeratedComment) => c.listId ? `Lista “${c.listTitle}”` : `${c.workTitle}, ${chapterLabel({ displayNumber: c.chapterDisplayNumber ?? '', title: c.chapterTitle ?? '' })}`
+const notesOf = (c: ModeratedComment) => [...(c.spoiler ? ['Marcado como spoiler'] : []), ...(c.workCommentsEnabled !== false ? [] : ['Comentários desligados na obra'])]
+const metaOf = (c: ModeratedComment) => `${placeOf(c)} · ${c.isReply ? 'resposta' : 'comentário'} ${relativeTime(c.createdAt)}${c.editedAt ? ' · editado' : ''}`
 </script>
 
 <template>
@@ -136,6 +136,7 @@ const metaOf = (c: ModeratedComment) => `${c.workTitle}, ${chapterOf(c)} · ${c.
               Excluir
             </UiButton>
             <UiButton
+              v-if="c.workId"
               variant="ghost"
               size="sm"
               :disabled="!!busy"

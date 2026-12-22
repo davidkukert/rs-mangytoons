@@ -14,7 +14,7 @@ pub enum CommentState {
     Deleted,
 }
 
-/// A comment on a chapter. Hidden and deleted ones only appear while they
+/// A comment on a chapter or a public list. Hidden and deleted ones only appear while they
 /// hold replies, without text and author.
 pub struct CommentNode {
     pub view: CommentView,
@@ -89,11 +89,11 @@ impl CommentNode {
     }
 }
 
-/// The comments section of a chapter for the current viewer.
+/// The comments section of a chapter or list for the current viewer.
 #[derive(SimpleObject)]
 #[graphql(name = "CommentSpace")]
 pub struct CommentSpaceNode {
-    /// Off in the site or in the work: show nothing.
+    /// Off in the site, in the work or in the list: show nothing.
     pub enabled: bool,
     /// Visible comments, replies included.
     pub count: i64,
@@ -153,13 +153,16 @@ pub struct ModeratedComment {
     pub reports: Vec<CommentReasonCount>,
     /// `null` when the account was removed.
     pub author: Option<CommentAuthor>,
-    pub chapter_id: ID,
-    pub chapter_display_number: String,
-    pub chapter_title: String,
-    pub work_id: ID,
-    pub work_title: String,
+    /// The chapter and its work, or the list.
+    pub chapter_id: Option<ID>,
+    pub chapter_display_number: Option<String>,
+    pub chapter_title: Option<String>,
+    pub work_id: Option<ID>,
+    pub work_title: Option<String>,
     /// Comments are on in the work.
-    pub work_comments_enabled: bool,
+    pub work_comments_enabled: Option<bool>,
+    pub list_id: Option<ID>,
+    pub list_title: Option<String>,
 }
 
 #[derive(SimpleObject)]

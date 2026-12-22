@@ -16,10 +16,21 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Painel: aba "Perfis" em "Relatos", com os que têm palavra proibida, que esperam
   aprovação, e os denunciados.
 
+### Listas em grupo e comentários
+
+- Leitor: convidar pessoas para editar uma lista, com um link que vale por 7 dias
+  e pode ser cancelado. Quem criou remove participantes, e qualquer um pode sair.
+  Edições ao mesmo tempo não se perdem.
+- Leitor: comentários nas listas públicas, com as regras e a moderação dos
+  capítulos. Quem criou a lista pode desligá-los.
+- Painel: a fila de comentários mostra também os das listas.
+
 ### Atualização
 
-- Uma migração nova, compatível com a 0.5.0-rc.1: `profiles`, `profile_reports`,
-  `follows`, `user_blocks` e a coluna `reading_lists.announced_at`.
+- Duas migrações novas, compatíveis com a 0.5.0-rc.1: `profiles`, `profile_reports`,
+  `follows`, `user_blocks` e a coluna `reading_lists.announced_at`; `list_members`,
+  `list_invites` e as colunas `reading_lists.comments_enabled` e `comments.list_id`.
+- API: em `ModeratedComment`, os campos do capítulo e da obra agora podem ser `null`.
 
 ## [0.5.0-rc.1] - 2026-12-22
 

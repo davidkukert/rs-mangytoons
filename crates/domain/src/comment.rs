@@ -35,8 +35,11 @@ pub enum Moderation {
 #[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
 pub struct Comment {
     pub id: Uuid,
-    pub work_id: Uuid,
-    pub chapter_id: Uuid,
+    /// Of the chapter.
+    pub work_id: Option<Uuid>,
+    /// The chapter or the list it is on.
+    pub chapter_id: Option<Uuid>,
+    pub list_id: Option<Uuid>,
     /// The comment it answers.
     pub parent_id: Option<Uuid>,
     /// `None` when the account was removed.
@@ -54,7 +57,20 @@ pub struct Comment {
     pub words: Vec<String>,
 }
 
+/// Where a conversation happens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommentPlace {
+    Chapter(Uuid),
+    List(Uuid),
+}
+
 impl Comment {
+    pub fn place(&self) -> Option<CommentPlace> {
+        self.chapter_id
+            .map(CommentPlace::Chapter)
+            .or(self.list_id.map(CommentPlace::List))
+    }
+
     pub fn is_visible(&self) -> bool {
         self.hidden_at.is_none() && self.deleted_at.is_none()
     }
