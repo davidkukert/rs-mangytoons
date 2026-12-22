@@ -5,6 +5,10 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.5.0-rc.1] - 2026-12-22
+
+Versão de teste, com as quatro primeiras partes da 0.5.
+
 ### Listas
 
 - Leitor: listas de obras feitas por cada pessoa. O botão "Adicionar a uma lista"
@@ -29,6 +33,17 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   abre direto na conversa. Pode ser desligado no perfil.
 - Painel: quem modera desliga e religa os comentários de uma obra na fila ou em
   "Regras", sem precisar de acesso às obras.
+
+### Atualização
+
+- Quatro migrações novas, compatíveis com a 0.4.0:
+  - `reading_lists` e `reading_list_works`;
+  - as colunas de publicação e moderação das listas, `list_reports`,
+    `user_notices` e a coluna `comment_settings.lists_enabled`;
+  - `list_likes`, as colunas de busca e curtidas das listas e a coluna
+    `collections.credit_user_id`;
+  - `notification_preferences` e a coluna `user_notices.comment_id`.
+- Nenhuma variável de ambiente nova.
 
 ## [0.4.0] - 2026-12-22
 
@@ -402,7 +417,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.4.0...HEAD
+[Não publicado]: ../../compare/v0.5.0-rc.1...HEAD
+[0.5.0-rc.1]: ../../compare/v0.4.0...v0.5.0-rc.1
 [0.4.0]: ../../compare/v0.3.1...v0.4.0
 [0.3.1]: ../../compare/v0.3.0...v0.3.1
 [0.3.0]: ../../compare/v0.2.0...v0.3.0
