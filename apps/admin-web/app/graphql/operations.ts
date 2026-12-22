@@ -35,6 +35,13 @@ export const WORKS = `query Works($filter: WorkFilterInput, $sort: WorkSort!, $a
   }
 }`
 export const WORK = `query Work($id: ID!) { work(id: $id) { ${WORK_FULL} } }`
+export const WORK_INSIGHTS = `query WorkInsights($w: ID!) {
+  workInsights(workId: $w) {
+    readers readersLast30Days viewCount favorites ratingCount ratingAverage ratingDistribution
+    library { total reading planToRead completed onHold dropped }
+    chapters { id displayNumber title readers finished stopped }
+  }
+}`
 export const CREATE_WORK = `mutation CreateWork($i: CreateWorkInput!) { createWork(input: $i) { id } }`
 export const UPDATE_WORK = `mutation UpdateWork($id: ID!, $i: UpdateWorkInput!) { updateWork(id: $id, input: $i) { ${WORK_FULL} } }`
 export const WORK_ACTION = (name: 'publishWork' | 'unpublishWork' | 'archiveWork' | 'deleteWork' | 'restoreWork') =>

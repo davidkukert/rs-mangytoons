@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 pub const WORK_COLUMNS: &str = "w.id, w.slug, w.title, w.alt_titles, w.synopsis, w.work_type, \
     w.status, w.publication_status, w.original_language, w.origin_country, w.release_year, \
-    w.content_rating, w.reading_direction, w.cover_media_id, w.metadata, w.view_count, \
+    w.content_rating, w.reading_direction, w.cover_media_id, w.metadata, w.view_count, w.rating_count, w.rating_sum, \
     w.published_at, w.last_chapter_at, w.created_by, w.updated_by, w.created_at, w.updated_at, \
     w.deleted_at";
 
@@ -21,6 +21,7 @@ pub enum WorkSort {
     CreatedDesc,
     Popular,
     LatestChapter,
+    TopRated,
 }
 
 impl WorkSort {
@@ -31,6 +32,7 @@ impl WorkSort {
             WorkSort::UpdatedDesc => ("w.updated_at", "timestamptz", true),
             WorkSort::CreatedDesc => ("w.created_at", "timestamptz", true),
             WorkSort::Popular => ("w.view_count", "bigint", true),
+            WorkSort::TopRated => ("w.rating_rank", "numeric", true),
             WorkSort::LatestChapter => (
                 "COALESCE(w.last_chapter_at, 'epoch'::timestamptz)",
                 "timestamptz",

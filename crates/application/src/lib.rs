@@ -17,6 +17,7 @@ pub mod library;
 pub mod notifications;
 pub mod pagination;
 pub mod rate_limit;
+pub mod ratings;
 pub mod seed;
 mod seed_art;
 pub mod system;

@@ -34,6 +34,8 @@ export interface WorkCard {
   title: string
   type: string
   status: string
+  /** `null` until there are enough ratings */
+  ratingAverage: number | null
   cover: Image | null
   latestChapter: (ChapterRef & { publishedAt: string | null }) | null
 }
@@ -54,6 +56,7 @@ export interface WorkDetail extends WorkCard {
   originalLanguage: string
   chapterCount: number
   favoriteCount: number
+  ratingCount: number
   genres: Term[]
   categories: Term[]
   tags: Term[]
@@ -65,8 +68,19 @@ export interface WorkDetail extends WorkCard {
     libraryStatus: LibraryStatus | null
     isFavorite: boolean
     notificationsMuted: boolean
+    /** the reader's own score, 1 to 10 */
+    rating: number | null
+    /** finished a chapter, or already rated */
+    canRate: boolean
     progress: ProgressRef | null
   } | null
+}
+
+/** What changes in a work when the reader rates it. */
+export interface WorkRating {
+  ratingAverage: number | null
+  ratingCount: number
+  viewer: { rating: number | null, canRate: boolean } | null
 }
 
 export interface ChapterListItem extends ChapterRef {

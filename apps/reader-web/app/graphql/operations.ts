@@ -2,7 +2,7 @@
 
 const IMAGE = 'url width height variants { url width }'
 const CHAPTER_REF = 'id displayNumber title'
-const WORK_CARD = `id slug title type status cover { ${IMAGE} } latestChapter { ${CHAPTER_REF} publishedAt }`
+const WORK_CARD = `id slug title type status ratingAverage cover { ${IMAGE} } latestChapter { ${CHAPTER_REF} publishedAt }`
 const USER = 'id email username displayName roles createdAt'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
 
@@ -44,11 +44,11 @@ export const CREATOR_NAME = `query CreatorName($id: ID!) { creator(id: $id) { id
 export const WORK_DETAIL = `query WorkDetail($slug: String!) {
   work(slug: $slug) {
     ${WORK_CARD}
-    altTitles synopsis releaseYear contentRating readingDirection originalLanguage chapterCount favoriteCount
+    altTitles synopsis releaseYear contentRating readingDirection originalLanguage chapterCount favoriteCount ratingCount
     genres { id slug name } categories { id slug name } tags { id slug name }
     authors { id name } artists { id name }
     volumes { id number title }
-    viewer { inLibrary libraryStatus isFavorite notificationsMuted progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
+    viewer { inLibrary libraryStatus isFavorite notificationsMuted rating canRate progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
   }
 }`
 
@@ -82,6 +82,10 @@ export const SET_LIBRARY = `mutation SetLibrary($w: ID!, $s: LibraryStatus!) { s
 export const REMOVE_LIBRARY = `mutation RemoveLibrary($w: ID!) { removeFromLibrary(workId: $w) }`
 export const ADD_FAVORITE = `mutation AddFavorite($w: ID!) { addFavorite(workId: $w) { createdAt } }`
 export const REMOVE_FAVORITE = `mutation RemoveFavorite($w: ID!) { removeFavorite(workId: $w) }`
+
+const RATING = 'id ratingAverage ratingCount viewer { rating canRate }'
+export const RATE_WORK = `mutation RateWork($w: ID!, $s: Int!) { work: rateWork(workId: $w, score: $s) { ${RATING} } }`
+export const REMOVE_RATING = `mutation RemoveRating($w: ID!) { work: removeRating(workId: $w) { ${RATING} } }`
 
 export const SET_MUTED = `mutation SetMuted($w: ID!, $m: Boolean!) { setWorkMuted(workId: $w, muted: $m) }`
 

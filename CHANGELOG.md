@@ -5,6 +5,22 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Avaliações e desempenho das obras
+
+- Leitores dão nota de 1 a 10 às obras de que já leram um capítulo até o fim, e
+  podem mudar ou remover a nota. A média aparece na obra e nos cartões a partir
+  de 5 notas.
+- Catálogo: ordenação "Mais bem avaliadas", que compensa obras com poucas notas.
+- Painel: aba "Desempenho" na obra, com leitores por capítulo, onde as pessoas
+  param de ler, favoritos, biblioteca e distribuição das notas.
+- Painel no celular: tabelas sem colunas ordenáveis não deixam mais um cabeçalho
+  vazio para leitores de tela.
+
+### Atualização
+
+- Migração nova, compatível com a 0.3.1: tabela `ratings` e colunas de totais em
+  `works`.
+
 ## [0.3.1] - 2026-12-22
 
 Visualizador ajustado à tela, telas de celular mais folgadas e paleta nova. Sem

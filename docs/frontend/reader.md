@@ -10,7 +10,7 @@ pela API.
 |------|----------|
 | `/` | continuar lendo, recomendados, novos capítulos, populares |
 | `/catalogo` | busca e filtros (tipo, situação, gêneros, ordenação) sincronizados com a URL |
-| `/obras/:slug` | detalhes, biblioteca/favorito, lista de capítulos com estado de leitura |
+| `/obras/:slug` | detalhes, biblioteca/favorito, nota do leitor (`RatingControl`), lista de capítulos com estado de leitura |
 | `/ler/:capitulo` | visualizador (`?pagina=N` abre numa página) |
 | `/biblioteca` | abas biblioteca (por status), favoritos e histórico — exige login |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra — exige login. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |

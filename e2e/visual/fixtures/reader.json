@@ -10,7 +10,7 @@
     "about": "/sobre"
   },
   "responses": {
-    "f54b7d33800d06165311": {
+    "c08a029b7b811b74d45a": {
       "data": {
         "genres": [
           {
@@ -67,6 +67,7 @@
               "title": "Jardim de Neon",
               "type": "MANHWA",
               "status": "ONGOING",
+              "ratingAverage": 9.1,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000613",
                 "displayNumber": "3",
@@ -95,6 +96,7 @@
               "title": "A Lâmina do Crepúsculo",
               "type": "MANGA",
               "status": "ONGOING",
+              "ratingAverage": null,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000603",
                 "displayNumber": "3",
@@ -123,6 +125,7 @@
               "title": "Café na Lua",
               "type": "MANGA",
               "status": "HIATUS",
+              "ratingAverage": 8.4,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000633",
                 "displayNumber": "3",
@@ -151,6 +154,7 @@
               "title": "O Último Dragão de Jade",
               "type": "MANHUA",
               "status": "COMPLETED",
+              "ratingAverage": 7.6,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000623",
                 "displayNumber": "3",
@@ -183,6 +187,7 @@
               "title": "Jardim de Neon",
               "type": "MANHWA",
               "status": "ONGOING",
+              "ratingAverage": 9.1,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000613",
                 "displayNumber": "3",
@@ -211,6 +216,7 @@
               "title": "A Lâmina do Crepúsculo",
               "type": "MANGA",
               "status": "ONGOING",
+              "ratingAverage": null,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000603",
                 "displayNumber": "3",
@@ -239,6 +245,7 @@
               "title": "O Último Dragão de Jade",
               "type": "MANHUA",
               "status": "COMPLETED",
+              "ratingAverage": 7.6,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000623",
                 "displayNumber": "3",
@@ -267,6 +274,7 @@
               "title": "Café na Lua",
               "type": "MANGA",
               "status": "HIATUS",
+              "ratingAverage": 8.4,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000633",
                 "displayNumber": "3",
@@ -299,6 +307,7 @@
               "title": "Jardim de Neon",
               "type": "MANHWA",
               "status": "ONGOING",
+              "ratingAverage": 9.1,
               "synopsis": "Em uma metrópole sem céu, uma botânica hacker cultiva a última floresta do mundo.",
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000613",
@@ -347,6 +356,7 @@
               "title": "A Lâmina do Crepúsculo",
               "type": "MANGA",
               "status": "ONGOING",
+              "ratingAverage": null,
               "synopsis": "Uma espadachim aprendiz descobre que sua lâmina guarda a memória de mil batalhas.",
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000603",
@@ -395,6 +405,7 @@
               "title": "O Último Dragão de Jade",
               "type": "MANHUA",
               "status": "COMPLETED",
+              "ratingAverage": 7.6,
               "synopsis": "Um discípulo de cultivo precisa proteger o ovo do último dragão de jade.",
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000623",
@@ -443,6 +454,7 @@
               "title": "Café na Lua",
               "type": "MANGA",
               "status": "HIATUS",
+              "ratingAverage": 8.4,
               "synopsis": "A barista do único café da base lunar ouve as histórias de quem está longe de casa.",
               "chapters": {
                 "nodes": [
@@ -489,7 +501,7 @@
         }
       }
     },
-    "66cca40b8375543bb2de": {
+    "7f8aac0aa691659c5715": {
       "data": {
         "works": {
           "totalCount": 1,
@@ -500,6 +512,7 @@
               "title": "Jardim de Neon",
               "type": "MANHWA",
               "status": "ONGOING",
+              "ratingAverage": 9.1,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000613",
                 "displayNumber": "3",
@@ -639,7 +652,7 @@
         ]
       }
     },
-    "91eacffc7812a7a9b0d3": {
+    "1134064bbeedaa6dc149": {
       "data": {
         "works": {
           "totalCount": 4,
@@ -654,6 +667,7 @@
               "title": "A Lâmina do Crepúsculo",
               "type": "MANGA",
               "status": "ONGOING",
+              "ratingAverage": null,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000603",
                 "displayNumber": "3",
@@ -682,6 +696,7 @@
               "title": "Café na Lua",
               "type": "MANGA",
               "status": "HIATUS",
+              "ratingAverage": 8.4,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000633",
                 "displayNumber": "3",
@@ -710,6 +725,7 @@
               "title": "Jardim de Neon",
               "type": "MANHWA",
               "status": "ONGOING",
+              "ratingAverage": 9.1,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000613",
                 "displayNumber": "3",
@@ -738,6 +754,7 @@
               "title": "O Último Dragão de Jade",
               "type": "MANHUA",
               "status": "COMPLETED",
+              "ratingAverage": 7.6,
               "latestChapter": {
                 "id": "0193f000-0000-7000-8000-000000000623",
                 "displayNumber": "3",
@@ -764,7 +781,7 @@
         }
       }
     },
-    "9da4b6a8387d69567a5f": {
+    "fa2bb9c6eaf3f26259e5": {
       "data": {
         "works": {
           "totalCount": 4,
@@ -779,6 +796,7 @@
               "title": "Café na Lua",
               "type": "MANGA",
               "status": "HIATUS",
+              "ratingAverage": 8.4,
               "cover": {
                 "url": "https://media.fixture/fe6360bef5f2ceae.png",
                 "width": 360,
@@ -807,6 +825,7 @@
               "title": "O Último Dragão de Jade",
               "type": "MANHUA",
               "status": "COMPLETED",
+              "ratingAverage": 7.6,
               "cover": {
                 "url": "https://media.fixture/5661054e9d8a034d.png",
                 "width": 360,
@@ -835,6 +854,7 @@
               "title": "Jardim de Neon",
               "type": "MANHWA",
               "status": "ONGOING",
+              "ratingAverage": 9.1,
               "cover": {
                 "url": "https://media.fixture/67ce02ea649ec32d.png",
                 "width": 360,
@@ -863,6 +883,7 @@
               "title": "A Lâmina do Crepúsculo",
               "type": "MANGA",
               "status": "ONGOING",
+              "ratingAverage": null,
               "cover": {
                 "url": "https://media.fixture/3df8ba9b3bda8714.png",
                 "width": 360,
@@ -889,7 +910,7 @@
         }
       }
     },
-    "35e5056ff168c9a6fdb7": {
+    "058833532d4b04e0f6cd": {
       "data": {
         "work": {
           "id": "0193f000-0000-7000-8000-000000000504",
@@ -897,6 +918,7 @@
           "title": "Café na Lua",
           "type": "MANGA",
           "status": "HIATUS",
+          "ratingAverage": 8.4,
           "altTitles": [],
           "synopsis": "A barista do único café da base lunar ouve as histórias de quem está longe de casa.",
           "releaseYear": 2023,
@@ -926,6 +948,7 @@
             "publishedAt": "2026-12-14T10:35:26.048790+00:00"
           },
           "favoriteCount": 0,
+          "ratingCount": 37,
           "volumes": [],
           "chapterCount": 3,
           "authors": [
@@ -1027,7 +1050,7 @@
         }
       }
     },
-    "477d419700c0dc27c853": {
+    "f086a1fe79a72f2f2784": {
       "data": {
         "works": {
           "totalCount": 1,
@@ -1038,6 +1061,7 @@
               "title": "Café na Lua",
               "type": "MANGA",
               "status": "HIATUS",
+              "ratingAverage": 8.4,
               "cover": {
                 "url": "https://media.fixture/fe6360bef5f2ceae.png",
                 "width": 360,
@@ -1064,7 +1088,7 @@
         }
       }
     },
-    "07864eef8efc4d5d8ad0": {
+    "7303c073233dad6aba2f": {
       "data": {
         "works": {
           "totalCount": 1,
@@ -1075,6 +1099,7 @@
               "title": "Café na Lua",
               "type": "MANGA",
               "status": "HIATUS",
+              "ratingAverage": 8.4,
               "cover": {
                 "url": "https://media.fixture/fe6360bef5f2ceae.png",
                 "width": 360,

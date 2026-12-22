@@ -9,6 +9,7 @@ mod content;
 mod dashboard;
 mod library;
 mod notifications;
+mod ratings;
 mod system;
 
 use async_graphql::MergedObject;
@@ -23,6 +24,7 @@ pub struct QueryRoot(
     content::ContentQuery,
     library::LibraryQuery,
     notifications::NotificationQuery,
+    ratings::RatingQuery,
     admin::AdminQuery,
     dashboard::DashboardQuery,
 );
@@ -36,4 +38,5 @@ pub struct MutationRoot(
     content::ContentMutation,
     library::LibraryMutation,
     notifications::NotificationMutation,
+    ratings::RatingMutation,
 );

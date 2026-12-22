@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Bell, BellOff, BookmarkCheck, BookmarkPlus, Heart, Share2 } from 'lucide-vue-next'
+import { Bell, BellOff, BookmarkCheck, BookmarkPlus, Heart, Share2, Star } from 'lucide-vue-next'
 import { ADD_FAVORITE, FIRST_CHAPTER, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, SET_MUTED, WORK_DETAIL } from '~/graphql/operations'
-import { resumeTarget, type ChapterRef, type LibraryStatus, type WorkCard, type WorkDetail } from '~/graphql/types'
+import { resumeTarget, type ChapterRef, type LibraryStatus, type WorkCard, type WorkDetail, type WorkRating } from '~/graphql/types'
 
 const api = useApi()
 const route = useRoute()
@@ -62,6 +62,14 @@ async function toggleFavorite() {
     w.favoriteCount += fav ? -1 : 1
     actionError.value = e
   }
+}
+
+function onRated(r: WorkRating) {
+  const w = work.value
+  if (!w) return
+  w.ratingAverage = r.ratingAverage
+  w.ratingCount = r.ratingCount
+  if (w.viewer && r.viewer) Object.assign(w.viewer, r.viewer)
 }
 
 // new chapters are announced to who reads or favorited the work
@@ -270,6 +278,17 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
           </dl>
 
           <p class="stats">
+            <span
+              v-if="work.ratingAverage !== null"
+              class="rating"
+            >
+              <Star
+                :size="14"
+                fill="currentColor"
+                aria-hidden="true"
+              />
+              <span class="sr-only">Nota </span><strong>{{ formatRating(work.ratingAverage) }}</strong> ({{ work.ratingCount }} notas) ·
+            </span>
             {{ work.chapterCount }} {{ work.chapterCount === 1 ? 'capítulo' : 'capítulos' }}<template v-if="work.favoriteCount > 0">
               · {{ work.favoriteCount }} {{ work.favoriteCount === 1 ? 'favorito' : 'favoritos' }}
             </template>
@@ -307,6 +326,10 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
                   </button>
                 </template>
               </UiMenu>
+              <RatingControl
+                :work="work"
+                @rated="onRated"
+              />
               <UiTooltip :content="work.viewer.isFavorite ? 'Remover dos favoritos' : 'Favoritar'">
                 <button
                   class="btn btn-lg btn-icon fav"
@@ -562,6 +585,20 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
   margin: var(--space-3) 0 0;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+.rating {
+  white-space: nowrap;
+}
+
+.rating svg {
+  margin-right: var(--space-0-5);
+  vertical-align: -0.125em;
+  color: var(--accent-text);
+}
+
+.rating strong {
+  color: var(--fg);
 }
 
 .actions {

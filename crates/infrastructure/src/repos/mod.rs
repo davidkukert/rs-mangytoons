@@ -8,6 +8,7 @@ pub mod dashboard;
 pub mod library;
 pub mod notifications;
 pub mod password_resets;
+pub mod ratings;
 pub mod roles;
 pub mod security_events;
 pub mod sessions;

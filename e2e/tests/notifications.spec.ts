@@ -1,37 +1,18 @@
 import { expect, test } from '@playwright/test'
-import { ADMIN_LOGIN, ADMIN_PASSWORD, API_URL, E2E_PREFIX, READER_URL } from '../env'
-import { expectAccessible, gql, png, registerReader, trackErrors, uniqueName } from '../helpers'
+import { ADMIN_LOGIN, ADMIN_PASSWORD, E2E_PREFIX, READER_URL } from '../env'
+import { apiToken, expectAccessible, gql, publishChapter, registerReader, trackErrors, uniqueName } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required to publish chapters')
 
-async function signIn(login: string, password: string): Promise<string> {
-  const d = await gql<{ login: { accessToken: string } }>(
-    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }', { l: login, p: password })
-  return d.login.accessToken
-}
-
-/** Creates a chapter with one page and publishes it. */
-async function publish(token: string, work: string, number: number) {
-  const { createChapter: { id } } = await gql<{ createChapter: { id: string } }>(
-    'mutation($w: ID!, $n: Float!) { createChapter(workId: $w, input: { number: $n }) { id } }', { w: work, n: number }, token)
-  const form = new FormData()
-  form.set('operations', JSON.stringify({ query: 'mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { id } }', variables: { c: id, f: [null] } }))
-  form.set('map', JSON.stringify({ 0: ['variables.f.0'] }))
-  form.set('0', new Blob([new Uint8Array(png(400, 600, [80, 90, 160]))], { type: 'image/png' }), '1.png')
-  const res = await fetch(API_URL, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form })
-  expect((await res.json() as { errors?: unknown }).errors).toBeUndefined()
-  await gql('mutation($id: ID!) { publishChapter(id: $id) { id } }', { id }, token)
-}
-
 test('new chapters: bell, panel, page, reading and silencing', async ({ page }) => {
   const errors = trackErrors(page)
-  const editor = await signIn(ADMIN_LOGIN, ADMIN_PASSWORD)
+  const editor = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
   const title = uniqueName(`${E2E_PREFIX} `)
   const { createWork: work } = await gql<{ createWork: { id: string, slug: string } }>(
     'mutation($i: CreateWorkInput!) { createWork(input: $i) { id slug } }', { i: { title, type: 'MANGA' } }, editor)
   await gql('mutation($id: ID!) { publishWork(id: $id) { id } }', { id: work.id }, editor)
   const reader = await registerReader()
-  const token = await signIn(reader.login, reader.password)
+  const token = await apiToken(reader.login, reader.password)
 
   await page.goto(`${READER_URL}/entrar`)
   await page.getByLabel('E-mail ou usuário').fill(reader.login)
@@ -57,7 +38,7 @@ test('new chapters: bell, panel, page, reading and silencing', async ({ page }) 
   await expect.poll(async () => (await gql<{ myFavorites: { totalCount: number } }>('{ myFavorites { totalCount } }', {}, token)).myFavorites.totalCount).toBe(1)
 
   // three chapters come out; the count follows when the tab is seen again
-  for (const n of [1, 2, 3]) await publish(editor, work.id, n)
+  for (const n of [1, 2, 3]) await publishChapter(editor, work.id, n)
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(bell).toHaveAccessibleName('Notificações, 3 não lidas')
   await bell.focus()
@@ -85,8 +66,8 @@ test('new chapters: bell, panel, page, reading and silencing', async ({ page }) 
   await expect(bell).toHaveAccessibleName('Notificações')
 
   // reading a chapter found elsewhere marks its notice; the rest at once
-  await publish(editor, work.id, 4)
-  await publish(editor, work.id, 5)
+  await publishChapter(editor, work.id, 4)
+  await publishChapter(editor, work.id, 5)
   const latest = await gql<{ work: { latestChapter: { id: string } } }>('query($id: ID!) { work(id: $id) { latestChapter { id } } }', { id: work.id })
   await page.goto(`${READER_URL}/ler/${latest.work.latestChapter.id}`)
   await expect(page.getByAltText('Página 1 de 1')).toBeVisible()
@@ -103,7 +84,7 @@ test('new chapters: bell, panel, page, reading and silencing', async ({ page }) 
   await expect(mute).toHaveAttribute('aria-pressed', 'true')
   await expectAccessible(page, 'work page with notifications silenced')
   await expect.poll(async () => (await gql<{ work: { viewer: { notificationsMuted: boolean } } }>('query($id: ID!) { work(id: $id) { viewer { notificationsMuted } } }', { id: work.id }, token)).work.viewer.notificationsMuted).toBe(true)
-  await publish(editor, work.id, 6)
+  await publishChapter(editor, work.id, 6)
   await page.reload()
   await expect(mute).toHaveAttribute('aria-pressed', 'true')
   await expect(bell).toHaveAccessibleName('Notificações')

@@ -58,6 +58,8 @@ pub struct ViewerWorkState {
     pub favorite: bool,
     pub muted: bool,
     pub progress: Option<ReadingProgress>,
+    pub rating: Option<i16>,
+    pub can_rate: bool,
 }
 
 impl App {
@@ -345,6 +347,7 @@ impl App {
         let favorites = repos::library::favorites_for(&self.db, user, work_ids).await?;
         let progress = repos::library::progress_for(&self.db, user, work_ids).await?;
         let muted = repos::notifications::muted_among(&self.db, user, work_ids).await?;
+        let ratings = repos::ratings::states_for(&self.db, user, work_ids).await?;
         let mut out: HashMap<Uuid, ViewerWorkState> = work_ids
             .iter()
             .map(|id| (*id, ViewerWorkState::default()))
@@ -358,6 +361,11 @@ impl App {
         }
         for w in muted {
             out.entry(w).or_default().muted = true;
+        }
+        for (w, score, finished) in ratings {
+            let state = out.entry(w).or_default();
+            state.rating = score;
+            state.can_rate = finished || score.is_some();
         }
         for p in progress {
             let id = p.work_id;

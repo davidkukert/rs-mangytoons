@@ -6,6 +6,7 @@ export {
   RATING_LABEL,
   DIRECTION_LABEL,
   SORT_LABEL,
+  formatRating,
   relativeTime,
   chapterLabel,
   errorMessage,

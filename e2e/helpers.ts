@@ -107,6 +107,27 @@ export function zip(files: { path: string, data: Buffer }[]): Buffer {
   return Buffer.concat([...local, index, end])
 }
 
+/** Access token of an account. */
+export async function apiToken(login: string, password: string): Promise<string> {
+  const d = await gql<{ login: { accessToken: string } }>(
+    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }', { l: login, p: password })
+  return d.login.accessToken
+}
+
+/** Creates a chapter with one page, publishes it and returns its id. */
+export async function publishChapter(token: string, work: string, number: number): Promise<string> {
+  const { createChapter: { id } } = await gql<{ createChapter: { id: string } }>(
+    'mutation($w: ID!, $n: Float!) { createChapter(workId: $w, input: { number: $n }) { id } }', { w: work, n: number }, token)
+  const form = new FormData()
+  form.set('operations', JSON.stringify({ query: 'mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { id } }', variables: { c: id, f: [null] } }))
+  form.set('map', JSON.stringify({ 0: ['variables.f.0'] }))
+  form.set('0', new Blob([new Uint8Array(png(400, 600, [80, 90, 160]))], { type: 'image/png' }), '1.png')
+  const res = await fetch(API_URL, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form })
+  expect((await res.json() as { errors?: unknown }).errors).toBeUndefined()
+  await gql('mutation($id: ID!) { publishChapter(id: $id) { id } }', { id }, token)
+  return id
+}
+
 /** Collects uncaught page errors and console errors (ignores expected HTTP 4xx logs). */
 export function trackErrors(page: Page): string[] {
   const errors: string[] = []

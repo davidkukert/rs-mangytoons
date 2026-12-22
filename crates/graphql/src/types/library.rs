@@ -167,6 +167,14 @@ impl WorkViewerStateNode {
     async fn notifications_muted(&self) -> bool {
         self.0.muted
     }
+    /// The user's own rating of the work.
+    async fn rating(&self) -> Option<i32> {
+        self.0.rating.map(i32::from)
+    }
+    /// Whether the user may rate the work (finished a chapter, or already rated).
+    async fn can_rate(&self) -> bool {
+        self.0.can_rate
+    }
     async fn progress(&self) -> Option<ReadingProgressNode> {
         self.0.progress.clone().map(ReadingProgressNode)
     }

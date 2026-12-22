@@ -14,7 +14,15 @@ export const DIRECTION_LABEL: Record<string, string> = {
   RTL: 'Direita para a esquerda', LTR: 'Esquerda para a direita', VERTICAL: 'Rolagem vertical',
 }
 export const SORT_LABEL: Record<string, string> = {
-  UPDATED_DESC: 'Atualizadas', LATEST_CHAPTER: 'Novos capítulos', POPULAR: 'Populares', TITLE_ASC: 'Título (A–Z)', CREATED_DESC: 'Adicionadas',
+  UPDATED_DESC: 'Atualizadas', LATEST_CHAPTER: 'Novos capítulos', POPULAR: 'Populares', TOP_RATED: 'Mais bem avaliadas', TITLE_ASC: 'Título (A–Z)', CREATED_DESC: 'Adicionadas',
+}
+
+/** The average rating is public from this many ratings on (rule of the API). */
+export const MIN_RATINGS = 5
+
+/** Average rating with one decimal: "8,4". */
+export function formatRating(average: number): string {
+  return average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 }
 
 const rtf = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' })

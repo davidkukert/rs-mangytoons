@@ -139,6 +139,13 @@ impl WorkNode {
             .map_err(load_err)?;
         Ok(media.map(|m| ImageNode::signed(ctx.app(), &m)))
     }
+    /// Average reader rating (1 to 10); `null` until there are 5 ratings.
+    async fn rating_average(&self) -> Option<f64> {
+        domain::rating::public_average(self.0.rating_sum, self.0.rating_count)
+    }
+    async fn rating_count(&self) -> i64 {
+        self.0.rating_count
+    }
     /// Number of users who favorited the work.
     async fn favorite_count(&self, ctx: &Context<'_>) -> GqlResult<i64> {
         Ok(ctx

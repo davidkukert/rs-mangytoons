@@ -21,6 +21,7 @@ reverter tudo (somente fora de produção): `cargo run -p api -- migrate-down 0`
 | Catálogo | `works`, `creators`, `work_creators`, `genres`, `categories`, `tags`, `work_genres`, `work_categories`, `work_tags` | Autor e artista são `creators` com papel (`author`/`artist`) na relação. `works.search_text` + índice trigram para busca. |
 | Conteúdo | `volumes`, `chapters`, `pages`, `media` | `chapters.position` define a ordem; `chapters.scheduled_at` marca o rascunho que a API publicará sozinha; `pages.page_number` é único por capítulo (restrição adiável para reordenação). `media` guarda só metadados e a chave do objeto S3; `media.variants` (JSONB) lista as cópias reduzidas das capas. |
 | Usuário | `library_entries`, `favorites`, `reading_progress`, `reading_history` | Progresso por (usuário, obra) com `client_updated_at` para resolver conflitos. Histórico por (usuário, capítulo). |
+| Avaliações | `ratings` | Uma nota (1 a 10) por (usuário, obra). Um gatilho mantém `works.rating_count` e `rating_sum`; `rating_rank` (coluna gerada) ordena "Mais bem avaliadas": 0 com menos de 5 notas, depois a média puxada para 7 como se houvesse mais 10 notas. |
 | Notificações | `notifications`, `notification_mutes` | Um aviso por (usuário, capítulo), criado na transação que publica o capítulo pela primeira vez; apagado após 90 dias por uma tarefa da API. Silenciamento por (usuário, obra). |
 
 ## Estratégia de exclusão lógica

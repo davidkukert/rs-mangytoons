@@ -15,8 +15,8 @@ const toast = useToast()
 const { upload } = useUpload()
 const id = String(route.params.id)
 
-type Tab = 'dados' | 'conteudo' | 'historico'
-const tab = computed<Tab>(() => (['dados', 'conteudo', 'historico'].includes(String(route.query.aba)) ? route.query.aba as Tab : 'dados'))
+type Tab = 'dados' | 'conteudo' | 'desempenho' | 'historico'
+const tab = computed<Tab>(() => (['dados', 'conteudo', 'desempenho', 'historico'].includes(String(route.query.aba)) ? route.query.aba as Tab : 'dados'))
 
 const detail = useAsync(() => api.request<{ work: WorkFull | null }>(WORK, { id }))
 const work = computed(() => detail.data.value?.work ?? null)
@@ -298,6 +298,16 @@ onMounted(() => {
             Volumes e capítulos
           </NuxtLink>
           <NuxtLink
+            v-if="can('dashboard.read')"
+            class="tab"
+            role="tab"
+            :aria-selected="tab === 'desempenho'"
+            :to="{ query: { aba: 'desempenho' } }"
+            replace
+          >
+            Desempenho
+          </NuxtLink>
+          <NuxtLink
             v-if="can('audit.read')"
             class="tab"
             role="tab"
@@ -562,6 +572,11 @@ onMounted(() => {
             </section>
           </StateBlock>
         </div>
+
+        <WorkPerformance
+          v-else-if="tab === 'desempenho'"
+          :work-id="id"
+        />
 
         <!-- history -->
         <div v-else>

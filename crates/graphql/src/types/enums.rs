@@ -72,6 +72,8 @@ pub enum WorkSort {
     CreatedDesc,
     Popular,
     LatestChapter,
+    /// Best rated first; works with few ratings come last.
+    TopRated,
 }
 
 /// Library ordering.

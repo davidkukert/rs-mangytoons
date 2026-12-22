@@ -109,6 +109,11 @@ pub struct Work {
     pub cover_media_id: Option<Uuid>,
     pub metadata: serde_json::Value,
     pub view_count: i64,
+    // totals kept by the database, not part of the audited state
+    #[serde(skip)]
+    pub rating_count: i64,
+    #[serde(skip)]
+    pub rating_sum: i64,
     pub published_at: Option<Timestamp>,
     pub last_chapter_at: Option<Timestamp>,
     pub created_by: Option<Uuid>,

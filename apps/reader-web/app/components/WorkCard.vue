@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Star } from 'lucide-vue-next'
 import type { WorkCard } from '~/graphql/types'
 
 /**
@@ -34,10 +35,12 @@ const meta = computed(() => {
     ? [chapter, statusLabel.value].filter(Boolean).join(' · ')
     : [typeLabel.value, chapter, statusLabel.value].filter(Boolean).join(' · ')
 })
+const rating = computed(() => (props.subtitle || props.work.ratingAverage == null ? '' : formatRating(props.work.ratingAverage)))
 /** what the meta line says, read once after the link */
 const spoken = computed(() => [
   props.variant === 'poster' && !props.subtitle ? typeLabel.value : '',
   meta.value,
+  rating.value ? `nota ${rating.value}` : '',
   isNew.value ? 'capítulo novo' : '',
   props.variant === 'compact' && props.work.latestChapter?.publishedAt ? `atualizada ${relativeTime(props.work.latestChapter.publishedAt)}` : '',
 ].filter(Boolean).join(' · '))
@@ -81,7 +84,13 @@ const percent = computed(() => (props.progress == null ? null : Math.round(props
         <span
           class="meta"
           aria-hidden="true"
-        >{{ meta }}</span>
+        ><span
+          v-if="rating"
+          class="rating"
+        ><Star
+          :size="12"
+          fill="currentColor"
+        />{{ rating }}</span>{{ rating && meta ? ' · ' : '' }}{{ meta }}</span>
         <span
           v-if="variant === 'compact' && work.latestChapter?.publishedAt"
           class="meta when"
@@ -182,6 +191,17 @@ const percent = computed(() => (props.progress == null ? null : Math.round(props
   display: block;
   font-size: var(--text-xs);
   color: var(--muted);
+}
+
+.rating {
+  color: var(--fg);
+  font-weight: var(--weight-semibold);
+}
+
+.rating svg {
+  margin-right: var(--space-0-5);
+  vertical-align: -0.1em;
+  color: var(--accent-text);
 }
 
 .progress {

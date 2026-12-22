@@ -142,6 +142,27 @@ input ChapterInputGql {
 }
 
 """
+Readers of one published chapter.
+"""
+type ChapterInsight {
+	id: ID!
+	displayNumber: String!
+	title: String!
+	"""
+	Who opened the chapter.
+	"""
+	readers: Int!
+	"""
+	Who read it to the end.
+	"""
+	finished: Int!
+	"""
+	Who last read here, over 14 days ago, with more left to read.
+	"""
+	stopped: Int!
+}
+
+"""
 Signed-in user's state for one chapter.
 """
 type ChapterReadState {
@@ -579,6 +600,15 @@ type Mutation {
 	(idempotent).
 	"""
 	setWorkMuted(workId: ID!, muted: Boolean!): Boolean!
+	"""
+	Rates a work from 1 to 10, or changes the rating. New ratings need a
+	finished chapter of the work (`CONFLICT` otherwise).
+	"""
+	rateWork(workId: ID!, score: Int!): Work!
+	"""
+	Removes the signed-in user's rating (idempotent).
+	"""
+	removeRating(workId: ID!): Work!
 }
 
 """
@@ -703,6 +733,11 @@ type Query {
 	"""
 	myNotifications(first: Int, after: String): NotificationConnection!
 	unreadNotificationCount: Int!
+	"""
+	Readers, drop-off, favorites and ratings of a work. Requires
+	`dashboard.read`.
+	"""
+	workInsights(workId: ID!): WorkInsights!
 	"""
 	Requires `users.read`.
 	"""
@@ -1046,6 +1081,11 @@ type Work {
 	"""
 	cover: Image
 	"""
+	Average reader rating (1 to 10); `null` until there are 5 ratings.
+	"""
+	ratingAverage: Float
+	ratingCount: Int!
+	"""
 	Number of users who favorited the work.
 	"""
 	favoriteCount: Int!
@@ -1116,12 +1156,40 @@ input WorkFilterInput {
 	onlyDeleted: Boolean
 }
 
+"""
+How a work is doing with readers.
+"""
+type WorkInsights {
+	readers: Int!
+	readersLast30Days: Int!
+	viewCount: Int!
+	favorites: Int!
+	library: LibraryCounts!
+	ratingCount: Int!
+	"""
+	Also with few ratings, unlike `Work.ratingAverage`.
+	"""
+	ratingAverage: Float
+	"""
+	Number of ratings of each score, from 1 to 10.
+	"""
+	ratingDistribution: [Int!]!
+	"""
+	Published chapters in reading order.
+	"""
+	chapters: [ChapterInsight!]!
+}
+
 enum WorkSort {
 	TITLE_ASC
 	UPDATED_DESC
 	CREATED_DESC
 	POPULAR
 	LATEST_CHAPTER
+	"""
+	Best rated first; works with few ratings come last.
+	"""
+	TOP_RATED
 }
 
 enum WorkStatus {
@@ -1149,6 +1217,14 @@ type WorkViewerState {
 	Whether the user silenced the notifications of this work.
 	"""
 	notificationsMuted: Boolean!
+	"""
+	The user's own rating of the work.
+	"""
+	rating: Int
+	"""
+	Whether the user may rate the work (finished a chapter, or already rated).
+	"""
+	canRate: Boolean!
 	progress: ReadingProgress
 }
 

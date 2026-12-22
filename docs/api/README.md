@@ -239,6 +239,17 @@ Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(w
 `addFavorite(workId)`, `removeFavorite(workId)`, `resetReadingProgress(workId)`,
 `clearReadingHistory(workId?)`.
 
+### Avaliações
+
+| Operação | Observação |
+|----------|------------|
+| `rateWork(workId, score)` | nota de 1 a 10; uma por conta, a última vale. A primeira nota exige um capítulo da obra lido até o fim (`CONFLICT` sem isso) |
+| `removeRating(workId)` | idempotente |
+| `Work.ratingAverage` / `ratingCount` | a média é `null` com menos de 5 notas |
+| `Work.viewer { rating canRate }` | nota do próprio usuário e se ele pode avaliar |
+| `works(sort: TOP_RATED)` | obras com menos de 5 notas ficam por último |
+| `workInsights(workId)` | painel, com `dashboard.read`: leitores, biblioteca, distribuição das notas e, por capítulo publicado, quem abriu, terminou e parou (sem ler há mais de 14 dias e com capítulos por ler) |
+
 ### Notificações
 
 Na **primeira** publicação de um capítulo, imediata ou agendada, a mesma transação

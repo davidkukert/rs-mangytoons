@@ -526,6 +526,11 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
     display: none;
   }
 
+  /* nothing left to show: an empty header row would only confuse */
+  .ui-dt thead:not(:has(.ui-dt-sortable, .ui-dt-check)) {
+    display: none;
+  }
+
   .ui-dt tbody tr {
     position: relative;
     display: grid;
