@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, BellOff, BookmarkCheck, BookmarkPlus, Heart, Share2, Star } from 'lucide-vue-next'
+import { Bell, BellOff, BookmarkCheck, BookmarkPlus, Heart, ListPlus, Share2, Star } from 'lucide-vue-next'
 import { ADD_FAVORITE, FIRST_CHAPTER, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, SET_MUTED, WORK_DETAIL } from '~/graphql/operations'
 import { resumeTarget, type ChapterRef, type LibraryStatus, type WorkCard, type WorkDetail, type WorkRating } from '~/graphql/types'
 
@@ -71,6 +71,8 @@ function onRated(r: WorkRating) {
   w.ratingCount = r.ratingCount
   if (w.viewer && r.viewer) Object.assign(w.viewer, r.viewer)
 }
+
+const addingToList = ref(false)
 
 // new chapters are announced to who reads or favorited the work
 const mutable = computed(() => {
@@ -345,6 +347,19 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
                   />
                 </button>
               </UiTooltip>
+              <UiTooltip content="Adicionar a uma lista">
+                <button
+                  class="btn btn-lg btn-icon"
+                  type="button"
+                  aria-label="Adicionar a uma lista"
+                  @click="addingToList = true"
+                >
+                  <ListPlus
+                    :size="20"
+                    aria-hidden="true"
+                  />
+                </button>
+              </UiTooltip>
               <UiTooltip
                 v-if="mutable"
                 :content="work.viewer.notificationsMuted ? 'Voltar a avisar sobre capítulos novos' : 'Silenciar avisos de capítulos novos'"
@@ -393,6 +408,12 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
           >
             {{ errorMessage(actionError) }}
           </p>
+          <AddToListDialog
+            v-if="signedIn && work.viewer"
+            v-model:open="addingToList"
+            :work-id="work.id"
+            :title="work.title"
+          />
         </div>
       </header>
 

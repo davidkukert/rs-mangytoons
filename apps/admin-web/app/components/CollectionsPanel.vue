@@ -101,7 +101,7 @@ async function remove(c: CollectionRow) {
           Nova coleção
         </UiButton>
       </div>
-      <OrderedList
+      <UiOrderedList
         v-if="rows.length"
         :model-value="rows"
         :disabled="ordering"
@@ -133,7 +133,7 @@ async function remove(c: CollectionRow) {
             Excluir<span class="sr-only"> {{ item.title }}</span>
           </UiButton>
         </template>
-      </OrderedList>
+      </UiOrderedList>
       <UiEmptyState
         v-else
         :icon="LibraryBig"

@@ -934,6 +934,19 @@ type Mutation {
 	"""
 	removeRating(workId: ID!): Work!
 	"""
+	Creates a list or, with `id`, changes its texts.
+	"""
+	saveList(id: ID, title: String!, description: String! = ""): ReadingList!
+	deleteList(id: ID!): Boolean!
+	"""
+	Adds the work at the end of the list or takes it out (up to 200).
+	"""
+	setWorkInList(listId: ID!, workId: ID!, present: Boolean!): ReadingList!
+	"""
+	The given works come first, in this order; any other stays after them.
+	"""
+	reorderList(id: ID!, workIds: [ID!]!): ReadingList!
+	"""
 	Tells the team about a problem in a chapter. Repeating it while it is
 	open updates the same report.
 	"""
@@ -1150,6 +1163,18 @@ type Query {
 	"""
 	workInsights(workId: ID!): WorkInsights!
 	"""
+	The viewer's lists (at most 50), the most recently changed first.
+	"""
+	myLists: [ReadingList!]!
+	"""
+	Ids of the viewer's lists that have the work.
+	"""
+	myListsWith(workId: ID!): [ID!]!
+	"""
+	`null` when it does not exist or is not the viewer's.
+	"""
+	readingList(id: ID!): ReadingList
+	"""
 	Chapters with reports in the given state, the latest reported first.
 	Requires `reports.manage`.
 	"""
@@ -1230,6 +1255,28 @@ type ReadingHistoryEntry {
 	lastReadAt: DateTime!
 	chapter: Chapter
 	work: Work
+}
+
+"""
+A list of works made by a reader. Only its owner sees it.
+"""
+type ReadingList {
+	id: ID!
+	title: String!
+	description: String!
+	updatedAt: DateTime!
+	"""
+	Works readers can open now.
+	"""
+	workCount: Int!
+	"""
+	The first four works, for a cover.
+	"""
+	previews: [Work!]!
+	"""
+	Works in the chosen order.
+	"""
+	works(first: Int, after: String): WorkConnection!
 }
 
 type ReadingProgress {

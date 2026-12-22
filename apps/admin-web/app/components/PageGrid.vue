@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, GripVertical, Replace, Trash2 } from 'lucide-vue-next'
 import type { PageRow } from '~/graphql/types'
-import { moveItem, reorderKey } from '~/utils/reorder'
+import { reorderKey } from '~/utils/reorder'
 import { ACCEPT_ATTR } from '~/utils/upload'
 
 /**

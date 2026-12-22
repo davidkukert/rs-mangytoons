@@ -5,6 +5,13 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Listas
+
+- Leitor: listas de obras feitas por cada pessoa. O botão "Adicionar a uma lista"
+  fica na página da obra; a aba "Listas" da biblioteca reúne todas, e cada uma tem
+  sua página para organizar, editar e excluir. Só quem criou vê. Até 50 listas por
+  conta e 200 obras por lista.
+
 ## [0.4.0] - 2026-12-22
 
 ### Avaliações e desempenho das obras

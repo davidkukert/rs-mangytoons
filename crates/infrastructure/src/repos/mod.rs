@@ -10,6 +10,7 @@ pub mod library;
 pub mod notifications;
 pub mod password_resets;
 pub mod ratings;
+pub mod reading_lists;
 pub mod reports;
 pub mod roles;
 pub mod security_events;

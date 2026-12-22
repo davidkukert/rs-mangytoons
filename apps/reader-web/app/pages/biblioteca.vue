@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookMarked, Heart, History, Trash2 } from 'lucide-vue-next'
+import { BookMarked, Heart, History, ListPlus, Trash2 } from 'lucide-vue-next'
 import { CLEAR_HISTORY, LIBRARY_COUNTS, MY_FAVORITES, MY_HISTORY, MY_LIBRARY } from '~/graphql/operations'
 import type { ChapterRef, Connection, Image, LibraryStatus, ReadingStats, WorkCard } from '~/graphql/types'
 import { groupByDay, LIBRARY_FILTERS, LIBRARY_SORTS } from '~/utils/library'
@@ -11,8 +11,8 @@ const route = useRoute()
 const router = useRouter()
 const toast = useUiToast()
 
-type Tab = 'biblioteca' | 'favoritos' | 'historico'
-const tab = computed<Tab>(() => (['favoritos', 'historico'].includes(route.query.aba as string) ? route.query.aba as Tab : 'biblioteca'))
+type Tab = 'biblioteca' | 'favoritos' | 'listas' | 'historico'
+const tab = computed<Tab>(() => (['favoritos', 'listas', 'historico'].includes(route.query.aba as string) ? route.query.aba as Tab : 'biblioteca'))
 const status = computed(() => (typeof route.query.status === 'string' && route.query.status in LIBRARY_STATUS_LABEL ? route.query.status as LibraryStatus : null))
 const sort = computed(() => (LIBRARY_SORTS.some(s => s.value === route.query.ordem) ? route.query.ordem as string : 'UPDATED_DESC'))
 
@@ -22,12 +22,13 @@ interface FavoriteItem { createdAt: string, work: WorkCard | null }
 interface HistoryItem { pageNumber: number, completed: boolean, lastReadAt: string, chapter: (ChapterRef & { pageCount: number }) | null, work: { id: string, slug: string, title: string, cover: Image | null } | null }
 
 // ----- counts (section tabs and status chips) ---------------------------------------
-const counts = useAsync(() => api.request<{ myReadingStats: Pick<ReadingStats, 'favorites' | 'library'>, myReadingHistory: { totalCount: number } }>(LIBRARY_COUNTS))
+const counts = useAsync(() => api.request<{ myReadingStats: Pick<ReadingStats, 'favorites' | 'library'>, myReadingHistory: { totalCount: number }, myLists: { id: string }[] }>(LIBRARY_COUNTS))
 const SECTIONS = computed(() => {
   const c = counts.data.value
   return [
     { key: 'biblioteca' as const, label: 'Biblioteca', icon: BookMarked, count: c?.myReadingStats.library.total },
     { key: 'favoritos' as const, label: 'Favoritos', icon: Heart, count: c?.myReadingStats.favorites },
+    { key: 'listas' as const, label: 'Listas', icon: ListPlus, count: c?.myLists.length },
     { key: 'historico' as const, label: 'Histórico', icon: History, count: c?.myReadingHistory.totalCount },
   ]
 })
@@ -53,6 +54,8 @@ async function fetchPage(after: string | null) {
 
 const list = useAsync(async () => {
   items.value = []
+  hasMore.value = false
+  if (tab.value === 'listas') return true
   const c = await fetchPage(null)
   items.value = c.nodes
   total.value = c.totalCount
@@ -215,8 +218,9 @@ const EMPTY = computed(() => {
       </UiButton>
     </div>
 
+    <MyLists v-if="tab === 'listas'" />
     <WorkGrid
-      v-if="list.pending.value && !items.length && tab !== 'historico'"
+      v-else-if="list.pending.value && !items.length && tab !== 'historico'"
       :works="[]"
       :skeletons="12"
     />

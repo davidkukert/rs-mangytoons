@@ -132,6 +132,7 @@ export const MY_LIBRARY = `query MyLibrary($status: LibraryStatus, $sort: Librar
 export const LIBRARY_COUNTS = `query LibraryCounts {
   myReadingStats { favorites library { total reading planToRead completed onHold dropped } }
   myReadingHistory(first: 1) { totalCount }
+  myLists { id }
 }`
 
 export const MY_FAVORITES = `query MyFavorites($after: String) {
@@ -167,3 +168,17 @@ export const PROFILE = `query Profile {
   }
 }`
 export const REVOKE_SESSION = `mutation RevokeSession($id: ID!) { revokeSession(id: $id) }`
+
+// ----- the reader's lists --------------------------------------------------------------
+export const MY_LISTS = `query MyLists { myLists { id title description updatedAt workCount previews { id title cover { ${IMAGE} } } } }`
+export const READING_LIST = `query ReadingList($id: ID!, $after: String) {
+  readingList(id: $id) {
+    id title description
+    works(first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${WORK_CARD} } }
+  }
+}`
+export const LISTS_FOR_WORK = `query ListsForWork($w: ID!) { myLists { id title workCount } myListsWith(workId: $w) }`
+export const SAVE_LIST = `mutation SaveList($id: ID, $t: String!, $d: String!) { saveList(id: $id, title: $t, description: $d) { id title description } }`
+export const DELETE_LIST = `mutation DeleteList($id: ID!) { deleteList(id: $id) }`
+export const SET_WORK_IN_LIST = `mutation SetWorkInList($l: ID!, $w: ID!, $p: Boolean!) { setWorkInList(listId: $l, workId: $w, present: $p) { workCount } }`
+export const REORDER_LIST = `mutation ReorderList($id: ID!, $w: [ID!]!) { reorderList(id: $id, workIds: $w) { id } }`

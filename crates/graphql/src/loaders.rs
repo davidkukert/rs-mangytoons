@@ -428,3 +428,25 @@ impl Loader<CollectionCountKey> for CatalogLoader {
         Ok(out)
     }
 }
+
+/// Readable works of a reader's list: how many and the first four. The caller
+/// checks who may see the list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ListPreviewKey(pub Uuid);
+
+impl Loader<ListPreviewKey> for CatalogLoader {
+    type Value = (i64, Vec<domain::catalog::Work>);
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ListPreviewKey],
+    ) -> Result<HashMap<ListPreviewKey, (i64, Vec<domain::catalog::Work>)>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.list_previews(&ids, 4).await.map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|(id, v)| (ListPreviewKey(id), v))
+            .collect())
+    }
+}

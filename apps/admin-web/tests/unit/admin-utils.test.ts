@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { allowedNav, homeFor, navSections, requiredFor, roleSummary, sectionFor } from '../../app/utils/navigation'
 import { batchFiles, buildMultipartFields, checkFiles, naturalCompare } from '../../app/utils/upload'
-import { moveItem, orderChanged } from '../../app/utils/reorder'
+import { orderChanged } from '../../app/utils/reorder'
 import { formatBytes } from '../../app/utils/format'
 
 describe('navigation', () => {
@@ -56,10 +56,7 @@ describe('uploads', () => {
 })
 
 describe('reorder helpers', () => {
-  it('moves items and detects changes', () => {
-    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
-    expect(moveItem(['a', 'b', 'c'], 2, -5)).toEqual(['c', 'a', 'b'])
-    expect(moveItem(['a'], 3, 0)).toEqual(['a'])
+  it('detects changes', () => {
     expect(orderChanged(['a', 'b'], ['a', 'b'])).toBe(false)
     expect(orderChanged(['b', 'a'], ['a', 'b'])).toBe(true)
     expect(orderChanged(['a'], ['a', 'b'])).toBe(true)

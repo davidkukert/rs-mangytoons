@@ -19,6 +19,7 @@ pub mod notifications;
 pub mod pagination;
 pub mod rate_limit;
 pub mod ratings;
+pub mod reading_lists;
 pub mod reports;
 pub mod seed;
 mod seed_art;

@@ -102,7 +102,7 @@ function remove(w: ShowcaseWork) {
       {{ announcement }}
     </p>
 
-    <OrderedList
+    <UiOrderedList
       v-if="works.length"
       v-model="works"
       :label="label"
@@ -135,7 +135,7 @@ function remove(w: ShowcaseWork) {
           />
         </button>
       </template>
-    </OrderedList>
+    </UiOrderedList>
   </div>
 </template>
 

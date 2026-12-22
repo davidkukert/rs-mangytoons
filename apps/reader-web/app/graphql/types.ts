@@ -59,6 +59,13 @@ export interface CollectionDetail extends CollectionRail {
   workCount: number
 }
 
+export interface ReadingListTexts { id: string, title: string, description: string }
+export interface ReadingListCard extends ReadingListTexts {
+  updatedAt: string
+  workCount: number
+  previews: { id: string, title: string, cover: Image | null }[]
+}
+
 export interface WorkDetail extends WorkCard {
   altTitles: string[]
   synopsis: string

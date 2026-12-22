@@ -11,6 +11,7 @@ mod dashboard;
 mod library;
 mod notifications;
 mod ratings;
+mod reading_lists;
 mod reports;
 mod showcase;
 mod system;
@@ -29,6 +30,7 @@ pub struct QueryRoot(
     library::LibraryQuery,
     notifications::NotificationQuery,
     ratings::RatingQuery,
+    reading_lists::ReadingListQuery,
     reports::ReportQuery,
     showcase::ShowcaseQuery,
     admin::AdminQuery,
@@ -46,6 +48,7 @@ pub struct MutationRoot(
     library::LibraryMutation,
     notifications::NotificationMutation,
     ratings::RatingMutation,
+    reading_lists::ReadingListMutation,
     reports::ReportMutation,
     showcase::ShowcaseMutation,
 );

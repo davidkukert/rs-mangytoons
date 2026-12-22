@@ -1,6 +1,5 @@
 <script setup lang="ts" generic="T extends { id: string, title: string }">
 import { ArrowDown, ArrowUp } from 'lucide-vue-next'
-import { moveItem } from '~/utils/reorder'
 
 /**
  * Rows in an order chosen by the operator, moved with the arrow buttons. The

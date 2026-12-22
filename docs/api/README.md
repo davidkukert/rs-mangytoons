@@ -218,6 +218,19 @@ curl http://127.0.0.1:8787/graphql \
   -F 0=@001.png -F 1=@002.png
 ```
 
+## Listas dos leitores
+
+Exigem login e usam a conta do token. Uma lista de outra pessoa responde como se não
+existisse, também para a equipe.
+
+| Operação | Observações |
+|---|---|
+| `myLists` / `myListsWith(workId)` | até 50 listas, mudadas por último primeiro / ids das que têm a obra |
+| `readingList(id)` | `works(first, after)` na ordem escolhida; obras fora do catálogo somem e voltam ao mesmo lugar |
+| `saveList(id, title, description)` / `deleteList(id)` | sem `id`, cria |
+| `setWorkInList(listId, workId, present)` | põe no fim ou tira; repetir não muda nada; até 200 obras |
+| `reorderList(id, workIds)` | as obras citadas vêm primeiro, nesta ordem; as outras ficam depois |
+
 ## Biblioteca, favoritos e progresso
 
 Dados pessoais do usuário autenticado. Não há argumento de usuário: todas as operações
