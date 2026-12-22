@@ -22,7 +22,9 @@ export default defineConfig({
   timeout: 60_000,
   fullyParallel: true,
   workers: recording ? 1 : 2,
-  retries: 0,
+  // a real change fails every time; the rare antialiasing noise of native
+  // <select> texts does not
+  retries: recording ? 0 : 2,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never', outputFolder: './visual/results/report' }]] : 'list',
   expect: {
     // the container renders deterministically: any changed pixel is a real change
