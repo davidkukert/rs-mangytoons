@@ -36,7 +36,11 @@ pub async fn ping(db: &PgPool) -> bool {
 }
 
 pub async fn migrate(db: &PgPool) -> Result<(), sqlx::migrate::MigrateError> {
-    MIGRATOR.run(db).await
+    // after a rollback the database has migrations this version does not know;
+    // they are backward compatible, and edited ones are still refused
+    let mut migrator = Migrator::with_migrations(MIGRATOR.iter().cloned().collect());
+    migrator.set_ignore_missing(true);
+    migrator.run(db).await
 }
 
 /// Reverts migrations down to (and excluding) `target` version; `0` reverts all.
