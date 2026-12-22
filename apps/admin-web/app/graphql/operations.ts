@@ -86,6 +86,9 @@ export const CHAPTER_ACTION = (name: 'publishChapter' | 'unpublishChapter' | 'de
   `mutation ChapterAction($id: ID!) { ${name}(id: $id) { ${CHAPTER} } }`
 export const SCHEDULE_CHAPTER = `mutation ScheduleChapter($id: ID!, $at: DateTime!) { scheduleChapter(id: $id, at: $at) { ${CHAPTER} } }`
 export const UPLOAD_PAGES = `mutation UploadPages($c: ID!, $files: [Upload!]!) { uploadPages(chapterId: $c, files: $files) { ${PAGE} } }`
+/** Safe to repeat: refused unless the chapter still has `$n` pages. */
+export const IMPORT_PAGES = 'mutation ImportPages($c: ID!, $files: [Upload!]!, $n: Int!) { uploadPages(chapterId: $c, files: $files, expectedPageCount: $n) { id } }'
+export const CHAPTER_PAGE_COUNT = 'query ChapterPageCount($id: ID!) { chapter(id: $id) { pageCount } }'
 export const REORDER_PAGES = `mutation ReorderPages($c: ID!, $ids: [ID!]!) { reorderPages(chapterId: $c, pageIds: $ids) { ${PAGE} } }`
 export const DELETE_PAGES = `mutation DeletePages($c: ID!, $ids: [ID!]!) { deletePages(chapterId: $c, pageIds: $ids) { ${PAGE} } }`
 

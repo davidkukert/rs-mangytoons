@@ -518,8 +518,11 @@ type Mutation {
 	Appends pages (multipart upload, in order). JPEG, PNG, WebP or GIF;
 	the real file type, size and dimensions are validated. Requires
 	`chapters.manage` and `media.upload`.
+	With `expectedPageCount`, fails with `CONFLICT` unless the chapter has
+	exactly that many pages, so a request can be repeated safely when its
+	response was lost.
 	"""
-	uploadPages(chapterId: ID!, files: [Upload!]!): [Page!]!
+	uploadPages(chapterId: ID!, files: [Upload!]!, expectedPageCount: Int): [Page!]!
 	"""
 	Sets the page order; must list every page of the chapter.
 	"""

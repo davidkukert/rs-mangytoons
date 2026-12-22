@@ -136,19 +136,20 @@ const pct = (i: Item) => Math.round((i.sent / (i.file.size || 1)) * 100)
       </p>
     </div>
 
-    <ul
+    <div
       v-if="problems.length"
-      class="problems"
       role="alert"
     >
-      <li
-        v-for="p in problems"
-        :key="p.name"
-        class="field-error"
-      >
-        {{ p.name }}: {{ p.reason }}
-      </li>
-    </ul>
+      <ul class="problems">
+        <li
+          v-for="p in problems"
+          :key="p.name"
+          class="field-error"
+        >
+          {{ p.name }}: {{ p.reason }}
+        </li>
+      </ul>
+    </div>
 
     <template v-if="items.length">
       <p class="summary">

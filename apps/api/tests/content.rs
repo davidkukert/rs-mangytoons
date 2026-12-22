@@ -547,3 +547,49 @@ async fn covers_get_resized_copies_that_gc_removes(pool: PgPool) {
     assert_eq!(app.app.backfill_cover_variants().await.unwrap(), 0);
     assert_eq!(app.storage.len(), 2);
 }
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn repeated_uploads_do_not_duplicate_pages(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let id = create_chapter(&app, &editor, WORK, 4.0).await;
+    let q = "mutation($c: ID!, $files: [Upload!]!, $n: Int) { uploadPages(chapterId: $c, files: $files, expectedPageCount: $n) { number } }";
+    let send = |n: i32| {
+        app.upload(
+            Some(&editor.access),
+            q,
+            json!({ "c": id, "files": [null, null], "n": n }),
+            files(2),
+        )
+    };
+    assert_eq!(
+        data(send(0).await.1)["uploadPages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    let stored = app.storage.len();
+    assert_eq!(error_code(&send(0).await.1), "CONFLICT", "sent again");
+    assert_eq!(
+        app.storage.len(),
+        stored,
+        "nothing left behind in the storage"
+    );
+    assert_eq!(
+        data(send(2).await.1)["uploadPages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+
+    // the original and its repetition racing each other: exactly one wins
+    let (a, b, c) = tokio::join!(send(4), send(4), send(4));
+    let ok = [&a, &b, &c]
+        .iter()
+        .filter(|r| r.1.get("errors").is_none())
+        .count();
+    assert_eq!(ok, 1, "{a:?} {b:?} {c:?}");
+    assert_eq!(app.storage.len(), 6);
+}

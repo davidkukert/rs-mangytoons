@@ -174,6 +174,7 @@ cache no navegador/CDN. Não armazene URLs: consulte novamente quando expirarem.
 | Lixeira / restaurar | `deleteChapter(id)` / `restoreChapter(id)` | `chapters.manage` |
 | Reordenar (lista completa) | `reorderChapters(workId, chapterIds)` | `chapters.manage` |
 | Enviar páginas (anexa em ordem) | `uploadPages(chapterId, files)` | `chapters.manage` + `media.upload` |
+| Enviar páginas sem risco de duplicar numa repetição (`CONFLICT` se a contagem não bater) | `uploadPages(chapterId, files, expectedPageCount)` | `chapters.manage` + `media.upload` |
 | Reordenar / remover páginas | `reorderPages(chapterId, pageIds)` / `deletePages(chapterId, pageIds)` | `chapters.manage` |
 | Capa | `setWorkCover(workId, file)` / `removeWorkCover(workId)` | `works.manage` + `media.upload` |
 

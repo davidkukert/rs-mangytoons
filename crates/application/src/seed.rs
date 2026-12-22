@@ -94,7 +94,10 @@ pub async fn sample_media(app: &crate::App, admin_email: &str) -> AppResult<usiz
                     bytes: seed_art::page(index, n, 400, 600),
                 })
                 .collect();
-            uploaded += app.upload_pages(&actor, chapter_id, files).await?.len();
+            uploaded += app
+                .upload_pages(&actor, chapter_id, files, None)
+                .await?
+                .len();
         }
     }
     Ok(uploaded)

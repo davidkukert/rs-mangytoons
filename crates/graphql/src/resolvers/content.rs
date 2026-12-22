@@ -254,17 +254,21 @@ impl ContentMutation {
     /// Appends pages (multipart upload, in order). JPEG, PNG, WebP or GIF;
     /// the real file type, size and dimensions are validated. Requires
     /// `chapters.manage` and `media.upload`.
+    /// With `expectedPageCount`, fails with `CONFLICT` unless the chapter has
+    /// exactly that many pages, so a request can be repeated safely when its
+    /// response was lost.
     async fn upload_pages(
         &self,
         ctx: &Context<'_>,
         chapter_id: ID,
         #[graphql(validator(max_items = 200))] files: Vec<Upload>,
+        expected_page_count: Option<i32>,
     ) -> GqlResult<Vec<PageNode>> {
         let cid = parse_id(&chapter_id, "chapterId")?;
         let files = read_uploads(ctx, files)?;
         let pages = ctx
             .app()
-            .upload_pages(ctx.actor(), cid, files)
+            .upload_pages(ctx.actor(), cid, files, expected_page_count)
             .await
             .gql()?;
         Ok(pages.into_iter().map(Into::into).collect())

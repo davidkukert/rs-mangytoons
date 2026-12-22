@@ -1,4 +1,4 @@
-import { deflateSync } from 'node:zlib'
+import { deflateRawSync, deflateSync } from 'node:zlib'
 import { expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { API_URL } from './env'
@@ -70,6 +70,41 @@ export function png(width: number, height: number, rgb: [number, number, number]
     chunk('IDAT', deflateSync(raw)),
     chunk('IEND', Buffer.alloc(0)),
   ])
+}
+
+/** A ZIP archive (deflate) with the given files. */
+export function zip(files: { path: string, data: Buffer }[]): Buffer {
+  const local: Buffer[] = []
+  const central: Buffer[] = []
+  let offset = 0
+  for (const f of files) {
+    const name = Buffer.from(f.path, 'utf8')
+    const body = deflateRawSync(f.data)
+    // fields shared by the local and the central headers: UTF-8 names, deflate, 2026-01-01
+    const common = Buffer.alloc(26)
+    common.writeUInt16LE(20, 0)
+    common.writeUInt16LE(0x0800, 2)
+    common.writeUInt16LE(8, 4)
+    common.writeUInt16LE(0x5c21, 8)
+    common.writeUInt32LE(crc(f.data), 10)
+    common.writeUInt32LE(body.length, 14)
+    common.writeUInt32LE(f.data.length, 18)
+    common.writeUInt16LE(name.length, 22)
+    const header = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), common, name])
+    const tail = Buffer.alloc(14)
+    tail.writeUInt32LE(offset, 10)
+    central.push(Buffer.concat([Buffer.from('PK\x01\x02\x14\x00', 'latin1'), common, tail, name]))
+    local.push(header, body)
+    offset += header.length + body.length
+  }
+  const index = Buffer.concat(central)
+  const end = Buffer.alloc(22)
+  end.write('PK\x05\x06', 'latin1')
+  end.writeUInt16LE(files.length, 8)
+  end.writeUInt16LE(files.length, 10)
+  end.writeUInt32LE(index.length, 12)
+  end.writeUInt32LE(offset, 16)
+  return Buffer.concat([...local, index, end])
 }
 
 /** Collects uncaught page errors and console errors (ignores expected HTTP 4xx logs). */

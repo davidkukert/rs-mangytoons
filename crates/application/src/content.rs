@@ -112,6 +112,15 @@ async fn lock_for_publishing(
     Ok(ch)
 }
 
+fn check_expected_count(expected: Option<i32>, actual: i32) -> AppResult<()> {
+    match expected {
+        Some(n) if n != actual => Err(AppError::Conflict(format!(
+            "the chapter has {actual} pages, not {n}"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 fn require_pages(ch: &Chapter) -> AppResult<()> {
     if ch.page_count == 0 {
         return Err(AppError::Conflict(
@@ -866,11 +875,15 @@ impl App {
     }
 
     /// Appends pages to a chapter, in the given order.
+    ///
+    /// With `expected_count`, only if the chapter has exactly that many pages: a client that lost the response can send the same
+    /// files again without duplicating them.
     pub async fn upload_pages(
         &self,
         actor: &Actor,
         chapter_id: Uuid,
         files: Vec<UploadFile>,
+        expected_count: Option<i32>,
     ) -> AppResult<Vec<PageView>> {
         actor.require(Permission::MediaUpload)?;
         let chapter = self.chapter_for_management(actor, chapter_id).await?;
@@ -885,6 +898,8 @@ impl App {
                 &format!("send 1 to {MAX_PAGES_PER_UPLOAD} files"),
             ));
         }
+        // cheap early check; repeated below with the chapter locked
+        check_expected_count(expected_count, chapter.page_count)?;
         if chapter.page_count as usize + files.len() > MAX_PAGES_PER_CHAPTER {
             return Err(AppError::validation(
                 "files",
@@ -900,9 +915,13 @@ impl App {
 
         let result: AppResult<()> = async {
             let mut tx = self.db.begin().await?;
+            repos::content::lock_chapter(&mut tx, chapter_id)
+                .await?
+                .ok_or(AppError::NotFound("chapter"))?;
             let start: i32 = repos::content::page_ids_of(&mut *tx, chapter_id)
                 .await?
                 .len() as i32;
+            check_expected_count(expected_count, start)?;
             for (i, (p, _)) in prepared.iter().enumerate() {
                 repos::content::insert_media(&mut *tx, &self.new_media(actor, MediaKind::Page, p))
                     .await?;

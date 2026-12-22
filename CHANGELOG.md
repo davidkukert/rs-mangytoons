@@ -9,6 +9,17 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - Migração nova, compatível com a 0.2.0: `chapters.scheduled_at`.
 
+### Importação em lote
+
+- Página "Importar capítulos" da obra: aceita arquivos ZIP (cada pasta é um
+  capítulo) e CBZ, abertos no próprio navegador. Número, título e volume são
+  deduzidos dos nomes e conferidos numa tabela antes do envio.
+- Quedas de conexão são repetidas sozinhas e "Tentar novamente" continua de onde
+  parou, sem páginas duplicadas. Os capítulos entram como rascunho e podem ser
+  publicados ou agendados com intervalo (por exemplo, um por semana).
+- API: `uploadPages` aceita `expectedPageCount`, que torna o envio seguro para
+  repetir.
+
 ### Publicação agendada
 
 - Capítulos podem ser agendados no editor ("Agendar", "Reagendar" e "Cancelar

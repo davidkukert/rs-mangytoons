@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, FileArchive } from 'lucide-vue-next'
 import {
   AUDIT_LOGS, CREATE_CHAPTER, CREATE_VOLUME, DELETE_VOLUME, PURGE_WORK, REMOVE_COVER, REORDER_CHAPTERS,
   RESTORE_VOLUME, SET_COVER, UPDATE_VOLUME, UPDATE_WORK, WORK, WORK_ACTION, WORK_CONTENT,
@@ -340,7 +340,16 @@ onMounted(() => {
             @retry="content.refresh"
           >
             <section class="card block">
-              <h2>Novo capítulo</h2>
+              <div class="row spread">
+                <h2>Novo capítulo</h2>
+                <UiButton
+                  v-if="can('media.upload') && !work.deletedAt"
+                  :icon="FileArchive"
+                  :to="`/obras/${id}/importar`"
+                >
+                  Importar ZIP ou CBZ
+                </UiButton>
+              </div>
               <form
                 class="toolbar"
                 @submit.prevent="createChapter"
