@@ -5,6 +5,16 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Leitor
+
+- A barra superior não cobre mais o início da página ao abrir o capítulo, em
+  nenhum modo; ela só passa por cima das páginas com a tela rolada.
+- A largura máxima da coluna vale para todos os ajustes de página do modo
+  vertical e também amplia imagens pequenas.
+- As páginas se ajustam ao espaço real da tela, sem rolagem lateral no celular.
+  No modo horizontal, páginas maiores que a tela podem ser roladas.
+- No modo página a página, a página seguinte abre no topo.
+
 ## [0.3.0] - 2026-12-22
 
 Publicação agendada, importação de capítulos em lote e notificações para os

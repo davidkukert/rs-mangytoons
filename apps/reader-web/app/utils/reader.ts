@@ -124,26 +124,29 @@ export function clampPage(page: number, total: number): number {
  * Inline size of a page image for a mode/fit/zoom combination.
  * - screen (automatic): vertical reads in a column up to `maxWidth`; the other
  *   modes show the whole page;
- * - height: the whole page in the viewport (never cropped, on any screen);
+ * - height: the whole page in view (never cropped, on any screen);
  * - width: fill the available width;
  * - original: natural size.
- * In double-page mode each page gets half of the width.
+ * The vertical column never gets wider than `maxWidth` at 100% zoom, whatever
+ * the fit. The CSS variables come from the viewer (`--page-w`, `--page-h`: the
+ * room for one page, scrollbars and top bar excluded) and from ReaderPage
+ * (`--page-ratio`, `--page-natural`: the image itself).
  */
 export function pageImageStyle(mode: ReaderMode, fit: ReaderFit, zoomPercent: number, maxWidth = DEFAULT_SETTINGS.maxWidth): Record<string, string> {
   const z = clampZoom(zoomPercent) / 100
-  const share = mode === 'double' ? '50vw' : '100vw'
-  const whole = { height: `calc(100dvh * ${z})`, width: 'auto', maxWidth: z > 1 ? 'none' : share, objectFit: 'contain' }
+  const cap = clampMaxWidth(maxWidth)
+  const vertical = mode === 'vertical'
+  const room = vertical ? `var(--page-w), ${cap}px` : 'var(--page-w)'
+  const size = (width: string) => ({ width, height: 'auto', maxWidth: 'none' })
   switch (fit) {
     case 'original':
-      return { width: 'auto', height: 'auto', maxWidth: 'none', zoom: String(z) }
-    case 'height':
-      return whole
+      return size(vertical ? `calc(min(${room}, var(--page-natural)) * ${z})` : `calc(var(--page-natural) * ${z})`)
     case 'width':
-      return { width: `calc(${share} * ${z})`, height: 'auto', maxWidth: 'none' }
-    default:
-      if (mode === 'vertical') return { width: `min(100%, ${Math.round(clampMaxWidth(maxWidth) * z)}px)`, height: 'auto' }
-      return whole
+      return size(`calc(min(${room}) * ${z})`)
+    case 'screen':
+      if (vertical) return size(`min(var(--page-w), ${Math.round(cap * z)}px)`)
   }
+  return size(`calc(min(${room}, var(--page-h) * var(--page-ratio)) * ${z})`)
 }
 
 /**

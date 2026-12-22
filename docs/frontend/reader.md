@@ -39,6 +39,11 @@ pela API.
 - Direção RTL/LTR inverte setas, toques laterais, gestos de deslizar e o controle de página.
 - Ajuste à tela (padrão), à largura, à altura ou tamanho original; zoom de 50% a 300%;
   tela cheia (botão ou tecla `F`); temas claro, escuro e sépia.
+- A página abre sempre abaixo da barra superior, em todos os modos; a barra só passa por
+  cima das páginas durante a leitura, com a tela rolada. No modo vertical, a largura
+  máxima da coluna vale para todos os ajustes (o zoom amplia a partir dela).
+- Tamanhos em `pageImageStyle`, a partir do espaço real (`--page-w`, `--page-h`), sem
+  contar a barra de rolagem nem a barra superior.
 - Navegação: setas, PageUp/PageDown, Home/End, toque nas laterais (centro mostra/oculta
   os controles), deslizar, controle deslizante de página e botões de capítulo.
 - Pré-carregamento: apenas as próximas 2–3 páginas e a anterior (`pagesToPreload`);

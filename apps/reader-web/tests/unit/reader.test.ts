@@ -35,19 +35,22 @@ describe('reader helpers', () => {
 })
 
 describe('page sizing', () => {
-  it('fits the whole page on screen in paged mode and a column in vertical mode', () => {
-    expect(pageImageStyle('paged', 'screen', 100)).toMatchObject({ objectFit: 'contain', height: 'calc(100dvh * 1)' })
-    expect(pageImageStyle('vertical', 'screen', 150, 900).width).toBe('min(100%, 1350px)')
-    expect(pageImageStyle('vertical', 'screen', 100).width).toBe('min(100%, 800px)')
-    expect(pageImageStyle('horizontal', 'screen', 100).height).toBe('calc(100dvh * 1)')
-    expect(pageImageStyle('paged', 'width', 200).width).toBe('calc(100vw * 2)')
+  const whole = 'calc(min(var(--page-w), var(--page-h) * var(--page-ratio)) * 1)'
+
+  it('shows the whole page outside the vertical mode', () => {
+    expect(pageImageStyle('paged', 'screen', 100)).toEqual({ width: whole, height: 'auto', maxWidth: 'none' })
+    expect(pageImageStyle('horizontal', 'screen', 100).width).toBe(whole)
+    expect(pageImageStyle('double', 'height', 100).width).toBe(whole)
+    expect(pageImageStyle('paged', 'width', 200).width).toBe('calc(min(var(--page-w)) * 2)')
+    expect(pageImageStyle('paged', 'original', 50).width).toBe('calc(var(--page-natural) * 0.5)')
   })
 
-  it('keeps the whole page visible in "height" fit and splits the width for spreads', () => {
-    expect(pageImageStyle('paged', 'height', 100)).toEqual({ height: 'calc(100dvh * 1)', width: 'auto', maxWidth: '100vw', objectFit: 'contain' })
-    expect(pageImageStyle('double', 'height', 100).maxWidth).toBe('50vw')
-    expect(pageImageStyle('double', 'width', 100).width).toBe('calc(50vw * 1)')
-    expect(pageImageStyle('paged', 'height', 150).maxWidth).toBe('none')
+  it('caps the vertical column in every fit', () => {
+    expect(pageImageStyle('vertical', 'screen', 100).width).toBe('min(var(--page-w), 800px)')
+    expect(pageImageStyle('vertical', 'screen', 150, 900).width).toBe('min(var(--page-w), 1350px)')
+    for (const fit of ['width', 'height', 'original'] as const) {
+      expect(pageImageStyle('vertical', fit, 100, 640).width).toContain('min(var(--page-w), 640px')
+    }
   })
 })
 

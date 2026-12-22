@@ -16,6 +16,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ retry: [number] }>()
 
+/** what pageImageStyle needs to know about this image */
+const dimensions = computed(() => ({
+  '--page-ratio': String(props.image.width / props.image.height),
+  '--page-natural': `${props.image.width}px`,
+}))
+
 const state = ref<'loading' | 'loaded' | 'error'>('loading')
 watch(() => props.image.url, () => {
   state.value = 'loading'
@@ -33,6 +39,7 @@ function retry() {
     class="reader-page"
     :class="state"
     :data-page="number"
+    :style="dimensions"
   >
     <img
       v-if="state !== 'error'"
@@ -82,6 +89,7 @@ function retry() {
 
 .reader-page img {
   display: block;
+  flex: none;
   user-select: none;
   -webkit-user-drag: none;
 }

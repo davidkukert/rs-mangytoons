@@ -287,6 +287,11 @@ function observe() {
   if (endEl.value) observer.observe(endEl.value)
 }
 
+// a new page starts at its top, even if the previous one was scrolled
+watch([current, ended, mode], () => {
+  if (paginated.value) window.scrollTo(0, 0)
+}, { flush: 'post' })
+
 // ----- slider: shows the page number while dragging --------------------------------------
 const dragging = ref<number | null>(null)
 const sliderValue = computed(() => dragging.value ?? lastShown.value)
@@ -678,6 +683,10 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
 
 <style scoped>
 .reader {
+  --reader-bar: calc(3.5rem + env(safe-area-inset-top));
+  /* room for one page: `cqi` is the width of .strip/.stage without scrollbars */
+  --page-w: 100cqi;
+  --page-h: calc(100dvh - var(--reader-bar));
   min-height: 100dvh;
   background: var(--reader-bg);
   color: var(--fg);
@@ -710,7 +719,8 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
   transition: transform var(--duration-base) var(--ease-out);
 }
 
-/* translucent bars over the content: they never push the pages */
+/* translucent bars; pages start below the top bar and only go under it when
+   the reader scrolls. Showing or hiding the bars never moves the pages. */
 .topbar,
 .bottombar {
   position: fixed;
@@ -728,7 +738,8 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
 
 .topbar {
   top: 0;
-  padding-top: max(var(--space-2), env(safe-area-inset-top));
+  height: var(--reader-bar);
+  padding-block: env(safe-area-inset-top) 0;
   border-bottom: var(--border-width) solid var(--border);
 }
 
@@ -855,10 +866,21 @@ kbd {
   flex: 0 0 auto;
 }
 
-/* vertical: one column, pages flow under the translucent bars */
+.strip,
+.stage {
+  box-sizing: border-box;
+  padding-top: var(--reader-bar);
+  container-type: inline-size;
+}
+
+/* vertical: one column; `safe` keeps zoomed pages reachable by scrolling */
 .mode-vertical .strip {
   display: grid;
-  justify-items: center;
+  justify-items: safe center;
+}
+
+.mode-vertical .strip :deep(.reader-page) {
+  scroll-margin-top: var(--reader-bar);
 }
 
 .gap .strip :deep(.reader-page) {
@@ -870,6 +892,7 @@ kbd {
   display: flex;
   height: 100dvh;
   overflow: auto hidden;
+  scrollbar-width: none; /* the slider shows the position; a scrollbar would cut the pages */
   scroll-snap-type: x mandatory;
   align-items: center;
 }
@@ -877,8 +900,12 @@ kbd {
 .mode-horizontal .strip :deep(.reader-page) {
   scroll-snap-align: center;
   flex: 0 0 auto;
-  height: 100dvh;
-  align-items: center;
+  max-width: 100%;
+  height: 100%;
+  /* pages larger than the screen scroll inside their own box */
+  overflow: auto;
+  align-items: safe center;
+  justify-content: safe center;
 }
 
 .gap.mode-horizontal .strip :deep(.reader-page) {
@@ -893,16 +920,24 @@ kbd {
 .stage {
   position: relative;
   display: flex;
-  justify-content: center;
-  align-items: center;
+  justify-content: safe center;
+  align-items: safe center;
   min-height: 100dvh;
   overflow: auto;
   touch-action: pan-y pinch-zoom;
   cursor: pointer;
 }
 
+.mode-double {
+  --page-w: 50cqi;
+}
+
 .gap .stage {
   gap: var(--space-2);
+}
+
+.gap.mode-double {
+  --page-w: calc(50cqi - var(--space-1));
 }
 
 .hint-zones {

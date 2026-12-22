@@ -96,6 +96,56 @@ test.describe('chapter viewer', () => {
     await expect(page.getByRole('dialog', { name: 'Ajustes de leitura' }).getByLabel('Página dupla')).toBeDisabled()
   })
 
+  for (const [device, viewport] of Object.entries({ desktop: DESKTOP, phone: MOBILE })) {
+    test(`pages open below the top bar and fit the screen (${device})`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      for (const mode of ['vertical', 'horizontal', 'paged']) {
+        for (const fit of ['screen', 'width', 'height']) {
+          await openFirstChapter(page, 'jardim-de-neon', { mode, fit, maxWidth: 480 })
+          const label = `${mode}/${fit}`
+          const bar = (await page.locator('.topbar').boundingBox())!
+          const img = (await page.getByAltText('Página 1 de 6').boundingBox())!
+          expect(img.y, label).toBeGreaterThanOrEqual(bar.y + bar.height - 0.5)
+          expect(img.x, label).toBeGreaterThanOrEqual(-0.5)
+          expect(img.x + img.width, label).toBeLessThanOrEqual(viewport.width + 0.5)
+          if (mode === 'vertical') expect(img.width, label).toBeLessThanOrEqual(480.5)
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), label).toBe(0)
+        }
+      }
+    })
+  }
+
+  test('the column width setting resizes the pages and scrolling hides the bars', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    await openFirstChapter(page, 'jardim-de-neon', { mode: 'vertical' })
+    const width = async () => Math.round((await page.getByAltText('Página 1 de 6').boundingBox())!.width)
+    expect(await width()).toBe(800)
+    await page.keyboard.press('s')
+    await page.getByLabel(/Largura máxima da coluna/).fill('1200')
+    await expect.poll(width).toBe(1200)
+    await page.getByLabel(/Largura máxima da coluna/).fill('480')
+    await expect.poll(width).toBe(480)
+    await page.keyboard.press('Escape')
+    await page.mouse.move(600, 400)
+    await page.mouse.wheel(0, 400)
+    await expect(page.locator('.reader')).toHaveClass(/chrome-hidden/)
+  })
+
+  test('a wide page is reachable from top to bottom and the next one opens at its top', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    await openFirstChapter(page, 'jardim-de-neon', { mode: 'paged', fit: 'width' })
+    await page.evaluate(() => window.scrollTo(0, 900))
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('.count')).toHaveText('2 / 6')
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+
+    await openFirstChapter(page, 'jardim-de-neon', { mode: 'horizontal', fit: 'width' })
+    const first = page.locator('[data-page="1"]')
+    await first.evaluate(el => el.scrollTo(0, el.scrollHeight))
+    const img = (await page.getByAltText('Página 1 de 6').boundingBox())!
+    expect(Math.round(img.y + img.height)).toBeLessThanOrEqual(DESKTOP.height)
+  })
+
   test('end of chapter: next chapter card and automatic advance', async ({ page }) => {
     await page.setViewportSize(DESKTOP)
     await page.clock.install()
