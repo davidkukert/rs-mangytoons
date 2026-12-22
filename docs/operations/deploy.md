@@ -116,7 +116,7 @@ permissão `600`. Para gerar valores, use `openssl rand -base64 32`.
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.1.0/:0.2.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.2.0/:0.3.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -130,16 +130,24 @@ enviadas (as novas ganham cópias no envio; sem isso, as antigas só perdem o
 docker compose run --rm migrate media-variants
 ```
 
+A 0.3 traz duas migrações aditivas e nenhuma variável de ambiente nova. Atualize a
+API antes ou junto dos frontends, que usam campos novos dela. Num rollback para a
+0.2, os capítulos agendados ficam como rascunho até a 0.3 voltar, e os que
+passaram da hora saem assim que ela subir.
+
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.
 
 ## Rollback
 
 1. Volte a tag da aplicação afetada em `deploy/.env` (por exemplo,
-   `API_IMAGE=…:0.1.0`) e rode `docker compose up -d`. O job `migrate` da versão
+   `API_IMAGE=…:0.2.0`) e rode `docker compose up -d`. O job `migrate` da versão
    antiga não desfaz nada: as migrações novas continuam aplicadas, e a versão
    anterior funciona com elas porque toda migração precisa ser compatível com a
    versão anterior (seção "Migrações no deploy").
+   **Exceção: voltar para a 0.2.0 ou anterior.** O `migrate` dessas versões recusa
+   um banco com migrações mais novas, e a API não sobe. Pule esse job:
+   `docker compose up -d --no-deps api`. Corrigido a partir da 0.3.0.
 2. Execute o smoke test.
 3. Só restaure o backup se a nova versão tiver corrompido dados. Isso causa perda
    do que foi gravado depois do backup. Veja "Recuperação".

@@ -5,10 +5,19 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.3.0] - 2026-12-22
+
+Publicação agendada, importação de capítulos em lote e notificações para os
+leitores ([`plano-v0.3.md`](plano-v0.3.md)).
+
 ### Atualização
 
 - Migrações novas, compatíveis com a 0.2.0: `chapters.scheduled_at`,
   `notifications` e `notification_mutes`.
+
+- O job `migrate` aceita um banco com migrações mais novas que a versão em uso.
+  Antes ele falhava, e o rollback da API não subia. Para voltar à 0.2.0, veja a
+  exceção em [Rollback](docs/operations/deploy.md#rollback).
 
 ### Notificações de novos capítulos
 
@@ -56,6 +65,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - `scripts/dev-reader.sh` e `scripts/dev-admin.sh` reinstalam as dependências
   quando o `node_modules` está incompleto (antes só quando não existia).
 - Scripts de `scripts/` com permissão de execução.
+- A regressão visual repete uma captura que falhou até duas vezes, por causa do
+  ruído no desenho dos `<select>` nativos; mudanças reais falham em todas.
 
 ## [0.2.0] - 2026-12-21
 
@@ -274,6 +285,7 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.2.0...HEAD
+[Não publicado]: ../../compare/v0.3.0...HEAD
+[0.3.0]: ../../compare/v0.2.0...v0.3.0
 [0.2.0]: ../../compare/v0.1.0...v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0

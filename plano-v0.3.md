@@ -1,7 +1,8 @@
 # Plano da v0.3 --- publicação e notificações
 
 > **Situação:** aprovado em 2026-12-21, com as propostas da seção 6. As
-> alternativas ficam registradas lá.
+> alternativas ficam registradas lá. Fases 0 a 3 concluídas em 2026-12-22;
+> versão 0.3.0 preparada na Fase 4.
 
 ## 1. Objetivo
 
