@@ -28,6 +28,8 @@ export function useApi(): ApiClient {
     url: config.public.apiUrl,
     getSession: () => tokens.value,
     setSession: s => persistTokens(s),
+    // another tab may have renewed the session (rotation): reuse it
+    readStoredSession: () => loadSession(STORE),
     onSessionLost: () => {
       useState('user').value = null
       void navigateTo('/entrar')

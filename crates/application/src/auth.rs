@@ -16,11 +16,16 @@ use infrastructure::{
 };
 use uuid::Uuid;
 
-use crate::{rate_limit::policy, users::UserProfile, Actor, App, AppError, AppResult};
+use crate::{audit, rate_limit::policy, users::UserProfile, Actor, App, AppError, AppResult};
 
 pub const ACCESS_PREFIX: &str = "mta";
 pub const REFRESH_PREFIX: &str = "mtr";
 const RESET_PREFIX: &str = "mtp";
+
+/// A rotated refresh token presented again within this window is treated as
+/// two tabs renewing at once (rejected, nothing revoked); later, as a leaked
+/// token (the whole session is revoked).
+pub const REFRESH_REUSE_GRACE: chrono::Duration = chrono::Duration::seconds(30);
 
 #[derive(Debug, Clone)]
 pub struct RegisterInput {
@@ -269,7 +274,8 @@ impl App {
     }
 
     /// Exchanges a refresh token for a new token pair (rotation: the old
-    /// refresh token stops working).
+    /// refresh token stops working). Presenting an already rotated token
+    /// again revokes the session it belonged to (see `REFRESH_REUSE_GRACE`).
     pub async fn refresh(&self, actor: &Actor, refresh_token: &str) -> AppResult<AuthSession> {
         self.rate_limiter.hit(
             &format!("refresh:{}", ip_key(actor)),
@@ -286,6 +292,7 @@ impl App {
         )
         .await?;
         let Some((_session, user_id)) = rotated else {
+            self.check_refresh_reuse(actor, refresh_token).await;
             return Err(AppError::Unauthenticated);
         };
         self.security_event(
@@ -299,6 +306,58 @@ impl App {
             tokens,
             profile: self.profile_or_internal(user_id).await?,
         })
+    }
+
+    /// Called when a refresh token did not match a live session: if it is a
+    /// token the session already rotated away from, someone else holds a copy.
+    async fn check_refresh_reuse(&self, actor: &Actor, refresh_token: &str) {
+        let retired =
+            match repos::sessions::find_retired(&self.db, &crypto::token_hash(refresh_token)).await
+            {
+                Ok(Some(r)) => r,
+                Ok(None) => return,
+                Err(e) => {
+                    tracing::error!(error = %e, "refresh reuse lookup failed");
+                    return;
+                }
+            };
+        if retired.session_revoked || Utc::now() - retired.retired_at < REFRESH_REUSE_GRACE {
+            return;
+        }
+        let result: AppResult<bool> = async {
+            let mut tx = self.db.begin().await?;
+            let revoked =
+                repos::sessions::revoke(&mut *tx, retired.session_id, retired.user_id).await?;
+            if revoked {
+                // the request is anonymous: the audit entry names the affected
+                // account as its subject
+                audit::record(
+                    &mut *tx,
+                    actor,
+                    "session.refresh_reused",
+                    "user",
+                    Some(retired.user_id),
+                    serde_json::json!({ "sessionId": retired.session_id }),
+                )
+                .await?;
+            }
+            tx.commit().await?;
+            Ok(revoked)
+        }
+        .await;
+        match result {
+            Ok(true) => {
+                self.security_event(
+                    SecurityEventKind::RefreshTokenReused,
+                    Some(retired.user_id),
+                    actor,
+                    serde_json::json!({ "sessionId": retired.session_id }),
+                )
+                .await;
+            }
+            Ok(false) => {}
+            Err(e) => tracing::error!(error = ?e, "failed to revoke a session after refresh reuse"),
+        }
     }
 
     /// Resolves an access token into an authenticated actor.

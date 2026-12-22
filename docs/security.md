@@ -12,6 +12,13 @@ tomada.
 - *Access token* curto (`ACCESS_TOKEN_TTL_SECONDS`, padrão 15 min) e *refresh token*
   opaco e rotativo: cada uso gera um novo par e o anterior deixa de funcionar. No banco
   só ficam *hashes* SHA-256.
+- Reuso de refresh token: os *hashes* dos refresh tokens já trocados ficam em
+  `session_refresh_history` até expirarem. Se um deles volta mais de 30 s depois da
+  troca, alguém tem uma cópia: a sessão inteira (a família de tokens daquele login) é
+  revogada, com evento `refresh_token_reused` em `security_events` e registro
+  `session.refresh_reused` na auditoria. Dentro dos 30 s a tentativa só falha, sem
+  revogar (duas abas renovando ao mesmo tempo); o cliente então adota a sessão que a
+  outra aba gravou no `localStorage`. As outras sessões da conta continuam valendo.
 - Suspender ou banir uma conta, trocar a senha ou redefini-la encerra as sessões.
 - Eventos de segurança (login, falhas, bloqueios por limite, troca e redefinição de
   senha) ficam em `security_events`, com IP e *user agent*.
@@ -128,7 +135,6 @@ público e, opcionalmente, restringe o painel a redes conhecidas
 | Cache de taxonomias por processo | Outras réplicas veem mudanças em até 5 min. Aceitável para gêneros, categorias e tags. |
 | Token no `localStorage` (XSS) | Aceito (ADR 0005), mitigado por CSP no proxy, ausência de HTML do usuário e token de vida curta. |
 | `npm audit`: `minimatch` (moderado, ReDoS) em ferramentas de build do Nuxt (`nitropack`/`archiver`, `vue-tsc`) | Não chega ao pacote estático servido aos usuários e só processa padrões do próprio projeto. A correção exige atualização incompatível; reavaliar quando o Nuxt atualizar. O CI falha só com severidade `high` ou maior em dependências de produção. |
-| `cargo audit` não roda localmente | O CI executa `rustsec/audit-check`. |
-| Detecção de reutilização de refresh token | Não implementada: um refresh antigo apenas falha. Se um token roubado for usado antes do legítimo, a sessão continua com o atacante até expirar ou ser encerrada (o usuário vê a sessão em "Sessões" e pode encerrá-la). Candidata a melhoria: guardar o hash anterior e revogar a sessão ao detectar reuso. |
-| Auditoria de dependências | Na CI, `cargo audit` e `npm audit --omit=dev --audit-level=high` falham a build. Exceções ficam em `.cargo/audit.toml`, cada uma com justificativa: hoje só pacotes do `Cargo.lock` que não são compilados (drivers MySQL/SQLite opcionais do SQLx). O `tar` dos frontends é forçado para a versão 8 com `overrides` (a cadeia do Nuxt ainda pede a 7). Avisos que não falham a build: `lru` 0.16 (*unsound*, fixado pelo async-graphql 7.2) e `chrono` (sem manutenção). |
+| Reuso de refresh token dentro de 30 s | Uma cópia do token usada nos 30 s seguintes à troca legítima só falha, sem revogar a sessão (o mesmo caso de duas abas). Passado esse tempo, qualquer reuso revoga a sessão. Se o atacante usar a cópia **antes** do usuário, é o usuário quem dispara a revogação na próxima renovação: os dois perdem a sessão. |
+| Auditoria de dependências | Na CI, `cargo audit` e `npm audit --omit=dev --audit-level=high` falham a build. Exceções em `.cargo/audit.toml`, cada uma com justificativa: hoje só o `libsqlite3-sys`, registrado no `Cargo.lock` pelo driver SQLite opcional do SQLx, que não é compilado (o `rsa` saiu com o SQLx 0.9). O `tar` dos frontends é forçado para a versão 8 com `overrides` (a cadeia do Nuxt ainda pede a 7). Avisos que não falham a build: `lru` 0.16 (*unsound* em `LruCache::pop`; vem pelo `dataloader` do async-graphql 7.2, a última versão estável, e o projeto não usa o cache LRU dele; resolve com o async-graphql 8) e `chrono` (sem manutenção; o SQLx só aceita `chrono` ou `time`, então trocar exige mudar os tipos de data de toda a API; reavaliar com o async-graphql 8). |
 | Varredura de conteúdo (malware ou imagens impróprias) | Fora do escopo: o conteúdo vem de operadores autorizados com `media.upload`. |

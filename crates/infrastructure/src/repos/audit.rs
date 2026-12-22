@@ -39,7 +39,7 @@ pub struct AuditQuery {
     pub limit: i64,
 }
 
-fn push_filters<'a>(qb: &mut QueryBuilder<'a, Postgres>, q: &'a AuditQuery) {
+fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &AuditQuery) {
     qb.push(" WHERE TRUE");
     if let Some(t) = &q.entity_type {
         qb.push(" AND entity_type = ").push_bind(t.clone());

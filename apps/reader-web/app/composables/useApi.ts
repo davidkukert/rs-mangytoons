@@ -21,6 +21,8 @@ export function useApi(): ApiClient {
       tokens.value = s
       saveSession(localStorage, s)
     },
+    // another tab may have renewed the session (rotation): reuse it
+    readStoredSession: () => loadSession(localStorage),
     onSessionLost: () => {
       user.value = null
     },

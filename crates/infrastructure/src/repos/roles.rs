@@ -1,4 +1,5 @@
 use domain::identity::Role;
+use sqlx::AssertSqlSafe;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
@@ -6,26 +7,26 @@ const ROLE_COLUMNS: &str =
     "r.id, r.key, r.name, r.description, r.is_system, r.created_at, r.updated_at";
 
 pub async fn list<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Vec<Role>> {
-    sqlx::query_as::<_, Role>(&format!(
+    sqlx::query_as::<_, Role>(AssertSqlSafe(format!(
         "SELECT {ROLE_COLUMNS} FROM roles r ORDER BY r.is_system DESC, r.name"
-    ))
+    )))
     .fetch_all(db)
     .await
 }
 
 pub async fn find_by_key<'e>(db: impl PgExecutor<'e>, key: &str) -> sqlx::Result<Option<Role>> {
-    sqlx::query_as::<_, Role>(&format!(
+    sqlx::query_as::<_, Role>(AssertSqlSafe(format!(
         "SELECT {ROLE_COLUMNS} FROM roles r WHERE r.key = $1"
-    ))
+    )))
     .bind(key)
     .fetch_optional(db)
     .await
 }
 
 pub async fn find_by_id<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<Role>> {
-    sqlx::query_as::<_, Role>(&format!(
+    sqlx::query_as::<_, Role>(AssertSqlSafe(format!(
         "SELECT {ROLE_COLUMNS} FROM roles r WHERE r.id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(db)
     .await
@@ -37,9 +38,9 @@ pub async fn insert<'e>(
     name: &str,
     description: &str,
 ) -> sqlx::Result<Role> {
-    sqlx::query_as::<_, Role>(&format!(
+    sqlx::query_as::<_, Role>(AssertSqlSafe(format!(
         "INSERT INTO roles AS r (id, key, name, description) VALUES ($1, $2, $3, $4) RETURNING {ROLE_COLUMNS}"
-    ))
+    )))
     .bind(Uuid::now_v7())
     .bind(key)
     .bind(name)
@@ -54,9 +55,9 @@ pub async fn update<'e>(
     name: &str,
     description: &str,
 ) -> sqlx::Result<Role> {
-    sqlx::query_as::<_, Role>(&format!(
+    sqlx::query_as::<_, Role>(AssertSqlSafe(format!(
         "UPDATE roles r SET name = $2, description = $3, updated_at = now() WHERE r.id = $1 RETURNING {ROLE_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(name)
     .bind(description)

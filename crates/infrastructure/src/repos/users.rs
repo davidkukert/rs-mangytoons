@@ -1,4 +1,5 @@
 use domain::{identity::User, Permission};
+use sqlx::AssertSqlSafe;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
@@ -6,9 +7,9 @@ pub const USER_COLUMNS: &str = "u.id, u.email, u.username, u.display_name, u.pas
     u.status, u.preferences, u.last_login_at, u.created_at, u.updated_at, u.deleted_at";
 
 pub async fn find_by_id<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<User>> {
-    sqlx::query_as::<_, User>(&format!(
+    sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL"
-    ))
+    )))
     .bind(id)
     .fetch_optional(db)
     .await
@@ -48,10 +49,10 @@ pub struct NewUser<'a> {
 }
 
 pub async fn insert<'e>(db: impl PgExecutor<'e>, u: &NewUser<'_>) -> sqlx::Result<User> {
-    sqlx::query_as::<_, User>(&format!(
+    sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "INSERT INTO users AS u (id, email, username, display_name, password_hash) \
          VALUES ($1, $2, $3, $4, $5) RETURNING {USER_COLUMNS}"
-    ))
+    )))
     .bind(u.id)
     .bind(u.email)
     .bind(u.username)
@@ -63,28 +64,28 @@ pub async fn insert<'e>(db: impl PgExecutor<'e>, u: &NewUser<'_>) -> sqlx::Resul
 
 /// Finds a live user by e-mail or username (case-insensitive).
 pub async fn find_by_login<'e>(db: impl PgExecutor<'e>, login: &str) -> sqlx::Result<Option<User>> {
-    sqlx::query_as::<_, User>(&format!(
+    sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users u WHERE u.deleted_at IS NULL \
          AND (lower(u.email) = lower($1) OR lower(u.username) = lower($1)) LIMIT 1"
-    ))
+    )))
     .bind(login)
     .fetch_optional(db)
     .await
 }
 
 pub async fn find_by_email<'e>(db: impl PgExecutor<'e>, email: &str) -> sqlx::Result<Option<User>> {
-    sqlx::query_as::<_, User>(&format!(
+    sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users u WHERE u.deleted_at IS NULL AND lower(u.email) = lower($1)"
-    ))
+    )))
     .bind(email)
     .fetch_optional(db)
     .await
 }
 
 pub async fn find_many<'e>(db: impl PgExecutor<'e>, ids: &[Uuid]) -> sqlx::Result<Vec<User>> {
-    sqlx::query_as::<_, User>(&format!(
+    sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "SELECT {USER_COLUMNS} FROM users u WHERE u.id = ANY($1)"
-    ))
+    )))
     .bind(ids)
     .fetch_all(db)
     .await
@@ -117,11 +118,11 @@ pub async fn update_profile<'e>(
     display_name: Option<&str>,
     preferences: Option<&serde_json::Value>,
 ) -> sqlx::Result<User> {
-    sqlx::query_as::<_, User>(&format!(
+    sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "UPDATE users u SET display_name = COALESCE($2, u.display_name), \
          preferences = COALESCE($3, u.preferences), updated_at = now() \
          WHERE u.id = $1 RETURNING {USER_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(display_name)
     .bind(preferences)
@@ -134,9 +135,9 @@ pub async fn set_status<'e>(
     id: Uuid,
     status: domain::identity::UserStatus,
 ) -> sqlx::Result<User> {
-    sqlx::query_as::<_, User>(&format!(
+    sqlx::query_as::<_, User>(AssertSqlSafe(format!(
         "UPDATE users u SET status = $2, updated_at = now() WHERE u.id = $1 RETURNING {USER_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(status)
     .fetch_one(db)
@@ -153,7 +154,7 @@ pub struct UserQuery {
     pub limit: i64,
 }
 
-fn push_user_filters<'a>(qb: &mut sqlx::QueryBuilder<'a, sqlx::Postgres>, q: &'a UserQuery) {
+fn push_user_filters(qb: &mut sqlx::QueryBuilder<sqlx::Postgres>, q: &UserQuery) {
     qb.push(" WHERE u.deleted_at IS NULL");
     if let Some(search) = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         let pattern = format!(

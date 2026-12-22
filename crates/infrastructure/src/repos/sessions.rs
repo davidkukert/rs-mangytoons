@@ -1,5 +1,6 @@
 use chrono::{DateTime, Utc};
 use domain::{identity::Session, Permission};
+use sqlx::AssertSqlSafe;
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
@@ -83,6 +84,9 @@ pub async fn touch<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
 
 /// Atomically rotates both tokens of a live session identified by its
 /// refresh token. Returns `(session_id, user_id)` on success.
+/// Swaps the token pair of the session that owns `old_refresh_hash` and
+/// remembers the old refresh token (reuse detection, see `find_retired`).
+/// Retired tokens of that session that are past their expiry are pruned.
 pub async fn rotate<'e>(
     db: impl PgExecutor<'e>,
     old_refresh_hash: &[u8],
@@ -92,18 +96,52 @@ pub async fn rotate<'e>(
     refresh_expires_at: DateTime<Utc>,
 ) -> sqlx::Result<Option<(Uuid, Uuid)>> {
     sqlx::query_as::<_, (Uuid, Uuid)>(
-        "UPDATE sessions s SET access_token_hash = $2, refresh_token_hash = $3, \
-           access_expires_at = $4, refresh_expires_at = $5, last_used_at = now() \
-         FROM users u \
-         WHERE s.refresh_token_hash = $1 AND s.revoked_at IS NULL AND s.refresh_expires_at > now() \
-           AND u.id = s.user_id AND u.status = 'active' AND u.deleted_at IS NULL \
-         RETURNING s.id, s.user_id",
+        "WITH old AS ( \
+           SELECT s.id, s.refresh_expires_at FROM sessions s JOIN users u ON u.id = s.user_id \
+           WHERE s.refresh_token_hash = $1 AND s.revoked_at IS NULL AND s.refresh_expires_at > now() \
+             AND u.status = 'active' AND u.deleted_at IS NULL \
+           FOR UPDATE OF s), \
+         rotated AS ( \
+           UPDATE sessions s SET access_token_hash = $2, refresh_token_hash = $3, \
+             access_expires_at = $4, refresh_expires_at = $5, last_used_at = now() \
+           FROM old WHERE s.id = old.id RETURNING s.id, s.user_id), \
+         retired AS ( \
+           INSERT INTO session_refresh_history (token_hash, session_id, expires_at) \
+           SELECT $1, old.id, old.refresh_expires_at FROM old), \
+         pruned AS ( \
+           DELETE FROM session_refresh_history h USING old \
+           WHERE h.session_id = old.id AND h.expires_at <= now()) \
+         SELECT id, user_id FROM rotated",
     )
     .bind(old_refresh_hash)
     .bind(new_access_hash)
     .bind(new_refresh_hash)
     .bind(access_expires_at)
     .bind(refresh_expires_at)
+    .fetch_optional(db)
+    .await
+}
+
+/// A refresh token that was already rotated away from.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct RetiredRefresh {
+    pub session_id: Uuid,
+    pub user_id: Uuid,
+    pub retired_at: DateTime<Utc>,
+    pub session_revoked: bool,
+}
+
+/// Looks up a retired (already rotated) refresh token that has not expired.
+pub async fn find_retired<'e>(
+    db: impl PgExecutor<'e>,
+    refresh_hash: &[u8],
+) -> sqlx::Result<Option<RetiredRefresh>> {
+    sqlx::query_as::<_, RetiredRefresh>(
+        "SELECT h.session_id, s.user_id, h.retired_at, s.revoked_at IS NOT NULL AS session_revoked \
+         FROM session_refresh_history h JOIN sessions s ON s.id = h.session_id \
+         WHERE h.token_hash = $1 AND h.expires_at > now()",
+    )
+    .bind(refresh_hash)
     .fetch_optional(db)
     .await
 }
@@ -136,10 +174,10 @@ pub async fn revoke_all<'e>(
 
 /// Live (not revoked, refresh not expired) sessions of a user.
 pub async fn list_active<'e>(db: impl PgExecutor<'e>, user_id: Uuid) -> sqlx::Result<Vec<Session>> {
-    sqlx::query_as::<_, Session>(&format!(
+    sqlx::query_as::<_, Session>(AssertSqlSafe(format!(
         "SELECT {SESSION_COLUMNS} FROM sessions s WHERE s.user_id = $1 AND s.revoked_at IS NULL \
          AND s.refresh_expires_at > now() ORDER BY s.last_used_at DESC LIMIT 100"
-    ))
+    )))
     .bind(user_id)
     .fetch_all(db)
     .await

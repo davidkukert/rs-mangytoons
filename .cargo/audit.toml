@@ -5,10 +5,9 @@
 # nothing) and remove the entry once the dependency leaves Cargo.lock.
 [advisories]
 ignore = [
-    # libsqlite3-sys (SQLite CVE) and rsa (Marvin attack) are optional
-    # dependencies of sqlx's MySQL/SQLite drivers. Cargo records them in
-    # Cargo.lock because sqlx-macros-core declares them, but only the
-    # PostgreSQL driver is enabled, so neither crate is built.
+    # libsqlite3-sys (SQLite CVE) is an optional dependency of sqlx's SQLite
+    # driver. Cargo records it in Cargo.lock because sqlx-macros-core
+    # declares it, but only the PostgreSQL driver is enabled, so it is not
+    # built. (sqlx 0.9 dropped the same situation for rsa, RUSTSEC-2023-0071.)
     "RUSTSEC-2026-0459",
-    "RUSTSEC-2023-0071",
 ]

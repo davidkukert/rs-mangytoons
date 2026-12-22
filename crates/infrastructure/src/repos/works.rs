@@ -1,3 +1,4 @@
+use sqlx::AssertSqlSafe;
 use std::collections::HashMap;
 
 use domain::catalog::{CreatorRole, PublicationStatus, Work, WorkStatus, WorkType};
@@ -71,7 +72,7 @@ fn escape_like(s: &str) -> String {
         .replace('_', "\\_")
 }
 
-fn push_filters<'a>(qb: &mut QueryBuilder<'a, Postgres>, q: &'a WorkQuery) {
+fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &WorkQuery) {
     qb.push(" WHERE TRUE");
     let vis = &q.visibility;
     if vis.only_deleted {
@@ -164,27 +165,27 @@ pub async fn count<'e>(db: impl PgExecutor<'e>, q: &WorkQuery) -> sqlx::Result<i
 }
 
 pub async fn find_by_id<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<Work>> {
-    sqlx::query_as::<_, Work>(&format!(
+    sqlx::query_as::<_, Work>(AssertSqlSafe(format!(
         "SELECT {WORK_COLUMNS} FROM works w WHERE w.id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(db)
     .await
 }
 
 pub async fn find_by_slug<'e>(db: impl PgExecutor<'e>, slug: &str) -> sqlx::Result<Option<Work>> {
-    sqlx::query_as::<_, Work>(&format!(
+    sqlx::query_as::<_, Work>(AssertSqlSafe(format!(
         "SELECT {WORK_COLUMNS} FROM works w WHERE w.slug = $1 AND w.deleted_at IS NULL"
-    ))
+    )))
     .bind(slug)
     .fetch_optional(db)
     .await
 }
 
 pub async fn find_many<'e>(db: impl PgExecutor<'e>, ids: &[Uuid]) -> sqlx::Result<Vec<Work>> {
-    sqlx::query_as::<_, Work>(&format!(
+    sqlx::query_as::<_, Work>(AssertSqlSafe(format!(
         "SELECT {WORK_COLUMNS} FROM works w WHERE w.id = ANY($1)"
-    ))
+    )))
     .bind(ids)
     .fetch_all(db)
     .await
@@ -227,7 +228,7 @@ pub async fn upsert<'e>(
     actor: Option<Uuid>,
 ) -> sqlx::Result<Work> {
     let search_text = Work::build_search_text(&d.title, &d.alt_titles);
-    sqlx::query_as::<_, Work>(&format!(
+    sqlx::query_as::<_, Work>(AssertSqlSafe(format!(
         "INSERT INTO works AS w (id, slug, title, alt_titles, synopsis, work_type, status, \
            original_language, origin_country, release_year, content_rating, reading_direction, \
            metadata, search_text, created_by, updated_by) \
@@ -240,7 +241,7 @@ pub async fn upsert<'e>(
            reading_direction = EXCLUDED.reading_direction, metadata = EXCLUDED.metadata, \
            search_text = EXCLUDED.search_text, updated_by = EXCLUDED.updated_by, updated_at = now() \
          RETURNING {WORK_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(&d.slug)
     .bind(&d.title)
@@ -266,11 +267,11 @@ pub async fn set_publication<'e>(
     status: PublicationStatus,
     actor: Option<Uuid>,
 ) -> sqlx::Result<Work> {
-    sqlx::query_as::<_, Work>(&format!(
+    sqlx::query_as::<_, Work>(AssertSqlSafe(format!(
         "UPDATE works w SET publication_status = $2, updated_by = $3, updated_at = now(), \
            published_at = CASE WHEN $2 = 'published' THEN COALESCE(w.published_at, now()) ELSE w.published_at END \
          WHERE w.id = $1 RETURNING {WORK_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(status)
     .bind(actor)
@@ -285,10 +286,10 @@ pub async fn set_deleted<'e>(
     deleted: bool,
     actor: Option<Uuid>,
 ) -> sqlx::Result<Work> {
-    sqlx::query_as::<_, Work>(&format!(
+    sqlx::query_as::<_, Work>(AssertSqlSafe(format!(
         "UPDATE works w SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_by = $3, \
            updated_at = now() WHERE w.id = $1 RETURNING {WORK_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(deleted)
     .bind(actor)
@@ -325,18 +326,18 @@ pub async fn set_terms(
     kind: domain::catalog::TaxonomyKind,
     ids: &[Uuid],
 ) -> sqlx::Result<()> {
-    sqlx::query(&format!(
+    sqlx::query(AssertSqlSafe(format!(
         "DELETE FROM {} WHERE work_id = $1",
         kind.link_table()
-    ))
+    )))
     .bind(work_id)
     .execute(&mut *conn)
     .await?;
-    sqlx::query(&format!(
+    sqlx::query(AssertSqlSafe(format!(
         "INSERT INTO {} (work_id, {}) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING",
         kind.link_table(),
         kind.link_column()
-    ))
+    )))
     .bind(work_id)
     .bind(ids)
     .execute(&mut *conn)

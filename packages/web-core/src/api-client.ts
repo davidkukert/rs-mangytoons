@@ -7,6 +7,13 @@ export interface ApiClientOptions {
   setSession: (s: StoredSession | null) => void
   /** Called when the session cannot be renewed (user must sign in again). */
   onSessionLost?: () => void
+  /**
+   * Reads the session as persisted now. Another tab may have renewed it (the
+   * API rotates refresh tokens, so only one tab's renewal succeeds): before
+   * renewing, and before giving up, the client adopts a newer session from
+   * storage instead.
+   */
+  readStoredSession?: () => StoredSession | null
   fetchImpl?: typeof fetch
 }
 
@@ -28,7 +35,17 @@ const REFRESH = `mutation Refresh($t: String!) {
 export function createApiClient(opts: ApiClientOptions) {
   let refreshing: Promise<StoredSession | null> | null = null
 
+  /** A session from storage that another tab renewed after `current`. */
+  function renewedElsewhere(current: StoredSession): StoredSession | null {
+    const stored = opts.readStoredSession?.()
+    if (!stored || stored.refreshToken === current.refreshToken) return null
+    opts.setSession(stored)
+    return stored
+  }
+
   function refresh(current: StoredSession): Promise<StoredSession | null> {
+    const adopted = renewedElsewhere(current)
+    if (adopted && !accessTokenStale(adopted)) return Promise.resolve(adopted)
     refreshing ??= executeGraphQL<{ refreshToken: StoredSession }>({
       url: opts.url,
       query: REFRESH,
@@ -40,8 +57,11 @@ export function createApiClient(opts: ApiClientOptions) {
         return d.refreshToken
       })
       .catch((e: unknown) => {
-        // a transient failure keeps the session; anything else ends it
+        // a transient failure keeps the session; anything else ends it,
+        // unless another tab renewed it meanwhile
         if (e instanceof ApiError && e.isTransient) throw e
+        const adopted = renewedElsewhere(current)
+        if (adopted) return adopted
         opts.setSession(null)
         opts.onSessionLost?.()
         return null

@@ -1,3 +1,4 @@
+use sqlx::AssertSqlSafe;
 use std::collections::HashMap;
 
 use domain::catalog::{TaxonomyKind, Term};
@@ -18,10 +19,10 @@ pub async fn list<'e>(
     } else {
         "WHERE t.deleted_at IS NULL"
     };
-    sqlx::query_as::<_, Term>(&format!(
+    sqlx::query_as::<_, Term>(AssertSqlSafe(format!(
         "SELECT {TERM_COLUMNS} FROM {} t {filter} ORDER BY lower(t.name), t.id",
         kind.table()
-    ))
+    )))
     .fetch_all(db)
     .await
 }
@@ -38,13 +39,13 @@ pub async fn for_works<'e>(
         #[sqlx(flatten)]
         term: Term,
     }
-    let rows = sqlx::query_as::<_, Row>(&format!(
+    let rows = sqlx::query_as::<_, Row>(AssertSqlSafe(format!(
         "SELECT l.work_id, {TERM_COLUMNS} FROM {link} l JOIN {table} t ON t.id = l.{col} \
          WHERE l.work_id = ANY($1) AND t.deleted_at IS NULL ORDER BY lower(t.name)",
         link = kind.link_table(),
         table = kind.table(),
         col = kind.link_column(),
-    ))
+    )))
     .bind(work_ids)
     .fetch_all(db)
     .await?;
@@ -60,10 +61,10 @@ pub async fn find<'e>(
     kind: TaxonomyKind,
     id: Uuid,
 ) -> sqlx::Result<Option<Term>> {
-    sqlx::query_as::<_, Term>(&format!(
+    sqlx::query_as::<_, Term>(AssertSqlSafe(format!(
         "SELECT {TERM_COLUMNS} FROM {} t WHERE t.id = $1",
         kind.table()
-    ))
+    )))
     .bind(id)
     .fetch_optional(db)
     .await
@@ -77,12 +78,12 @@ pub async fn upsert<'e>(
     name: &str,
     description: &str,
 ) -> sqlx::Result<Term> {
-    sqlx::query_as::<_, Term>(&format!(
+    sqlx::query_as::<_, Term>(AssertSqlSafe(format!(
         "INSERT INTO {table} AS t (id, slug, name, description) VALUES ($1, $2, $3, $4) \
          ON CONFLICT (id) DO UPDATE SET slug = EXCLUDED.slug, name = EXCLUDED.name, \
            description = EXCLUDED.description, updated_at = now() RETURNING {TERM_COLUMNS}",
         table = kind.table()
-    ))
+    )))
     .bind(id)
     .bind(slug)
     .bind(name)
@@ -97,11 +98,11 @@ pub async fn set_deleted<'e>(
     id: Uuid,
     deleted: bool,
 ) -> sqlx::Result<Option<Term>> {
-    sqlx::query_as::<_, Term>(&format!(
+    sqlx::query_as::<_, Term>(AssertSqlSafe(format!(
         "UPDATE {} t SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now() \
          WHERE t.id = $1 RETURNING {TERM_COLUMNS}",
         kind.table()
-    ))
+    )))
     .bind(id)
     .bind(deleted)
     .fetch_optional(db)
@@ -114,10 +115,10 @@ pub async fn count_live<'e>(
     kind: TaxonomyKind,
     ids: &[Uuid],
 ) -> sqlx::Result<i64> {
-    sqlx::query_scalar(&format!(
+    sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT count(*) FROM {} WHERE id = ANY($1) AND deleted_at IS NULL",
         kind.table()
-    ))
+    )))
     .bind(ids)
     .fetch_one(db)
     .await

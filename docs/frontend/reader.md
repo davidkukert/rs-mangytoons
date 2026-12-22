@@ -101,3 +101,21 @@ e o Lighthouse simulado soma essa cadeia. Na medição sem simulação a primeir
 pintura sai em ~0,25 s e o LCP em ~1,6 s. Chegar a 90 exige pré-renderizar as
 páginas públicas (SSR ou geração estática com dados), uma mudança de arquitetura
 ainda não decidida.
+
+## App instalável (PWA)
+
+`public/manifest.webmanifest` (nome, ícones normal e *maskable*, `standalone`) e
+`public/sw.js`, registrado por `plugins/service-worker.client.ts` depois do
+carregamento (fora do modo de desenvolvimento):
+
+| Pedido | Estratégia |
+|--------|------------|
+| `/_nuxt/*` (com hash) | cache primeiro; guarda os 120 mais recentes |
+| ícones, fontes, manifesto | do cache, atualizando em segundo plano |
+| navegação | rede primeiro; sem rede, a última casca do app |
+| API, mídia (outras origens) | não interceptados: nada de dados do usuário nem URLs assinadas no cache |
+
+Um deploy novo é percebido na próxima navegação (o HTML vem da rede e aponta
+para os arquivos novos). Para mudar a estratégia, troque `VERSION` em `sw.js`: os
+caches antigos são apagados na ativação. Os testes E2E bloqueiam o service worker,
+exceto `tests/pwa.spec.ts`.

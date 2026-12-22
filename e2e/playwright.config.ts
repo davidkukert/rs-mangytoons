@@ -23,6 +23,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     channel,
     ignoreHTTPSErrors,
+    // the reader's service worker caches static files; only pwa.spec.ts
+    // turns it on, so every other test starts from the network
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], channel } },

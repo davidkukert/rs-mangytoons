@@ -102,4 +102,32 @@ describe('createApiClient', () => {
     expect(err.code).toBe('NETWORK_ERROR')
     expect(stored?.accessToken).toBe('mta_old')
   })
+
+  it('adopts a session another tab renewed instead of renewing again', async () => {
+    const api = fakeApi()
+    let stored: StoredSession | null = session('mta_old')
+    const storage = session('mta_ok')
+    const client = createApiClient({ url: 'x', getSession: () => stored, setSession: s => void (stored = s), readStoredSession: () => storage, fetchImpl: api.fetchImpl })
+    const d = await client.request<{ me: { id: string } }>('{ me { id } }')
+    expect(d.me.id).toBe('Bearer mta_ok')
+    expect(stored?.accessToken).toBe('mta_ok')
+    expect(api.calls.some(c => c.query.includes('refreshToken('))).toBe(false)
+  })
+
+  it('keeps the session when a rejected renewal lost the race to another tab', async () => {
+    const api = fakeApi({ refreshFails: 'invalid' })
+    let stored: StoredSession | null = session('mta_old')
+    let storage: StoredSession | null = stored
+    const lost = vi.fn()
+    // the other tab writes its renewed session while this tab's request is in flight
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      if (String(init?.body).includes('refreshToken(')) storage = session('mta_ok')
+      return api.fetchImpl(url, init)
+    }) as unknown as typeof fetch
+    const client = createApiClient({ url: 'x', getSession: () => stored, setSession: s => void (stored = s), readStoredSession: () => storage, onSessionLost: lost, fetchImpl })
+    const d = await client.request<{ me: { id: string } }>('{ me { id } }')
+    expect(d.me.id).toBe('Bearer mta_ok')
+    expect(stored?.accessToken).toBe('mta_ok')
+    expect(lost).not.toHaveBeenCalled()
+  })
 })

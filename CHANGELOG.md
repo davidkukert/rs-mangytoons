@@ -5,6 +5,30 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.2.0] - 2026-12-21
+
+Redesenho completo do leitor e do painel ([`plano-melhorias.md`](plano-melhorias.md))
+e os riscos conhecidos da 0.1.0 resolvidos.
+
+### Atualização
+
+- Duas migrações novas, compatíveis com a 0.1.0: `media.variants` (cópias
+  reduzidas das capas) e `session_refresh_history` (reuso de refresh token).
+- Depois do deploy, rode uma vez `docker compose run --rm migrate media-variants`
+  para gerar as cópias das capas já enviadas.
+- Nenhuma variável de ambiente nova.
+
+### Segurança
+
+- Reuso de refresh token: apresentar de novo um token já trocado (mais de 30 s
+  depois) revoga a sessão inteira, com evento `refresh_token_reused` e registro
+  `session.refresh_reused` na auditoria. Dentro de 30 s só falha (duas abas
+  renovando juntas), e o cliente passa a adotar a sessão que outra aba gravou em
+  vez de sair.
+- SQLx 0.9: consultas montadas dinamicamente passam por `AssertSqlSafe` (os
+  valores continuam sempre em parâmetros) e o `rsa` saiu do `Cargo.lock`, com a
+  exceção correspondente removida de `.cargo/audit.toml`. Rust mínimo: 1.94.
+
 ### Leitor
 
 - Nova identidade: logotipo, favicon, ícones de app (PWA) e manifesto.
@@ -83,6 +107,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   storage de mídia; o rodapé não "pula" mais quando o conteúdo chega.
 - Fade curto entre páginas e anúncio do título da nova página para leitores de
   tela; contorno nos itens destacados no alto contraste do Windows.
+- App instalável (PWA leve): service worker que guarda só arquivos estáticos
+  da própria origem (build com hash, ícones, fontes) e abre a casca do app sem
+  rede; API e mídia assinada nunca passam pelo cache.
 - Sem rolagem lateral a 400% de zoom: abaixo de 360 px o "Entrar" fica só na
   barra inferior. Título "Resultados" (oculto) no catálogo, para a hierarquia
   de títulos.
@@ -195,4 +222,6 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
+[Não publicado]: ../../compare/v0.2.0...HEAD
+[0.2.0]: ../../compare/v0.1.0...v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0

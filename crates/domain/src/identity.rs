@@ -70,6 +70,7 @@ text_enum! {
         Logout => "logout",
         SessionRefreshed => "session_refreshed",
         SessionRevoked => "session_revoked",
+        RefreshTokenReused => "refresh_token_reused",
         PasswordResetRequested => "password_reset_requested",
         PasswordResetCompleted => "password_reset_completed",
         PasswordChanged => "password_changed",

@@ -1,6 +1,7 @@
 //! Per-user data: library, favorites, reading progress, history and stats.
 //! Every query is scoped by `user_id`; callers pass the authenticated user.
 
+use sqlx::AssertSqlSafe;
 use std::collections::HashMap;
 
 use domain::library::{Favorite, HistoryEntry, LibraryEntry, LibraryStatus, ReadingProgress};
@@ -99,13 +100,13 @@ pub async fn list_entries<'e>(
 ) -> sqlx::Result<Vec<SortedEntry>> {
     let (expr, cast, desc) = sort.spec();
     let (op, dir) = if desc { ("<", "DESC") } else { (">", "ASC") };
-    sqlx::query_as::<_, SortedEntry>(&format!(
+    sqlx::query_as::<_, SortedEntry>(AssertSqlSafe(format!(
         "SELECT l.user_id, l.work_id, l.status, l.added_at, l.updated_at, ({expr})::text AS sort_key \
          FROM library_entries l JOIN works w ON w.id = l.work_id \
          WHERE l.user_id = $1 AND {VISIBLE_WORK} AND ($2::text IS NULL OR l.status = $2) \
            AND ($3::text IS NULL OR ({expr}, l.work_id) {op} ($3::{cast}, $4)) \
          ORDER BY {expr} {dir}, l.work_id {dir} LIMIT $5"
-    ))
+    )))
     .bind(user_id)
     .bind(status)
     .bind(after.as_ref().map(|a| a.0.clone()))
@@ -120,10 +121,10 @@ pub async fn count_entries<'e>(
     user_id: Uuid,
     status: Option<LibraryStatus>,
 ) -> sqlx::Result<i64> {
-    sqlx::query_scalar(&format!(
+    sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT count(*) FROM library_entries l JOIN works w ON w.id = l.work_id \
          WHERE l.user_id = $1 AND {VISIBLE_WORK} AND ($2::text IS NULL OR l.status = $2)"
-    ))
+    )))
     .bind(user_id)
     .bind(status)
     .fetch_one(db)
@@ -184,12 +185,12 @@ pub async fn list_favorites<'e>(
     after: Option<(Timestamp, Uuid)>,
     limit: i64,
 ) -> sqlx::Result<Vec<Favorite>> {
-    sqlx::query_as::<_, Favorite>(&format!(
+    sqlx::query_as::<_, Favorite>(AssertSqlSafe(format!(
         "SELECT f.user_id, f.work_id, f.created_at FROM favorites f JOIN works w ON w.id = f.work_id \
          WHERE f.user_id = $1 AND {VISIBLE_WORK} \
            AND ($2::timestamptz IS NULL OR (f.created_at, f.work_id) < ($2, $3)) \
          ORDER BY f.created_at DESC, f.work_id DESC LIMIT $4"
-    ))
+    )))
     .bind(user_id)
     .bind(after.map(|a| a.0))
     .bind(after.map(|a| a.1).unwrap_or_default())
@@ -199,9 +200,9 @@ pub async fn list_favorites<'e>(
 }
 
 pub async fn count_favorites<'e>(db: impl PgExecutor<'e>, user_id: Uuid) -> sqlx::Result<i64> {
-    sqlx::query_scalar(&format!(
+    sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT count(*) FROM favorites f JOIN works w ON w.id = f.work_id WHERE f.user_id = $1 AND {VISIBLE_WORK}"
-    ))
+    )))
     .bind(user_id)
     .fetch_one(db)
     .await
@@ -240,9 +241,9 @@ pub async fn lock_progress(
     user_id: Uuid,
     work_id: Uuid,
 ) -> sqlx::Result<Option<ReadingProgress>> {
-    sqlx::query_as::<_, ReadingProgress>(&format!(
+    sqlx::query_as::<_, ReadingProgress>(AssertSqlSafe(format!(
         "SELECT {PROGRESS_COLUMNS} FROM reading_progress rp WHERE rp.user_id = $1 AND rp.work_id = $2 FOR UPDATE"
-    ))
+    )))
     .bind(user_id)
     .bind(work_id)
     .fetch_optional(conn)
@@ -266,7 +267,7 @@ pub async fn write_progress(
     conn: &mut PgConnection,
     p: &ProgressWrite<'_>,
 ) -> sqlx::Result<Option<ReadingProgress>> {
-    sqlx::query_as::<_, ReadingProgress>(&format!(
+    sqlx::query_as::<_, ReadingProgress>(AssertSqlSafe(format!(
         "INSERT INTO reading_progress AS rp (user_id, work_id, chapter_id, page_number, completed, \
            client_updated_at, device_id) VALUES ($1, $2, $3, $4, $5, $6, $7) \
          ON CONFLICT (user_id, work_id) DO UPDATE SET chapter_id = EXCLUDED.chapter_id, \
@@ -275,7 +276,7 @@ pub async fn write_progress(
            version = rp.version + 1, updated_at = now() \
          WHERE EXCLUDED.client_updated_at >= rp.client_updated_at \
          RETURNING {PROGRESS_COLUMNS}"
-    ))
+    )))
     .bind(p.user_id)
     .bind(p.work_id)
     .bind(p.chapter_id)
@@ -292,9 +293,9 @@ pub async fn progress_for<'e>(
     user_id: Uuid,
     work_ids: &[Uuid],
 ) -> sqlx::Result<Vec<ReadingProgress>> {
-    sqlx::query_as::<_, ReadingProgress>(&format!(
+    sqlx::query_as::<_, ReadingProgress>(AssertSqlSafe(format!(
         "SELECT {PROGRESS_COLUMNS} FROM reading_progress rp WHERE rp.user_id = $1 AND rp.work_id = ANY($2)"
-    ))
+    )))
     .bind(user_id)
     .bind(work_ids)
     .fetch_all(db)
@@ -307,12 +308,12 @@ pub async fn recent_progress<'e>(
     user_id: Uuid,
     limit: i64,
 ) -> sqlx::Result<Vec<ReadingProgress>> {
-    sqlx::query_as::<_, ReadingProgress>(&format!(
+    sqlx::query_as::<_, ReadingProgress>(AssertSqlSafe(format!(
         "SELECT {PROGRESS_COLUMNS} FROM reading_progress rp \
          JOIN works w ON w.id = rp.work_id JOIN chapters c ON c.id = rp.chapter_id \
          WHERE rp.user_id = $1 AND {VISIBLE_WORK} AND {VISIBLE_CHAPTER} \
          ORDER BY rp.client_updated_at DESC, rp.work_id DESC LIMIT $2"
-    ))
+    )))
     .bind(user_id)
     .bind(limit)
     .fetch_all(db)
@@ -380,13 +381,13 @@ pub async fn list_history<'e>(
     after: Option<(Timestamp, Uuid)>,
     limit: i64,
 ) -> sqlx::Result<Vec<HistoryEntry>> {
-    sqlx::query_as::<_, HistoryEntry>(&format!(
+    sqlx::query_as::<_, HistoryEntry>(AssertSqlSafe(format!(
         "SELECT h.user_id, h.chapter_id, h.work_id, h.page_number, h.completed, h.first_read_at, h.last_read_at \
          FROM reading_history h JOIN works w ON w.id = h.work_id JOIN chapters c ON c.id = h.chapter_id \
          WHERE h.user_id = $1 AND {VISIBLE_WORK} AND {VISIBLE_CHAPTER} AND ($2::uuid IS NULL OR h.work_id = $2) \
            AND ($3::timestamptz IS NULL OR (h.last_read_at, h.chapter_id) < ($3, $4)) \
          ORDER BY h.last_read_at DESC, h.chapter_id DESC LIMIT $5"
-    ))
+    )))
     .bind(user_id)
     .bind(work_id)
     .bind(after.map(|a| a.0))
@@ -401,10 +402,10 @@ pub async fn count_history<'e>(
     user_id: Uuid,
     work_id: Option<Uuid>,
 ) -> sqlx::Result<i64> {
-    sqlx::query_scalar(&format!(
+    sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT count(*) FROM reading_history h JOIN works w ON w.id = h.work_id JOIN chapters c ON c.id = h.chapter_id \
          WHERE h.user_id = $1 AND {VISIBLE_WORK} AND {VISIBLE_CHAPTER} AND ($2::uuid IS NULL OR h.work_id = $2)"
-    ))
+    )))
     .bind(user_id)
     .bind(work_id)
     .fetch_one(db)

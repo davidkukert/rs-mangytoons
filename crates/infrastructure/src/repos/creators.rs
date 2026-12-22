@@ -1,4 +1,5 @@
 use domain::catalog::Creator;
+use sqlx::AssertSqlSafe;
 use sqlx::{PgExecutor, Postgres, QueryBuilder};
 use uuid::Uuid;
 
@@ -15,7 +16,7 @@ pub struct CreatorQuery {
     pub limit: i64,
 }
 
-fn push_filters<'a>(qb: &mut QueryBuilder<'a, Postgres>, q: &'a CreatorQuery) {
+fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &CreatorQuery) {
     qb.push(" WHERE TRUE");
     if q.only_deleted {
         qb.push(" AND c.deleted_at IS NOT NULL");
@@ -53,9 +54,9 @@ pub async fn count<'e>(db: impl PgExecutor<'e>, q: &CreatorQuery) -> sqlx::Resul
 }
 
 pub async fn find<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<Creator>> {
-    sqlx::query_as::<_, Creator>(&format!(
+    sqlx::query_as::<_, Creator>(AssertSqlSafe(format!(
         "SELECT {CREATOR_COLUMNS} FROM creators c WHERE c.id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(db)
     .await
@@ -69,12 +70,12 @@ pub async fn upsert<'e>(
     alt_names: &[String],
     bio: &str,
 ) -> sqlx::Result<Creator> {
-    sqlx::query_as::<_, Creator>(&format!(
+    sqlx::query_as::<_, Creator>(AssertSqlSafe(format!(
         "INSERT INTO creators AS c (id, slug, name, alt_names, bio) VALUES ($1, $2, $3, $4, $5) \
          ON CONFLICT (id) DO UPDATE SET slug = EXCLUDED.slug, name = EXCLUDED.name, \
            alt_names = EXCLUDED.alt_names, bio = EXCLUDED.bio, updated_at = now() \
          RETURNING {CREATOR_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(slug)
     .bind(name)
@@ -89,10 +90,10 @@ pub async fn set_deleted<'e>(
     id: Uuid,
     deleted: bool,
 ) -> sqlx::Result<Option<Creator>> {
-    sqlx::query_as::<_, Creator>(&format!(
+    sqlx::query_as::<_, Creator>(AssertSqlSafe(format!(
         "UPDATE creators c SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now() \
          WHERE c.id = $1 RETURNING {CREATOR_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(deleted)
     .fetch_optional(db)

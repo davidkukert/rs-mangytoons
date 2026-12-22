@@ -1,5 +1,6 @@
 //! Volumes, chapters, pages and media metadata.
 
+use sqlx::AssertSqlSafe;
 use std::collections::HashMap;
 
 use domain::content::{Chapter, ChapterStatus, Media, MediaKind, Page, Volume};
@@ -22,9 +23,9 @@ pub async fn volumes_of<'e>(
     work_id: Uuid,
     include_deleted: bool,
 ) -> sqlx::Result<Vec<Volume>> {
-    sqlx::query_as::<_, Volume>(&format!(
+    sqlx::query_as::<_, Volume>(AssertSqlSafe(format!(
         "SELECT {VOLUME_COLUMNS} FROM volumes v WHERE v.work_id = $1 AND ($2 OR v.deleted_at IS NULL) ORDER BY v.number"
-    ))
+    )))
     .bind(work_id)
     .bind(include_deleted)
     .fetch_all(db)
@@ -32,9 +33,9 @@ pub async fn volumes_of<'e>(
 }
 
 pub async fn find_volume<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<Volume>> {
-    sqlx::query_as::<_, Volume>(&format!(
+    sqlx::query_as::<_, Volume>(AssertSqlSafe(format!(
         "SELECT {VOLUME_COLUMNS} FROM volumes v WHERE v.id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(db)
     .await
@@ -47,11 +48,11 @@ pub async fn upsert_volume<'e>(
     number: i32,
     title: &str,
 ) -> sqlx::Result<Volume> {
-    sqlx::query_as::<_, Volume>(&format!(
+    sqlx::query_as::<_, Volume>(AssertSqlSafe(format!(
         "INSERT INTO volumes AS v (id, work_id, number, title) VALUES ($1, $2, $3, $4) \
          ON CONFLICT (id) DO UPDATE SET number = EXCLUDED.number, title = EXCLUDED.title, updated_at = now() \
          RETURNING {VOLUME_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(work_id)
     .bind(number)
@@ -65,10 +66,10 @@ pub async fn set_volume_deleted<'e>(
     id: Uuid,
     deleted: bool,
 ) -> sqlx::Result<Volume> {
-    sqlx::query_as::<_, Volume>(&format!(
+    sqlx::query_as::<_, Volume>(AssertSqlSafe(format!(
         "UPDATE volumes v SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now() \
          WHERE v.id = $1 RETURNING {VOLUME_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(deleted)
     .fetch_one(db)
@@ -115,11 +116,11 @@ pub async fn chapters_of<'e>(
     } else {
         String::new()
     };
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "SELECT {CHAPTER_COLUMNS} FROM chapters c WHERE c.work_id = $1{}{cursor} \
          ORDER BY c.position {dir}, c.id {dir} LIMIT $4",
         visibility_sql(vis)
-    ))
+    )))
     .bind(work_id)
     .bind(after.map(|a| a.0).unwrap_or(0))
     .bind(after.map(|a| a.1).unwrap_or_default())
@@ -133,10 +134,10 @@ pub async fn count_chapters<'e>(
     work_id: Uuid,
     vis: ChapterVisibility,
 ) -> sqlx::Result<i64> {
-    sqlx::query_scalar(&format!(
+    sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT count(*) FROM chapters c WHERE c.work_id = $1{}",
         visibility_sql(vis)
-    ))
+    )))
     .bind(work_id)
     .fetch_one(db)
     .await
@@ -162,20 +163,20 @@ pub async fn latest_public_chapters<'e>(
     db: impl PgExecutor<'e>,
     work_ids: &[Uuid],
 ) -> sqlx::Result<Vec<Chapter>> {
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "SELECT DISTINCT ON (c.work_id) {CHAPTER_COLUMNS} FROM chapters c \
          WHERE c.work_id = ANY($1) AND c.deleted_at IS NULL AND c.publication_status = 'published' \
          ORDER BY c.work_id, c.position DESC, c.id DESC"
-    ))
+    )))
     .bind(work_ids)
     .fetch_all(db)
     .await
 }
 
 pub async fn find_chapter<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<Chapter>> {
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "SELECT {CHAPTER_COLUMNS} FROM chapters c WHERE c.id = $1"
-    ))
+    )))
     .bind(id)
     .fetch_optional(db)
     .await
@@ -185,9 +186,9 @@ pub async fn find_chapters<'e>(
     db: impl PgExecutor<'e>,
     ids: &[Uuid],
 ) -> sqlx::Result<Vec<Chapter>> {
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "SELECT {CHAPTER_COLUMNS} FROM chapters c WHERE c.id = ANY($1)"
-    ))
+    )))
     .bind(ids)
     .fetch_all(db)
     .await
@@ -201,11 +202,11 @@ pub async fn neighbour<'e>(
     next: bool,
 ) -> sqlx::Result<Option<Chapter>> {
     let (op, dir) = if next { (">", "ASC") } else { ("<", "DESC") };
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "SELECT {CHAPTER_COLUMNS} FROM chapters c WHERE c.work_id = $1{} \
          AND (c.position, c.id) {op} ($2, $3) ORDER BY c.position {dir}, c.id {dir} LIMIT 1",
         visibility_sql(vis)
-    ))
+    )))
     .bind(chapter.work_id)
     .bind(chapter.position)
     .bind(chapter.id)
@@ -227,12 +228,12 @@ pub async fn insert_chapter(
     f: &ChapterFields<'_>,
     actor: Option<Uuid>,
 ) -> sqlx::Result<Chapter> {
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "INSERT INTO chapters AS c (id, work_id, volume_id, number, title, language, position, created_by, updated_by) \
          VALUES ($1, $2, $3, $4, $5, $6, \
            COALESCE((SELECT max(position) FROM chapters WHERE work_id = $2), 0) + 1, $7, $7) \
          RETURNING {CHAPTER_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(work_id)
     .bind(f.volume_id)
@@ -250,10 +251,10 @@ pub async fn update_chapter<'e>(
     f: &ChapterFields<'_>,
     actor: Option<Uuid>,
 ) -> sqlx::Result<Chapter> {
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "UPDATE chapters c SET volume_id = $2, number = $3, title = $4, language = $5, updated_by = $6, \
          updated_at = now() WHERE c.id = $1 RETURNING {CHAPTER_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(f.volume_id)
     .bind(f.number)
@@ -270,11 +271,11 @@ pub async fn set_chapter_status<'e>(
     status: ChapterStatus,
     actor: Option<Uuid>,
 ) -> sqlx::Result<Chapter> {
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "UPDATE chapters c SET publication_status = $2, updated_by = $3, updated_at = now(), \
            published_at = CASE WHEN $2 = 'published' THEN COALESCE(c.published_at, now()) ELSE c.published_at END \
          WHERE c.id = $1 RETURNING {CHAPTER_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(status)
     .bind(actor)
@@ -288,10 +289,10 @@ pub async fn set_chapter_deleted<'e>(
     deleted: bool,
     actor: Option<Uuid>,
 ) -> sqlx::Result<Chapter> {
-    sqlx::query_as::<_, Chapter>(&format!(
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "UPDATE chapters c SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_by = $3, \
          updated_at = now() WHERE c.id = $1 RETURNING {CHAPTER_COLUMNS}"
-    ))
+    )))
     .bind(id)
     .bind(deleted)
     .bind(actor)
@@ -357,10 +358,10 @@ pub async fn pages_of<'e>(
     db: impl PgExecutor<'e>,
     chapter_id: Uuid,
 ) -> sqlx::Result<Vec<PageWithMedia>> {
-    sqlx::query_as::<_, PageWithMedia>(&format!(
+    sqlx::query_as::<_, PageWithMedia>(AssertSqlSafe(format!(
         "SELECT p.id AS page_id, p.chapter_id, p.page_number, {MEDIA_COLUMNS} \
          FROM pages p JOIN media m ON m.id = p.media_id WHERE p.chapter_id = $1 ORDER BY p.page_number"
-    ))
+    )))
     .bind(chapter_id)
     .fetch_all(db)
     .await
@@ -387,11 +388,11 @@ pub struct NewMedia<'a> {
 }
 
 pub async fn insert_media<'e>(db: impl PgExecutor<'e>, m: &NewMedia<'_>) -> sqlx::Result<Media> {
-    sqlx::query_as::<_, Media>(&format!(
+    sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
         "INSERT INTO media AS m (id, kind, storage_key, content_type, byte_size, width, height, \
            checksum_sha256, original_filename, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) \
          RETURNING {MEDIA_COLUMNS}"
-    ))
+    )))
     .bind(m.id)
     .bind(m.kind)
     .bind(m.storage_key)
@@ -425,11 +426,11 @@ pub async fn covers_without_variants<'e>(
     db: impl PgExecutor<'e>,
     limit: i64,
 ) -> sqlx::Result<Vec<Media>> {
-    sqlx::query_as::<_, Media>(&format!(
+    sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
         "SELECT {MEDIA_COLUMNS} FROM media m \
          WHERE m.kind = 'cover' AND m.deleted_at IS NULL AND m.variants = '[]'::jsonb \
          ORDER BY m.created_at LIMIT $1"
-    ))
+    )))
     .bind(limit)
     .fetch_all(db)
     .await
@@ -439,9 +440,9 @@ pub async fn find_media_many<'e>(
     db: impl PgExecutor<'e>,
     ids: &[Uuid],
 ) -> sqlx::Result<Vec<Media>> {
-    sqlx::query_as::<_, Media>(&format!(
+    sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
         "SELECT {MEDIA_COLUMNS} FROM media m WHERE m.id = ANY($1)"
-    ))
+    )))
     .bind(ids)
     .fetch_all(db)
     .await
@@ -514,11 +515,11 @@ pub async fn garbage_media<'e>(
     days: i32,
     limit: i64,
 ) -> sqlx::Result<Vec<Media>> {
-    sqlx::query_as::<_, Media>(&format!(
+    sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
         "SELECT {MEDIA_COLUMNS} FROM media m WHERE m.deleted_at < now() - make_interval(days => $1) \
          AND NOT EXISTS (SELECT 1 FROM pages p WHERE p.media_id = m.id) \
          AND NOT EXISTS (SELECT 1 FROM works w WHERE w.cover_media_id = m.id) LIMIT $2"
-    ))
+    )))
     .bind(days)
     .bind(limit)
     .fetch_all(db)

@@ -130,6 +130,67 @@ async fn refresh_rotates_tokens_and_logout_invalidates(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn reused_refresh_token_revokes_the_session(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let s = app.register("reuse").await;
+    let other = session_from(&data(app.login("reuse", PASSWORD).await)["login"]);
+    let q = "mutation($t: String!) { refreshToken(refreshToken: $t) { accessToken refreshToken user { id } } }";
+    let rotated = session_from(&data(app.gql(q, json!({ "t": s.refresh })).await)["refreshToken"]);
+
+    // within the grace window (two tabs renewing at once): rejected, nothing revoked
+    assert_eq!(
+        error_code(&app.gql(q, json!({ "t": s.refresh })).await),
+        "UNAUTHENTICATED"
+    );
+    data(app.as_user(&rotated, ME, json!({})).await);
+
+    // later, the old token means someone else has it: the whole session goes
+    sqlx::query("UPDATE session_refresh_history SET retired_at = now() - interval '1 minute'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        error_code(&app.gql(q, json!({ "t": s.refresh })).await),
+        "UNAUTHENTICATED"
+    );
+    assert_eq!(
+        error_code(&app.as_user(&rotated, ME, json!({})).await),
+        "UNAUTHENTICATED"
+    );
+    assert_eq!(
+        error_code(&app.gql(q, json!({ "t": rotated.refresh })).await),
+        "UNAUTHENTICATED"
+    );
+    // other sessions of the account keep working
+    data(app.as_user(&other, ME, json!({})).await);
+
+    let events: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM security_events WHERE kind = 'refresh_token_reused'",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(events, 1);
+    let audited: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_logs WHERE action = 'session.refresh_reused' AND entity_type = 'user'",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(audited, 1);
+
+    // presenting it again does not repeat the revocation or the records
+    app.gql(q, json!({ "t": s.refresh })).await;
+    let events: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM security_events WHERE kind = 'refresh_token_reused'",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(events, 1);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
 async fn expired_access_token_reports_reason(pool: PgPool) {
     let app = TestApp::new(pool.clone()).await;
     let s = app.register("frank").await;
