@@ -2,7 +2,7 @@
 
 **Objetivo:** dar voz a quem lê e dar ao painel controle sobre a vitrine e o retorno dos leitores. Cada fase entrega algo no leitor **e** no painel.
 
-> **Situação:** aprovado em 2026-12-22. Fases 1 a 4 concluídas em 2026-12-22. Fase 5: versão 0.4.0 preparada, falta a tag.
+> **Situação:** aprovado em 2026-12-22. Todas as fases concluídas; v0.4.0 lançada em 2026-12-22.
 
 ## Fase 1: Avaliações e desempenho das obras
 - **Leitor:** nota de 1 a 10 na página da obra (uma por conta, pode mudar ou remover), média nos cartões e ordenação "Mais bem avaliadas". Só avalia quem já leu um capítulo.
