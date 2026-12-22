@@ -5,6 +5,10 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.5.0-rc.2] - 2026-12-22
+
+Versão de teste, com perfis públicos, listas em grupo e comentários em listas.
+
 ### Perfis e pessoas
 
 - Leitor: perfil público, desligado até a pessoa ligar. Mostra o nome de exibição
@@ -30,6 +34,7 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Duas migrações novas, compatíveis com a 0.5.0-rc.1: `profiles`, `profile_reports`,
   `follows`, `user_blocks` e a coluna `reading_lists.announced_at`; `list_members`,
   `list_invites` e as colunas `reading_lists.comments_enabled` e `comments.list_id`.
+- Nenhuma variável de ambiente nova.
 - API: em `ModeratedComment`, os campos do capítulo e da obra agora podem ser `null`.
 
 ## [0.5.0-rc.1] - 2026-12-22
@@ -444,7 +449,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.5.0-rc.1...HEAD
+[Não publicado]: ../../compare/v0.5.0-rc.2...HEAD
+[0.5.0-rc.2]: ../../compare/v0.5.0-rc.1...v0.5.0-rc.2
 [0.5.0-rc.1]: ../../compare/v0.4.0...v0.5.0-rc.1
 [0.4.0]: ../../compare/v0.3.1...v0.4.0
 [0.3.1]: ../../compare/v0.3.0...v0.3.1
