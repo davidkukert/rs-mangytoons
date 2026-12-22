@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { LogOut, Monitor, Smartphone } from 'lucide-vue-next'
-import { CHANGE_PASSWORD, LOGOUT_ALL, MY_PROFILE, PROFILE, REVOKE_SESSION, SET_NOTIFICATION_PREFERENCE, UPDATE_PROFILE } from '~/graphql/operations'
-import type { MyProfile, NotificationPreference, ReadingStats, SessionInfo, User } from '~/graphql/types'
+import { CHANGE_PASSWORD, LOGOUT_ALL, MY_PROFILE, PROFILE, REVOKE_SESSION, UPDATE_PROFILE } from '~/graphql/operations'
+import type { MyProfile, ReadingStats, SessionInfo, User } from '~/graphql/types'
 import { ApiError } from '#web-core/graphql'
 import { deviceName, isMobileDevice, passwordProblem } from '~/utils/account'
 import type { ReaderAppearance, ReaderMode } from '~/utils/reader'
@@ -14,7 +14,7 @@ const { user, clear } = useSession()
 const { preference, preferences, set: setTheme } = useTheme()
 const settings = useReaderSettings()
 
-const profile = useAsync(() => api.request<{ mySessions: SessionInfo[], myReadingStats: ReadingStats, notificationPreferences: NotificationPreference[] }>(PROFILE))
+const profile = useAsync(() => api.request<{ mySessions: SessionInfo[], myReadingStats: ReadingStats }>(PROFILE))
 const stats = computed(() => profile.data.value?.myReadingStats)
 const memberSince = computed(() => (user.value?.createdAt
   ? new Date(user.value.createdAt).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
@@ -113,27 +113,6 @@ const appearanceModel = computed({
     if (v) settings.value.appearance = v as ReaderAppearance
   },
 })
-
-// ----- notices (this account) ---------------------------------------------------------
-const TOPIC_LABEL: Record<NotificationPreference['topic'], string> = { COMMENT_REPLY: 'Avisar quando responderem a um comentário meu', NEW_LIST: 'Avisar quando alguém que sigo publicar uma lista' }
-const notices = computed(() => profile.data.value?.notificationPreferences ?? [])
-const savingNotice = ref(false)
-async function setNotice(p: NotificationPreference, box: HTMLInputElement) {
-  const enabled = box.checked
-  savingNotice.value = true
-  try {
-    await api.request(SET_NOTIFICATION_PREFERENCE, { t: p.topic, c: p.channel, e: enabled })
-    p.enabled = enabled
-    toast.push({ title: enabled ? 'Aviso ligado' : 'Aviso desligado', tone: 'ok' })
-  }
-  catch (e) {
-    box.checked = p.enabled
-    toast.push({ title: 'Não foi possível salvar', description: errorMessage(e), tone: 'danger' })
-  }
-  finally {
-    savingNotice.value = false
-  }
-}
 
 // ----- sessions -------------------------------------------------------------------
 const sessions = computed(() => [...(profile.data.value?.mySessions ?? [])].sort((a, b) => Number(b.current) - Number(a.current)))
@@ -398,28 +377,13 @@ async function logoutEverywhere() {
     </section>
 
     <section
-      v-if="notices.length"
       class="card"
       aria-labelledby="h-avisos"
     >
       <h2 id="h-avisos">
         Notificações
       </h2>
-      <p class="muted small">
-        Aparecem no sino do site e valem para todos os seus aparelhos.
-      </p>
-      <label
-        v-for="p in notices"
-        :key="`${p.topic}-${p.channel}`"
-        class="check"
-      >
-        <input
-          type="checkbox"
-          :checked="p.enabled"
-          :disabled="savingNotice"
-          @change="setNotice(p, $event.target as HTMLInputElement)"
-        > {{ TOPIC_LABEL[p.topic] }}
-      </label>
+      <NoticeSettings />
     </section>
 
     <section

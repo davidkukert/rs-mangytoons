@@ -30,6 +30,12 @@ useHead({ title: 'Termos de uso — Mangytoons' })
       relatos. Você pode limpar o
       histórico de leitura a qualquer momento.
     </p>
+    <p>
+      Se você ligar os avisos por push, guardamos o endereço que o navegador cria
+      para recebê-los, até você desligar ou sair da conta. A mensagem passa cifrada
+      pelo serviço de push do navegador. O resumo diário por e-mail só é enviado se
+      você pedir e confirmar o endereço, e todo resumo tem um link para parar.
+    </p>
     <h2 id="convivencia">
       Regras de convivência
     </h2>

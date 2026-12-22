@@ -200,3 +200,11 @@ export const QUICK_WORKS = `query QuickWorks($q: String!) {
 export const QUICK_USERS = `query QuickUsers($q: String!) {
   users(filter: { search: $q }, first: 5) { nodes { id username displayName email } }
 }`
+
+// ----- push messages and e-mails -----
+export const DELIVERY_OVERVIEW = '{ deliveryOverview { pushAvailable emailAvailable browsers readers totals { channel status count } } }'
+export const DELIVERY_PROBLEMS = `query DeliveryProblems($after: String) {
+  deliveryProblems(first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { id userId username channel status attempts error createdAt nextAttemptAt } }
+}`
+export const RETRY_DELIVERY = 'mutation RetryDelivery($id: ID!) { retryDelivery(id: $id) }'
+export const SEND_TEST_EMAIL = 'mutation SendTestEmail { sendTestEmail }'

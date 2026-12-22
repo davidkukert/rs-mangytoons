@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use infrastructure::{mailer::Mailer, storage::ObjectStorage, Db};
+use infrastructure::{mailer::Mailer, push::PushSender, storage::ObjectStorage, Db};
 
 use domain::catalog::{TaxonomyKind, Term};
 
@@ -41,6 +41,7 @@ pub struct App {
     pub db: Db,
     pub settings: Arc<Settings>,
     pub mailer: Arc<dyn Mailer>,
+    pub push: Arc<dyn PushSender>,
     pub rate_limiter: Arc<RateLimiter>,
     pub storage: Arc<dyn ObjectStorage>,
     /// Live (non-deleted) genres, categories and tags; see [`crate::cache`].
@@ -52,12 +53,14 @@ impl App {
         db: Db,
         settings: Settings,
         mailer: Arc<dyn Mailer>,
+        push: Arc<dyn PushSender>,
         storage: Arc<dyn ObjectStorage>,
     ) -> Self {
         Self {
             db,
             settings: Arc::new(settings),
             mailer,
+            push,
             rate_limiter: Arc::new(RateLimiter::default()),
             storage,
             term_cache: Arc::new(TtlCache::new(Duration::from_secs(300))),

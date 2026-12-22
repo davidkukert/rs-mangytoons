@@ -79,6 +79,17 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - **SQL:** sempre parametrizado (SQLx). Os filtros dinâmicos usam `QueryBuilder` com
   *bind*.
 
+## Push e e-mail
+
+- O endereço de push vem do navegador, e a API só aceita os dos serviços conhecidos
+  (`is_push_service`): sem isso, alguém a faria chamar endereços internos (SSRF).
+- O conteúdo do push é cifrado para o navegador (RFC 8291). A inscrição é da sessão e
+  acaba com ela.
+- O resumo só vai para um endereço confirmado. O código de confirmação é guardado como
+  hash e vale por poucos dias. Os códigos dos links vêm depois de `#`, fora dos
+  registros dos servidores.
+- Os erros mostrados no painel não têm o endereço de quem receberia.
+
 ## Cabeçalhos e CORS
 
 A API envia em todas as respostas:

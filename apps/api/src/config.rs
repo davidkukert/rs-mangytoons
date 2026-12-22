@@ -80,6 +80,8 @@ pub struct Config {
     /// Present when `mailer` is [`MailerKind::Smtp`].
     pub smtp: Option<infrastructure::mailer::SmtpSettings>,
     pub mail_outbox_dir: String,
+    /// Without it there are no push messages.
+    pub push: Option<PushConfig>,
     pub reader_public_url: String,
     pub storage: StorageConfig,
     pub media_url_ttl_secs: u64,
@@ -90,6 +92,13 @@ pub struct Config {
     /// Bearer token required by `/metrics`. Without it the endpoint is only
     /// served outside production.
     pub metrics_token: Option<Redacted>,
+}
+
+/// The key that signs push messages and who the services can talk to.
+#[derive(Debug, Clone)]
+pub struct PushConfig {
+    pub private_key: Redacted,
+    pub contact: String,
 }
 
 /// A secret value whose `Debug` output never shows the content.
@@ -322,6 +331,25 @@ impl Config {
             "http://localhost:3000".to_string(),
         )?;
 
+        let push = match src.get("PUSH_PRIVATE_KEY") {
+            None => None,
+            Some(key) => {
+                let contact = src
+                    .get("PUSH_CONTACT")
+                    .unwrap_or_else(|| reader_public_url.clone());
+                if !(contact.starts_with("mailto:") || contact.starts_with("http")) {
+                    return Err(ConfigError::Invalid {
+                        name: "PUSH_CONTACT",
+                        reason: "must start with mailto: or https://".into(),
+                    });
+                }
+                Some(PushConfig {
+                    private_key: Redacted(key.trim().to_string()),
+                    contact: contact.trim().to_string(),
+                })
+            }
+        };
+
         let endpoint = required(src, "S3_ENDPOINT")?;
         let public_endpoint = src.get("S3_PUBLIC_ENDPOINT");
         for (name, url) in [
@@ -398,6 +426,7 @@ impl Config {
             mailer,
             smtp,
             mail_outbox_dir,
+            push,
             reader_public_url,
             bind_addr,
             cors_allowed_origins,

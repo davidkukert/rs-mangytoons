@@ -1,5 +1,5 @@
-//! Notices about new chapters. They are created when a chapter is published
-//! for the first time (see `content`); here the signed-in user reads them.
+//! Notices in the bell and what each person wants to hear about, and where.
+//! Push and e-mail are in `deliveries`.
 
 use chrono::{Duration, Utc};
 use domain::notification::{Notification, NotificationChannel, NotificationTopic};
@@ -107,6 +107,7 @@ impl App {
     /// Periodic clean-up; safe to run on several instances at once.
     pub async fn delete_old_notifications(&self) -> AppResult<u64> {
         let before = Utc::now() - Duration::days(KEEP_DAYS);
+        repos::deliveries::clean(&self.db, before).await?;
         Ok(repos::notifications::delete_older_than(&self.db, before).await?)
     }
 }

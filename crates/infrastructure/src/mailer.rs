@@ -9,10 +9,43 @@ pub struct Email {
     pub to: String,
     pub subject: String,
     pub body: String,
+    /// Page that stops messages like this one (`List-Unsubscribe`).
+    pub unsubscribe: Option<String>,
+}
+
+impl Email {
+    pub fn new(to: String, subject: &str, body: String) -> Self {
+        Self {
+            to,
+            subject: subject.into(),
+            body,
+            unsubscribe: None,
+        }
+    }
+}
+
+/// Mail programs offer a button for it.
+#[derive(Clone)]
+struct ListUnsubscribe(String);
+
+impl lettre::message::header::Header for ListUnsubscribe {
+    fn name() -> lettre::message::header::HeaderName {
+        lettre::message::header::HeaderName::new_from_ascii_str("List-Unsubscribe")
+    }
+    fn parse(s: &str) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        Ok(Self(s.into()))
+    }
+    fn display(&self) -> lettre::message::header::HeaderValue {
+        lettre::message::header::HeaderValue::new(Self::name(), format!("<{}>", self.0))
+    }
 }
 
 #[async_trait::async_trait]
 pub trait Mailer: Send + Sync {
+    /// Whether messages go anywhere.
+    fn available(&self) -> bool {
+        true
+    }
     async fn send(&self, email: Email) -> Result<(), String>;
 }
 
@@ -130,16 +163,18 @@ impl SmtpMailer {
 impl Mailer for SmtpMailer {
     async fn send(&self, email: Email) -> Result<(), String> {
         use lettre::AsyncTransport;
-        let message = lettre::Message::builder()
+        let mut builder = lettre::Message::builder()
             .from(self.from.clone())
             .to(email
                 .to
                 .parse()
                 .map_err(|e| format!("invalid recipient: {e}"))?)
             .subject(email.subject)
-            .header(lettre::message::header::ContentType::TEXT_PLAIN)
-            .body(email.body)
-            .map_err(|e| e.to_string())?;
+            .header(lettre::message::header::ContentType::TEXT_PLAIN);
+        if let Some(url) = email.unsubscribe {
+            builder = builder.header(ListUnsubscribe(url));
+        }
+        let message = builder.body(email.body).map_err(|e| e.to_string())?;
         // errors carry the server response, never the message body
         self.transport
             .send(message)
@@ -154,6 +189,9 @@ pub struct NoopMailer;
 
 #[async_trait::async_trait]
 impl Mailer for NoopMailer {
+    fn available(&self) -> bool {
+        false
+    }
     async fn send(&self, _email: Email) -> Result<(), String> {
         tracing::warn!("e-mail delivery is disabled (MAILER=disabled); message dropped");
         Ok(())
@@ -164,17 +202,26 @@ impl Mailer for NoopMailer {
 #[derive(Default)]
 pub struct MemoryMailer {
     sent: Mutex<Vec<Email>>,
+    fail: Mutex<Option<String>>,
 }
 
 impl MemoryMailer {
     pub fn sent(&self) -> Vec<Email> {
         self.sent.lock().map(|v| v.clone()).unwrap_or_default()
     }
+    pub fn fail_with(&self, error: Option<&str>) {
+        if let Ok(mut f) = self.fail.lock() {
+            *f = error.map(String::from);
+        }
+    }
 }
 
 #[async_trait::async_trait]
 impl Mailer for MemoryMailer {
     async fn send(&self, email: Email) -> Result<(), String> {
+        if let Some(e) = self.fail.lock().ok().and_then(|f| f.clone()) {
+            return Err(e);
+        }
         self.sent.lock().map_err(|e| e.to_string())?.push(email);
         Ok(())
     }

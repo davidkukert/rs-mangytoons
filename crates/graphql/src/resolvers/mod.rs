@@ -8,6 +8,7 @@ mod catalog_admin;
 mod comments;
 mod content;
 mod dashboard;
+mod deliveries;
 mod library;
 mod notifications;
 mod profiles;
@@ -37,6 +38,7 @@ pub struct QueryRoot(
     showcase::ShowcaseQuery,
     admin::AdminQuery,
     dashboard::DashboardQuery,
+    deliveries::DeliveryQuery,
 );
 
 #[derive(MergedObject, Default)]
@@ -47,6 +49,7 @@ pub struct MutationRoot(
     catalog_admin::CatalogAdminMutation,
     comments::CommentMutation,
     content::ContentMutation,
+    deliveries::DeliveryMutation,
     library::LibraryMutation,
     notifications::NotificationMutation,
     profiles::ProfileMutation,

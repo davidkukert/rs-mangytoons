@@ -162,8 +162,15 @@ export const CHANGE_PASSWORD = `mutation ChangePassword($current: String!, $next
 export const UPDATE_PROFILE = `mutation UpdateProfile($name: String!) { updateProfile(input: { displayName: $name }) { ${USER} } }`
 
 export const SET_NOTIFICATION_PREFERENCE = 'mutation SetNotificationPreference($t: NotificationTopic!, $c: NotificationChannel!, $e: Boolean!) { setNotificationPreference(topic: $t, channel: $c, enabled: $e) }'
+const DELIVERY_FIELDS = 'pushPublicKey pushHere emailAvailable emailConfirmed'
+export const DELIVERY_OPTIONS = `query DeliveryOptions { deliveryOptions { ${DELIVERY_FIELDS} } }`
+export const NOTICE_SETTINGS = `query NoticeSettings { notificationPreferences { topic channel enabled } deliveryOptions { ${DELIVERY_FIELDS} } }`
+export const SAVE_PUSH_BROWSER = 'mutation SavePushBrowser($i: PushBrowserInput!) { savePushBrowser(input: $i) }'
+export const REMOVE_PUSH_BROWSER = 'mutation RemovePushBrowser { removePushBrowser }'
+export const SEND_EMAIL_CONFIRMATION = 'mutation SendEmailConfirmation { sendEmailConfirmation }'
+export const CONFIRM_EMAIL = 'mutation ConfirmEmail($t: String!) { ok: confirmEmail(token: $t) }'
+export const UNSUBSCRIBE_EMAILS = 'mutation UnsubscribeEmails($t: String!) { ok: unsubscribeEmails(token: $t) }'
 export const PROFILE = `query Profile {
-  notificationPreferences { topic channel enabled }
   mySessions { id createdAt lastUsedAt userAgent ip current }
   myReadingStats {
     chaptersCompleted chaptersStarted worksStarted pagesRead favorites activeDaysLast30 lastReadAt

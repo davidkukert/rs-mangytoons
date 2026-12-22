@@ -488,16 +488,16 @@ impl App {
             token
         );
         let minutes = self.settings.password_reset_ttl.as_secs() / 60;
-        let email_msg = Email {
-            to: user.email.clone(),
-            subject: "Redefinição de senha".into(),
-            body: format!(
+        let email_msg = Email::new(
+            user.email.clone(),
+            "Redefinição de senha",
+            format!(
                 "Olá, {}!\n\nRecebemos um pedido para redefinir sua senha. Use o link abaixo \
                  (válido por {minutes} minutos e apenas uma vez):\n\n{link}\n\n\
                  Se você não fez este pedido, ignore esta mensagem.",
                 user.display_name
             ),
-        };
+        );
         if let Err(e) = self.mailer.send(email_msg).await {
             tracing::error!(error = %e, "failed to send password reset e-mail");
         }

@@ -3,12 +3,14 @@ use std::collections::HashMap;
 use domain::{
     catalog::Work,
     comment::{fold_words, CommentReason},
-    notification::{NotificationChannel, NotificationKind, NotificationTopic},
+    notification::{NotificationKind, NotificationTopic},
     reading_list::ReadingList,
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
 use uuid::Uuid;
+
+use super::notifications::{enqueue_push, wanted};
 
 use super::{profiles::OPEN, showcase::PUBLIC_WORK, works::WORK_COLUMNS};
 
@@ -455,20 +457,19 @@ pub async fn set_enabled<'e>(db: impl PgExecutor<'e>, on: bool) -> sqlx::Result<
 /// something to read. Goes after every change that can make it so.
 pub async fn announce<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
     let readable = readable();
+    let (bell, any) = wanted("f.follower_id", NotificationTopic::NewList);
+    let push = enqueue_push(NotificationTopic::NewList);
     sqlx::query(AssertSqlSafe(format!(
         "WITH a AS (UPDATE reading_lists l SET announced_at = now() \
-           WHERE l.id = $1 AND l.announced_at IS NULL AND {LISTED} AND {readable} RETURNING l.id, l.user_id) \
-         INSERT INTO user_notices (user_id, kind, list_id) \
-         SELECT f.follower_id, $2, a.id FROM a JOIN follows f ON f.user_id = a.user_id \
+           WHERE l.id = $1 AND l.announced_at IS NULL AND {LISTED} AND {readable} RETURNING l.id, l.user_id), \
+         n AS (INSERT INTO user_notices (user_id, kind, list_id, in_bell) \
+         SELECT f.follower_id, $2, a.id, {bell} FROM a JOIN follows f ON f.user_id = a.user_id \
          JOIN profiles p ON p.user_id = a.user_id AND p.show_lists AND {OPEN} \
          WHERE NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = a.user_id AND b.blocked_id = f.follower_id) \
-           AND NOT EXISTS (SELECT 1 FROM notification_preferences s WHERE s.user_id = f.follower_id \
-             AND s.topic = $3 AND s.channel = $4 AND NOT s.enabled)"
+           AND {any} RETURNING id, user_id) {push}"
     )))
     .bind(id)
     .bind(NotificationKind::NewList)
-    .bind(NotificationTopic::NewList)
-    .bind(NotificationChannel::Bell)
     .execute(db)
     .await?;
     Ok(())

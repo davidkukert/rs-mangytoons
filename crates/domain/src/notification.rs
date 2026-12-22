@@ -30,6 +30,7 @@ text_enum! {
 text_enum! {
     /// What a person can turn on and off.
     pub enum NotificationTopic {
+        NewChapter => "new_chapter",
         CommentReply => "comment_reply",
         NewList => "new_list",
     }
@@ -39,6 +40,20 @@ text_enum! {
     /// Where a notice arrives.
     pub enum NotificationChannel {
         Bell => "bell",
+        /// A message to the browser, even with the site closed.
+        Push => "push",
+        /// The daily digest.
+        Email => "email",
+    }
+}
+
+text_enum! {
+    /// What happened to something sent by push or e-mail.
+    pub enum DeliveryStatus {
+        /// In the queue, perhaps for another attempt.
+        Pending => "pending",
+        Sent => "sent",
+        Failed => "failed",
     }
 }
 

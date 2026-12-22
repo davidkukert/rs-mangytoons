@@ -9,7 +9,16 @@ export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
 
 /** What the account wants to be told about, and where. */
-export interface NotificationPreference { topic: 'COMMENT_REPLY' | 'NEW_LIST', channel: 'BELL', enabled: boolean }
+export interface NotificationPreference { topic: 'NEW_CHAPTER' | 'COMMENT_REPLY' | 'NEW_LIST', channel: 'BELL' | 'PUSH' | 'EMAIL', enabled: boolean }
+/** Where notices can arrive besides the bell. */
+export interface DeliveryOptions {
+  /** null: push is off in the site */
+  pushPublicKey: string | null
+  /** this session gets push messages */
+  pushHere: boolean
+  emailAvailable: boolean
+  emailConfirmed: boolean
+}
 
 export type LibraryStatus = 'READING' | 'PLAN_TO_READ' | 'COMPLETED' | 'ON_HOLD' | 'DROPPED'
 export type WorkDirectionValue = 'RTL' | 'LTR' | 'VERTICAL'

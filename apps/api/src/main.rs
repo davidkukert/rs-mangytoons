@@ -1,7 +1,7 @@
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 
-const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | media-variants | export-schema | healthcheck]";
+const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | media-variants | export-schema | generate-push-key | healthcheck]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -9,6 +9,12 @@ async fn main() -> anyhow::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("export-schema") {
         // Needs no configuration: prints the GraphQL SDL to stdout.
         print!("{}", graphql::sdl());
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("generate-push-key") {
+        // A line for the environment file; keep it secret.
+        let key = infrastructure::push::generate_private_key().map_err(anyhow::Error::msg)?;
+        println!("PUSH_PRIVATE_KEY={key}");
         return Ok(());
     }
     if std::env::args().nth(1).as_deref() == Some("healthcheck") {

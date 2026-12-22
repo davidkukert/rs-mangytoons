@@ -13,6 +13,7 @@ application.workspace = true
 async-graphql.workspace = true
 async-graphql-axum.workspace = true
 axum.workspace = true
+chrono.workspace = true
 domain.workspace = true
 dotenvy.workspace = true
 graphql.workspace = true
@@ -27,7 +28,6 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-chrono.workspace = true
 sqlx.workspace = true
 uuid.workspace = true
 

@@ -53,6 +53,12 @@ Segredos (senhas do banco, chaves S3, SMTP, `METRICS_TOKEN`) ficam **apenas** em
 `deploy/.env` e `deploy/api.env`. Esses arquivos estão no `.gitignore` e devem ter
 permissão `600`. Para gerar valores, use `openssl rand -base64 32`.
 
+**Push:** gere a chave uma vez, com `api generate-push-key`, e guarde a linha
+`PUSH_PRIVATE_KEY=…` em `deploy/api.env`. Trocar a chave desliga o push em todos os
+navegadores. A API precisa de saída HTTPS para os serviços de push (Google, Mozilla,
+Apple e Microsoft). **E-mail:** com `MAILER=smtp`, confira pelo botão "Enviar teste
+para mim", em "Envios" no painel. Configure SPF, DKIM e DMARC no domínio do remetente.
+
 ## Primeira implantação
 
 1. **Host:** Linux com Docker Engine e o plugin Compose. Portas 80 e 443 abertas.

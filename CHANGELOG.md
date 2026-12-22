@@ -5,6 +5,26 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Avisos por push e e-mail
+
+- Leitor: escolher, em "Notificações" no perfil, onde receber cada aviso (capítulos
+  novos, respostas, listas de quem segue): sino, push ou e-mail. Push e e-mail vêm
+  desligados.
+- Leitor: o push chega mesmo com o site fechado e termina ao sair da conta naquele
+  aparelho. No iPhone e no iPad, só com o site na tela de início.
+- Leitor: o e-mail é um resumo por dia, perto das 8h de Brasília, só depois de
+  confirmar o endereço, com um link para parar sem precisar entrar.
+- Painel: página "Envios", com a situação do push e do e-mail, o que falhou, novo
+  envio e e-mail de teste. Nova permissão `deliveries.manage`, só para administradores.
+
+### Atualização
+
+- Uma migração nova, compatível com a 0.5.0-rc.2: `push_subscriptions`,
+  `email_settings`, `deliveries` e a coluna `in_bell` em `notifications` e `user_notices`.
+- Novas variáveis opcionais: `PUSH_PRIVATE_KEY`, gerada por `api generate-push-key`,
+  e `PUSH_CONTACT`. Sem a chave, não há push.
+- API: `NotificationTopic` ganhou `NEW_CHAPTER`, e `NotificationChannel`, `PUSH` e `EMAIL`.
+
 ## [0.5.0-rc.2] - 2026-12-22
 
 Versão de teste, com perfis públicos, listas em grupo e comentários em listas.

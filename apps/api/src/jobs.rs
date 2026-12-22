@@ -7,6 +7,7 @@ use tokio::{sync::watch, time::MissedTickBehavior};
 use crate::state::AppState;
 
 const PUBLISH_EVERY: Duration = Duration::from_secs(30);
+const DELIVER_EVERY: Duration = Duration::from_secs(10);
 const CLEAN_EVERY: Duration = Duration::from_secs(60 * 60);
 
 /// Deletes old notifications every [`CLEAN_EVERY`], until the sender side of
@@ -43,6 +44,33 @@ pub async fn publish_scheduled(state: AppState, mut stop: watch::Receiver<()>) {
                 .record_scheduled_run(run.published, run.failed),
             // no run recorded: the alert on the last run time covers this
             Err(e) => tracing::error!(error = %e, "could not list the scheduled chapters"),
+        }
+    }
+}
+
+/// Sends the push messages and daily e-mails that are due, every
+/// [`DELIVER_EVERY`], until the sender side of `stop` is dropped.
+pub async fn deliver_notices(state: AppState, mut stop: watch::Receiver<()>) {
+    let mut tick = tokio::time::interval(DELIVER_EVERY);
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            _ = stop.changed() => return,
+            _ = tick.tick() => {}
+        }
+        if let Err(e) = state.app.enqueue_digests(chrono::Utc::now()).await {
+            tracing::error!(error = %e, "could not queue the daily e-mails");
+        }
+        // batch after batch while there is something, unless stopping
+        while !stop.has_changed().unwrap_or(true) {
+            match state.app.deliver_pending().await {
+                Ok(0) => break,
+                Ok(_) => {}
+                Err(e) => {
+                    tracing::error!(error = %e, "could not read the delivery queue");
+                    break;
+                }
+            }
         }
     }
 }

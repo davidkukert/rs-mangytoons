@@ -16,6 +16,7 @@ text_enum! {
         ShowcaseManage => "showcase.manage",
         ReportsManage => "reports.manage",
         CommentsModerate => "comments.moderate",
+        DeliveriesManage => "deliveries.manage",
     }
 }
 

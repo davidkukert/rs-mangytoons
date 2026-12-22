@@ -157,6 +157,8 @@ pub enum NotificationKind {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(remote = "domain::notification::NotificationTopic")]
 pub enum NotificationTopic {
+    /// Chapters of works one reads or favorited.
+    NewChapter,
     /// Answers to one's comments.
     CommentReply,
     /// Lists published by people one follows.
@@ -168,6 +170,20 @@ pub enum NotificationTopic {
 pub enum NotificationChannel {
     /// The notices inside the site.
     Bell,
+    /// Messages to the browsers where push is on, even with the site closed.
+    Push,
+    /// The daily digest, once the address is confirmed.
+    Email,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::notification::DeliveryStatus")]
+pub enum DeliveryStatus {
+    /// In the queue, perhaps for another attempt.
+    Pending,
+    Sent,
+    /// No more attempts; see `retryDelivery`.
+    Failed,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

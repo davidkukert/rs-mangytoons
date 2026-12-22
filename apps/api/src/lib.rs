@@ -15,6 +15,7 @@ use anyhow::Context;
 use infrastructure::{
     db::DbConfig,
     mailer::{FileMailer, Mailer, NoopMailer, SmtpMailer},
+    push::{NoPush, PushSender, WebPush},
     storage::{ObjectStorage, S3Config, S3Storage},
     Db,
 };
@@ -59,8 +60,14 @@ pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state
             Arc::new(SmtpMailer::new(settings).map_err(anyhow::Error::msg)?)
         }
     };
+    let push: Arc<dyn PushSender> = match &config.push {
+        Some(p) => {
+            Arc::new(WebPush::new(&p.private_key.0, &p.contact).map_err(anyhow::Error::msg)?)
+        }
+        None => Arc::new(NoPush),
+    };
     let storage = connect_storage(&config).await?;
-    build_state_with(config, db, mailer, storage).await
+    build_state_with(config, db, mailer, push, storage).await
 }
 
 /// Builds the state with explicit adapters (used by tests).
@@ -68,6 +75,7 @@ pub async fn build_state_with(
     config: config::Config,
     db: Db,
     mailer: Arc<dyn Mailer>,
+    push: Arc<dyn PushSender>,
     storage: Arc<dyn ObjectStorage>,
 ) -> anyhow::Result<state::AppState> {
     let settings = application::Settings {
@@ -79,7 +87,7 @@ pub async fn build_state_with(
         media_max_file_bytes: config.media_max_file_bytes,
         ..Default::default()
     };
-    let app = application::App::new(db.clone(), settings, mailer, storage);
+    let app = application::App::new(db.clone(), settings, mailer, push, storage);
     let schema = graphql::build_schema(
         app.clone(),
         &graphql::SchemaOptions {
@@ -104,7 +112,8 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     tracing::info!(%addr, env = state.config.app_env.as_str(), "api listening");
     let (stop, stopped) = tokio::sync::watch::channel(());
     let publishing = tokio::spawn(jobs::publish_scheduled(state.clone(), stopped.clone()));
-    let cleaning = tokio::spawn(jobs::clean_notifications(state.clone(), stopped));
+    let cleaning = tokio::spawn(jobs::clean_notifications(state.clone(), stopped.clone()));
+    let delivering = tokio::spawn(jobs::deliver_notices(state.clone(), stopped));
     axum::serve(
         listener,
         http::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -113,7 +122,7 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     .await?;
     // let a run in progress finish before exiting
     drop(stop);
-    let _ = tokio::join!(publishing, cleaning);
+    let _ = tokio::join!(publishing, cleaning, delivering);
     Ok(())
 }
 

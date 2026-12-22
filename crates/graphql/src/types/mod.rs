@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod comment;
 pub mod content;
+pub mod delivery;
 pub mod enums;
 pub mod library;
 pub mod notification;

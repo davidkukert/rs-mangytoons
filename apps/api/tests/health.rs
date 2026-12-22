@@ -20,6 +20,7 @@ async fn app(pool: PgPool) -> axum::Router {
         config,
         pool,
         Arc::new(NoopMailer),
+        Arc::new(infrastructure::push::NoPush),
         Arc::new(MemoryStorage::default()),
     )
     .await

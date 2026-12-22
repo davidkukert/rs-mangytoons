@@ -350,8 +350,19 @@ novo. Avisos de capítulos despublicados ou excluídos somem da lista e da conta
 | `unreadNotificationCount` | consulta leve, para o contador |
 | `markNotificationsRead(ids)` | até 100 ids; os de outra conta são ignorados |
 | `markAllNotificationsRead` | todos os do usuário |
-| `notificationPreferences` / `setNotificationPreference(topic, channel, enabled)` | o que cada pessoa quer receber, por assunto (`COMMENT_REPLY`, `NEW_LIST`) e canal (`BELL`); vale para avisos novos |
+| `notificationPreferences` / `setNotificationPreference(topic, channel, enabled)` | o que cada pessoa quer receber, por assunto (`NEW_CHAPTER`, `COMMENT_REPLY`, `NEW_LIST`) e canal (`BELL`, `PUSH`, `EMAIL`); só o sino vem ligado; vale para avisos novos |
 | `setWorkMuted(workId, muted)` | silencia ou volta a avisar; estado em `Work.viewer.notificationsMuted` |
+
+| `deliveryOptions` | chave pública do push (nula: desligado no site), se esta sessão recebe push, e se há e-mail e o endereço foi confirmado |
+| `savePushBrowser(input)` / `removePushBrowser` | o navegador desta sessão; só endereços dos serviços de push conhecidos. Acaba junto com a sessão |
+| `sendEmailConfirmation` / `confirmEmail(token)` | link para o endereço da conta; trocar o endereço exige confirmar de novo. Confirmar não exige login |
+| `unsubscribeEmails(token)` | o link do resumo, sem login |
+| `deliveryOverview` / `deliveryProblems` / `retryDelivery(id)` / `sendTestEmail` | envios dos últimos 7 dias, com `deliveries.manage`; os erros não mostram endereços |
+
+Push e e-mail saem de uma fila (`deliveries`), lida a cada 10 s; várias instâncias da
+API não repetem envios. Uma falha passageira é tentada cinco vezes, com intervalos
+crescentes. Antes de enviar, a API confere de novo se o aviso ainda vale: não foi
+lido, não foi ocultado e a pessoa ainda o quer.
 
 `updateReadingProgress` também marca como lido o aviso do capítulo.
 

@@ -46,6 +46,10 @@ pub struct PageInfo {
     name = "ModeratedCommentConnection",
     params(super::comment::ModeratedComment)
 ))]
+#[graphql(concrete(
+    name = "DeliveryProblemConnection",
+    params(super::delivery::DeliveryProblem)
+))]
 #[graphql(concrete(name = "CreatorConnection", params(super::term::CreatorNode)))]
 #[graphql(concrete(name = "UserConnection", params(super::user::UserNode)))]
 #[graphql(concrete(name = "AuditLogConnection", params(super::audit::AuditLogNode)))]

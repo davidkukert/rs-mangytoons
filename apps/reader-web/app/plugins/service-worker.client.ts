@@ -1,11 +1,12 @@
 /**
  * Registers the service worker (public/sw.js): installable app and cached
- * static files. Not in development, where Vite serves unhashed modules.
+ * static files, push messages. In development it only does push: Vite serves
+ * unhashed modules.
  */
 export default defineNuxtPlugin(() => {
-  if (import.meta.dev || !('serviceWorker' in navigator)) return
+  if (!('serviceWorker' in navigator)) return
   const register = () => {
-    navigator.serviceWorker.register('/sw.js').catch((e: unknown) => {
+    navigator.serviceWorker.register(import.meta.dev ? '/sw.js?dev' : '/sw.js').catch((e: unknown) => {
       console.warn('service worker registration failed', e)
     })
   }

@@ -152,7 +152,7 @@ test('comments: conversation, report, banned word and moderation', async ({ page
   await expect(thread.getByRole('list', { name: 'Respostas' }).getByText('Eu desconfiava')).toBeVisible()
   await expectAccessible(their, 'answered comment')
   await their.goto(`${READER_URL}/perfil`)
-  const bell = their.getByLabel('Avisar quando responderem a um comentário meu')
+  const bell = their.getByRole('group', { name: 'Respostas aos meus comentários' }).getByLabel('Sino')
   await expect(bell).toBeChecked()
   await bell.uncheck()
   await expect(their.getByText('Aviso desligado', { exact: true })).toBeVisible()

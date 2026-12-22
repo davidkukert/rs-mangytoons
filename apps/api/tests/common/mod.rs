@@ -6,7 +6,7 @@ use axum::{
     http::{header, Request},
     Router,
 };
-use infrastructure::{mailer::MemoryMailer, storage::MemoryStorage};
+use infrastructure::{mailer::MemoryMailer, push::MemoryPush, storage::MemoryStorage};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use std::sync::Arc;
@@ -16,6 +16,7 @@ pub struct TestApp {
     pub router: Router,
     pub pool: PgPool,
     pub mailer: Arc<MemoryMailer>,
+    pub push: Arc<MemoryPush>,
     pub storage: Arc<MemoryStorage>,
     /// Use cases, for maintenance commands (`media-gc`, `media-variants`).
     pub app: application::App,
@@ -54,15 +55,23 @@ impl TestApp {
 
     pub async fn with_config(pool: PgPool, config: api::config::Config) -> Self {
         let mailer = Arc::new(MemoryMailer::default());
+        let push = Arc::new(MemoryPush::default());
         let storage = Arc::new(MemoryStorage::default());
-        let state = api::build_state_with(config, pool.clone(), mailer.clone(), storage.clone())
-            .await
-            .unwrap();
+        let state = api::build_state_with(
+            config,
+            pool.clone(),
+            mailer.clone(),
+            push.clone(),
+            storage.clone(),
+        )
+        .await
+        .unwrap();
         Self {
             app: state.app.clone(),
             router: api::http::router(state),
             pool,
             mailer,
+            push,
             storage,
         }
     }

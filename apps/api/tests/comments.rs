@@ -496,13 +496,10 @@ async fn answers_ring_the_bell(pool: PgPool) {
     // turned off by the person
     let prefs = "{ notificationPreferences { topic channel enabled } }";
     let p = data(app.as_user(&alice, prefs, json!({})).await);
-    assert_eq!(
-        p["notificationPreferences"],
-        json!([
-            { "topic": "COMMENT_REPLY", "channel": "BELL", "enabled": true },
-            { "topic": "NEW_LIST", "channel": "BELL", "enabled": true }
-        ])
-    );
+    // only the bell, without a choice
+    let p = p["notificationPreferences"].as_array().unwrap();
+    assert_eq!(p.len(), 9);
+    assert!(p.iter().all(|p| p["enabled"] == (p["channel"] == "BELL")));
     assert_eq!(
         error_code(&app.gql(prefs, json!({})).await),
         "UNAUTHENTICATED"

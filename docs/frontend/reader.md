@@ -19,7 +19,8 @@ pela API.
 | `/convite#código` | aceita o convite para editar uma lista; o código vem depois de `#` para não aparecer nos registros do servidor |
 | `/pessoas/:id` | perfil público: texto, listas, seguir, bloquear e denunciar. A pessoa liga e escolhe o que mostrar em `/perfil` |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra, respostas a comentários e decisões sobre listas — exige login. A resposta abre `/ler/:id?comentario=`, já na conversa. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
-| `/perfil` | estatísticas, nome, senha e sessões — exige login |
+| `/perfil` | estatísticas, nome, senha, notificações (`NoticeSettings`: sino, push e e-mail por assunto) e sessões — exige login |
+| `/emails#confirmar=…`, `/emails#sair=…` | links dos e-mails: confirmar o endereço ou parar o resumo, sem login |
 | `/entrar`, `/cadastro`, `/recuperar-senha`, `/redefinir-senha` (alias `/reset-password`) | conta |
 
 ## Organização
@@ -123,7 +124,7 @@ ainda não decidida.
 
 `public/manifest.webmanifest` (nome, ícones normal e *maskable*, `standalone`) e
 `public/sw.js`, registrado por `plugins/service-worker.client.ts` depois do
-carregamento (fora do modo de desenvolvimento):
+carregamento (em desenvolvimento, como `/sw.js?dev`, só com o push):
 
 | Pedido | Estratégia |
 |--------|------------|
@@ -135,4 +136,7 @@ carregamento (fora do modo de desenvolvimento):
 Um deploy novo é percebido na próxima navegação (o HTML vem da rede e aponta
 para os arquivos novos). Para mudar a estratégia, troque `VERSION` em `sw.js`: os
 caches antigos são apagados na ativação. Os testes E2E bloqueiam o service worker,
-exceto `tests/pwa.spec.ts`.
+exceto `tests/pwa.spec.ts` e `tests/deliveries.spec.ts`.
+
+**Push:** `usePush` pede a permissão, inscreve o navegador e o registra na sessão;
+ao entrar de novo, registra outra vez. O clique só abre páginas do próprio site.

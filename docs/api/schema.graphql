@@ -530,6 +530,93 @@ The input/output is a string in RFC3339 format.
 """
 scalar DateTime
 
+"""
+Where the viewer can get notices besides the bell.
+"""
+type DeliveryOptions {
+	"""
+	`applicationServerKey` of the browser. `null`: push is off in the site.
+	"""
+	pushPublicKey: String
+	"""
+	This session gets push messages.
+	"""
+	pushHere: Boolean!
+	emailAvailable: Boolean!
+	"""
+	The digest only goes to a confirmed address.
+	"""
+	emailConfirmed: Boolean!
+}
+
+type DeliveryOverview {
+	"""
+	Configured in this site.
+	"""
+	pushAvailable: Boolean!
+	emailAvailable: Boolean!
+	"""
+	Browsers with push on.
+	"""
+	browsers: Int!
+	"""
+	People who get the digest.
+	"""
+	readers: Int!
+	"""
+	Push messages and e-mails of the last 7 days.
+	"""
+	totals: [DeliveryTotal!]!
+}
+
+"""
+Something that failed, or waits for another attempt.
+"""
+type DeliveryProblem {
+	id: ID!
+	userId: ID!
+	username: String!
+	channel: NotificationChannel!
+	status: DeliveryStatus!
+	attempts: Int!
+	"""
+	From the mail server or push service, without the address.
+	"""
+	error: String!
+	createdAt: DateTime!
+	"""
+	The next attempt, while pending.
+	"""
+	nextAttemptAt: DateTime
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type DeliveryProblemConnection {
+	nodes: [DeliveryProblem!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+enum DeliveryStatus {
+	"""
+	In the queue, perhaps for another attempt.
+	"""
+	PENDING
+	SENT
+	"""
+	No more attempts; see `retryDelivery`.
+	"""
+	FAILED
+}
+
+type DeliveryTotal {
+	channel: NotificationChannel!
+	status: DeliveryStatus!
+	count: Int!
+}
+
 type Favorite {
 	createdAt: DateTime!
 	work: Work
@@ -1063,6 +1150,37 @@ type Mutation {
 	setWorkCover(workId: ID!, file: Upload!): Work!
 	removeWorkCover(workId: ID!): Work!
 	"""
+	This browser gets push messages until the session ends. The topics are
+	chosen in `setNotificationPreference`.
+	"""
+	savePushBrowser(input: PushBrowserInput!): Boolean!
+	removePushBrowser: Boolean!
+	"""
+	Sends a link to the address of the account. Nothing else is sent there
+	before it is used.
+	"""
+	sendEmailConfirmation: Boolean!
+	"""
+	Without signing in. `false`: the link expired or was replaced.
+	"""
+	confirmEmail(token: String!): Boolean!
+	"""
+	The link of a digest, without signing in: no more e-mails about
+	notices. `false`: the link is not valid any more.
+	"""
+	unsubscribeEmails(token: String!): Boolean!
+	"""
+	Puts something that failed back in the queue. Requires
+	`deliveries.manage`.
+	"""
+	retryDelivery(id: ID!): Boolean!
+	"""
+	Sends a message to the address of the viewer and returns the error of
+	the mail server, or `null` when it was accepted. Requires
+	`deliveries.manage`.
+	"""
+	sendTestEmail: String
+	"""
 	Adds the work to the library or changes its status (idempotent).
 	"""
 	setLibraryStatus(workId: ID!, status: LibraryStatus! = READING): LibraryEntry!
@@ -1292,6 +1410,14 @@ enum NotificationChannel {
 	The notices inside the site.
 	"""
 	BELL
+	"""
+	Messages to the browsers where push is on, even with the site closed.
+	"""
+	PUSH
+	"""
+	The daily digest, once the address is confirmed.
+	"""
+	EMAIL
 }
 
 """
@@ -1349,6 +1475,10 @@ type NotificationPreference {
 }
 
 enum NotificationTopic {
+	"""
+	Chapters of works one reads or favorited.
+	"""
+	NEW_CHAPTER
 	"""
 	Answers to one's comments.
 	"""
@@ -1473,6 +1603,15 @@ enum PublicationStatus {
 	DRAFT
 	PUBLISHED
 	ARCHIVED
+}
+
+"""
+`PushSubscription.toJSON()` of the browser.
+"""
+input PushBrowserInput {
+	endpoint: String!
+	p256dh: String!
+	auth: String!
 }
 
 type Query {
@@ -1715,6 +1854,19 @@ type Query {
 	Operational indicators. Requires `dashboard.read`.
 	"""
 	adminDashboard(days: Int! = 14): AdminDashboard!
+	"""
+	Where the signed-in user can get notices besides the bell.
+	"""
+	deliveryOptions: DeliveryOptions!
+	"""
+	Requires `deliveries.manage`.
+	"""
+	deliveryOverview: DeliveryOverview!
+	"""
+	What failed or waits for another attempt, the latest first. Requires
+	`deliveries.manage`.
+	"""
+	deliveryProblems(first: Int, after: String): DeliveryProblemConnection!
 }
 
 enum ReadingDirection {
