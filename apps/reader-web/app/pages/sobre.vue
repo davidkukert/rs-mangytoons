@@ -23,8 +23,8 @@ useHead({ title: 'Sobre — Mangytoons' })
     <h2>Conteúdo</h2>
     <p>
       Publicamos apenas obras próprias, licenciadas ou com autorização dos
-      autores. Se você identificar algum conteúdo publicado sem autorização,
-      fale com a equipe responsável por esta instância.
+      autores. Encontrou algo publicado sem autorização? Veja
+      <NuxtLink to="/termos#denuncias">como denunciar</NuxtLink>.
     </p>
     <p>
       <UiButton

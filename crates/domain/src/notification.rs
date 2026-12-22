@@ -24,6 +24,8 @@ text_enum! {
         ProfileRefused => "profile_refused",
         ProfileHidden => "profile_hidden",
         ProfileRestored => "profile_restored",
+        /// The paid access is about to end.
+        AccessEnding => "access_ending",
     }
 }
 
@@ -33,6 +35,7 @@ text_enum! {
         NewChapter => "new_chapter",
         CommentReply => "comment_reply",
         NewList => "new_list",
+        AccessEnding => "access_ending",
     }
 }
 

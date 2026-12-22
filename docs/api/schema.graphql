@@ -98,6 +98,41 @@ type AuthPayload {
 	user: User!
 }
 
+type BillingSettings {
+	salesEnabled: Boolean!
+	seller: Seller!
+}
+
+input BillingSettingsInput {
+	salesEnabled: Boolean!
+	sellerName: String!
+	"""
+	CPF or CNPJ.
+	"""
+	sellerDocument: String!
+	sellerAddress: String!
+	sellerEmail: String!
+}
+
+type BillingTotals {
+	"""
+	People reading as subscribers now, and how many by courtesy only.
+	"""
+	subscribers: Int!
+	courtesies: Int!
+	renewing: Int!
+	"""
+	In the last 30 days.
+	"""
+	sales: Int!
+	receivedCents: Int!
+	refundedCents: Int!
+	"""
+	Refunds the provider has not done yet.
+	"""
+	refunding: Int!
+}
+
 """
 A person the viewer blocked.
 """
@@ -157,11 +192,19 @@ type Chapter {
 	When this draft will be published automatically (`null`: not scheduled).
 	"""
 	scheduledAt: DateTime
+	"""
+	Until then only subscribers read it (`null`: everyone does).
+	"""
+	freeAt: DateTime
+	"""
+	Only for subscribers yet, and the viewer isn't one.
+	"""
+	locked: Boolean!
 	createdAt: DateTime!
 	updatedAt: DateTime!
 	deletedAt: DateTime
 	"""
-	Pages with signed image URLs, in order.
+	Pages with signed image URLs, in order. Empty while `locked`.
 	"""
 	pages: [Page!]!
 	"""
@@ -432,6 +475,19 @@ enum ContentRating {
 	SAFE
 	SUGGESTIVE
 	MATURE
+}
+
+"""
+Access given for free.
+"""
+type Courtesy {
+	id: ID!
+	userId: ID!
+	username: String!
+	note: String!
+	grantedBy: String
+	startsAt: DateTime!
+	endsAt: DateTime!
 }
 
 input CreateWorkInput {
@@ -972,6 +1028,10 @@ type Mutation {
 	Changes the password; other sessions are ended.
 	"""
 	changePassword(currentPassword: String!, newPassword: String!): Boolean!
+	"""
+	Erases the caller's account for good; purchases stay without the person.
+	"""
+	deleteAccount(password: String!): Boolean!
 	updateProfile(input: UpdateProfileInput!): User!
 	"""
 	Activates, suspends or bans an account (requires `users.manage`).
@@ -1180,6 +1240,51 @@ type Mutation {
 	`deliveries.manage`.
 	"""
 	sendTestEmail: String
+	"""
+	Starts a purchase, or goes on with the same one. The person pays at
+	`checkoutUrl`. `renew`: make the next charge before the access ends.
+	"""
+	buy(planId: ID!, renew: Boolean!, acceptsTerms: Boolean!): Order!
+	"""
+	Asks the provider whether a purchase of the viewer was paid.
+	"""
+	checkOrder(id: ID!): Order!
+	"""
+	Up to 7 days after paying: ends the access and gives everything back.
+	"""
+	regretOrder(id: ID!): Order!
+	"""
+	`null` turns the renewal off.
+	"""
+	setRenewal(planId: ID): Boolean!
+	"""
+	Selling needs who sells filled in. Requires `billing.manage`, like
+	everything below.
+	"""
+	saveBillingSettings(input: BillingSettingsInput!): BillingSettings!
+	"""
+	What was already sold keeps its days and price.
+	"""
+	savePlan(input: PlanInput!): Plan!
+	"""
+	Ends the access and gives everything back, at any time.
+	"""
+	refundOrder(id: ID!, reason: String!): Order!
+	"""
+	Free access, after what the person already has.
+	"""
+	grantCourtesy(username: String!, days: Int!, note: String!): Boolean!
+	endCourtesy(id: ID!): Boolean!
+	"""
+	New chapters go first to subscribers for some days; `null` turns it
+	off and frees the ones waiting. `authorized`: the owner of the work
+	allows paid use.
+	"""
+	setEarlyAccess(workId: ID!, days: Int, authorized: Boolean!): Boolean!
+	"""
+	Everyone can read the chapter from now on.
+	"""
+	freeChapter(id: ID!): Boolean!
 	"""
 	Adds the work to the library or changes its status (idempotent).
 	"""
@@ -1466,6 +1571,10 @@ enum NotificationKind {
 	PROFILE_REFUSED
 	PROFILE_HIDDEN
 	PROFILE_RESTORED
+	"""
+	The paid access is about to end.
+	"""
+	ACCESS_ENDING
 }
 
 type NotificationPreference {
@@ -1487,6 +1596,66 @@ enum NotificationTopic {
 	Lists published by people one follows.
 	"""
 	NEW_LIST
+	ACCESS_ENDING
+}
+
+type Offer {
+	"""
+	Subscriptions are being sold.
+	"""
+	open: Boolean!
+	"""
+	Payments are pretended: no money moves.
+	"""
+	test: Boolean!
+	plans: [Plan!]!
+	seller: Seller
+	termsVersion: String!
+	"""
+	Days to give up and get everything back.
+	"""
+	regretDays: Int!
+}
+
+"""
+A purchase, with what was sold at the time.
+"""
+type Order {
+	id: ID!
+	planName: String!
+	days: Int!
+	priceCents: Int!
+	status: OrderStatus!
+	"""
+	Made by the automatic renewal.
+	"""
+	isRenewal: Boolean!
+	"""
+	Where to pay, while open.
+	"""
+	checkoutUrl: String
+	expiresAt: DateTime!
+	createdAt: DateTime!
+	paidAt: DateTime
+	refundedAt: DateTime
+	"""
+	The buyer can still give up and get everything back.
+	"""
+	canRegret: Boolean!
+}
+
+enum OrderStatus {
+	"""
+	Waiting for the payment.
+	"""
+	OPEN
+	PAID
+	EXPIRED
+	"""
+	The access is over; the money is on its way back.
+	"""
+	REFUNDING
+	REFUNDED
 }
 
 type OwnSuspension {
@@ -1531,6 +1700,31 @@ input PersonInput @oneOf {
 	Who made the list.
 	"""
 	listId: ID
+}
+
+"""
+A period of access for a price.
+"""
+type Plan {
+	id: ID!
+	name: String!
+	days: Int!
+	priceCents: Int!
+	"""
+	On sale.
+	"""
+	isActive: Boolean!
+}
+
+input PlanInput {
+	"""
+	Omitted for a new one.
+	"""
+	id: ID
+	name: String!
+	days: Int!
+	priceCents: Int!
+	isActive: Boolean!
 }
 
 """
@@ -1623,6 +1817,10 @@ type Query {
 	The authenticated user, or `null` for anonymous requests.
 	"""
 	me: User
+	"""
+	A copy of everything kept about the caller, to download.
+	"""
+	myData: JSON!
 	"""
 	Live sessions of the authenticated user.
 	"""
@@ -1851,6 +2049,30 @@ type Query {
 	"""
 	auditLogs(filter: AuditFilterInput, first: Int, after: String): AuditLogConnection!
 	"""
+	What can be bought, and from whom.
+	"""
+	offer: Offer!
+	mySubscription: ReaderSubscription!
+	"""
+	Requires `billing.manage`, like everything below.
+	"""
+	billingSettings: BillingSettings!
+	"""
+	Also the ones not on sale.
+	"""
+	plans: [Plan!]!
+	billingTotals: BillingTotals!
+	"""
+	What was paid, the latest first. `search`: a username or the number of
+	a payment.
+	"""
+	sales(status: OrderStatus, search: String, first: Int, after: String): SaleConnection!
+	courtesies: [Courtesy!]!
+	"""
+	How many days new chapters of the work are only for subscribers.
+	"""
+	earlyAccess(workId: ID!): Int
+	"""
 	Operational indicators. Requires `dashboard.read`.
 	"""
 	adminDashboard(days: Int! = 14): AdminDashboard!
@@ -1867,6 +2089,18 @@ type Query {
 	`deliveries.manage`.
 	"""
 	deliveryProblems(first: Int, after: String): DeliveryProblemConnection!
+}
+
+type ReaderSubscription {
+	"""
+	`null`: no access now.
+	"""
+	accessUntil: DateTime
+	"""
+	The next charge is made by itself for this plan.
+	"""
+	renewal: Plan
+	orders: [Order!]!
 }
 
 enum ReadingDirection {
@@ -2131,6 +2365,28 @@ input RoleInput {
 	permissions: [String!]!
 }
 
+type Sale {
+	order: Order!
+	"""
+	`null`: the account was deleted.
+	"""
+	username: String
+	"""
+	Number of the payment at the provider.
+	"""
+	payment: String
+	refundReason: String
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type SaleConnection {
+	nodes: [Sale!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
 input SaveProfileInput {
 	isPublic: Boolean!
 	"""
@@ -2148,6 +2404,19 @@ type SecurityEvent {
 	userAgent: String
 	details: JSON!
 	createdAt: DateTime!
+}
+
+"""
+Who sells, as buyers have the right to know.
+"""
+type Seller {
+	name: String!
+	"""
+	CPF or CNPJ.
+	"""
+	document: String!
+	address: String!
+	email: String!
 }
 
 type Session {

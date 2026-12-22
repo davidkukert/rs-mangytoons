@@ -2,7 +2,7 @@
 
 **Objetivo:** deixar os leitores montarem e compartilharem listas e se encontrarem, levar a leitura para o celular e para fora da internet, e abrir uma forma de receita. É bem maior que a v0.4: são 11 fases, com versões de teste no caminho.
 
-> **Situação:** aprovado em 2026-12-22. Fases 1 a 7 concluídas em 2026-12-22.
+> **Situação:** aprovado em 2026-12-22. Fases 1 a 8 concluídas em 2026-12-22.
 
 **Nomes:** "coleções" continuam sendo as da equipe (Vitrine); "listas" são as dos leitores. As duas aparecem na mesma página.
 
@@ -42,7 +42,8 @@
 - **Painel:** acompanhar envios e falhas. Exige configurar o servidor de e-mail e as chaves de push.
 
 ## Fase 8: Pagamentos
-- **Leitor:** assinar, ver a situação e cancelar. O pagamento acontece na página do provedor: nenhum dado de cartão passa pelo nosso servidor.
+- **Decidido em 2026-12-22:** sem CNPJ e só com Pix, a assinatura é um acesso por período, pago pelo Mercado Pago. O débito automático (Pix Automático) exige CNPJ; por isso, com a renovação ligada, o sistema prepara o próximo Pix e avisa, e o leitor confirma o pagamento.
+- **Leitor:** comprar dias de acesso, ver a situação, ligar a renovação e desistir. O pagamento acontece na página do provedor.
 - **Painel:** definir o que é de assinante, ver assinaturas e dar acesso de cortesia. Nova permissão `billing.manage`, com auditoria.
 - **Termos e privacidade:** reviso os textos e o fluxo de assinatura com base nas leis brasileiras, consultando os textos oficiais:
   - Código de Defesa do Consumidor e decreto do comércio eletrônico: preço e renovação claros, cancelamento fácil e devolução em até 7 dias.
@@ -75,7 +76,7 @@
 
 - **Escopo (decidido):** entram também grupo, seguir, perfil, comentários em listas, e-mail, push, offline, pagamentos e aplicativo.
 - **O que vender (decidido):** assinatura mensal com capítulos antecipados e download para ler offline; os capítulos ficam grátis para todos depois de alguns dias. As obras precisam ter autorização para uso pago.
-- **Provedor de pagamento (decidido):** precisa aceitar Pix e cartão no Brasil; antes da Fase 8 eu apresento as opções e você escolhe.
+- **Provedor de pagamento (decidido):** Mercado Pago, somente Pix.
 - **Aplicativo (decidido):** somente Android.
 
 **Fora desta versão:** aplicativo para iOS.

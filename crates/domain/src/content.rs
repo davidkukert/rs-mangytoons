@@ -46,6 +46,8 @@ pub struct Chapter {
     pub published_at: Option<Timestamp>,
     /// When the periodic job will publish this draft.
     pub scheduled_at: Option<Timestamp>,
+    /// Until then only subscribers read it.
+    pub free_at: Option<Timestamp>,
     pub created_by: Option<Uuid>,
     pub updated_by: Option<Uuid>,
     pub created_at: Timestamp,

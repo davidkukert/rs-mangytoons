@@ -6,6 +6,7 @@ pub mod health;
 pub mod http;
 pub mod jobs;
 pub mod metrics;
+pub mod payments;
 pub mod state;
 pub mod telemetry;
 
@@ -15,6 +16,7 @@ use anyhow::Context;
 use infrastructure::{
     db::DbConfig,
     mailer::{FileMailer, Mailer, NoopMailer, SmtpMailer},
+    payments::{MercadoPago, NoPayments, Payments, PretendPayments},
     push::{NoPush, PushSender, WebPush},
     storage::{ObjectStorage, S3Config, S3Storage},
     Db,
@@ -66,8 +68,27 @@ pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state
         }
         None => Arc::new(NoPush),
     };
+    let mut pretend = None;
+    let payments: Arc<dyn Payments> = match &config.payments {
+        config::PaymentsConfig::Disabled => Arc::new(NoPayments),
+        config::PaymentsConfig::Pretend => {
+            let p = Arc::new(PretendPayments::at(&config.api_public_url));
+            pretend = Some(p.clone());
+            p
+        }
+        config::PaymentsConfig::MercadoPago { token, secret } => {
+            // they can't reach a development machine: the job asks instead
+            let base = Some(config.api_public_url.trim_end_matches('/'));
+            let notice = base
+                .filter(|u| u.starts_with("https://"))
+                .map(|u| format!("{u}/payments/notice"));
+            Arc::new(MercadoPago::new(&token.0, &secret.0, notice).map_err(anyhow::Error::msg)?)
+        }
+    };
     let storage = connect_storage(&config).await?;
-    build_state_with(config, db, mailer, push, storage).await
+    let mut state = build_state_with(config, db, mailer, push, payments, storage).await?;
+    state.pretend = pretend;
+    Ok(state)
 }
 
 /// Builds the state with explicit adapters (used by tests).
@@ -76,6 +97,7 @@ pub async fn build_state_with(
     db: Db,
     mailer: Arc<dyn Mailer>,
     push: Arc<dyn PushSender>,
+    payments: Arc<dyn Payments>,
     storage: Arc<dyn ObjectStorage>,
 ) -> anyhow::Result<state::AppState> {
     let settings = application::Settings {
@@ -87,7 +109,7 @@ pub async fn build_state_with(
         media_max_file_bytes: config.media_max_file_bytes,
         ..Default::default()
     };
-    let app = application::App::new(db.clone(), settings, mailer, push, storage);
+    let app = application::App::new(db.clone(), settings, mailer, push, payments, storage);
     let schema = graphql::build_schema(
         app.clone(),
         &graphql::SchemaOptions {
@@ -101,6 +123,7 @@ pub async fn build_state_with(
         app,
         schema,
         metrics: Arc::default(),
+        pretend: None,
     })
 }
 
@@ -113,7 +136,8 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     let (stop, stopped) = tokio::sync::watch::channel(());
     let publishing = tokio::spawn(jobs::publish_scheduled(state.clone(), stopped.clone()));
     let cleaning = tokio::spawn(jobs::clean_notifications(state.clone(), stopped.clone()));
-    let delivering = tokio::spawn(jobs::deliver_notices(state.clone(), stopped));
+    let delivering = tokio::spawn(jobs::deliver_notices(state.clone(), stopped.clone()));
+    let billing = tokio::spawn(jobs::keep_billing(state.clone(), stopped));
     axum::serve(
         listener,
         http::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -122,7 +146,7 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     .await?;
     // let a run in progress finish before exiting
     drop(stop);
-    let _ = tokio::join!(publishing, cleaning, delivering);
+    let _ = tokio::join!(publishing, cleaning, delivering, billing);
     Ok(())
 }
 

@@ -50,6 +50,13 @@ export function formatDateTime(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
 }
 
+/** Answers of the API that people meet in normal use. */
+const KNOWN: Record<string, string> = {
+  'the payment provider did not answer': 'O meio de pagamento não respondeu. Tente de novo em instantes.',
+  'the time to give up is over': 'O prazo para desistir desta compra terminou.',
+  'the order was not paid': 'Esta compra não está paga.',
+}
+
 /** User-facing message for an error thrown by the API client. */
 export function errorMessage(e: unknown): string {
   if (e && typeof e === 'object' && 'code' in e) {
@@ -68,6 +75,6 @@ export function errorMessage(e: unknown): string {
         return 'Conteúdo não encontrado.'
     }
   }
-  if (e instanceof Error && e.message) return e.message
+  if (e instanceof Error && e.message) return KNOWN[e.message] ?? e.message
   return 'Algo deu errado. Tente novamente.'
 }

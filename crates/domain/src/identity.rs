@@ -74,6 +74,7 @@ text_enum! {
         PasswordResetRequested => "password_reset_requested",
         PasswordResetCompleted => "password_reset_completed",
         PasswordChanged => "password_changed",
+        AccountDeleted => "account_deleted",
         RateLimited => "rate_limited",
         PermissionDenied => "permission_denied",
     }

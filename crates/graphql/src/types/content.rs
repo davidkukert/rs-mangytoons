@@ -149,6 +149,14 @@ impl ChapterNode {
     async fn scheduled_at(&self) -> Option<DateTime> {
         self.0.scheduled_at
     }
+    /// Until then only subscribers read it (`null`: everyone does).
+    async fn free_at(&self) -> Option<DateTime> {
+        self.0.free_at.filter(|f| *f > chrono::Utc::now())
+    }
+    /// Only for subscribers yet, and the viewer isn't one.
+    async fn locked(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        ctx.app().chapter_locked(ctx.actor(), &self.0).await.gql()
+    }
     async fn created_at(&self) -> DateTime {
         self.0.created_at
     }
@@ -158,7 +166,7 @@ impl ChapterNode {
     async fn deleted_at(&self) -> Option<DateTime> {
         self.0.deleted_at
     }
-    /// Pages with signed image URLs, in order.
+    /// Pages with signed image URLs, in order. Empty while `locked`.
     #[graphql(complexity = "50 * child_complexity")]
     async fn pages(&self, ctx: &Context<'_>) -> GqlResult<Vec<PageNode>> {
         let pages = ctx.app().chapter_pages(ctx.actor(), &self.0).await.gql()?;

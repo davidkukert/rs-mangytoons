@@ -425,7 +425,11 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
         </div>
       </template>
 
-      <template v-if="chapter">
+      <LockedChapter
+        v-if="chapter?.locked"
+        :chapter="chapter"
+      />
+      <template v-else-if="chapter">
         <!-- thin progress line, visible even when the bars are hidden -->
         <div
           class="progress-line"

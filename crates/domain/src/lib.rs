@@ -5,6 +5,7 @@
 mod macros;
 
 pub mod audit;
+pub mod billing;
 pub mod catalog;
 pub mod comment;
 pub mod content;

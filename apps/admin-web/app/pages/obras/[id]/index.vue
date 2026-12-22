@@ -431,6 +431,13 @@ onMounted(() => {
               </p>
             </section>
 
+            <EarlyAccess
+              v-if="can('billing.manage') && !work.deletedAt"
+              :work-id="id"
+              :chapters="live"
+              @changed="content.refresh"
+            />
+
             <section class="block">
               <div class="row spread">
                 <h2>Capítulos ({{ live.length }})</h2>

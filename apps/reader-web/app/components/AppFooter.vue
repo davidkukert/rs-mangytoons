@@ -33,6 +33,7 @@ const year = new Date().getFullYear()
           Sua conta
         </h2>
         <NuxtLink to="/biblioteca">Biblioteca</NuxtLink>
+        <NuxtLink to="/assinatura">Assinatura</NuxtLink>
         <template v-if="signedIn">
           <NuxtLink to="/perfil">Perfil</NuxtLink>
         </template>
@@ -50,6 +51,8 @@ const year = new Date().getFullYear()
         </h2>
         <NuxtLink to="/sobre">Sobre</NuxtLink>
         <NuxtLink to="/termos">Termos de uso</NuxtLink>
+        <NuxtLink to="/termos#privacidade">Privacidade</NuxtLink>
+        <NuxtLink to="/termos#contato">Contato e denúncias</NuxtLink>
       </nav>
     </div>
     <div class="container notice">

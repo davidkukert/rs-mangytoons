@@ -16,6 +16,7 @@ const TOPICS: { topic: NotificationPreference['topic'], label: string }[] = [
   { topic: 'NEW_CHAPTER', label: 'Capítulos novos do que leio ou favoritei' },
   { topic: 'COMMENT_REPLY', label: 'Respostas aos meus comentários' },
   { topic: 'NEW_LIST', label: 'Listas novas de quem sigo' },
+  { topic: 'ACCESS_ENDING', label: 'Fim da minha assinatura' },
 ]
 const CHANNEL_LABEL: Record<NotificationPreference['channel'], string> = { BELL: 'Sino', PUSH: 'Push', EMAIL: 'E-mail' }
 const channels = computed(() => (['BELL', 'PUSH', 'EMAIL'] as const).filter(c =>

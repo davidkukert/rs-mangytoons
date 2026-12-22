@@ -3,6 +3,7 @@
 mod account;
 mod admin;
 mod auth;
+mod billing;
 mod catalog;
 mod catalog_admin;
 mod comments;
@@ -37,6 +38,7 @@ pub struct QueryRoot(
     reports::ReportQuery,
     showcase::ShowcaseQuery,
     admin::AdminQuery,
+    billing::BillingQuery,
     dashboard::DashboardQuery,
     deliveries::DeliveryQuery,
 );
@@ -50,6 +52,7 @@ pub struct MutationRoot(
     comments::CommentMutation,
     content::ContentMutation,
     deliveries::DeliveryMutation,
+    billing::BillingMutation,
     library::LibraryMutation,
     notifications::NotificationMutation,
     profiles::ProfileMutation,

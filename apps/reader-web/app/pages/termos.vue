@@ -1,5 +1,5 @@
 <script setup lang="ts">
-useHead({ title: 'Termos de uso — Mangytoons' })
+useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
 </script>
 
 <template>
@@ -7,9 +7,17 @@ useHead({ title: 'Termos de uso — Mangytoons' })
     <p class="eyebrow">
       Mangytoons
     </p>
-    <h1>Termos de uso</h1>
+    <h1>Termos de uso e privacidade</h1>
     <p class="muted">
-      Resumo das regras de uso desta plataforma.
+      Versão de 22 de dezembro de 2026. Se algo importante mudar, avisamos no site antes de valer.
+    </p>
+    <h2 id="contato">
+      Quem responde pelo site
+    </h2>
+    <SellerContact />
+    <p>
+      Use este contato para dúvidas, atendimento, denúncias e pedidos sobre seus
+      dados pessoais.
     </p>
     <h2>Conta</h2>
     <p>
@@ -17,24 +25,33 @@ useHead({ title: 'Termos de uso — Mangytoons' })
       exclusiva, com pelo menos 10 caracteres, e encerre as sessões de
       dispositivos que você não reconhece na página de perfil.
     </p>
+    <h2>Idade</h2>
+    <p>
+      Crianças menores de 12 anos não podem criar conta. Dos 12 aos 17 anos, é
+      preciso ter a autorização de um dos pais ou do responsável legal, que
+      também faz as compras. A página de cada obra mostra a classificação:
+      Livre, Sugestivo ou Adulto. Obras marcadas como Adulto são só para
+      maiores de 18 anos.
+    </p>
     <h2>Conteúdo</h2>
     <p>
       As obras pertencem aos seus autores e são publicadas com autorização.
       Não é permitido copiar, redistribuir ou publicar o conteúdo em outros
       lugares sem permissão dos titulares.
     </p>
-    <h2>Dados pessoais</h2>
+    <h2 id="denuncias">
+      Denúncias e retirada de conteúdo
+    </h2>
     <p>
-      Guardamos apenas o necessário para a sua conta funcionar: e-mail, nome de
-      exibição, biblioteca, favoritos, progresso de leitura, notas, comentários e
-      relatos. Você pode limpar o
-      histórico de leitura a qualquer momento.
+      Todo comentário, lista pública e perfil público tem a opção “Denunciar”.
+      Para uma obra, inclusive publicada sem autorização ou que exponha
+      crianças e adolescentes, escreva para o contato acima com o endereço da
+      página e o motivo. Conteúdo que viole direitos de crianças e adolescentes
+      é retirado assim que confirmarmos a denúncia, sem esperar ordem judicial.
     </p>
     <p>
-      Se você ligar os avisos por push, guardamos o endereço que o navegador cria
-      para recebê-los, até você desligar ou sair da conta. A mensagem passa cifrada
-      pelo serviço de push do navegador. O resumo diário por e-mail só é enviado se
-      você pedir e confirmar o endereço, e todo resumo tem um link para parar.
+      Quem tiver algo ocultado ou for suspenso pode pedir uma nova avaliação
+      pelo mesmo contato.
     </p>
     <h2 id="convivencia">
       Regras de convivência
@@ -77,6 +94,58 @@ useHead({ title: 'Termos de uso — Mangytoons' })
     <p>
       Contas usadas para abuso, automação excessiva ou tentativa de acesso
       indevido podem ser suspensas.
+    </p>
+
+    <h2 id="assinatura">
+      Assinatura
+    </h2>
+    <p>
+      A assinatura é um acesso por período, pago de uma vez. Ela libera antes
+      os capítulos novos das obras com acesso antecipado. Depois do prazo
+      mostrado em cada capítulo, eles ficam grátis para todos.
+    </p>
+    <ul>
+      <li>O preço total e a duração aparecem antes de você pagar. Mudanças de preço não afetam o que você já comprou.</li>
+      <li>O pagamento é por Pix, na página do Mercado Pago. O acesso é liberado quando ele confirma o pagamento, em geral em segundos.</li>
+      <li>Comprar de novo antes do fim soma os dias aos que você já tem.</li>
+      <li><strong>Não há cobrança automática.</strong> Se você ligar a renovação, preparamos o próximo Pix 5 dias antes do fim e avisamos. Você decide se paga e pode desligar quando quiser.</li>
+      <li><strong>Você pode desistir em até 7 dias</strong> do pagamento, sem dar motivo, no botão “Desistir da compra” da página Assinatura. Devolvemos o valor todo, pelo mesmo meio do pagamento.</li>
+      <li><strong>Depois de 7 dias, os dias que faltam não são devolvidos por desistência.</strong> Se o serviço falhar ou deixar de ser oferecido, seus direitos continuam valendo: fale com a gente.</li>
+      <li><strong>Desistir da compra ou excluir a conta encerra o acesso na hora.</strong></li>
+      <li><strong>A assinatura não garante obras nem quantidade de capítulos.</strong> Os autores podem parar ou retirar uma obra.</li>
+      <li>A confirmação da compra e estes termos ficam na página Assinatura e, quando o site tem e-mail, vão para o seu endereço.</li>
+    </ul>
+
+    <h2 id="privacidade">
+      Privacidade
+    </h2>
+    <p>Guardamos só o necessário, e cada dado tem um motivo:</p>
+    <ul>
+      <li><strong>Conta</strong> (e-mail, nome de usuário, nome de exibição e senha embaralhada): para você entrar e ser reconhecido. A senha não pode ser lida por ninguém.</li>
+      <li><strong>Leitura</strong> (biblioteca, favoritos, notas, listas, progresso e histórico): para o site funcionar como você pediu e sugerir obras. Você pode limpar o histórico quando quiser.</li>
+      <li><strong>O que você publica</strong> (comentários, listas públicas e perfil público): para mostrar às outras pessoas. Relatos e denúncias só a equipe vê.</li>
+      <li><strong>Compras</strong> (plano, valor, data, situação e número do pagamento): para entregar o acesso e cumprir a lei. O Mercado Pago recebe o número do pedido, o plano e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.</li>
+      <li><strong>Avisos</strong>: se você ligar o push, o endereço que o navegador cria para recebê-lo, até você desligar ou sair da conta. A mensagem passa cifrada pelo serviço do navegador. O resumo por e-mail só é enviado se você pedir e confirmar o endereço, e todo resumo tem um link para parar.</li>
+      <li><strong>Segurança</strong> (endereço IP, navegador e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.</li>
+    </ul>
+    <p>
+      Não vendemos seus dados, não mostramos anúncios e não usamos rastreadores
+      de outras empresas. No seu navegador ficam só a sessão e suas
+      preferências.
+    </p>
+    <h2>Seus direitos sobre os dados</h2>
+    <p>
+      Em “Seus dados”, no perfil, você baixa uma cópia de tudo o que guardamos
+      sobre você e pode excluir a conta. Ao excluir, apagamos na hora seus
+      dados, listas, comentários e histórico. As compras ficam guardadas sem
+      ligação com a sua conta, pelo prazo que a lei exige, e os registros de
+      segurança terminam o prazo deles. Cópias de segurança são substituídas
+      com o tempo.
+    </p>
+    <p>
+      Você também pode corrigir seus dados, perguntar como os usamos ou retirar
+      uma autorização. Se não resolvermos, você pode reclamar à Autoridade
+      Nacional de Proteção de Dados (ANPD).
     </p>
   </article>
 </template>

@@ -4,6 +4,7 @@ pub mod crypto;
 pub mod db;
 pub mod images;
 pub mod mailer;
+pub mod payments;
 pub mod push;
 pub mod repos;
 pub mod seed;

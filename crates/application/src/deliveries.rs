@@ -101,6 +101,11 @@ fn describe(n: &NoticeLine) -> (String, String, String) {
             format!("{} respondeu ao seu comentário", someone()),
             format!("{place}?comentario={}", id(n.thread_id)),
         ),
+        NotificationKind::AccessEnding => (
+            title,
+            "Seu acesso de assinante termina em breve".into(),
+            "/assinatura".into(),
+        ),
         _ => (title, format!("{} publicou esta lista", someone()), place),
     }
 }
@@ -112,7 +117,7 @@ fn clean_error(error: &str, address: &str) -> String {
 }
 
 impl App {
-    fn reader_url(&self, path: &str) -> String {
+    pub(crate) fn reader_url(&self, path: &str) -> String {
         format!(
             "{}{path}",
             self.settings.reader_public_url.trim_end_matches('/')
@@ -328,6 +333,7 @@ impl App {
                 "Respostas aos seus comentários",
             ),
             (NotificationKind::NewList, "Listas de quem você segue"),
+            (NotificationKind::AccessEnding, "Sua assinatura"),
         ] {
             let some = lines.iter().take(DIGEST_LINES).filter(|n| n.kind == kind);
             for (i, n) in some.enumerate() {

@@ -13,7 +13,7 @@ use uuid::Uuid;
 const VOLUME_COLUMNS: &str =
     "v.id, v.work_id, v.number, v.title, v.created_at, v.updated_at, v.deleted_at";
 pub const CHAPTER_COLUMNS: &str = "c.id, c.work_id, c.volume_id, c.number, c.title, c.language, \
-    c.position, c.publication_status, c.page_count, c.published_at, c.scheduled_at, c.created_by, c.updated_by, \
+    c.position, c.publication_status, c.page_count, c.published_at, c.scheduled_at, c.free_at, c.created_by, c.updated_by, \
     c.created_at, c.updated_at, c.deleted_at";
 const MEDIA_COLUMNS: &str = "m.id, m.kind, m.storage_key, m.content_type, m.byte_size, m.width, \
     m.height, m.checksum_sha256, m.original_filename, m.created_by, m.created_at, m.deleted_at, \

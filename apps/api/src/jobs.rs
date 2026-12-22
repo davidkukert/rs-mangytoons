@@ -8,9 +8,10 @@ use crate::state::AppState;
 
 const PUBLISH_EVERY: Duration = Duration::from_secs(30);
 const DELIVER_EVERY: Duration = Duration::from_secs(10);
+const BILLING_EVERY: Duration = Duration::from_secs(30);
 const CLEAN_EVERY: Duration = Duration::from_secs(60 * 60);
 
-/// Deletes old notifications every [`CLEAN_EVERY`], until the sender side of
+/// Deletes old notifications and access records every [`CLEAN_EVERY`], until the sender side of
 /// `stop` is dropped.
 pub async fn clean_notifications(state: AppState, mut stop: watch::Receiver<()>) {
     let mut tick = tokio::time::interval(CLEAN_EVERY);
@@ -24,6 +25,9 @@ pub async fn clean_notifications(state: AppState, mut stop: watch::Receiver<()>)
             Ok(0) => {}
             Ok(n) => tracing::info!(deleted = n, "old notifications deleted"),
             Err(e) => tracing::error!(error = %e, "could not delete old notifications"),
+        }
+        if let Err(e) = state.app.forget_old_access().await {
+            tracing::error!(error = %e, "could not delete old access records");
         }
     }
 }
@@ -71,6 +75,22 @@ pub async fn deliver_notices(state: AppState, mut stop: watch::Receiver<()>) {
                     break;
                 }
             }
+        }
+    }
+}
+
+/// Checks purchases and refunds, and prepares renewals, every
+/// [`BILLING_EVERY`], until the sender side of `stop` is dropped.
+pub async fn keep_billing(state: AppState, mut stop: watch::Receiver<()>) {
+    let mut tick = tokio::time::interval(BILLING_EVERY);
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            _ = stop.changed() => return,
+            _ = tick.tick() => {}
+        }
+        if let Err(e) = state.app.billing_upkeep().await {
+            tracing::error!(error = %e, "could not look after the purchases");
         }
     }
 }

@@ -80,6 +80,8 @@ export interface ChapterRow {
   publishedAt: string | null
   /** set while a draft waits for its automatic publication */
   scheduledAt: string | null
+  /** until then only subscribers read it */
+  freeAt: string | null
   updatedAt: string
   deletedAt: string | null
 }

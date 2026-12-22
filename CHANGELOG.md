@@ -5,6 +5,27 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Assinaturas com Pix
+
+- Leitor: página "Assinatura", para comprar dias de acesso com Pix, ver as compras e
+  desistir em até 7 dias, com devolução. A renovação é opcional: o próximo Pix é preparado
+  5 dias antes do fim, com aviso, e a pessoa confirma o pagamento.
+- Leitor: capítulos novos podem sair antes para assinantes e depois ficar grátis para
+  todos. A lista e o leitor mostram quando.
+- Painel: página "Assinaturas", com vendas, devoluções, planos, cortesias e dados de
+  quem vende. Nova permissão `billing.manage`, só para administradores.
+- Painel: acesso antecipado por obra, que exige confirmar a autorização do titular, e
+  "Liberar para todos" por capítulo.
+- Os pagamentos vêm desligados. Há um modo simulado para testes.
+
+### Privacidade
+
+- Leitor: em "Seus dados", no perfil, baixar uma cópia de tudo e excluir a conta.
+- Termos de uso e privacidade reescritos: quem responde pelo site, idade, denúncias,
+  assinatura, que dados guardamos e por quê. **Precisam da aprovação de um advogado
+  antes da primeira cobrança real.**
+- Registros de acesso (IP e navegador) e sessões encerradas são apagados depois de seis meses.
+
 ### Avisos por push e e-mail
 
 - Leitor: escolher, em "Notificações" no perfil, onde receber cada aviso (capítulos
@@ -19,10 +40,15 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ### Atualização
 
-- Uma migração nova, compatível com a 0.5.0-rc.2: `push_subscriptions`,
+- Uma migração compatível com a 0.5.0-rc.2: `push_subscriptions`,
   `email_settings`, `deliveries` e a coluna `in_bell` em `notifications` e `user_notices`.
+- Outra, também compatível: tabelas das assinaturas e a coluna `free_at` em `chapters`.
+- **Na primeira hora depois de atualizar, eventos de segurança com mais de seis meses
+  são apagados.** Se precisar deles, faça uma cópia antes.
 - Novas variáveis opcionais: `PUSH_PRIVATE_KEY`, gerada por `api generate-push-key`,
   e `PUSH_CONTACT`. Sem a chave, não há push.
+- Novas variáveis dos pagamentos: `PAYMENTS` (padrão `disabled`), `MERCADO_PAGO_ACCESS_TOKEN`,
+  `MERCADO_PAGO_WEBHOOK_SECRET` e `API_PUBLIC_URL`.
 - API: `NotificationTopic` ganhou `NEW_CHAPTER`, e `NotificationChannel`, `PUSH` e `EMAIL`.
 
 ## [0.5.0-rc.2] - 2026-12-22

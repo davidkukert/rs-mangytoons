@@ -146,10 +146,19 @@ async fn publish_locked(
     .await?;
     repos::content::refresh_work_last_chapter(&mut *conn, ch.work_id).await?;
     // only the first publication: fixing and republishing is not news
+    let mut free_at = None;
     if before.published_at.is_none() {
+        free_at = repos::billing::hold_chapter(&mut *conn, ch.id).await?;
         repos::notifications::notify_followers(&mut *conn, ch.work_id, ch.id).await?;
     }
+    let ch = Chapter {
+        free_at: free_at.or(ch.free_at),
+        ..ch
+    };
     let mut changes = json!({ "workId": ch.work_id });
+    if free_at.is_some() {
+        changes["freeAt"] = json!(free_at);
+    }
     // no user behind it: the periodic job
     if actor.user_id.is_none() {
         changes["scheduledAt"] = json!(before.scheduled_at);
@@ -776,6 +785,7 @@ impl App {
 
     // ----- pages -----------------------------------------------------------------
 
+    /// None while it is only for subscribers (see `chapter_locked`).
     pub async fn chapter_pages(
         &self,
         actor: &Actor,
@@ -783,11 +793,16 @@ impl App {
     ) -> AppResult<Vec<PageView>> {
         // Visibility check and page load are independent reads: run them
         // together and discard the pages (no URLs signed) if not readable.
-        let (readable, rows) = tokio::try_join!(self.chapter_readable(actor, chapter), async {
-            Ok(repos::content::pages_of(&self.db, chapter.id).await?)
-        },)?;
+        let (readable, locked, rows) = tokio::try_join!(
+            self.chapter_readable(actor, chapter),
+            self.chapter_locked(actor, chapter),
+            async { Ok(repos::content::pages_of(&self.db, chapter.id).await?) },
+        )?;
         if !readable {
             return Err(AppError::NotFound("chapter"));
+        }
+        if locked {
+            return Ok(Vec::new());
         }
         Ok(rows.into_iter().map(|p| self.page_view(p)).collect())
     }

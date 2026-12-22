@@ -498,7 +498,7 @@ async fn answers_ring_the_bell(pool: PgPool) {
     let p = data(app.as_user(&alice, prefs, json!({})).await);
     // only the bell, without a choice
     let p = p["notificationPreferences"].as_array().unwrap();
-    assert_eq!(p.len(), 9);
+    assert_eq!(p.len(), 12);
     assert!(p.iter().all(|p| p["enabled"] == (p["channel"] == "BELL")));
     assert_eq!(
         error_code(&app.gql(prefs, json!({})).await),

@@ -90,6 +90,18 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   registros dos servidores.
 - Os erros mostrados no painel não têm o endereço de quem receberia.
 
+## Pagamentos e dados pessoais
+
+- O pagamento acontece na página do provedor: nenhum dado bancário passa por aqui.
+- `POST /payments/notice` exige a assinatura do Mercado Pago. Mesmo assim, o aviso só diz
+  qual pagamento mudou; valor, situação e pedido são lidos do provedor.
+- As páginas de um capítulo de assinante não recebem URL assinada para quem não pode ler.
+- `PAYMENTS=pretend` é recusado em produção.
+- Ligar o acesso antecipado registra na auditoria quem confirmou a autorização do titular.
+- `myData` nunca inclui *hashes*, tokens nem dados de outras pessoas. `deleteAccount` pede
+  a senha.
+- Eventos de segurança e sessões encerradas são apagados depois de seis meses.
+
 ## Cabeçalhos e CORS
 
 A API envia em todas as respostas:
@@ -150,4 +162,5 @@ público e, opcionalmente, restringe o painel a redes conhecidas
 | Token no `localStorage` (XSS) | Aceito (ADR 0005), mitigado por CSP no proxy, ausência de HTML do usuário e token de vida curta. |
 | Reuso de refresh token dentro de 30 s | Uma cópia do token usada nos 30 s seguintes à troca legítima só falha, sem revogar a sessão (o mesmo caso de duas abas). Passado esse tempo, qualquer reuso revoga a sessão. Se o atacante usar a cópia **antes** do usuário, é o usuário quem dispara a revogação na próxima renovação: os dois perdem a sessão. |
 | Auditoria de dependências | Na CI, `cargo audit` e `npm audit --omit=dev --audit-level=high` falham a build. Exceções em `.cargo/audit.toml`, cada uma com justificativa: hoje só o `libsqlite3-sys`, registrado no `Cargo.lock` pelo driver SQLite opcional do SQLx, que não é compilado (o `rsa` saiu com o SQLx 0.9). O `tar` dos frontends é forçado para a versão 8 com `overrides` (a cadeia do Nuxt ainda pede a 7). O `minimatch` do `readdir-glob` (ReDoS, só em ferramentas de build) é forçado para a 11 do mesmo jeito; remover quando o `readdir-glob` atualizar. Avisos que não falham a build: `lru` 0.16 (*unsound* em `LruCache::pop`; vem pelo `dataloader` do async-graphql 7.2, a última versão estável, e o projeto não usa o cache LRU dele; resolve com o async-graphql 8) e `chrono` (sem manutenção; o SQLx só aceita `chrono` ou `time`, então trocar exige mudar os tipos de data de toda a API; reavaliar com o async-graphql 8). |
+| Idade declarada | O site não confere a idade. A Lei 15.211/2025 (ECA Digital) não aceita a autodeclaração para conteúdo impróprio: não publique obras "Adulto" sem uma verificação de idade confiável, a definir com um advogado. |
 | Varredura de conteúdo (malware ou imagens impróprias) | Fora do escopo: o conteúdo vem de operadores autorizados com `media.upload`. |

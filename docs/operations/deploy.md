@@ -59,6 +59,21 @@ navegadores. A API precisa de saída HTTPS para os serviços de push (Google, Mo
 Apple e Microsoft). **E-mail:** com `MAILER=smtp`, confira pelo botão "Enviar teste
 para mim", em "Envios" no painel. Configure SPF, DKIM e DMARC no domínio do remetente.
 
+**Pagamentos:** `PAYMENTS=disabled` até você decidir vender. Com `mercadopago`, preencha:
+
+1. Na sua conta do Mercado Pago, cadastre uma chave Pix. Em "Suas integrações", crie
+   uma aplicação do tipo Checkout Pro.
+2. Copie o *Access Token* para `MERCADO_PAGO_ACCESS_TOKEN`. Comece com as credenciais
+   de teste, em staging.
+3. Em "Webhooks", cadastre `https://<API_DOMAIN>/payments/notice` com o evento
+   "Pagamentos" e copie a assinatura secreta para `MERCADO_PAGO_WEBHOOK_SECRET`.
+4. `API_PUBLIC_URL` e `READER_PUBLIC_URL` precisam ser `https`.
+5. No painel, em "Assinaturas", crie os planos, preencha quem vende e ligue as vendas.
+
+`PAYMENTS=pretend` mostra uma página de pagamento simulada e é recusado em produção.
+**Antes da primeira cobrança real**, um advogado precisa aprovar os termos
+(`apps/reader-web/app/pages/termos.vue`), e um contador, os impostos.
+
 ## Primeira implantação
 
 1. **Host:** Linux com Docker Engine e o plugin Compose. Portas 80 e 443 abertas.

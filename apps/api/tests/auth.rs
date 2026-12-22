@@ -502,7 +502,7 @@ async fn admin_manages_roles(pool: PgPool) {
         data(app.as_user(&admin, del, json!({ "id": role["id"] })).await)["deleteRole"],
         true
     );
-    assert_eq!(roles["permissions"].as_array().unwrap().len(), 16);
+    assert_eq!(roles["permissions"].as_array().unwrap().len(), 17);
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]

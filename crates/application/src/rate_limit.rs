@@ -40,6 +40,9 @@ pub mod policy {
     pub const PUSH_PER_USER: Limit = Limit::per(30, 3600);
     /// E-mails asked by the person, to their own address.
     pub const CONFIRMATIONS_PER_USER: Limit = Limit::per(4, 3600);
+    pub const EXPORTS_PER_USER: Limit = Limit::per(10, 3600);
+    pub const PURCHASES_PER_USER: Limit = Limit::per(20, 3600);
+    pub const ORDER_CHECKS_PER_USER: Limit = Limit::per(120, 3600);
     pub const REPORTS_PER_USER: Limit = Limit::per(20, 3600);
     pub const PASSWORD_CHANGE_PER_USER: Limit = Limit::per(10, 3600);
 }

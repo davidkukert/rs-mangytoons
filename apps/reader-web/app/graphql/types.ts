@@ -9,7 +9,7 @@ export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
 
 /** What the account wants to be told about, and where. */
-export interface NotificationPreference { topic: 'NEW_CHAPTER' | 'COMMENT_REPLY' | 'NEW_LIST', channel: 'BELL' | 'PUSH' | 'EMAIL', enabled: boolean }
+export interface NotificationPreference { topic: 'NEW_CHAPTER' | 'COMMENT_REPLY' | 'NEW_LIST' | 'ACCESS_ENDING', channel: 'BELL' | 'PUSH' | 'EMAIL', enabled: boolean }
 /** Where notices can arrive besides the bell. */
 export interface DeliveryOptions {
   /** null: push is off in the site */
@@ -166,10 +166,39 @@ export interface ChapterListItem extends ChapterRef {
   volumeId: string | null
   pageCount: number
   publishedAt: string | null
+  /** until then only subscribers read it (null: everyone does) */
+  freeAt: string | null
   readState: { pageNumber: number, completed: boolean } | null
 }
 
+export interface Plan { id: string, name: string, days: number, priceCents: number, isActive: boolean }
+export interface Offer {
+  open: boolean
+  /** payments are pretended */
+  test: boolean
+  /** to give up and get everything back */
+  regretDays: number
+  plans: Plan[]
+  seller: { name: string, document: string, address: string, email: string } | null
+}
+export interface Order {
+  id: string
+  planName: string
+  days: number
+  priceCents: number
+  status: 'OPEN' | 'PAID' | 'EXPIRED' | 'REFUNDING' | 'REFUNDED'
+  isRenewal: boolean
+  checkoutUrl: string | null
+  createdAt: string
+  paidAt: string | null
+  canRegret: boolean
+}
+export interface ReaderSubscription { accessUntil: string | null, renewal: Plan | null, orders: Order[] }
+
 export interface ReaderChapter extends ChapterRef {
+  freeAt: string | null
+  /** only for subscribers yet: no pages */
+  locked: boolean
   pageCount: number
   pages: { number: number, image: Image }[]
   readState: { pageNumber: number, completed: boolean } | null

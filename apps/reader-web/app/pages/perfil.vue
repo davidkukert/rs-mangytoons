@@ -442,6 +442,16 @@ async function logoutEverywhere() {
       </div>
     </section>
 
+    <section
+      class="card"
+      aria-labelledby="h-dados"
+    >
+      <h2 id="h-dados">
+        Seus dados
+      </h2>
+      <MyData />
+    </section>
+
     <UiDialog
       v-model:open="confirmLogoutAll"
       title="Sair de todos os dispositivos?"

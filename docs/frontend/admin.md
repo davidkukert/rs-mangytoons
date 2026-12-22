@@ -51,6 +51,7 @@ não pode usar.
 | `/taxonomias` | `taxonomy.manage` | gêneros, categorias e tags em abas |
 | `/usuarios`, `/usuarios/:id` | `users.read` | busca e filtros; detalhe com cargos (`roles.manage`), situação da conta com motivo e encerramento de sessões (`users.manage`), sessões e eventos de segurança |
 | `/cargos` | `roles.manage` | cargos e suas permissões; remover permissões ou excluir um cargo pede confirmação |
+| `/assinaturas` | `billing.manage` | vendas e devoluções, planos e preços, acesso de cortesia, dados de quem vende e o botão que liga as vendas. O acesso antecipado de cada obra fica na aba "Conteúdo" dela |
 | `/envios` | `deliveries.manage` | situação do push e do e-mail, totais de 7 dias, o que falhou (com novo envio) e e-mail de teste |
 | `/auditoria` | `audit.read` | registros filtráveis por entidade, ação e ID, com diferenças `antes → depois` |
 

@@ -1,0 +1,442 @@
+//! Paid access: buying, giving up, renewing and chapters for subscribers.
+
+mod common;
+
+use axum::{body::Body, http::Request};
+use common::{data, error_code, Session, TestApp};
+use serde_json::{json, Value};
+use sqlx::PgPool;
+use tower::ServiceExt;
+
+/// Seeded published work.
+const WORK: &str = "0193f000-0000-7000-8000-000000000501";
+const MINE: &str = "{ mySubscription { accessUntil renewal { id } orders { id status checkoutUrl canRegret isRenewal } } }";
+
+async fn call(app: &TestApp, s: &Session, query: &str, variables: Value) -> Value {
+    data(app.as_user(s, query, variables).await)
+}
+
+fn settings(open: bool, document: &str) -> Value {
+    json!({ "i": { "salesEnabled": open, "sellerName": "Fulano de Tal", "sellerDocument": document,
+        "sellerAddress": "Rua A, 1, São Paulo", "sellerEmail": "vendas@example.com" } })
+}
+const SAVE: &str =
+    "mutation($i: BillingSettingsInput!) { saveBillingSettings(input: $i) { salesEnabled } }";
+
+async fn plan(app: &TestApp, admin: &Session, name: &str, days: i32, cents: i32) -> String {
+    let q = "mutation($i: PlanInput!) { savePlan(input: $i) { id } }";
+    let i = json!({ "name": name, "days": days, "priceCents": cents, "isActive": true });
+    let d = call(app, admin, q, json!({ "i": i })).await;
+    d["savePlan"]["id"].as_str().unwrap().to_string()
+}
+
+/// Sales on, with a plan of 30 days.
+async fn shop(app: &TestApp) -> (Session, String) {
+    let admin = app.user_with_role("chefe", "admin").await;
+    let id = plan(app, &admin, "30 dias", 30, 990).await;
+    call(app, &admin, SAVE, settings(true, "529.982.247-25")).await;
+    (admin, id)
+}
+
+async fn buy(app: &TestApp, s: &Session, plan: &str, renew: bool) -> Value {
+    let q = "mutation($p: ID!, $r: Boolean!) { buy(planId: $p, renew: $r, acceptsTerms: true) { id status checkoutUrl priceCents } }";
+    call(app, s, q, json!({ "p": plan, "r": renew })).await["buy"].clone()
+}
+
+async fn check(app: &TestApp, s: &Session, order: &Value) -> Value {
+    let q = "mutation($id: ID!) { checkOrder(id: $id) { status canRegret } }";
+    call(app, s, q, json!({ "id": order["id"] })).await["checkOrder"].clone()
+}
+
+fn pay(app: &TestApp, order: &Value) {
+    let id = order["id"].as_str().unwrap().parse().unwrap();
+    app.payments.pay(id, None).unwrap();
+}
+
+async fn mine(app: &TestApp, s: &Session) -> Value {
+    call(app, s, MINE, json!({})).await["mySubscription"].clone()
+}
+
+/// Days of access left, rounded.
+async fn days_left(app: &TestApp, s: &Session) -> i64 {
+    let d: Option<f64> = sqlx::query_scalar(
+        "SELECT (EXTRACT(EPOCH FROM max(ends_at) - now()) / 86400)::float8 FROM access_periods \
+         WHERE user_id = $1::uuid AND ends_at > now()",
+    )
+    .bind(&s.user_id)
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    let access = mine(app, s).await["accessUntil"].is_string();
+    assert_eq!(access, d.is_some());
+    d.unwrap_or_default().round() as i64
+}
+
+async fn sql(app: &TestApp, query: &'static str) {
+    sqlx::query(query).execute(&app.pool).await.unwrap();
+}
+
+async fn new_chapter(app: &TestApp, admin: &Session, number: f64) -> String {
+    let q =
+        "mutation($w: ID!, $i: ChapterInputGql!) { createChapter(workId: $w, input: $i) { id } }";
+    let i = json!({ "number": number, "title": "Novo" });
+    let d = call(app, admin, q, json!({ "w": WORK, "i": i })).await;
+    let id = d["createChapter"]["id"].as_str().unwrap().to_string();
+    // only whether the page is shown matters
+    sqlx::query(
+        "WITH m AS (INSERT INTO media (id, kind, storage_key, content_type, byte_size, width, height, checksum_sha256) \
+           VALUES (gen_random_uuid(), 'page', 'test/' || $1, 'image/png', 1, 1, 1, repeat('0', 64)) RETURNING id) \
+         INSERT INTO pages (chapter_id, media_id, page_number) SELECT $1::uuid, id, 1 FROM m",
+    )
+    .bind(&id)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE chapters SET page_count = 1 WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let q = "mutation($id: ID!) { publishChapter(id: $id) { id } }";
+    call(app, admin, q, json!({ "id": id })).await;
+    id
+}
+
+async fn early(app: &TestApp, admin: &Session, days: Value, authorized: bool) -> Value {
+    let q = "mutation($w: ID!, $d: Int, $a: Boolean!) { setEarlyAccess(workId: $w, days: $d, authorized: $a) }";
+    app.as_user(admin, q, json!({ "w": WORK, "d": days, "a": authorized }))
+        .await
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn buying_and_giving_up(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let offer = "{ offer { open test regretDays plans { id } seller { document } } }";
+    let d = data(app.gql(offer, json!({})).await);
+    assert_eq!(d["offer"]["open"], false);
+    let admin = app.user_with_role("chefe", "admin").await;
+    let id = plan(&app, &admin, "30 dias", 30, 990).await;
+    // who sells has to be known
+    for bad in ["", "529.982.247-26"] {
+        let r = app.as_user(&admin, SAVE, settings(true, bad)).await;
+        assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    }
+    let d = data(app.gql(offer, json!({})).await);
+    assert_eq!(
+        d["offer"],
+        json!({ "open": false, "test": true, "regretDays": 7, "plans": [], "seller": null })
+    );
+    call(&app, &admin, SAVE, settings(true, "529.982.247-25")).await;
+    let d = data(app.gql(offer, json!({})).await);
+    assert_eq!(d["offer"]["plans"], json!([{ "id": id }]));
+    assert_eq!(d["offer"]["seller"]["document"], "529.982.247-25");
+
+    let alice = app.register("alice").await;
+    let bruno = app.register("bruno").await;
+    let q = "mutation($p: ID!, $t: Boolean!) { buy(planId: $p, renew: false, acceptsTerms: $t) { id } }";
+    let r = app.as_user(&alice, q, json!({ "p": id, "t": false })).await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    let r = app.gql(q, json!({ "p": id, "t": true })).await;
+    assert_eq!(error_code(&r), "UNAUTHENTICATED");
+    let r = app
+        .as_user(&alice, q, json!({ "p": WORK, "t": true }))
+        .await;
+    assert_eq!(error_code(&r), "NOT_FOUND");
+
+    // the same page while it is good; coming back without paying gives nothing
+    let order = buy(&app, &alice, &id, false).await;
+    assert_eq!(buy(&app, &alice, &id, false).await["id"], order["id"]);
+    assert_eq!(app.payments.checkouts(), 1);
+    assert_eq!(check(&app, &alice, &order).await["status"], "OPEN");
+    assert_eq!(days_left(&app, &alice).await, 0);
+    // of someone else
+    let q = "mutation($id: ID!) { checkOrder(id: $id) { status } }";
+    let r = app.as_user(&bruno, q, json!({ "id": order["id"] })).await;
+    assert_eq!(error_code(&r), "NOT_FOUND");
+
+    // paid: once, however many ask at the same time
+    pay(&app, &order);
+    tokio::join!(
+        check(&app, &alice, &order),
+        check(&app, &alice, &order),
+        check(&app, &alice, &order),
+        async { app.app.billing_upkeep().await.unwrap() }
+    );
+    assert_eq!(days_left(&app, &alice).await, 30);
+    let mail = app.mailer.sent();
+    assert_eq!(mail.len(), 1);
+    assert!(mail[0].body.contains("R$ 9,90") && mail[0].body.contains("529.982.247-25"));
+
+    // the next purchase goes after it
+    let second = buy(&app, &alice, &id, false).await;
+    assert_ne!(second["id"], order["id"]);
+    pay(&app, &second);
+    check(&app, &alice, &second).await;
+    assert_eq!(days_left(&app, &alice).await, 60);
+
+    // giving the first one up: the second moves to now
+    let regret = "mutation($id: ID!) { regretOrder(id: $id) { status } }";
+    let v = json!({ "id": order["id"] });
+    let r = app.as_user(&bruno, regret, v.clone()).await;
+    assert_eq!(error_code(&r), "NOT_FOUND");
+    let (a, b) = tokio::join!(
+        app.as_user(&alice, regret, v.clone()),
+        app.as_user(&alice, regret, v.clone())
+    );
+    data(a);
+    data(b);
+    let d = call(&app, &alice, regret, v).await;
+    assert_eq!(d["regretOrder"]["status"], "REFUNDED");
+    assert_eq!(app.payments.refunds().len(), 1);
+    assert_eq!(days_left(&app, &alice).await, 30);
+
+    // too late for the other
+    sql(
+        &app,
+        "UPDATE orders SET paid_at = paid_at - interval '7 days' WHERE status = 'paid'",
+    )
+    .await;
+    let r = app
+        .as_user(&alice, regret, json!({ "id": second["id"] }))
+        .await;
+    assert_eq!(error_code(&r), "CONFLICT");
+
+    // the provider is down: no order without a page
+    app.payments.fail(true);
+    let q = "mutation($p: ID!) { buy(planId: $p, renew: false, acceptsTerms: true) { id } }";
+    let r = app.as_user(&bruno, q, json!({ "p": id })).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    assert_eq!(mine(&app, &bruno).await["orders"], json!([]));
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn odd_payments(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let (admin, id) = shop(&app).await;
+    let alice = app.register("alice").await;
+    let notice = async |id: &str, signature: &str| {
+        let req = Request::post(format!("/payments/notice?data.id={id}&type=payment"))
+            .header("x-signature", signature)
+            .body(Body::from("{}"))
+            .unwrap();
+        let res = app.router.clone().oneshot(req).await.unwrap();
+        res.status().as_u16()
+    };
+
+    // the wrong amount goes back
+    let order = buy(&app, &alice, &id, false).await;
+    let uuid = order["id"].as_str().unwrap().parse().unwrap();
+    app.payments.pay(uuid, Some(1)).unwrap();
+    assert_eq!(check(&app, &alice, &order).await["status"], "REFUNDED");
+    assert_eq!(days_left(&app, &alice).await, 0);
+    assert_eq!(app.payments.refunds().len(), 1);
+
+    // paid twice: one goes back
+    let order = buy(&app, &alice, &id, true).await;
+    pay(&app, &order);
+    pay(&app, &order);
+    check(&app, &alice, &order).await;
+    assert_eq!(app.payments.refunds().len(), 2);
+    assert_eq!(days_left(&app, &alice).await, 30);
+
+    // a dispute at the provider ends the access; only a signed notice counts
+    let payment: String =
+        sqlx::query_scalar("SELECT payment_ref FROM orders WHERE status = 'paid'")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    app.payments
+        .take_back(order["id"].as_str().unwrap().parse().unwrap());
+    assert_eq!(notice(&payment, "x").await, 401);
+    assert_eq!(days_left(&app, &alice).await, 30);
+    app.payments.fail(true);
+    assert_eq!(notice(&payment, "pretend").await, 500);
+    app.payments.fail(false);
+    assert_eq!(notice(&payment, "pretend").await, 200);
+    assert_eq!(notice("999", "pretend").await, 200);
+    assert_eq!(days_left(&app, &alice).await, 0);
+    assert!(mine(&app, &alice).await["renewal"].is_null());
+
+    // a refund that fails is tried again; the access ends at once
+    let order = buy(&app, &alice, &id, false).await;
+    pay(&app, &order);
+    check(&app, &alice, &order).await;
+    app.payments.fail(true);
+    let q = "mutation($id: ID!, $r: String!) { refundOrder(id: $id, reason: $r) { status } }";
+    let v = json!({ "id": order["id"], "r": "cobrança errada" });
+    let r = app.as_user(&alice, q, v.clone()).await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    let d = call(&app, &admin, q, v).await;
+    assert_eq!(d["refundOrder"]["status"], "REFUNDING");
+    assert_eq!(days_left(&app, &alice).await, 0);
+    app.payments.fail(false);
+    sql(&app, "UPDATE orders SET next_check_at = now()").await;
+    app.app.billing_upkeep().await.unwrap();
+    let sales = "query($s: String) { sales(search: $s) { totalCount nodes { username refundReason payment order { status } } } }";
+    let d = call(&app, &admin, sales, json!({ "s": "alice" })).await;
+    let last = &d["sales"]["nodes"][0];
+    assert_eq!(last["order"]["status"], "REFUNDED");
+    assert_eq!(last["refundReason"], "cobrança errada");
+    let d = call(&app, &admin, sales, json!({ "s": payment })).await;
+    assert_eq!(d["sales"]["totalCount"], 1);
+
+    // a late payment still counts; the account can go, the sale stays
+    let order = buy(&app, &alice, &id, false).await;
+    sql(&app, "UPDATE orders SET status = 'expired', expires_at = now() - interval '2 hours' WHERE status = 'open'").await;
+    pay(&app, &order);
+    sql(&app, "UPDATE orders SET next_check_at = now()").await;
+    let uuid = order["id"].as_str().unwrap().parse().unwrap();
+    let p = infrastructure::payments::Payments::of_order(&*app.payments, uuid)
+        .await
+        .unwrap();
+    assert_eq!(notice(&p[0].reference, "pretend").await, 200);
+    assert_eq!(days_left(&app, &alice).await, 30);
+    sqlx::query("DELETE FROM users WHERE id = $1::uuid")
+        .bind(&alice.user_id)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let d = call(&app, &admin, sales, json!({})).await;
+    assert!(d["sales"]["nodes"][0]["username"].is_null());
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn renewing(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let (admin, id) = shop(&app).await;
+    let alice = app.register("alice").await;
+    let bruno = app.register("bruno").await;
+    for (who, renew) in [(&alice, true), (&bruno, false)] {
+        let order = buy(&app, who, &id, renew).await;
+        pay(&app, &order);
+        check(&app, who, &order).await;
+    }
+    app.app.billing_upkeep().await.unwrap();
+    assert_eq!(
+        mine(&app, &alice).await["orders"].as_array().unwrap().len(),
+        1
+    );
+
+    // near the end: everyone is told once, the next charge is ready for who asked
+    sql(&app, "UPDATE access_periods SET starts_at = starts_at - interval '26 days', ends_at = ends_at - interval '26 days'").await;
+    app.payments.fail(true);
+    app.app.billing_upkeep().await.unwrap();
+    app.payments.fail(false);
+    tokio::join!(async { app.app.billing_upkeep().await.unwrap() }, async {
+        app.app.billing_upkeep().await.unwrap()
+    });
+    app.app.billing_upkeep().await.unwrap();
+    let bell = "{ myNotifications { nodes { kind } } }";
+    for (who, orders) in [(&alice, 2), (&bruno, 1)] {
+        let d = call(&app, who, bell, json!({})).await;
+        assert_eq!(
+            d["myNotifications"]["nodes"],
+            json!([{ "kind": "ACCESS_ENDING" }])
+        );
+        assert_eq!(
+            mine(&app, who).await["orders"].as_array().unwrap().len(),
+            orders
+        );
+    }
+    let next = mine(&app, &alice).await["orders"][0].clone();
+    assert_eq!(
+        (&next["status"], &next["isRenewal"]),
+        (&json!("OPEN"), &json!(true))
+    );
+    // paying it adds to what is left, and the renewal goes on
+    pay(&app, &next);
+    check(&app, &alice, &next).await;
+    assert_eq!(days_left(&app, &alice).await, 34);
+    assert_eq!(mine(&app, &alice).await["renewal"]["id"], json!(id));
+
+    // off, and a plan not sold any more
+    let q = "mutation($p: ID) { setRenewal(planId: $p) }";
+    call(&app, &alice, q, json!({ "p": null })).await;
+    assert!(mine(&app, &alice).await["renewal"].is_null());
+    let save = "mutation($i: PlanInput!) { savePlan(input: $i) { id } }";
+    let i =
+        json!({ "id": id, "name": "30 dias", "days": 30, "priceCents": 1990, "isActive": false });
+    call(&app, &admin, save, json!({ "i": i })).await;
+    let r = app.as_user(&alice, q, json!({ "p": id })).await;
+    assert_eq!(error_code(&r), "NOT_FOUND");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn chapters_for_subscribers_first(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let (admin, id) = shop(&app).await;
+    let alice = app.register("alice").await;
+    let q = "query($id: ID!) { chapter(id: $id) { locked freeAt pages { number } } }";
+    let see = async |s: Option<&Session>, c: &str| {
+        let r = app
+            .gql_with(q, json!({ "id": c }), s.map(|s| s.access.as_str()))
+            .await;
+        let c = data(r)["chapter"].clone();
+        let pages = c["pages"].as_array().unwrap().len();
+        // the pages are what it is about
+        assert_eq!(c["locked"] == true, pages == 0);
+        c["locked"] == true
+    };
+    let before = new_chapter(&app, &admin, 10.0).await;
+    let r = early(&app, &admin, json!(7), false).await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    data(early(&app, &admin, json!(7), true).await);
+    let c = new_chapter(&app, &admin, 11.0).await;
+    assert!(!see(None, &before).await);
+    assert!(see(None, &c).await && see(Some(&alice), &c).await);
+    assert!(!see(Some(&admin), &c).await);
+
+    let order = buy(&app, &alice, &id, false).await;
+    pay(&app, &order);
+    check(&app, &alice, &order).await;
+    assert!(!see(Some(&alice), &c).await);
+    sql(&app, "UPDATE access_periods SET starts_at = now() - interval '2 days', ends_at = now() - interval '1 second'").await;
+    assert!(see(Some(&alice), &c).await);
+
+    // courtesy
+    let give = "mutation($u: String!) { grantCourtesy(username: $u, days: 3, note: \"imprensa\") }";
+    let r = app.as_user(&alice, give, json!({ "u": "alice" })).await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    call(&app, &admin, give, json!({ "u": "Alice" })).await;
+    assert_eq!(days_left(&app, &alice).await, 3);
+    assert!(!see(Some(&alice), &c).await);
+    let d = call(&app, &admin, "{ courtesies { id username note } billingTotals { subscribers courtesies sales receivedCents } }", json!({})).await;
+    assert_eq!(
+        d["billingTotals"],
+        json!({ "subscribers": 1, "courtesies": 1, "sales": 1, "receivedCents": 990 })
+    );
+    let q2 = "mutation($id: ID!) { endCourtesy(id: $id) }";
+    call(&app, &admin, q2, json!({ "id": d["courtesies"][0]["id"] })).await;
+    assert!(see(Some(&alice), &c).await);
+
+    // by itself after the days, by hand, and for the whole work
+    sqlx::query("UPDATE chapters SET free_at = now() - interval '1 second' WHERE id = $1::uuid")
+        .bind(&c)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert!(!see(None, &c).await);
+    let c = new_chapter(&app, &admin, 12.0).await;
+    assert!(see(None, &c).await);
+    let q3 = "mutation($id: ID!) { freeChapter(id: $id) }";
+    call(&app, &admin, q3, json!({ "id": c })).await;
+    assert!(!see(None, &c).await);
+    let c = new_chapter(&app, &admin, 13.0).await;
+    data(early(&app, &admin, json!(null), false).await);
+    assert!(!see(None, &c).await);
+
+    // the panel is for who may
+    let editor = app.user_with_role("edita", "editor").await;
+    for q in [
+        "{ billingSettings { salesEnabled } }",
+        "{ plans { id } }",
+        "{ billingTotals { sales } }",
+        "{ sales { totalCount } }",
+        "{ courtesies { id } }",
+    ] {
+        let r = app.as_user(&editor, q, json!({})).await;
+        assert_eq!(error_code(&r), "FORBIDDEN", "{q}");
+    }
+    let r = early(&app, &editor, json!(7), true).await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+}

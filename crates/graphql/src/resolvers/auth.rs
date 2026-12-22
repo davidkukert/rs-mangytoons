@@ -154,6 +154,19 @@ impl AuthMutation {
         Ok(true)
     }
 
+    /// Erases the caller's account for good; purchases stay without the person.
+    async fn delete_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(max_length = 128))] password: String,
+    ) -> GqlResult<bool> {
+        ctx.app()
+            .delete_account(ctx.actor(), &password)
+            .await
+            .gql()?;
+        Ok(true)
+    }
+
     async fn update_profile(
         &self,
         ctx: &Context<'_>,

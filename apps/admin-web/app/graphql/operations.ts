@@ -6,7 +6,7 @@ const WORK_FULL = `${WORK_ROW} altTitles synopsis originalLanguage originCountry
   genres { id name } categories { id name } tags { id name } authors { id name } artists { id name }`
 const TERM = 'id slug name description deletedAt'
 const CREATOR = 'id slug name altNames bio deletedAt'
-const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt scheduledAt updatedAt deletedAt'
+const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt scheduledAt freeAt updatedAt deletedAt'
 const PAGE = 'id number image { url width height contentType byteSize }'
 const USER_ROW = 'id email username displayName status roles createdAt lastLoginAt'
 const ROLE = 'id key name description isSystem permissions'
@@ -208,3 +208,26 @@ export const DELIVERY_PROBLEMS = `query DeliveryProblems($after: String) {
 }`
 export const RETRY_DELIVERY = 'mutation RetryDelivery($id: ID!) { retryDelivery(id: $id) }'
 export const SEND_TEST_EMAIL = 'mutation SendTestEmail { sendTestEmail }'
+
+// ----- subscriptions -----
+export const BILLING = `query Billing {
+  billingTotals { subscribers courtesies renewing sales receivedCents refundedCents refunding }
+  offer { open test }
+}`
+export const SALES = `query Sales($s: OrderStatus, $q: String, $after: String) {
+  sales(status: $s, search: $q, first: 50, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { username payment refundReason order { id planName days priceCents status isRenewal paidAt refundedAt } }
+  }
+}`
+export const REFUND_ORDER = 'mutation RefundOrder($id: ID!, $r: String!) { refundOrder(id: $id, reason: $r) { id status } }'
+export const PLANS = 'query Plans { plans { id name days priceCents isActive } }'
+export const SAVE_PLAN = 'mutation SavePlan($i: PlanInput!) { savePlan(input: $i) { id } }'
+export const COURTESIES = 'query Courtesies { courtesies { id userId username note grantedBy startsAt endsAt } }'
+export const GRANT_COURTESY = 'mutation GrantCourtesy($u: String!, $d: Int!, $n: String!) { grantCourtesy(username: $u, days: $d, note: $n) }'
+export const END_COURTESY = 'mutation EndCourtesy($id: ID!) { endCourtesy(id: $id) }'
+export const BILLING_SETTINGS = 'query BillingSettings { billingSettings { salesEnabled seller { name document address email } } }'
+export const SAVE_BILLING_SETTINGS = 'mutation SaveBillingSettings($i: BillingSettingsInput!) { saveBillingSettings(input: $i) { salesEnabled } }'
+export const EARLY_ACCESS = 'query EarlyAccess($id: ID!) { earlyAccess(workId: $id) }'
+export const SET_EARLY_ACCESS = 'mutation SetEarlyAccess($id: ID!, $d: Int, $a: Boolean!) { setEarlyAccess(workId: $id, days: $d, authorized: $a) }'
+export const FREE_CHAPTER = 'mutation FreeChapter($id: ID!) { freeChapter(id: $id) }'

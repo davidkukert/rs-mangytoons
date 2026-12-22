@@ -1109,51 +1109,6 @@
         }
       }
     },
-    "e1189a06b8abe6d07c7f": {
-      "data": {
-        "work": {
-          "chapters": {
-            "totalCount": 3,
-            "pageInfo": {
-              "hasNextPage": false,
-              "endCursor": "WzEsIjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDYzMSJd"
-            },
-            "nodes": [
-              {
-                "id": "0193f000-0000-7000-8000-000000000633",
-                "displayNumber": "3",
-                "title": "Capítulo 3",
-                "number": 3,
-                "volumeId": null,
-                "pageCount": 6,
-                "publishedAt": "2026-12-14T10:35:26.048790+00:00",
-                "readState": null
-              },
-              {
-                "id": "0193f000-0000-7000-8000-000000000632",
-                "displayNumber": "2",
-                "title": "Capítulo 2",
-                "number": 2,
-                "volumeId": null,
-                "pageCount": 6,
-                "publishedAt": "2026-12-13T10:35:26.048790+00:00",
-                "readState": null
-              },
-              {
-                "id": "0193f000-0000-7000-8000-000000000631",
-                "displayNumber": "1",
-                "title": "Capítulo 1",
-                "number": 1,
-                "volumeId": null,
-                "pageCount": 6,
-                "publishedAt": "2026-12-12T10:35:26.048790+00:00",
-                "readState": null
-              }
-            ]
-          }
-        }
-      }
-    },
     "f086a1fe79a72f2f2784": {
       "data": {
         "works": {
@@ -1227,100 +1182,6 @@
               }
             }
           ]
-        }
-      }
-    },
-    "c4134caa3af643c68adf": {
-      "data": {
-        "chapter": {
-          "id": "0193f000-0000-7000-8000-000000000631",
-          "displayNumber": "1",
-          "title": "Capítulo 1",
-          "pageCount": 6,
-          "readState": null,
-          "next": {
-            "id": "0193f000-0000-7000-8000-000000000632",
-            "displayNumber": "2",
-            "title": "Capítulo 2"
-          },
-          "previous": null,
-          "pages": [
-            {
-              "number": 1,
-              "image": {
-                "url": "https://media.fixture/a19773c8cfca42b2.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 2,
-              "image": {
-                "url": "https://media.fixture/d80a9d9f6b4bd4e0.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 3,
-              "image": {
-                "url": "https://media.fixture/cb4ee730493ed356.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 4,
-              "image": {
-                "url": "https://media.fixture/c937acfffee03ddd.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 5,
-              "image": {
-                "url": "https://media.fixture/8aace938c5b41138.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 6,
-              "image": {
-                "url": "https://media.fixture/85379c4df7dcfd4e.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            }
-          ],
-          "work": {
-            "id": "0193f000-0000-7000-8000-000000000504",
-            "slug": "cafe-na-lua",
-            "title": "Café na Lua",
-            "readingDirection": "RTL",
-            "cover": {
-              "url": "https://media.fixture/fe6360bef5f2ceae.png",
-              "width": 360,
-              "height": 540,
-              "variants": [
-                {
-                  "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
-                  "width": 160
-                },
-                {
-                  "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
-                  "width": 320
-                }
-              ]
-            }
-          }
         }
       }
     },
@@ -1597,6 +1458,150 @@
           "enabled": true,
           "count": 12,
           "suspension": null
+        }
+      }
+    },
+    "6bfce400f01f67a51e2a": {
+      "data": {
+        "work": {
+          "chapters": {
+            "totalCount": 3,
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": "WzEsIjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDYzMSJd"
+            },
+            "nodes": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000633",
+                "displayNumber": "3",
+                "title": "Capítulo 3",
+                "number": 3,
+                "volumeId": null,
+                "pageCount": 6,
+                "publishedAt": "2026-12-14T10:35:26.048790+00:00",
+                "readState": null,
+                "freeAt": null
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000632",
+                "displayNumber": "2",
+                "title": "Capítulo 2",
+                "number": 2,
+                "volumeId": null,
+                "pageCount": 6,
+                "publishedAt": "2026-12-13T10:35:26.048790+00:00",
+                "readState": null,
+                "freeAt": null
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000631",
+                "displayNumber": "1",
+                "title": "Capítulo 1",
+                "number": 1,
+                "volumeId": null,
+                "pageCount": 6,
+                "publishedAt": "2026-12-12T10:35:26.048790+00:00",
+                "readState": null,
+                "freeAt": null
+              }
+            ]
+          }
+        }
+      }
+    },
+    "ffe19bffaa722fded0ae": {
+      "data": {
+        "chapter": {
+          "id": "0193f000-0000-7000-8000-000000000631",
+          "displayNumber": "1",
+          "title": "Capítulo 1",
+          "pageCount": 6,
+          "readState": null,
+          "next": {
+            "id": "0193f000-0000-7000-8000-000000000632",
+            "displayNumber": "2",
+            "title": "Capítulo 2"
+          },
+          "previous": null,
+          "pages": [
+            {
+              "number": 1,
+              "image": {
+                "url": "https://media.fixture/a19773c8cfca42b2.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 2,
+              "image": {
+                "url": "https://media.fixture/d80a9d9f6b4bd4e0.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 3,
+              "image": {
+                "url": "https://media.fixture/cb4ee730493ed356.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 4,
+              "image": {
+                "url": "https://media.fixture/c937acfffee03ddd.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 5,
+              "image": {
+                "url": "https://media.fixture/8aace938c5b41138.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 6,
+              "image": {
+                "url": "https://media.fixture/85379c4df7dcfd4e.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            }
+          ],
+          "work": {
+            "id": "0193f000-0000-7000-8000-000000000504",
+            "slug": "cafe-na-lua",
+            "title": "Café na Lua",
+            "readingDirection": "RTL",
+            "cover": {
+              "url": "https://media.fixture/fe6360bef5f2ceae.png",
+              "width": 360,
+              "height": 540,
+              "variants": [
+                {
+                  "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
+                  "width": 160
+                },
+                {
+                  "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
+                  "width": 320
+                }
+              ]
+            }
+          },
+          "freeAt": null,
+          "locked": false
         }
       }
     }

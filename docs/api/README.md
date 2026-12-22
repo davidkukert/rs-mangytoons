@@ -335,7 +335,7 @@ As quatro últimas linhas exigem `showcase.manage`.
 | `reportQueue(status, first, after)` | capítulos com relatos no estado pedido, o último relatado primeiro (`reports.manage`) |
 | `setReportStatus(ids, status)` | resolve, recusa ou reabre até 100; devolve quantos mudaram (`reports.manage`) |
 | `openReportCount` | relatos abertos, para o menu (`reports.manage`) |
-| `Notification.kind` | `NEW_CHAPTER`, `REPORT_RESOLVED`, `COMMENT_REPLY` (com `commentId`, o comentário respondido, e `actor`), `NEW_LIST`, `LIST_*` ou `PROFILE_*` |
+| `Notification.kind` | `NEW_CHAPTER`, `REPORT_RESOLVED`, `COMMENT_REPLY` (com `commentId`, o comentário respondido, e `actor`), `NEW_LIST`, `ACCESS_ENDING`, `LIST_*` ou `PROFILE_*` |
 
 ### Notificações
 
@@ -350,7 +350,7 @@ novo. Avisos de capítulos despublicados ou excluídos somem da lista e da conta
 | `unreadNotificationCount` | consulta leve, para o contador |
 | `markNotificationsRead(ids)` | até 100 ids; os de outra conta são ignorados |
 | `markAllNotificationsRead` | todos os do usuário |
-| `notificationPreferences` / `setNotificationPreference(topic, channel, enabled)` | o que cada pessoa quer receber, por assunto (`NEW_CHAPTER`, `COMMENT_REPLY`, `NEW_LIST`) e canal (`BELL`, `PUSH`, `EMAIL`); só o sino vem ligado; vale para avisos novos |
+| `notificationPreferences` / `setNotificationPreference(topic, channel, enabled)` | o que cada pessoa quer receber, por assunto (`NEW_CHAPTER`, `COMMENT_REPLY`, `NEW_LIST`, `ACCESS_ENDING`) e canal (`BELL`, `PUSH`, `EMAIL`); só o sino vem ligado; vale para avisos novos |
 | `setWorkMuted(workId, muted)` | silencia ou volta a avisar; estado em `Work.viewer.notificationsMuted` |
 
 | `deliveryOptions` | chave pública do push (nula: desligado no site), se esta sessão recebe push, e se há e-mail e o endereço foi confirmado |
@@ -365,6 +365,35 @@ crescentes. Antes de enviar, a API confere de novo se o aviso ainda vale: não f
 lido, não foi ocultado e a pessoa ainda o quer.
 
 `updateReadingProgress` também marca como lido o aviso do capítulo.
+
+### Assinaturas
+
+O acesso é por período, pago com Pix. Com a renovação ligada, a API prepara o próximo
+pedido 5 dias antes do fim e avisa (`ACCESS_ENDING`); a pessoa confirma o pagamento.
+Débito automático de verdade (Pix Automático) exige que quem recebe tenha CNPJ.
+
+| Operação | Observação |
+|----------|------------|
+| `offer` | planos à venda, prazo para desistir, dados de quem vende e se o pagamento é simulado; pública |
+| `mySubscription` | até quando vai o acesso, renovação e pedidos |
+| `buy(planId, renew, acceptsTerms)` | cria o pedido e devolve `checkoutUrl`; repetir com um pedido igual em aberto devolve o mesmo |
+| `checkOrder(id)` | pergunta ao provedor, para quem volta do pagamento |
+| `setRenewal(planId)` | nulo desliga |
+| `regretOrder(id)` | até 7 dias depois do pagamento: devolve tudo e encerra o acesso da compra |
+| `Chapter.freeAt` / `Chapter.locked` | quando fica grátis para todos; `locked`: quem pergunta ainda não pode ler, e `pages` vem vazio |
+| `billingSettings`, `plans`, `billingTotals`, `sales`, `courtesies`, `earlyAccess` e suas mutações | `billing.manage`, com auditoria. `setEarlyAccess` exige confirmar a autorização do titular |
+
+O provedor avisa em `POST /payments/notice`, com assinatura conferida. O aviso só diz
+qual pagamento mudou: situação, valor e pedido são sempre lidos do provedor. A cada 30 s
+a API também confere pedidos abertos e devoluções, então um aviso perdido não perde a
+venda. Pagamento repetido, com valor diferente ou de conta excluída é devolvido.
+
+### Meus dados
+
+| Operação | Observação |
+|----------|------------|
+| `myData` | cópia de tudo o que há sobre a pessoa, sem segredos nem dados de outras; 10 por hora |
+| `deleteAccount(password)` | apaga a conta na hora. Pedidos ficam sem a pessoa; comentários perdem o texto. Quem tem `admin.access` precisa sair do cargo antes |
 
 ### Progresso e sincronização
 

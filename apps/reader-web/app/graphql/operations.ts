@@ -61,7 +61,7 @@ export const WORK_CHAPTERS = `query WorkChapters($id: ID!, $after: String, $desc
   work(id: $id) {
     chapters(first: 50, after: $after, descending: $descending) {
       totalCount pageInfo { hasNextPage endCursor }
-      nodes { ${CHAPTER_REF} number volumeId pageCount publishedAt readState { pageNumber completed } }
+      nodes { ${CHAPTER_REF} number volumeId pageCount publishedAt freeAt readState { pageNumber completed } }
     }
   }
 }`
@@ -70,7 +70,7 @@ export const FIRST_CHAPTER = `query FirstChapter($id: ID!) { work(id: $id) { cha
 
 export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
   chapter(id: $id) {
-    ${CHAPTER_REF} pageCount
+    ${CHAPTER_REF} pageCount freeAt locked
     pages { number image { ${IMAGE} } }
     readState { pageNumber completed }
     previous { ${CHAPTER_REF} }
@@ -78,6 +78,16 @@ export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
     work { id slug title readingDirection cover { ${IMAGE} } }
   }
 }`
+
+// ----- paid access -----
+const PLAN = 'id name days priceCents isActive'
+const ORDER = 'id planName days priceCents status isRenewal checkoutUrl createdAt paidAt canRegret'
+export const OFFER = `query Offer { offer { open test regretDays plans { ${PLAN} } seller { name document address email } } }`
+export const MY_SUBSCRIPTION = `query MySubscription { mySubscription { accessUntil renewal { ${PLAN} } orders { ${ORDER} } } }`
+export const BUY = `mutation Buy($p: ID!, $r: Boolean!, $t: Boolean!) { buy(planId: $p, renew: $r, acceptsTerms: $t) { ${ORDER} } }`
+export const CHECK_ORDER = `mutation CheckOrder($id: ID!) { checkOrder(id: $id) { ${ORDER} } }`
+export const REGRET_ORDER = `mutation RegretOrder($id: ID!) { regretOrder(id: $id) { ${ORDER} } }`
+export const SET_RENEWAL = 'mutation SetRenewal($p: ID) { setRenewal(planId: $p) }'
 
 export const UPDATE_PROGRESS = `mutation UpdateProgress($i: ReadingProgressInput!) {
   updateReadingProgress(input: $i) { applied progress { pageNumber completed chapter { id } } }
@@ -155,6 +165,8 @@ export const ME = `query Me { me { ${USER} } }`
 export const LOGIN = `mutation Login($login: String!, $password: String!) { login(input: { login: $login, password: $password }) { ${AUTH} } }`
 export const REGISTER = `mutation Register($i: RegisterInputGql!) { register(input: $i) { ${AUTH} } }`
 export const LOGOUT = `mutation Logout { logout }`
+export const MY_DATA = 'query MyData { myData }'
+export const DELETE_ACCOUNT = 'mutation DeleteAccount($p: String!) { deleteAccount(password: $p) }'
 export const LOGOUT_ALL = `mutation LogoutAll { logoutAll }`
 export const REQUEST_RESET = `mutation RequestReset($email: String!) { requestPasswordReset(email: $email) }`
 export const RESET_PASSWORD = `mutation ResetPassword($token: String!, $password: String!) { resetPassword(token: $token, newPassword: $password) }`

@@ -1,7 +1,9 @@
 //! PostgreSQL repositories. Functions accept any executor so they can run on
 //! the pool or inside a transaction.
 
+pub mod accounts;
 pub mod audit;
+pub mod billing;
 pub mod comments;
 pub mod content;
 pub mod creators;

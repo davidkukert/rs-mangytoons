@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownUp, Check, Search } from 'lucide-vue-next'
+import { ArrowDownUp, Check, LockKeyhole, Search } from 'lucide-vue-next'
 import { WORK_CHAPTERS } from '~/graphql/operations'
 import type { ChapterListItem, Connection } from '~/graphql/types'
 import type { VolumeRef } from '~/utils/chapters'
@@ -201,6 +201,14 @@ function fullDate(iso: string | null) {
                   v-else-if="c.readState"
                   class="subtle"
                 >Pág. {{ c.readState.pageNumber }}/{{ c.pageCount }}</span>
+                <span
+                  v-if="c.freeAt"
+                  class="badge"
+                  :title="`Grátis para todos em ${fullDate(c.freeAt)}`"
+                ><LockKeyhole
+                  :size="12"
+                  aria-hidden="true"
+                /> Assinantes</span>
                 <span
                   v-if="!c.readState && isRecent(c.publishedAt)"
                   class="badge badge-solid"

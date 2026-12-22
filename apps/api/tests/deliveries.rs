@@ -290,7 +290,7 @@ async fn the_daily_email(pool: PgPool) {
     let prefs = "{ notificationPreferences { channel enabled } }";
     let d = call(&app, &alice, prefs, json!({})).await;
     let on = d["notificationPreferences"].as_array().unwrap().iter();
-    assert_eq!(on.filter(|p| p["enabled"] == true).count(), 3);
+    assert_eq!(on.filter(|p| p["enabled"] == true).count(), 4);
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]

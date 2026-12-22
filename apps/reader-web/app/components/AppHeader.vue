@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { initials } from '~/utils/account'
-import { BookMarked, LogOut, Monitor, Moon, Palette, Search, Sun, User } from 'lucide-vue-next'
+import { BadgeCheck, BookMarked, LogOut, Monitor, Moon, Palette, Search, Sun, User } from 'lucide-vue-next'
 
 /**
  * Site header.
@@ -32,6 +32,7 @@ const themeItems = computed<UiMenuEntry[]>(() =>
 const userItems = computed<UiMenuEntry[]>(() => [
   { label: 'Perfil', icon: User, to: '/perfil' },
   { label: 'Biblioteca', icon: BookMarked, to: '/biblioteca' },
+  { label: 'Assinatura', icon: BadgeCheck, to: '/assinatura' },
   ...themeItems.value.map((t, i) => ({ ...t, separated: i === 0 })),
   { label: 'Sair', icon: LogOut, danger: true, separated: true, onSelect: signOut },
 ])

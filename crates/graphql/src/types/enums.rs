@@ -152,6 +152,8 @@ pub enum NotificationKind {
     ProfileRefused,
     ProfileHidden,
     ProfileRestored,
+    /// The paid access is about to end.
+    AccessEnding,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -163,6 +165,7 @@ pub enum NotificationTopic {
     CommentReply,
     /// Lists published by people one follows.
     NewList,
+    AccessEnding,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -194,4 +197,16 @@ pub enum CommentReason {
     Spoiler,
     Spam,
     Other,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::billing::OrderStatus")]
+pub enum OrderStatus {
+    /// Waiting for the payment.
+    Open,
+    Paid,
+    Expired,
+    /// The access is over; the money is on its way back.
+    Refunding,
+    Refunded,
 }

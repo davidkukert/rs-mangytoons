@@ -82,7 +82,10 @@ pub struct Config {
     pub mail_outbox_dir: String,
     /// Without it there are no push messages.
     pub push: Option<PushConfig>,
+    pub payments: PaymentsConfig,
     pub reader_public_url: String,
+    /// Where the payment provider finds this API.
+    pub api_public_url: String,
     pub storage: StorageConfig,
     pub media_url_ttl_secs: u64,
     pub media_max_file_bytes: usize,
@@ -92,6 +95,18 @@ pub struct Config {
     /// Bearer token required by `/metrics`. Without it the endpoint is only
     /// served outside production.
     pub metrics_token: Option<Redacted>,
+}
+
+/// Who takes the payments.
+#[derive(Debug, Clone)]
+pub enum PaymentsConfig {
+    Disabled,
+    /// A page of this API that moves no money (development).
+    Pretend,
+    MercadoPago {
+        token: Redacted,
+        secret: Redacted,
+    },
 }
 
 /// The key that signs push messages and who the services can talk to.
@@ -350,6 +365,26 @@ impl Config {
             }
         };
 
+        let payments = match src.get("PAYMENTS").as_deref().map(str::trim) {
+            None | Some("disabled") => PaymentsConfig::Disabled,
+            Some("pretend") if !app_env.is_production() => PaymentsConfig::Pretend,
+            Some("mercadopago") => PaymentsConfig::MercadoPago {
+                token: Redacted(required(src, "MERCADO_PAGO_ACCESS_TOKEN")?),
+                secret: Redacted(required(src, "MERCADO_PAGO_WEBHOOK_SECRET")?),
+            },
+            Some(_) => {
+                return Err(ConfigError::Invalid {
+                    name: "PAYMENTS",
+                    reason: "use disabled|mercadopago (or pretend, in development)".into(),
+                })
+            }
+        };
+        let api_public_url: String = parse_or(
+            src,
+            "API_PUBLIC_URL",
+            format!("http://localhost:{}", bind_addr.port()),
+        )?;
+
         let endpoint = required(src, "S3_ENDPOINT")?;
         let public_endpoint = src.get("S3_PUBLIC_ENDPOINT");
         for (name, url) in [
@@ -427,6 +462,8 @@ impl Config {
             smtp,
             mail_outbox_dir,
             push,
+            payments,
+            api_public_url,
             reader_public_url,
             bind_addr,
             cors_allowed_origins,

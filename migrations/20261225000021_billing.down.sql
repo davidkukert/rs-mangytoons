@@ -1,0 +1,11 @@
+DELETE FROM role_permissions WHERE permission_key = 'billing.manage';
+DELETE FROM permissions WHERE key = 'billing.manage';
+DELETE FROM user_notices WHERE kind = 'access_ending';
+DELETE FROM notification_preferences WHERE topic = 'access_ending';
+ALTER TABLE chapters DROP COLUMN free_at;
+DROP TABLE early_access;
+DROP TABLE renewals;
+DROP TABLE access_periods;
+DROP TABLE orders;
+DROP TABLE plans;
+DROP TABLE billing_settings;
