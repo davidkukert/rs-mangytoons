@@ -136,6 +136,13 @@ pub enum NotificationKind {
     NewChapter,
     /// A problem the user reported in the chapter was resolved.
     ReportResolved,
+    /// A list of the user was approved and is public now.
+    ListApproved,
+    /// A list of the user was not approved and is private again.
+    ListRefused,
+    /// A list of the user was taken down by a moderator.
+    ListHidden,
+    ListRestored,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

@@ -33,7 +33,7 @@ useHead({ title: 'Termos de uso — Mangytoons' })
     <h2 id="convivencia">
       Regras de convivência
     </h2>
-    <p>Nos comentários, valem estas regras:</p>
+    <p>Nos comentários e nas listas públicas, valem estas regras:</p>
     <ul>
       <li>Respeite as pessoas. Ofensas, ameaças, assédio e discurso de ódio não são aceitos.</li>
       <li>Marque como spoiler o que revela a história.</li>
@@ -45,6 +45,12 @@ useHead({ title: 'Termos de uso — Mangytoons' })
       Seu nome de exibição aparece junto do que você escreve. Você pode editar
       ou excluir seus comentários e denunciar os de outras pessoas. A moderação
       pode ocultar ou excluir comentários e suspender quem não segue as regras.
+    </p>
+    <p>
+      Suas listas são privadas até você torná-las públicas, e podem voltar a ser
+      privadas quando quiser. Uma lista pública mostra o nome, a descrição, as
+      obras e seu nome de exibição a qualquer pessoa. Ela pode passar por
+      avaliação antes de ser publicada, ser denunciada e ser ocultada.
     </p>
     <h2>Uso adequado</h2>
     <p>

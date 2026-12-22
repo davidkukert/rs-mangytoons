@@ -599,6 +599,25 @@ enum LibraryStatus {
 	DROPPED
 }
 
+"""
+Decision about a list.
+"""
+enum ListDecision {
+	"""
+	Published, or kept when it was only reported.
+	"""
+	APPROVE
+	"""
+	Private again; only while it waits for approval.
+	"""
+	REFUSE
+	"""
+	Out of sight; can be restored.
+	"""
+	HIDE
+	RESTORE
+}
+
 input LoginInput {
 	"""
 	E-mail or username.
@@ -646,6 +665,43 @@ Cursor-paginated list. All list fields share this shape.
 """
 type ModeratedCommentConnection {
 	nodes: [ModeratedComment!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+"""
+A list as moderators see it.
+"""
+type ModeratedList {
+	id: ID!
+	"""
+	Send it back with the decision.
+	"""
+	version: Int!
+	title: String!
+	description: String!
+	hidden: Boolean!
+	"""
+	Not public until someone approves it.
+	"""
+	awaitsApproval: Boolean!
+	updatedAt: DateTime!
+	"""
+	Banned words found in the texts.
+	"""
+	words: [String!]!
+	"""
+	Open reports, by reason.
+	"""
+	reports: [CommentReasonCount!]!
+	author: CommentAuthor!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ModeratedListConnection {
+	nodes: [ModeratedList!]!
 	pageInfo: PageInfo!
 	totalCount: Int!
 }
@@ -947,6 +1003,26 @@ type Mutation {
 	"""
 	reorderList(id: ID!, workIds: [ID!]!): ReadingList!
 	"""
+	Publishes the list or makes it private. With banned words in its name
+	or description it goes to `IN_REVIEW` first. Fails with `FORBIDDEN`
+	while the viewer is suspended and `CONFLICT` where public lists are off.
+	"""
+	setListPublic(id: ID!, public: Boolean!): ReadingList!
+	"""
+	Asks the moderators to look at a list of someone else.
+	"""
+	reportList(id: ID!, reason: CommentReason!): Boolean!
+	"""
+	Decides about a list; `CONFLICT` when its texts changed since
+	`version`. Requires `comments.moderate`.
+	"""
+	moderateList(id: ID!, version: Int!, decision: ListDecision!): Boolean!
+	"""
+	Turns public lists on or off in the whole site. Requires
+	`comments.moderate`.
+	"""
+	setPublicListsEnabled(enabled: Boolean!): Boolean!
+	"""
 	Tells the team about a problem in a chapter. Repeating it while it is
 	open updates the same report.
 	"""
@@ -985,7 +1061,7 @@ type Mutation {
 }
 
 """
-A notice about a chapter.
+A notice about a chapter or a list.
 """
 type Notification {
 	id: ID!
@@ -997,6 +1073,10 @@ type Notification {
 	readAt: DateTime
 	chapter: Chapter
 	work: Work
+	"""
+	The list the notice is about, while the viewer can open it.
+	"""
+	list: ReadingList
 }
 
 """
@@ -1017,6 +1097,19 @@ enum NotificationKind {
 	A problem the user reported in the chapter was resolved.
 	"""
 	REPORT_RESOLVED
+	"""
+	A list of the user was approved and is public now.
+	"""
+	LIST_APPROVED
+	"""
+	A list of the user was not approved and is private again.
+	"""
+	LIST_REFUSED
+	"""
+	A list of the user was taken down by a moderator.
+	"""
+	LIST_HIDDEN
+	LIST_RESTORED
 }
 
 type OwnSuspension {
@@ -1171,9 +1264,22 @@ type Query {
 	"""
 	myListsWith(workId: ID!): [ID!]!
 	"""
-	`null` when it does not exist or is not the viewer's.
+	`null` when it does not exist or is not public.
 	"""
 	readingList(id: ID!): ReadingList
+	"""
+	Whether readers can make their lists public.
+	"""
+	publicListsEnabled: Boolean!
+	"""
+	Lists waiting for approval or reported, the oldest first, or the hidden
+	ones, the latest first. Requires `comments.moderate`.
+	"""
+	listQueue(status: CommentQueueStatus! = PENDING, first: Int, after: String): ModeratedListConnection!
+	"""
+	Requires `comments.moderate`.
+	"""
+	pendingListCount: Int!
 	"""
 	Chapters with reports in the given state, the latest reported first.
 	Requires `reports.manage`.
@@ -1258,13 +1364,29 @@ type ReadingHistoryEntry {
 }
 
 """
-A list of works made by a reader. Only its owner sees it.
+A list of works made by a reader.
 """
 type ReadingList {
 	id: ID!
 	title: String!
 	description: String!
 	updatedAt: DateTime!
+	"""
+	Display name of who made it.
+	"""
+	owner: String
+	"""
+	Made by the viewer.
+	"""
+	mine: Boolean!
+	"""
+	Only for its owner; `null` for the others.
+	"""
+	state: ReadingListState
+	"""
+	The viewer already reported it as it is now.
+	"""
+	reported: Boolean!
 	"""
 	Works readers can open now.
 	"""
@@ -1277,6 +1399,23 @@ type ReadingList {
 	Works in the chosen order.
 	"""
 	works(first: Int, after: String): WorkConnection!
+}
+
+enum ReadingListState {
+	PRIVATE
+	PUBLIC
+	"""
+	Waits for a moderator; only its owner sees it.
+	"""
+	IN_REVIEW
+	"""
+	Not approved: private again. It can be changed and published.
+	"""
+	REFUSED
+	"""
+	Taken down by a moderator.
+	"""
+	HIDDEN
 }
 
 type ReadingProgress {

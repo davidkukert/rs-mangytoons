@@ -1,7 +1,10 @@
-//! Notices (new chapters, resolved reports) and per-work mutes. Except for the fan-out and the
+//! Notices (new chapters, resolved reports, decisions about lists) and per-work mutes. Except for the fan-out and the
 //! clean-up, every query is scoped by `user_id`.
 
-use domain::{notification::Notification, Timestamp};
+use domain::{
+    notification::{Notification, NotificationKind},
+    Timestamp,
+};
 use sqlx::{AssertSqlSafe, PgExecutor};
 use uuid::Uuid;
 
@@ -30,16 +33,21 @@ pub async fn notify_followers<'e>(
     Ok(r.rows_affected())
 }
 
-/// Every notice of the user $1: the ones about new chapters, and the user's
-/// resolved reports (a report is its own notice, for 90 days).
-const NOTICES: &str = "(SELECT id, user_id, work_id, chapter_id, created_at, read_at, \
+/// Every notice of the user $1: the ones about new chapters, the user's
+/// resolved reports (a report is its own notice, for 90 days) and the others.
+const NOTICES: &str =
+    "(SELECT id, user_id, work_id, chapter_id, NULL::uuid AS list_id, created_at, read_at, \
       'new_chapter' AS kind FROM notifications WHERE user_id = $1 \
-    UNION ALL SELECT id, user_id, work_id, chapter_id, closed_at, notice_read_at, \
+    UNION ALL SELECT id, user_id, work_id, chapter_id, NULL, closed_at, notice_read_at, \
       'report_resolved' FROM reports WHERE user_id = $1 AND status = 'resolved' \
-        AND closed_at > now() - interval '90 days')";
+        AND closed_at > now() - interval '90 days' \
+    UNION ALL SELECT id, user_id, NULL, NULL, list_id, created_at, read_at, kind \
+      FROM user_notices WHERE user_id = $1)";
+/// Notices about a chapter readers can no longer open are left out.
+const SHOWN: &str =
+    "LEFT JOIN works w ON w.id = n.work_id LEFT JOIN chapters c ON c.id = n.chapter_id";
 
-/// Newest first; keyset on `(created_at, id)`. Notices of chapters that are no
-/// longer public are left out.
+/// Newest first; keyset on `(created_at, id)`.
 pub async fn list<'e>(
     db: impl PgExecutor<'e>,
     user_id: Uuid,
@@ -47,9 +55,9 @@ pub async fn list<'e>(
     limit: i64,
 ) -> sqlx::Result<Vec<Notification>> {
     sqlx::query_as::<_, Notification>(AssertSqlSafe(format!(
-        "SELECT n.id, n.user_id, n.work_id, n.chapter_id, n.created_at, n.read_at, n.kind \
-         FROM {NOTICES} n JOIN works w ON w.id = n.work_id JOIN chapters c ON c.id = n.chapter_id \
-         WHERE {VISIBLE_WORK} AND {VISIBLE_CHAPTER} \
+        "SELECT n.id, n.user_id, n.work_id, n.chapter_id, n.list_id, n.created_at, n.read_at, n.kind \
+         FROM {NOTICES} n {SHOWN} \
+         WHERE (n.list_id IS NOT NULL OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER})) \
            AND ($2::timestamptz IS NULL OR (n.created_at, n.id) < ($2, $3)) \
          ORDER BY n.created_at DESC, n.id DESC LIMIT $4"
     )))
@@ -72,9 +80,8 @@ pub async fn count<'e>(
         ""
     };
     sqlx::query_scalar(AssertSqlSafe(format!(
-        "SELECT count(*) FROM {NOTICES} n JOIN works w ON w.id = n.work_id \
-         JOIN chapters c ON c.id = n.chapter_id \
-         WHERE {VISIBLE_WORK} AND {VISIBLE_CHAPTER} {unread}"
+        "SELECT count(*) FROM {NOTICES} n {SHOWN} \
+         WHERE (n.list_id IS NOT NULL OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER})) {unread}"
     )))
     .bind(user_id)
     .fetch_one(db)
@@ -92,8 +99,10 @@ pub async fn mark_read<'e>(
            WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1), \
          r AS (UPDATE reports SET notice_read_at = now() \
            WHERE user_id = $1 AND status = 'resolved' AND notice_read_at IS NULL \
-             AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1) \
-         SELECT (SELECT count(*) FROM n) + (SELECT count(*) FROM r)",
+             AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1), \
+         o AS (UPDATE user_notices SET read_at = now() \
+           WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1) \
+         SELECT (SELECT count(*) FROM n) + (SELECT count(*) FROM r) + (SELECT count(*) FROM o)",
     )
     .bind(user_id)
     .bind(ids)
@@ -122,11 +131,15 @@ pub async fn delete_older_than<'e>(
     db: impl PgExecutor<'e>,
     before: Timestamp,
 ) -> sqlx::Result<u64> {
-    let r = sqlx::query("DELETE FROM notifications WHERE created_at < $1")
-        .bind(before)
-        .execute(db)
-        .await?;
-    Ok(r.rows_affected())
+    let n: i64 = sqlx::query_scalar(
+        "WITH n AS (DELETE FROM notifications WHERE created_at < $1 RETURNING 1), \
+         o AS (DELETE FROM user_notices WHERE created_at < $1 RETURNING 1) \
+         SELECT (SELECT count(*) FROM n) + (SELECT count(*) FROM o)",
+    )
+    .bind(before)
+    .fetch_one(db)
+    .await?;
+    Ok(n as u64)
 }
 
 pub async fn set_muted<'e>(
@@ -161,4 +174,19 @@ pub async fn muted_among<'e>(
     .bind(work_ids)
     .fetch_all(db)
     .await
+}
+
+pub async fn notify_about_list<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: Uuid,
+    kind: NotificationKind,
+    list_id: Uuid,
+) -> sqlx::Result<()> {
+    sqlx::query("INSERT INTO user_notices (user_id, kind, list_id) VALUES ($1, $2, $3)")
+        .bind(user_id)
+        .bind(kind)
+        .bind(list_id)
+        .execute(db)
+        .await
+        .map(|_| ())
 }

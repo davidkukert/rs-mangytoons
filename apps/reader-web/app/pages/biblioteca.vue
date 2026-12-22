@@ -33,6 +33,9 @@ const SECTIONS = computed(() => {
   ]
 })
 
+const strip = useTemplateRef<HTMLElement>('strip')
+watch([tab, SECTIONS], () => nextTick(() => revealInStrip(strip.value, strip.value?.querySelector<HTMLElement>('[aria-current=page]'))), { immediate: true })
+
 // ----- the list ---------------------------------------------------------------------
 const items = ref<(LibraryItem | FavoriteItem | HistoryItem)[]>([])
 const total = ref(0)
@@ -137,6 +140,7 @@ const EMPTY = computed(() => {
     <header class="page-head">
       <h1>Minha biblioteca</h1>
       <nav
+        ref="strip"
         class="sections"
         aria-label="Seções da biblioteca"
       >
@@ -591,7 +595,7 @@ const EMPTY = computed(() => {
   }
 }
 
-/* phones: the three sections fit without scrolling */
+/* phones: tighter, so most sections fit without scrolling */
 @media (width < 480px) {
   .section-link {
     flex: 1 0 auto;

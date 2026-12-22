@@ -28,6 +28,10 @@ pub struct PageInfo {
     name = "ReportedChapterConnection",
     params(super::report::ReportedChapter)
 ))]
+#[graphql(concrete(
+    name = "ModeratedListConnection",
+    params(super::reading_list::ModeratedList)
+))]
 #[graphql(concrete(name = "CommentConnection", params(super::comment::CommentNode)))]
 #[graphql(concrete(
     name = "ModeratedCommentConnection",

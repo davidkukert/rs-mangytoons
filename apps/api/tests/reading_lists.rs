@@ -191,3 +191,245 @@ async fn limits_hold_at_the_same_time(pool: PgPool) {
         "CONFLICT"
     );
 }
+
+// ----- public lists ---------------------------------------------------------------
+
+async fn publish(app: &TestApp, s: &Session, id: &str, public: bool) -> Value {
+    let q = "mutation($id: ID!, $p: Boolean!) { setListPublic(id: $id, public: $p) { state } }";
+    app.as_user(s, q, json!({ "id": id, "p": public })).await
+}
+
+async fn state(app: &TestApp, s: &Session, id: &str) -> Value {
+    let q = "query($id: ID!) { readingList(id: $id) { state } }";
+    data(app.as_user(s, q, json!({ "id": id })).await)["readingList"]["state"].clone()
+}
+
+/// The list as someone without an account sees it.
+async fn seen(app: &TestApp, id: &str) -> Value {
+    let q = "query($id: ID!) { readingList(id: $id) { title owner mine state } }";
+    data(app.gql(q, json!({ "id": id })).await)["readingList"].clone()
+}
+
+async fn rename(app: &TestApp, s: &Session, id: &str, title: &str) -> Value {
+    app.as_user(s, SAVE, json!({ "id": id, "t": title })).await
+}
+
+async fn flag(app: &TestApp, s: &Session, id: &str) -> Value {
+    let q = "mutation($id: ID!) { reportList(id: $id, reason: OFFENSIVE) }";
+    app.as_user(s, q, json!({ "id": id })).await
+}
+
+async fn queue(app: &TestApp, s: &Session, status: &str) -> Vec<Value> {
+    let q = "query($s: CommentQueueStatus!) { pendingListCount listQueue(status: $s) { totalCount nodes { id version title words awaitsApproval hidden reports { reason count } author { username suspended } } } }";
+    let d = data(app.as_user(s, q, json!({ "s": status })).await);
+    let nodes = d["listQueue"]["nodes"].as_array().unwrap().clone();
+    assert_eq!(d["listQueue"]["totalCount"], nodes.len());
+    nodes
+}
+
+async fn decide(app: &TestApp, s: &Session, id: &str, version: i64, d: &str) -> Value {
+    let q = "mutation($id: ID!, $v: Int!, $d: ListDecision!) { moderateList(id: $id, version: $v, decision: $d) }";
+    app.as_user(s, q, json!({ "id": id, "v": version, "d": d }))
+        .await
+}
+
+async fn ban(app: &TestApp, s: &Session, word: &str) {
+    let q = "mutation($w: String!) { addBannedWord(word: $w) { enabled } }";
+    data(app.as_user(s, q, json!({ "w": word })).await);
+}
+
+async fn notices(app: &TestApp, s: &Session) -> Vec<Value> {
+    let q = "{ unreadNotificationCount myNotifications { nodes { id kind readAt list { title } work { id } chapter { id } } } }";
+    let d = data(app.as_user(s, q, json!({})).await);
+    d["myNotifications"]["nodes"].as_array().unwrap().clone()
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn publishing_and_reporting(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let alice = app.register("alice").await;
+    let bruno = app.register("bruno").await;
+    let moderator = app.user_with_role("mod", "moderator").await;
+    let l = create(&app, &alice, "Terror curto").await;
+
+    assert_eq!(state(&app, &alice, &l).await, "PRIVATE");
+    assert_eq!(
+        error_code(&publish(&app, &bruno, &l, true).await),
+        "NOT_FOUND"
+    );
+    // a private list can't be reported nor moderated: it does not exist
+    assert_eq!(error_code(&flag(&app, &bruno, &l).await), "NOT_FOUND");
+    let r = decide(&app, &moderator, &l, 1, "HIDE").await;
+    assert_eq!(error_code(&r), "NOT_FOUND");
+
+    data(publish(&app, &alice, &l, true).await);
+    let s = seen(&app, &l).await;
+    assert_eq!(s["title"], "Terror curto");
+    assert_eq!((&s["mine"], &s["state"]), (&json!(false), &Value::Null));
+    assert!(s["owner"].is_string());
+    // public to read, not to change
+    assert_eq!(
+        error_code(&rename(&app, &bruno, &l, "x").await),
+        "NOT_FOUND"
+    );
+
+    // reported: stays up, once per person, until someone decides
+    assert_eq!(error_code(&flag(&app, &alice, &l).await), "BAD_USER_INPUT");
+    data(flag(&app, &bruno, &l).await);
+    data(flag(&app, &bruno, &l).await);
+    assert_eq!(seen(&app, &l).await["title"], "Terror curto");
+    let q = queue(&app, &moderator, "PENDING").await;
+    assert_eq!(
+        q[0]["reports"],
+        json!([{ "reason": "OFFENSIVE", "count": 1 }])
+    );
+    assert_eq!(q[0]["awaitsApproval"], false);
+    // there is nothing to refuse: it is published
+    let r = decide(&app, &moderator, &l, 1, "REFUSE").await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    data(decide(&app, &moderator, &l, 1, "APPROVE").await);
+    assert!(queue(&app, &moderator, "PENDING").await.is_empty());
+    assert!(notices(&app, &alice).await.is_empty());
+
+    // the same texts are not reported twice; new ones are
+    data(flag(&app, &bruno, &l).await);
+    assert!(queue(&app, &moderator, "PENDING").await.is_empty());
+    data(rename(&app, &alice, &l, "Outro nome").await);
+    data(flag(&app, &bruno, &l).await);
+    // the moderator read the old texts
+    let r = decide(&app, &moderator, &l, 1, "HIDE").await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    data(decide(&app, &moderator, &l, 2, "HIDE").await);
+    assert!(seen(&app, &l).await.is_null());
+    assert_eq!(state(&app, &alice, &l).await, "HIDDEN");
+    // publishing again does not go around it
+    data(publish(&app, &alice, &l, false).await);
+    data(publish(&app, &alice, &l, true).await);
+    data(rename(&app, &alice, &l, "Mais um nome").await);
+    assert!(seen(&app, &l).await.is_null());
+    assert_eq!(queue(&app, &moderator, "HIDDEN").await.len(), 1);
+    data(decide(&app, &moderator, &l, 3, "RESTORE").await);
+    assert_eq!(seen(&app, &l).await["title"], "Mais um nome");
+
+    let n = notices(&app, &alice).await;
+    let kinds: Vec<_> = n.iter().map(|x| x["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["LIST_RESTORED", "LIST_HIDDEN"]);
+    assert_eq!(n[0]["list"]["title"], "Mais um nome");
+    assert!(n[0]["work"].is_null() && n[0]["chapter"].is_null());
+    let read = "mutation($i: [ID!]!) { markNotificationsRead(ids: $i) }";
+    let r = data(
+        app.as_user(&bruno, read, json!({ "i": [n[0]["id"]] }))
+            .await,
+    );
+    assert_eq!(r["markNotificationsRead"], 0);
+    let r = data(
+        app.as_user(&alice, read, json!({ "i": [n[0]["id"]] }))
+            .await,
+    );
+    assert_eq!(r["markNotificationsRead"], 1);
+
+    let actions: Vec<String> = sqlx::query_scalar(
+        "SELECT action FROM audit_logs WHERE entity_type = 'reading_list' ORDER BY created_at",
+    )
+    .fetch_all(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(actions, ["list.approved", "list.hidden", "list.restored"]);
+
+    // a banned account takes its lists with it
+    sqlx::query("UPDATE users SET status = 'banned' WHERE username = 'alice'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert!(seen(&app, &l).await.is_null());
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn banned_words_wait_for_approval(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let alice = app.register("alice").await;
+    let moderator = app.user_with_role("mod", "moderator").await;
+    let editor = app.user_with_role("editora", "editor").await;
+    ban(&app, &moderator, "pântano").await;
+    let l = create(&app, &alice, "O PANTANO!").await;
+    // private: nobody has to look at it
+    assert!(queue(&app, &moderator, "PENDING").await.is_empty());
+
+    let r = data(publish(&app, &alice, &l, true).await);
+    assert_eq!(r["setListPublic"]["state"], "IN_REVIEW");
+    assert!(seen(&app, &l).await.is_null());
+    let q = queue(&app, &moderator, "PENDING").await;
+    assert_eq!(q[0]["words"], json!(["pântano"]));
+    assert_eq!(q[0]["awaitsApproval"], true);
+    let denied = decide(&app, &editor, &l, 1, "APPROVE").await;
+    assert_eq!(error_code(&denied), "FORBIDDEN");
+
+    // refused: private again, and fixing the name is enough
+    data(decide(&app, &moderator, &l, 1, "REFUSE").await);
+    assert_eq!(state(&app, &alice, &l).await, "REFUSED");
+    data(rename(&app, &alice, &l, "O lago").await);
+    data(publish(&app, &alice, &l, true).await);
+    assert_eq!(state(&app, &alice, &l).await, "PUBLIC");
+
+    // an edit takes a public list out until someone approves it
+    data(rename(&app, &alice, &l, "O pântano").await);
+    assert_eq!(state(&app, &alice, &l).await, "IN_REVIEW");
+    assert!(seen(&app, &l).await.is_null());
+    // giving up leaves the queue
+    data(publish(&app, &alice, &l, false).await);
+    assert!(queue(&app, &moderator, "PENDING").await.is_empty());
+    data(publish(&app, &alice, &l, true).await);
+    data(decide(&app, &moderator, &l, 3, "APPROVE").await);
+    assert_eq!(seen(&app, &l).await["title"], "O pântano");
+    // approved texts stay approved, new ones don't
+    data(publish(&app, &alice, &l, false).await);
+    data(publish(&app, &alice, &l, true).await);
+    assert_eq!(state(&app, &alice, &l).await, "PUBLIC");
+    data(rename(&app, &alice, &l, "O outro pântano").await);
+    assert_eq!(state(&app, &alice, &l).await, "IN_REVIEW");
+    let kinds: Vec<_> = notices(&app, &alice)
+        .await
+        .iter()
+        .map(|n| n["kind"].clone())
+        .collect();
+    assert_eq!(kinds, ["LIST_APPROVED", "LIST_REFUSED"]);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn who_cannot_publish(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let alice = app.register("alice").await;
+    let moderator = app.user_with_role("mod", "moderator").await;
+    let up = create(&app, &alice, "Pública").await;
+    let down = create(&app, &alice, "Privada").await;
+    data(publish(&app, &alice, &up, true).await);
+
+    let on = "mutation($e: Boolean!) { setPublicListsEnabled(enabled: $e) }";
+    let denied = app.as_user(&alice, on, json!({ "e": false })).await;
+    assert_eq!(error_code(&denied), "FORBIDDEN");
+    data(app.as_user(&moderator, on, json!({ "e": false })).await);
+    assert!(seen(&app, &up).await.is_null());
+    assert_eq!(
+        error_code(&publish(&app, &alice, &down, true).await),
+        "CONFLICT"
+    );
+    data(app.as_user(&moderator, on, json!({ "e": true })).await);
+    assert_eq!(seen(&app, &up).await["title"], "Pública");
+
+    let id: String = sqlx::query_scalar("SELECT id::text FROM users WHERE username = 'alice'")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    let q = "mutation($u: ID!) { suspendCommenter(userId: $u, days: 1) }";
+    data(app.as_user(&moderator, q, json!({ "u": id })).await);
+    for r in [
+        publish(&app, &alice, &down, true).await,
+        rename(&app, &alice, &up, "Outro").await,
+    ] {
+        assert_eq!(error_code(&r), "FORBIDDEN");
+    }
+    // private ones are still theirs to change, and a public one can be taken back
+    data(rename(&app, &alice, &down, "Outro").await);
+    data(publish(&app, &alice, &up, false).await);
+    assert!(seen(&app, &up).await.is_null());
+}

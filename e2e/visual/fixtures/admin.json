@@ -725,15 +725,16 @@
         }
       }
     },
-    "761ab82b408d13efd9cb": {
-      "data": {
-        "openReportCount": 2,
-        "pendingCommentCount": 1
-      }
-    },
     "72fbeb94a70f89833f15": {
       "data": {
         "workCommentsEnabled": true
+      }
+    },
+    "39f2dfb7c60a76c65218": {
+      "data": {
+        "openReportCount": 2,
+        "pendingCommentCount": 1,
+        "pendingListCount": 0
       }
     }
   },

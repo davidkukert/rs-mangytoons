@@ -99,7 +99,7 @@ async function create() {
         v-if="!lists.length"
         class="hint"
       >
-        Você ainda não tem listas. Crie a primeira: só você poderá vê-la.
+        Você ainda não tem listas. Crie a primeira: ela começa privada.
       </p>
       <ul
         v-else

@@ -9,8 +9,14 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - Leitor: listas de obras feitas por cada pessoa. O botão "Adicionar a uma lista"
   fica na página da obra; a aba "Listas" da biblioteca reúne todas, e cada uma tem
-  sua página para organizar, editar e excluir. Só quem criou vê. Até 50 listas por
-  conta e 200 obras por lista.
+  sua página para organizar, editar e excluir. Até 50 listas por conta e 200 obras
+  por lista.
+- Leitor: a lista nasce privada e pode ser tornada pública, com link para
+  compartilhar. Listas de outras pessoas podem ser denunciadas.
+- Palavra proibida no nome ou na descrição: a lista só é publicada depois de
+  aprovada. Quem criou recebe a resposta nas notificações.
+- Painel: aba "Listas" em "Relatos" para aprovar, recusar, ocultar e restaurar, e
+  opção para desligar as listas públicas do site.
 
 ## [0.4.0] - 2026-12-22
 

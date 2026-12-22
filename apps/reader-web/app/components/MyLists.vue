@@ -22,7 +22,7 @@ const created = (l: ReadingListTexts) => navigateTo(`/listas/${l.id}`)
         v-if="!lists.length"
         :icon="ListPlus"
         title="Nenhuma lista ainda"
-        description="Junte obras do jeito que quiser, como &quot;Para ler nas férias&quot;. Só você vê as suas listas."
+        description="Junte obras do jeito que quiser, como &quot;Para ler nas férias&quot;. Só você vê uma lista, a não ser que a torne pública."
       >
         <UiButton
           variant="primary"
@@ -70,7 +70,7 @@ const created = (l: ReadingListTexts) => navigateTo(`/listas/${l.id}`)
                 />
               </span>
               <strong>{{ l.title }}</strong>
-              <span class="meta">{{ workCountLabel(l.workCount) }} · {{ relativeTime(l.updatedAt) }}</span>
+              <span class="meta">{{ workCountLabel(l.workCount) }} · {{ LIST_STATE_LABEL[l.state ?? 'PRIVATE'] }}</span>
             </NuxtLink>
           </li>
         </ul>

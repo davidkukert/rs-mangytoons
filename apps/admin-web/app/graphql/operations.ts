@@ -52,7 +52,7 @@ export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
 
 // ----- reports from readers -----
-export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!) { openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) }'
+export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!) { openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) pendingListCount @include(if: $comments) }'
 export const REPORT_QUEUE = `query ReportQueue($s: ReportStatus!, $after: String) {
   reportQueue(status: $s, first: 20, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
@@ -72,7 +72,15 @@ export const COMMENT_QUEUE = `query CommentQueue($s: CommentQueueStatus!, $after
   }
 }`
 export const MODERATE_COMMENT = 'mutation ModerateComment($id: ID!, $v: Int!, $a: ModerationAction!) { moderateComment(id: $id, version: $v, action: $a) }'
-export const COMMENT_SETTINGS = '{ commentSettings { enabled bannedWords suspensions { userId displayName username until reason createdAt } } }'
+export const LIST_QUEUE = `query ListQueue($s: CommentQueueStatus!, $after: String) {
+  listQueue(status: $s, first: 20, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { id version title description hidden awaitsApproval updatedAt words reports { reason count } author { id displayName username suspended } }
+  }
+}`
+export const MODERATE_LIST = 'mutation ModerateList($id: ID!, $v: Int!, $d: ListDecision!) { moderateList(id: $id, version: $v, decision: $d) }'
+export const SET_PUBLIC_LISTS = 'mutation SetPublicLists($e: Boolean!) { setPublicListsEnabled(enabled: $e) }'
+export const COMMENT_SETTINGS = '{ publicListsEnabled commentSettings { enabled bannedWords suspensions { userId displayName username until reason createdAt } } }'
 export const ADD_BANNED_WORD = 'mutation AddBannedWord($w: String!) { addBannedWord(word: $w) { enabled } }'
 export const REMOVE_BANNED_WORD = 'mutation RemoveBannedWord($w: String!) { removeBannedWord(word: $w) { enabled } }'
 export const SUSPEND_COMMENTER = 'mutation SuspendCommenter($u: ID!, $d: Int, $r: String!) { suspendCommenter(userId: $u, days: $d, reason: $r) }'

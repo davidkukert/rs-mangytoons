@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { ArrowUpDown, Lock, Pencil, Trash2, X } from 'lucide-vue-next'
-import { DELETE_LIST, READING_LIST, REORDER_LIST, SET_WORK_IN_LIST } from '~/graphql/operations'
-import type { Connection, ReadingListTexts, WorkCard } from '~/graphql/types'
+import { ArrowUpDown, Flag, Globe, Lock, Pencil, Share2, Trash2, X } from 'lucide-vue-next'
+import { DELETE_LIST, READING_LIST, REORDER_LIST, SET_LIST_PUBLIC, SET_WORK_IN_LIST } from '~/graphql/operations'
+import type { Connection, ReadingListState, ReadingListTexts, WorkCard } from '~/graphql/types'
 
-definePageMeta({ middleware: 'auth' })
 const api = useApi()
 const route = useRoute()
+const { signedIn } = useSession()
+const share = useShare()
 const toast = useUiToast()
 const id = computed(() => String(route.params.id))
 
-type Detail = ReadingListTexts & { works: Connection<WorkCard> }
+interface Detail extends ReadingListTexts { mine: boolean, owner: string | null, reported: boolean, works: Connection<WorkCard> }
+const publicListsEnabled = ref(true)
 const works = ref<WorkCard[]>([])
 // at most 200 works, 50 at a time (query complexity)
 const { data, error, pending, refresh } = useAsync(async () => {
@@ -17,7 +19,9 @@ const { data, error, pending, refresh } = useAsync(async () => {
   const all: WorkCard[] = []
   let after: string | null = null
   do {
-    const page: Detail | null = (await api.request<{ readingList: Detail | null }>(READING_LIST, { id: id.value, after })).readingList
+    const d: { readingList: Detail | null, publicListsEnabled: boolean } = await api.request(READING_LIST, { id: id.value, after })
+    publicListsEnabled.value = d.publicListsEnabled
+    const page: Detail | null = d.readingList
     if (!page) return null
     list ??= page
     all.push(...page.works.nodes)
@@ -25,14 +29,41 @@ const { data, error, pending, refresh } = useAsync(async () => {
   } while (after)
   works.value = all
   return list
-}, { watch: [id] })
+}, { watch: [id, signedIn] })
 const list = computed(() => data.value ?? null)
 useHead({ title: () => `${list.value?.title ?? 'Lista'} — Mangytoons` })
 
 const editing = ref(false)
 function saved(l: ReadingListTexts) {
-  if (data.value) Object.assign(data.value, { title: l.title, description: l.description })
-  toast.push({ title: 'Lista salva', tone: 'ok' })
+  if (data.value) Object.assign(data.value, { title: l.title, description: l.description, state: l.state })
+  toast.push({ title: l.state === 'IN_REVIEW' ? 'Lista salva e em análise' : 'Lista salva', tone: 'ok' })
+}
+
+// ----- who sees it -----------------------------------------------------------------------
+const state = computed<ReadingListState>(() => list.value?.state ?? 'PUBLIC')
+const isPublic = computed(() => state.value === 'PUBLIC' || state.value === 'IN_REVIEW')
+const publishing = ref(false)
+async function togglePublic() {
+  if (publishing.value) return
+  publishing.value = true
+  failed.value = ''
+  try {
+    const d = await api.request<{ setListPublic: { state: ReadingListState } }>(SET_LIST_PUBLIC, { id: id.value, p: !isPublic.value })
+    if (data.value) data.value.state = d.setListPublic.state
+    const done = { PUBLIC: 'Lista publicada', IN_REVIEW: 'Lista enviada para análise', PRIVATE: 'A lista agora é privada', REFUSED: '', HIDDEN: '' }
+    toast.push({ title: done[d.setListPublic.state], tone: 'ok' })
+  }
+  catch (e) {
+    failed.value = (e as { code?: string }).code === 'FORBIDDEN' ? 'Você está sem publicar por decisão da moderação.' : errorMessage(e)
+  }
+  finally {
+    publishing.value = false
+  }
+}
+const reporting = ref(false)
+function reported() {
+  if (data.value) data.value.reported = true
+  toast.push({ title: 'Lista denunciada', description: 'A moderação vai avaliar. Obrigado!', tone: 'ok' })
 }
 
 // ----- organizing: every change is saved at once, one request at a time --------------
@@ -116,10 +147,19 @@ async function destroy() {
       </h1>
       <UiEmptyState
         title="Lista não encontrada"
-        description="Ela pode ter sido excluída ou ser de outra pessoa."
+        :description="signedIn ? 'Ela pode ter sido excluída ou não estar pública.' : 'Ela pode ter sido excluída ou não estar pública. Se for sua, entre na conta.'"
       >
-        <UiButton :to="{ path: '/biblioteca', query: { aba: 'listas' } }">
+        <UiButton
+          v-if="signedIn"
+          :to="{ path: '/biblioteca', query: { aba: 'listas' } }"
+        >
           Ver minhas listas
+        </UiButton>
+        <UiButton
+          v-else
+          :to="{ path: '/entrar', query: { next: route.fullPath } }"
+        >
+          Entrar
         </UiButton>
       </UiEmptyState>
     </template>
@@ -136,38 +176,80 @@ async function destroy() {
           {{ list.description }}
         </p>
         <p class="hint">
-          <Lock
+          <component
+            :is="state === 'PUBLIC' ? Globe : Lock"
             :size="14"
             aria-hidden="true"
           />
-          Só você vê · {{ workCountLabel(works.length) }}
+          {{ list.mine ? LIST_STATE_LABEL[state] : `De ${list.owner}` }} · {{ workCountLabel(works.length) }}
+        </p>
+        <p
+          v-if="list.mine && (LIST_STATE_HELP[state] || !publicListsEnabled)"
+          class="notice"
+        >
+          {{ LIST_STATE_HELP[state] ?? 'As listas públicas estão desligadas no site por enquanto: só você vê esta lista.' }}
         </p>
         <div class="actions">
           <UiButton
-            v-if="works.length"
-            id="organizar"
+            v-if="state === 'PUBLIC' && publicListsEnabled"
             size="sm"
-            :icon="ArrowUpDown"
-            :aria-pressed="organizing"
-            @click="organizing = !organizing"
+            :icon="Share2"
+            @click="share(list.title)"
           >
-            {{ organizing ? 'Concluir' : 'Organizar' }}
+            Compartilhar
           </UiButton>
           <UiButton
+            v-if="list.mine && state !== 'HIDDEN' && (publicListsEnabled || isPublic)"
             size="sm"
-            :icon="Pencil"
-            @click="editing = true"
+            :icon="isPublic ? Lock : Globe"
+            :loading="publishing"
+            @click="togglePublic"
           >
-            Editar
+            {{ isPublic ? 'Tornar privada' : 'Tornar pública' }}
           </UiButton>
-          <UiButton
-            size="sm"
-            variant="ghost"
-            :icon="Trash2"
-            @click="confirmDelete = true"
-          >
-            Excluir
-          </UiButton>
+          <template v-if="!list.mine">
+            <span
+              v-if="list.reported"
+              class="hint"
+            >Denunciada</span>
+            <UiButton
+              v-else
+              size="sm"
+              variant="ghost"
+              :icon="Flag"
+              :to="signedIn ? undefined : { path: '/entrar', query: { next: route.fullPath } }"
+              @click="reporting = signedIn"
+            >
+              Denunciar
+            </UiButton>
+          </template>
+          <template v-else>
+            <UiButton
+              v-if="works.length"
+              id="organizar"
+              size="sm"
+              :icon="ArrowUpDown"
+              :aria-pressed="organizing"
+              @click="organizing = !organizing"
+            >
+              {{ organizing ? 'Concluir' : 'Organizar' }}
+            </UiButton>
+            <UiButton
+              size="sm"
+              :icon="Pencil"
+              @click="editing = true"
+            >
+              Editar
+            </UiButton>
+            <UiButton
+              size="sm"
+              variant="ghost"
+              :icon="Trash2"
+              @click="confirmDelete = true"
+            >
+              Excluir
+            </UiButton>
+          </template>
         </div>
         <p
           v-if="failed"
@@ -181,7 +263,7 @@ async function destroy() {
       <UiEmptyState
         v-if="!works.length"
         title="Esta lista está vazia"
-        description="Na página de uma obra, use &quot;Adicionar a uma lista&quot;."
+        :description="list.mine ? 'Na página de uma obra, use “Adicionar a uma lista”.' : 'Quem criou ainda não adicionou obras.'"
       >
         <UiButton
           to="/catalogo"
@@ -224,6 +306,11 @@ async function destroy() {
         :eager="6"
       />
 
+      <ListReportDialog
+        v-model:open="reporting"
+        :list-id="id"
+        @reported="reported"
+      />
       <ListFormDialog
         v-model:open="editing"
         :list="list"
@@ -279,7 +366,16 @@ async function destroy() {
   margin: 0;
 }
 
+.notice {
+  max-width: 42rem;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
 .actions {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

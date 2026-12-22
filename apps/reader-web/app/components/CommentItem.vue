@@ -40,12 +40,6 @@ async function edit(body: string, spoiler: boolean) {
 }
 
 const busy = ref(false)
-const REASONS = [
-  { value: 'OFFENSIVE', label: 'Ofensa ou discurso de ódio' },
-  { value: 'SPOILER', label: 'Spoiler sem aviso' },
-  { value: 'SPAM', label: 'Propaganda ou repetição' },
-  { value: 'OTHER', label: 'Outro motivo' },
-]
 const reason = ref('OFFENSIVE')
 async function run(fn: () => Promise<unknown>) {
   if (busy.value) return
@@ -202,7 +196,7 @@ function onReplyCount(n: number) {
           class="input"
         >
           <option
-            v-for="r in REASONS"
+            v-for="r in REPORT_REASONS"
             :key="r.value"
             :value="r.value"
           >

@@ -59,7 +59,9 @@ export interface CollectionDetail extends CollectionRail {
   workCount: number
 }
 
-export interface ReadingListTexts { id: string, title: string, description: string }
+/** `state` only comes for the owner's lists. */
+export type ReadingListState = 'PRIVATE' | 'PUBLIC' | 'IN_REVIEW' | 'REFUSED' | 'HIDDEN'
+export interface ReadingListTexts { id: string, title: string, description: string, state: ReadingListState | null }
 export interface ReadingListCard extends ReadingListTexts {
   updatedAt: string
   workCount: number

@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { MessageCircle } from 'lucide-vue-next'
-import { COMMENT_QUEUE, MODERATE_COMMENT, SUSPEND_COMMENTER } from '~/graphql/operations'
+import { COMMENT_QUEUE, MODERATE_COMMENT } from '~/graphql/operations'
 import type { Connection } from '~/graphql/types'
-import { COMMENT_REASON_LABEL, highlight, type ModeratedComment } from '~/utils/comments'
+import type { ModeratedComment } from '~/utils/comments'
 
 /** Comments reported or with banned words, and the ones already hidden. */
 const api = useApi()
 const { confirm } = useConfirm()
 const pending = usePendingCounts()
-const { can } = useSession()
 
 const status = ref<'PENDING' | 'HIDDEN'>('PENDING')
 const list = usePagedList<ModeratedComment>(async after =>
@@ -32,28 +31,9 @@ async function decide(c: ModeratedComment, action: keyof typeof DONE) {
   await refresh()
 }
 
-// ----- suspending who wrote it --------------------------------------------------------------
-const target = ref<ModeratedComment['author']>(null)
-const dialog = ref(false)
-const days = ref('7')
-const reason = ref('')
-function askSuspend(author: ModeratedComment['author']) {
-  target.value = author
-  days.value = '7'
-  reason.value = ''
-  dialog.value = true
-}
-const suspending = ref(false)
-async function suspend() {
-  suspending.value = true
-  const ok = await withFeedback(() => api.request(SUSPEND_COMMENTER, { u: target.value!.id, d: Number(days.value) || null, r: reason.value }), 'Pessoa suspensa de comentar.')
-  suspending.value = false
-  if (!ok) return
-  dialog.value = false
-  await refresh()
-}
+const suspending = ref<ModeratedComment['author']>(null)
 const chapterOf = (c: ModeratedComment) => chapterLabel({ displayNumber: c.chapterDisplayNumber, title: c.chapterTitle })
-const who = (c: ModeratedComment) => c.author?.displayName ?? 'Conta removida'
+const metaOf = (c: ModeratedComment) => `${c.workTitle}, ${chapterOf(c)} · ${c.isReply ? 'resposta' : 'comentário'} ${relativeTime(c.createdAt)}${c.editedAt ? ' · editado' : ''}`
 </script>
 
 <template>
@@ -85,66 +65,24 @@ const who = (c: ModeratedComment) => c.author?.displayName ?? 'Conta removida'
         class="comments"
         aria-label="Comentários para moderar"
       >
-        <li
+        <ModerationCard
           v-for="c in list.rows.value"
           :key="c.id"
-          class="card"
+          :author="c.author"
+          :meta="metaOf(c)"
+          :label="`Comentário de ${c.author?.displayName ?? 'Conta removida'}`"
+          :words="c.words"
+          :reports="c.reports"
+          :notes="c.spoiler ? ['Marcado como spoiler'] : []"
+          @suspend="suspending = $event"
         >
-          <div>
-            <p class="who">
-              <strong>{{ who(c) }}</strong>
-              <NuxtLink
-                v-if="c.author && can('users.read')"
-                :to="`/usuarios/${c.author.id}`"
-              >
-                @{{ c.author.username }}
-              </NuxtLink>
-              <span
-                v-else-if="c.author"
-                class="muted"
-              >@{{ c.author.username }}</span>
-              <span
-                v-if="c.author?.suspended"
-                class="badge"
-              >Suspensa de comentar</span>
-            </p>
-            <p class="muted">
-              {{ c.workTitle }}, {{ chapterOf(c) }} · {{ c.isReply ? 'resposta' : 'comentário' }} {{ relativeTime(c.createdAt) }}{{ c.editedAt ? ' · editado' : '' }}
-            </p>
-          </div>
-          <p class="body">
-            <template
-              v-for="(p, i) in highlight(c.body, c.words)"
-              :key="i"
-            >
-              <mark v-if="p.hit">{{ p.text }}</mark><template v-else>
-                {{ p.text }}
-              </template>
-            </template>
+          <p>
+            <MarkedText
+              :text="c.body"
+              :words="c.words"
+            />
           </p>
-          <ul
-            v-if="c.words.length || c.reports.length || c.spoiler"
-            class="tags"
-            aria-label="Motivos"
-          >
-            <li v-if="c.words.length">
-              Palavra proibida: {{ c.words.join(', ') }}
-            </li>
-            <li
-              v-for="r in c.reports"
-              :key="r.reason"
-            >
-              {{ COMMENT_REASON_LABEL[r.reason] ?? r.reason }}: {{ r.count === 1 ? '1 denúncia' : `${r.count} denúncias` }}
-            </li>
-            <li v-if="c.spoiler">
-              Marcado como spoiler
-            </li>
-          </ul>
-          <div
-            class="buttons"
-            role="group"
-            :aria-label="`Comentário de ${who(c)}`"
-          >
+          <template #actions>
             <template v-if="!c.hidden">
               <UiButton
                 variant="primary"
@@ -187,16 +125,8 @@ const who = (c: ModeratedComment) => c.author?.displayName ?? 'Conta removida'
             >
               Excluir
             </UiButton>
-            <UiButton
-              v-if="c.author && !c.author.suspended"
-              variant="ghost"
-              size="sm"
-              @click="askSuspend(c.author)"
-            >
-              Suspender pessoa
-            </UiButton>
-          </div>
-        </li>
+          </template>
+        </ModerationCard>
       </ul>
       <UiEmptyState
         v-else
@@ -214,66 +144,10 @@ const who = (c: ModeratedComment) => c.author?.displayName ?? 'Conta removida'
       </UiButton>
     </StateBlock>
 
-    <UiDialog
-      v-model:open="dialog"
-      :title="`Suspender ${target?.displayName ?? ''} de comentar`"
-      size="sm"
-    >
-      <form
-        id="suspender"
-        class="suspend"
-        @submit.prevent="suspend"
-      >
-        <p>A pessoa continua lendo e pode apagar o que escreveu, mas não comenta nem edita.</p>
-        <UiField label="Por quanto tempo">
-          <template #default="{ id }">
-            <select
-              :id="id"
-              v-model="days"
-              class="input"
-            >
-              <option value="1">
-                1 dia
-              </option>
-              <option value="7">
-                7 dias
-              </option>
-              <option value="30">
-                30 dias
-              </option>
-              <option value="">
-                Até alguém liberar
-              </option>
-            </select>
-          </template>
-        </UiField>
-        <UiField
-          label="Motivo (opcional)"
-          hint="Só a equipe vê; fica na auditoria."
-        >
-          <UiInput
-            v-model="reason"
-            maxlength="500"
-          />
-        </UiField>
-      </form>
-      <template #footer>
-        <UiButton
-          variant="ghost"
-          @click="dialog = false"
-        >
-          Cancelar
-        </UiButton>
-        <UiButton
-          variant="danger"
-          type="submit"
-          form="suspender"
-          :loading="suspending"
-        >
-          Suspender
-        </UiButton>
-      </template>
-    </UiDialog>
+    <SuspendDialog
+      v-model:author="suspending"
+      @done="refresh"
+    />
   </div>
 </template>
 
@@ -287,63 +161,7 @@ const who = (c: ModeratedComment) => c.author?.displayName ?? 'Conta removida'
   list-style: none;
 }
 
-.card {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.card p,
-.suspend p {
-  margin: 0;
-}
-
-.card .muted {
-  font-size: var(--text-sm);
-}
-
-.who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
-}
-
-.body {
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
-mark {
-  padding: 0 var(--space-0-5);
-  border-radius: var(--radius-sm);
-  background: var(--warn-soft);
-  color: var(--fg);
-  font-weight: var(--weight-bold);
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  margin: 0;
-  padding: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  list-style: none;
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.suspend {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.suspend .field {
+.comments p {
   margin: 0;
 }
 

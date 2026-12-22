@@ -1,4 +1,6 @@
-/** Comment moderation. */
+/** Moderation of comments and public lists. */
+
+export interface ModeratedAuthor { id: string, displayName: string, username: string, suspended: boolean }
 
 export interface ModeratedComment {
   id: string
@@ -11,12 +13,25 @@ export interface ModeratedComment {
   editedAt: string | null
   words: string[]
   reports: { reason: string, count: number }[]
-  author: { id: string, displayName: string, username: string, suspended: boolean } | null
+  author: ModeratedAuthor | null
   chapterId: string
   chapterDisplayNumber: string
   chapterTitle: string
   workId: string
   workTitle: string
+}
+
+export interface ModeratedList {
+  id: string
+  version: number
+  title: string
+  description: string
+  hidden: boolean
+  awaitsApproval: boolean
+  updatedAt: string
+  words: string[]
+  reports: { reason: string, count: number }[]
+  author: ModeratedAuthor
 }
 
 export interface CommentSettings {

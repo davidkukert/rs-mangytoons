@@ -115,7 +115,7 @@ export const MY_NOTIFICATIONS = `query MyNotifications($first: Int!, $after: Str
   unreadNotificationCount
   myNotifications(first: $first, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
-    nodes { id kind createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } }
+    nodes { id kind createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } list { id title } }
   }
 }`
 export const MARK_NOTIFICATIONS = `mutation MarkNotifications($ids: [ID!]!) { markNotificationsRead(ids: $ids) }`
@@ -170,15 +170,18 @@ export const PROFILE = `query Profile {
 export const REVOKE_SESSION = `mutation RevokeSession($id: ID!) { revokeSession(id: $id) }`
 
 // ----- the reader's lists --------------------------------------------------------------
-export const MY_LISTS = `query MyLists { myLists { id title description updatedAt workCount previews { id title cover { ${IMAGE} } } } }`
+export const MY_LISTS = `query MyLists { myLists { id title description state updatedAt workCount previews { id title cover { ${IMAGE} } } } }`
 export const READING_LIST = `query ReadingList($id: ID!, $after: String) {
+  publicListsEnabled
   readingList(id: $id) {
-    id title description
+    id title description state mine owner reported
     works(first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${WORK_CARD} } }
   }
 }`
 export const LISTS_FOR_WORK = `query ListsForWork($w: ID!) { myLists { id title workCount } myListsWith(workId: $w) }`
-export const SAVE_LIST = `mutation SaveList($id: ID, $t: String!, $d: String!) { saveList(id: $id, title: $t, description: $d) { id title description } }`
+export const SAVE_LIST = `mutation SaveList($id: ID, $t: String!, $d: String!) { saveList(id: $id, title: $t, description: $d) { id title description state } }`
+export const SET_LIST_PUBLIC = `mutation SetListPublic($id: ID!, $p: Boolean!) { setListPublic(id: $id, public: $p) { state } }`
+export const REPORT_LIST = `mutation ReportList($id: ID!, $r: CommentReason!) { reportList(id: $id, reason: $r) }`
 export const DELETE_LIST = `mutation DeleteList($id: ID!) { deleteList(id: $id) }`
 export const SET_WORK_IN_LIST = `mutation SetWorkInList($l: ID!, $w: ID!, $p: Boolean!) { setWorkInList(listId: $l, workId: $w, present: $p) { workCount } }`
 export const REORDER_LIST = `mutation ReorderList($id: ID!, $w: [ID!]!) { reorderList(id: $id, workIds: $w) { id } }`

@@ -155,7 +155,7 @@ impl App {
         ))
     }
 
-    async fn banned_in(&self, body: &str) -> AppResult<Vec<String>> {
+    pub(crate) async fn banned_in(&self, body: &str) -> AppResult<Vec<String>> {
         Ok(find_banned(
             body,
             &repos::comments::banned_words(&self.db).await?,

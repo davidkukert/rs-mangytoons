@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Flag, MessageCircle, ShieldAlert } from 'lucide-vue-next'
+import { Flag, ListOrdered, MessageCircle, ShieldAlert } from 'lucide-vue-next'
 
 useHead({ title: 'Relatos — Mangytoons Admin' })
 const { can } = useSession()
@@ -9,6 +9,7 @@ const tabs = computed<UiTab[]>(() => [
   ...(can('comments.moderate')
     ? [
         { value: 'comentarios', label: 'Comentários', icon: MessageCircle, count: counts.value.comentarios || undefined },
+        { value: 'listas', label: 'Listas', icon: ListOrdered, count: counts.value.listas || undefined },
         { value: 'regras', label: 'Regras', icon: ShieldAlert },
       ]
     : []),
@@ -37,6 +38,9 @@ const tab = computed({
       </template>
       <template #comentarios>
         <CommentQueue />
+      </template>
+      <template #listas>
+        <ListQueue />
       </template>
       <template #regras>
         <CommentRules />

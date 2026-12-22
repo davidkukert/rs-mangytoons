@@ -450,3 +450,21 @@ impl Loader<ListPreviewKey> for CatalogLoader {
             .collect())
     }
 }
+
+/// A reader's list by id; the caller checks who may see it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ListKey(pub Uuid);
+
+impl Loader<ListKey> for CatalogLoader {
+    type Value = domain::reading_list::ReadingList;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ListKey],
+    ) -> Result<HashMap<ListKey, domain::reading_list::ReadingList>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let list = self.app.lists_by_ids(&ids).await.map_err(Arc::new)?;
+        Ok(list.into_iter().map(|l| (ListKey(l.id), l)).collect())
+    }
+}

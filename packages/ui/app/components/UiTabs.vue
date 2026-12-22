@@ -6,11 +6,20 @@ import { TabsContent, TabsIndicator, TabsList, TabsRoot, TabsTrigger } from 'rek
  * each tab value: <template #dados>...</template>.
  */
 const model = defineModel<string>()
-defineProps<{
+const props = defineProps<{
   tabs: UiTab[]
   /** accessible name of the tab list */
   label: string
 }>()
+
+// narrow screens: the open tab may be out of the strip (also when the counts arrive)
+const list = useTemplateRef<{ $el: HTMLElement }>('list')
+function reveal() {
+  const strip = list.value?.$el
+  revealInStrip(strip, strip?.querySelector<HTMLElement>('[role=tab][data-state=active]'))
+}
+onMounted(reveal)
+watch([model, () => props.tabs], () => nextTick(reveal))
 </script>
 
 <template>
@@ -20,6 +29,7 @@ defineProps<{
     :default-value="tabs[0]?.value"
   >
     <TabsList
+      ref="list"
       class="ui-tabs-list"
       :aria-label="label"
     >

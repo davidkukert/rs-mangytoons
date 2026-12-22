@@ -1,12 +1,18 @@
 use std::collections::HashMap;
 
-use domain::{catalog::Work, reading_list::ReadingList};
+use domain::{catalog::Work, comment::CommentReason, reading_list::ReadingList, Timestamp};
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
 use uuid::Uuid;
 
 use super::{showcase::PUBLIC_WORK, works::WORK_COLUMNS};
 
-const COLUMNS: &str = "l.id, l.user_id, l.title, l.description, l.created_at, l.updated_at";
+const COLUMNS: &str = "l.id, l.user_id, l.title, l.description, l.is_public, l.version, l.words, \
+    l.approved_version, l.refused_at, l.hidden_at, l.queued_at, l.created_at, l.updated_at, \
+    (l.is_public AND l.hidden_at IS NULL \
+      AND (cardinality(l.words) = 0 OR l.approved_version IS NOT DISTINCT FROM l.version) \
+      AND (SELECT lists_enabled FROM comment_settings) \
+      AND EXISTS (SELECT 1 FROM users o WHERE o.id = l.user_id AND o.status = 'active' AND o.deleted_at IS NULL)) \
+    AS listed";
 
 /// The most recently changed first.
 pub async fn of_user<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<Vec<ReadingList>> {
@@ -67,19 +73,23 @@ pub async fn insert<'e>(
     .await
 }
 
+/// New texts, with the banned words found in them.
 pub async fn update<'e>(
     db: impl PgExecutor<'e>,
     id: Uuid,
     title: &str,
     description: &str,
+    words: &[String],
 ) -> sqlx::Result<ReadingList> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "UPDATE reading_lists l SET title = $2, description = $3, updated_at = now() \
+        "UPDATE reading_lists l SET title = $2, description = $3, words = $4, \
+           version = version + 1, updated_at = now() \
          WHERE l.id = $1 RETURNING {COLUMNS}"
     )))
     .bind(id)
     .bind(title)
     .bind(description)
+    .bind(words)
     .fetch_one(db)
     .await
 }
@@ -223,4 +233,200 @@ pub async fn with_work<'e>(
     .bind(work)
     .fetch_all(db)
     .await
+}
+
+// ----- public lists --------------------------------------------------------------
+
+pub async fn by_ids<'e>(db: impl PgExecutor<'e>, ids: &[Uuid]) -> sqlx::Result<Vec<ReadingList>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {COLUMNS} FROM reading_lists l WHERE l.id = ANY($1)"
+    )))
+    .bind(ids)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn set_public<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    public: bool,
+    words: &[String],
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "UPDATE reading_lists SET is_public = $2, words = $3, refused_at = NULL WHERE id = $1",
+    )
+    .bind(id)
+    .bind(public)
+    .bind(words)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Puts the list in the moderators' queue or takes it out, as it is now. Goes
+/// after every change of its texts, visibility or reports.
+pub async fn requeue<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<ReadingList> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "UPDATE reading_lists l SET queued_at = CASE WHEN l.is_public AND l.hidden_at IS NULL AND ( \
+             (cardinality(l.words) > 0 AND l.approved_version IS DISTINCT FROM l.version) \
+             OR EXISTS (SELECT 1 FROM list_reports r WHERE r.list_id = l.id AND r.closed_at IS NULL)) \
+           THEN COALESCE(l.queued_at, now()) END \
+         WHERE l.id = $1 RETURNING {COLUMNS}"
+    )))
+    .bind(id)
+    .fetch_one(db)
+    .await
+}
+
+/// Accepts the current texts, whether it was waiting, reported or hidden.
+pub async fn approve<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query(
+        "UPDATE reading_lists SET approved_version = version, hidden_at = NULL WHERE id = $1",
+    )
+    .bind(id)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn refuse<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query("UPDATE reading_lists SET is_public = false, refused_at = now() WHERE id = $1")
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn hide<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query("UPDATE reading_lists SET hidden_at = COALESCE(hidden_at, now()) WHERE id = $1")
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// One report per person and version of the texts.
+pub async fn add_report<'e>(
+    db: impl PgExecutor<'e>,
+    list: &ReadingList,
+    user: Uuid,
+    reason: CommentReason,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO list_reports AS r (list_id, user_id, reason, version) VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (list_id, user_id) DO UPDATE \
+           SET reason = $3, version = $4, created_at = now(), closed_at = NULL WHERE r.version <> $4",
+    )
+    .bind(list.id)
+    .bind(user)
+    .bind(reason)
+    .bind(list.version)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// The user reported the list as it is now.
+pub async fn reported<'e>(
+    db: impl PgExecutor<'e>,
+    list: &ReadingList,
+    user: Uuid,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM list_reports WHERE list_id = $1 AND user_id = $2 AND version = $3)",
+    )
+    .bind(list.id)
+    .bind(user)
+    .bind(list.version)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn close_reports<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query(
+        "UPDATE list_reports SET closed_at = now() WHERE list_id = $1 AND closed_at IS NULL",
+    )
+    .bind(id)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn open_reports<'e>(
+    db: impl PgExecutor<'e>,
+    ids: &[Uuid],
+) -> sqlx::Result<HashMap<Uuid, Vec<(CommentReason, i64)>>> {
+    let rows: Vec<(Uuid, CommentReason, i64)> = sqlx::query_as(
+        "SELECT list_id, reason, count(*) FROM list_reports \
+         WHERE list_id = ANY($1) AND closed_at IS NULL \
+         GROUP BY list_id, reason ORDER BY count(*) DESC, reason",
+    )
+    .bind(ids)
+    .fetch_all(db)
+    .await?;
+    let mut out: HashMap<Uuid, Vec<(CommentReason, i64)>> = HashMap::new();
+    for (id, reason, n) in rows {
+        out.entry(id).or_default().push((reason, n));
+    }
+    Ok(out)
+}
+
+/// A list with what a moderator needs to decide.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct QueuedList {
+    #[sqlx(flatten)]
+    pub list: ReadingList,
+    pub display_name: String,
+    pub username: String,
+    pub suspended: bool,
+}
+
+/// The queue, oldest first, or what is hidden, latest first.
+pub async fn queue<'e>(
+    db: impl PgExecutor<'e>,
+    hidden: bool,
+    after: Option<(Timestamp, Uuid)>,
+    limit: i64,
+) -> sqlx::Result<Vec<QueuedList>> {
+    let (at, cmp, order) = if hidden {
+        ("l.hidden_at", "<", "DESC")
+    } else {
+        ("l.queued_at", ">", "ASC")
+    };
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {COLUMNS}, u.display_name, u.username, \
+           EXISTS (SELECT 1 FROM comment_suspensions s WHERE s.user_id = l.user_id AND (s.until IS NULL OR s.until > now())) AS suspended \
+         FROM reading_lists l JOIN users u ON u.id = l.user_id \
+         WHERE {at} IS NOT NULL AND ($1::timestamptz IS NULL OR ({at}, l.id) {cmp} ($1, $2)) \
+         ORDER BY {at} {order}, l.id {order} LIMIT $3"
+    )))
+    .bind(after.map(|a| a.0))
+    .bind(after.map(|a| a.1))
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn queue_total<'e>(db: impl PgExecutor<'e>, hidden: bool) -> sqlx::Result<i64> {
+    let at = if hidden { "hidden_at" } else { "queued_at" };
+    sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT count(*) FROM reading_lists WHERE {at} IS NOT NULL"
+    )))
+    .fetch_one(db)
+    .await
+}
+
+pub async fn enabled<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<bool> {
+    sqlx::query_scalar("SELECT lists_enabled FROM comment_settings")
+        .fetch_one(db)
+        .await
+}
+
+/// Returns whether it changed.
+pub async fn set_enabled<'e>(db: impl PgExecutor<'e>, on: bool) -> sqlx::Result<bool> {
+    let r = sqlx::query("UPDATE comment_settings SET lists_enabled = $1 WHERE lists_enabled <> $1")
+        .bind(on)
+        .execute(db)
+        .await?;
+    Ok(r.rows_affected() == 1)
 }

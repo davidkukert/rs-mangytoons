@@ -132,24 +132,7 @@ const libraryItems = computed<UiMenuEntry[]>(() => {
     : statuses
 })
 
-// share: the system sheet on phones, the clipboard elsewhere
-const toast = useUiToast()
-async function share() {
-  const w = work.value
-  if (!w) return
-  const url = window.location.href
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    await navigator.share({ title: w.title, url }).catch(() => undefined)
-    return
-  }
-  try {
-    await navigator.clipboard.writeText(url)
-    toast.push({ title: 'Link copiado', description: 'Cole onde quiser para compartilhar a obra.', tone: 'ok' })
-  }
-  catch {
-    toast.push({ title: 'Não foi possível copiar o link', description: url, tone: 'warn' })
-  }
-}
+const share = useShare()
 
 // similar works: the first of the work's genres (up to three) that has others
 const similar = useAsync(async () => {
@@ -392,7 +375,7 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
                 class="btn btn-lg btn-icon btn-ghost"
                 type="button"
                 aria-label="Compartilhar"
-                @click="share"
+                @click="share(work.title)"
               >
                 <Share2
                   :size="20"

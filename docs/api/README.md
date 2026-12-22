@@ -220,8 +220,8 @@ curl http://127.0.0.1:8787/graphql \
 
 ## Listas dos leitores
 
-Exigem login e usam a conta do token. Uma lista de outra pessoa responde como se não
-existisse, também para a equipe.
+Uma lista nasce privada: para as outras pessoas, também da equipe, responde como se não
+existisse. Só quem criou muda a lista.
 
 | Operação | Observações |
 |---|---|
@@ -230,6 +230,11 @@ existisse, também para a equipe.
 | `saveList(id, title, description)` / `deleteList(id)` | sem `id`, cria |
 | `setWorkInList(listId, workId, present)` | põe no fim ou tira; repetir não muda nada; até 200 obras |
 | `reorderList(id, workIds)` | as obras citadas vêm primeiro, nesta ordem; as outras ficam depois |
+| `setListPublic(id, public)` | com palavra proibida no nome ou na descrição, `state` fica `IN_REVIEW` até a aprovação; editar uma pública segue a mesma regra. Suspensos: `FORBIDDEN`; listas desligadas no site: `CONFLICT` |
+| `reportList(id, reason)` | uma vez por pessoa e versão do texto; a lista continua no ar |
+| `listQueue(status)` / `pendingListCount` | à espera de aprovação ou denunciadas (`PENDING`), ou ocultas (`HIDDEN`); com `comments.moderate` |
+| `moderateList(id, version, decision)` | `APPROVE`, `REFUSE` (só antes de publicar), `HIDE`, `RESTORE`; `CONFLICT` se o texto mudou. Quem criou recebe um aviso; com `comments.moderate` |
+| `publicListsEnabled` / `setPublicListsEnabled(enabled)` | listas públicas no site todo; mudar exige `comments.moderate` |
 
 ## Biblioteca, favoritos e progresso
 

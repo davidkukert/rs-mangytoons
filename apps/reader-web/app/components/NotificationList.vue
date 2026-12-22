@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NotificationGroup } from '~/utils/notifications'
 
-/** Notices; following one opens its chapter (the first unread one). */
+/** Notices; following one opens its chapter (the first unread one) or list. */
 defineProps<{ groups: NotificationGroup[] }>()
 const emit = defineEmits<{ follow: [group: NotificationGroup] }>()
 </script>
@@ -15,18 +15,18 @@ const emit = defineEmits<{ follow: [group: NotificationGroup] }>()
       <NuxtLink
         class="notice"
         :class="{ unread: g.unreadIds.length }"
-        :to="`/ler/${g.target}`"
+        :to="g.to"
         @click="emit('follow', g)"
       >
         <WorkCover
           class="thumb"
-          :cover="g.work.cover"
-          :title="g.work.title"
+          :cover="g.cover"
+          :title="g.title"
           sizes="2.75rem"
           decorative
         />
         <span class="text">
-          <strong>{{ g.work.title }}</strong>
+          <strong>{{ g.title }}</strong>
           <span>{{ g.text }}</span>
           <time
             class="when"

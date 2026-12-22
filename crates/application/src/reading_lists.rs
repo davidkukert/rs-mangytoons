@@ -2,13 +2,24 @@
 
 use std::collections::HashMap;
 
-use domain::{catalog::Work, reading_list::*, validation::validate_len};
+use domain::{
+    catalog::Work,
+    comment::{clean_comment, CommentReason},
+    notification::NotificationKind,
+    reading_list::*,
+    validation::validate_len,
+    Permission,
+};
 use infrastructure::repos;
+pub use infrastructure::repos::reading_lists::QueuedList;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
-    pagination::{encode_cursor, Page, PageRequest},
+    audit,
+    pagination::{encode_cursor, Page, PageRequest, TimeCursor},
+    rate_limit::policy,
     Actor, App, AppError, AppResult,
 };
 
@@ -18,8 +29,11 @@ struct PositionCursor(i32, Uuid);
 const LIST: AppError = AppError::NotFound("list");
 
 fn texts(title: &str, description: &str) -> AppResult<(String, String)> {
-    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
-    let description = description.trim().to_string();
+    let title = clean_comment(title)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let description = clean_comment(description);
     validate_len("title", &title, 1, MAX_LIST_TITLE)?;
     validate_len("description", &description, 0, MAX_LIST_DESCRIPTION)?;
     Ok((title, description))
@@ -38,11 +52,16 @@ impl App {
         Ok(repos::reading_lists::with_work(&self.db, user, work).await?)
     }
 
-    /// `None` when it does not exist or belongs to someone else.
+    /// Its owner always sees a list; the others, while it is listed.
+    pub fn may_see_list(&self, actor: &Actor, list: &ReadingList) -> bool {
+        list.listed || actor.user_id == Some(list.user_id)
+    }
+
+    /// `None` when it does not exist or is not public.
     pub async fn reading_list(&self, actor: &Actor, id: Uuid) -> AppResult<Option<ReadingList>> {
         Ok(repos::reading_lists::find(&self.db, id)
             .await?
-            .filter(|l| actor.user_id == Some(l.user_id)))
+            .filter(|l| self.may_see_list(actor, l)))
     }
 
     /// Only call it with lists the actor can see.
@@ -80,14 +99,22 @@ impl App {
     ) -> AppResult<ReadingList> {
         let user = actor.require_user()?;
         let (title, description) = texts(title, description)?;
+        let words = self.banned_in(&format!("{title}\n{description}")).await?;
         let mut tx = self.db.begin().await?;
         let saved = match id {
             Some(id) => {
-                repos::reading_lists::lock(&mut *tx, id)
+                let list = repos::reading_lists::lock(&mut *tx, id)
                     .await?
                     .filter(|l| l.user_id == user)
                     .ok_or(LIST)?;
-                repos::reading_lists::update(&mut *tx, id, &title, &description).await?
+                if list.title == title && list.description == description {
+                    return Ok(list);
+                }
+                if list.is_public {
+                    self.require_publisher(user).await?;
+                }
+                repos::reading_lists::update(&mut *tx, id, &title, &description, &words).await?;
+                repos::reading_lists::requeue(&mut *tx, id).await?
             }
             None => {
                 if repos::reading_lists::lock_and_count(&mut tx, user).await? >= MAX_LISTS {
@@ -172,5 +199,213 @@ impl App {
         let list = repos::reading_lists::touch(&mut *tx, id).await?;
         tx.commit().await?;
         Ok(list)
+    }
+
+    // ----- public lists ---------------------------------------------------
+
+    pub async fn lists_by_ids(&self, ids: &[Uuid]) -> AppResult<Vec<ReadingList>> {
+        Ok(repos::reading_lists::by_ids(&self.db, ids).await?)
+    }
+
+    pub async fn public_lists_enabled(&self) -> AppResult<bool> {
+        Ok(repos::reading_lists::enabled(&self.db).await?)
+    }
+
+    /// Who may put texts in front of everyone now.
+    async fn require_publisher(&self, user: Uuid) -> AppResult<()> {
+        if repos::comments::suspension(&self.db, user).await?.is_some() {
+            return Err(AppError::Forbidden);
+        }
+        self.rate_limiter
+            .hit(&format!("list:{user}"), policy::COMMENTS_PER_USER)
+    }
+
+    /// Publishes a list or takes it back. With banned words in its texts it
+    /// waits for a moderator first.
+    pub async fn set_list_public(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        public: bool,
+    ) -> AppResult<ReadingList> {
+        let user = actor.require_user()?;
+        let list = repos::reading_lists::find(&self.db, id)
+            .await?
+            .filter(|l| l.user_id == user)
+            .ok_or(LIST)?;
+        if list.is_public == public {
+            return Ok(list);
+        }
+        if public {
+            if !self.public_lists_enabled().await? {
+                return Err(AppError::Conflict("public lists are off".into()));
+            }
+            self.require_publisher(user).await?;
+        }
+        let banned = repos::comments::banned_words(&self.db).await?;
+        let mut tx = self.db.begin().await?;
+        // read again: the texts may have changed in the meantime
+        let list = repos::reading_lists::lock(&mut *tx, id)
+            .await?
+            .ok_or(LIST)?;
+        let words =
+            domain::comment::find_banned(&format!("{}\n{}", list.title, list.description), &banned);
+        repos::reading_lists::set_public(&mut *tx, id, public, &words).await?;
+        let list = repos::reading_lists::requeue(&mut *tx, id).await?;
+        tx.commit().await?;
+        Ok(list)
+    }
+
+    pub async fn list_reported(&self, actor: &Actor, list: &ReadingList) -> AppResult<bool> {
+        match actor.user_id {
+            Some(u) => Ok(repos::reading_lists::reported(&self.db, list, u).await?),
+            None => Ok(false),
+        }
+    }
+
+    /// Asks the moderators to look at a public list, which stays up.
+    pub async fn report_list(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        reason: CommentReason,
+    ) -> AppResult<()> {
+        let user = actor.require_user()?;
+        self.rate_limiter
+            .hit(&format!("report:{user}"), policy::REPORTS_PER_USER)?;
+        let mut tx = self.db.begin().await?;
+        let list = repos::reading_lists::lock(&mut *tx, id)
+            .await?
+            .filter(|l| self.may_see_list(actor, l))
+            .ok_or(LIST)?;
+        if list.user_id == user {
+            return Err(AppError::validation("id", "this list is yours"));
+        }
+        repos::reading_lists::add_report(&mut *tx, &list, user, reason).await?;
+        repos::reading_lists::requeue(&mut *tx, id).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Lists waiting for a decision (oldest first) or hidden (latest first),
+    /// with the open reports by reason.
+    #[allow(clippy::type_complexity)]
+    pub async fn list_queue(
+        &self,
+        actor: &Actor,
+        hidden: bool,
+        page: PageRequest,
+    ) -> AppResult<Page<(QueuedList, Vec<(CommentReason, i64)>)>> {
+        actor.require(Permission::CommentsModerate)?;
+        let size = page.size()?;
+        let after = page.cursor::<TimeCursor>()?.map(|c| (c.0, c.1));
+        let (rows, total) = tokio::try_join!(
+            repos::reading_lists::queue(&self.db, hidden, after, size + 1),
+            repos::reading_lists::queue_total(&self.db, hidden),
+        )?;
+        let ids: Vec<Uuid> = rows.iter().map(|r| r.list.id).collect();
+        let mut reports = repos::reading_lists::open_reports(&self.db, &ids).await?;
+        Ok(Page::from_rows(
+            rows,
+            size,
+            total,
+            |r| {
+                let l = &r.list;
+                let at = if hidden { l.hidden_at } else { l.queued_at };
+                encode_cursor(&TimeCursor(at.unwrap_or(l.created_at), l.id))
+            },
+            |r| {
+                let list = reports.remove(&r.list.id).unwrap_or_default();
+                (r, list)
+            },
+        ))
+    }
+
+    pub async fn pending_list_count(&self, actor: &Actor) -> AppResult<i64> {
+        actor.require(Permission::CommentsModerate)?;
+        Ok(repos::reading_lists::queue_total(&self.db, false).await?)
+    }
+
+    /// Decides about the texts of `version`. The owner is told when what they
+    /// see changes.
+    pub async fn moderate_list(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        version: i32,
+        decision: ListDecision,
+    ) -> AppResult<()> {
+        actor.require(Permission::CommentsModerate)?;
+        let mut tx = self.db.begin().await?;
+        // private lists are nobody else's business
+        let list = repos::reading_lists::lock(&mut *tx, id)
+            .await?
+            .filter(|l| l.is_public || l.hidden_at.is_some())
+            .ok_or(LIST)?;
+        if list.version != version {
+            return Err(AppError::Conflict("the list was edited".into()));
+        }
+        let hidden = list.hidden_at.is_some();
+        let awaiting = list.awaits_approval();
+        let (action, notice) = match decision {
+            ListDecision::Restore if hidden => {
+                repos::reading_lists::approve(&mut *tx, id).await?;
+                ("list.restored", Some(NotificationKind::ListRestored))
+            }
+            ListDecision::Restore => {
+                return Err(AppError::Conflict("the list is not hidden".into()))
+            }
+            _ if hidden => return Err(AppError::Conflict("the list is hidden".into())),
+            ListDecision::Approve => {
+                repos::reading_lists::approve(&mut *tx, id).await?;
+                (
+                    "list.approved",
+                    awaiting.then_some(NotificationKind::ListApproved),
+                )
+            }
+            ListDecision::Refuse if awaiting => {
+                repos::reading_lists::refuse(&mut *tx, id).await?;
+                ("list.refused", Some(NotificationKind::ListRefused))
+            }
+            ListDecision::Refuse => {
+                return Err(AppError::Conflict("the list is already published".into()))
+            }
+            ListDecision::Hide => {
+                repos::reading_lists::hide(&mut *tx, id).await?;
+                ("list.hidden", Some(NotificationKind::ListHidden))
+            }
+        };
+        repos::reading_lists::close_reports(&mut *tx, id).await?;
+        repos::reading_lists::requeue(&mut *tx, id).await?;
+        if let Some(kind) = notice {
+            repos::notifications::notify_about_list(&mut *tx, list.user_id, kind, id).await?;
+        }
+        audit::record(
+            &mut *tx,
+            actor,
+            action,
+            "reading_list",
+            Some(id),
+            json!({ "owner": list.user_id, "words": list.words }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// Turns public lists on or off in the whole site. Nothing is erased.
+    pub async fn set_public_lists_enabled(&self, actor: &Actor, on: bool) -> AppResult<()> {
+        actor.require(Permission::CommentsModerate)?;
+        let mut tx = self.db.begin().await?;
+        if repos::reading_lists::set_enabled(&mut *tx, on).await? {
+            let action = if on {
+                "public_lists.enabled"
+            } else {
+                "public_lists.disabled"
+            };
+            audit::record(&mut *tx, actor, action, "comment_settings", None, json!({})).await?;
+        }
+        tx.commit().await?;
+        Ok(())
     }
 }

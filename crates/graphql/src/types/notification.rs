@@ -5,13 +5,19 @@ use super::{
     content::ChapterNode,
     enums::NotificationKind,
     library::{visible_chapter, visible_work},
+    reading_list::ReadingListNode,
     work::WorkNode,
 };
-use crate::{error::GqlResult, scalars::DateTime};
+use crate::{
+    context::CtxExt,
+    error::GqlResult,
+    loaders::{load_err, ListKey},
+    scalars::DateTime,
+};
 
 pub struct NotificationNode(pub Notification);
 
-/// A notice about a chapter.
+/// A notice about a chapter or a list.
 #[Object(name = "Notification")]
 impl NotificationNode {
     async fn id(&self) -> ID {
@@ -28,9 +34,30 @@ impl NotificationNode {
         self.0.read_at
     }
     async fn chapter(&self, ctx: &Context<'_>) -> GqlResult<Option<ChapterNode>> {
-        visible_chapter(ctx, self.0.chapter_id).await
+        match self.0.chapter_id {
+            Some(id) => visible_chapter(ctx, id).await,
+            None => Ok(None),
+        }
     }
     async fn work(&self, ctx: &Context<'_>) -> GqlResult<Option<WorkNode>> {
-        visible_work(ctx, self.0.work_id).await
+        match self.0.work_id {
+            Some(id) => visible_work(ctx, id).await,
+            None => Ok(None),
+        }
+    }
+    /// The list the notice is about, while the viewer can open it.
+    async fn list(&self, ctx: &Context<'_>) -> GqlResult<Option<ReadingListNode>> {
+        let Some(id) = self.0.list_id else {
+            return Ok(None);
+        };
+        let list = ctx
+            .loaders()
+            .catalog
+            .load_one(ListKey(id))
+            .await
+            .map_err(load_err)?;
+        Ok(list
+            .filter(|l| ctx.app().may_see_list(ctx.actor(), l))
+            .map(ReadingListNode))
     }
 }

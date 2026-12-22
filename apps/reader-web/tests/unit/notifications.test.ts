@@ -25,7 +25,7 @@ describe('groupNotifications', () => {
       item('2', 'a', 3, 20, 10),
       item('1', 'a', 2, 20, 9),
     ], NOW)
-    expect(days.map(d => [d.label, d.groups.map(g => [g.work.id, g.text])])).toEqual([
+    expect(days.map(d => [d.label, d.groups.map(g => [g.title, g.text])])).toEqual([
       ['Hoje', [['a', '3 capítulos novos: 4 a 6'], ['b', 'Capítulo 1']]],
       ['Ontem', [['a', '2 capítulos novos: 2 e 3']]],
     ])
@@ -33,19 +33,25 @@ describe('groupNotifications', () => {
 
   it('opens the first unread chapter in reading order', () => {
     const [day] = groupNotifications([item('1', 'a', 6, 21, 14), item('2', 'a', 5, 21, 13), item('3', 'a', 4, 21, 12, true)], NOW)
-    expect(day!.groups[0]).toMatchObject({ target: 'c2', unreadIds: ['2', '1'] })
+    expect(day!.groups[0]).toMatchObject({ to: '/ler/c2', unreadIds: ['2', '1'] })
     const [read] = groupNotifications([item('1', 'a', 6, 21, 14, true), item('2', 'a', 5, 21, 13, true)], NOW)
-    expect(read!.groups[0]).toMatchObject({ target: 'c2', unreadIds: [] })
+    expect(read!.groups[0]).toMatchObject({ to: '/ler/c2', unreadIds: [] })
   })
 
   it('keeps resolved reports apart from new chapters', () => {
     const resolved = (i: NotificationItem): NotificationItem => ({ ...i, kind: 'REPORT_RESOLVED' })
     const [day] = groupNotifications([resolved(item('9', 'a', 2, 21, 14)), item('8', 'a', 7, 21, 13), resolved(item('7', 'a', 1, 21, 12, true)), item('6', 'a', 6, 21, 11)], NOW)
-    expect(day!.groups.map(g => [g.text, g.target, g.unreadIds])).toEqual([
-      ['Corrigido: Capítulo 2', 'c9', ['9']],
-      ['2 capítulos novos: 6 e 7', 'c6', ['6', '8']],
-      ['Corrigido: Capítulo 1', 'c7', []],
+    expect(day!.groups.map(g => [g.text, g.to, g.unreadIds])).toEqual([
+      ['Corrigido: Capítulo 2', '/ler/c9', ['9']],
+      ['2 capítulos novos: 6 e 7', '/ler/c6', ['6', '8']],
+      ['Corrigido: Capítulo 1', '/ler/c7', []],
     ])
+  })
+
+  it('shows decisions about lists one by one', () => {
+    const about = (id: string, hour: number, kind: NotificationItem['kind']): NotificationItem => ({ ...item(id, 'a', 1, 21, hour), kind, chapter: null, work: null, list: { id: 'l1', title: 'Férias' } })
+    const [day] = groupNotifications([about('2', 14, 'LIST_HIDDEN'), about('1', 13, 'LIST_APPROVED'), { ...about('0', 12, 'LIST_APPROVED'), list: null }], NOW)
+    expect(day!.groups.map(g => [g.title, g.to, g.unreadIds])).toEqual([['Férias', '/listas/l1', ['2']], ['Férias', '/listas/l1', ['1']]])
   })
 
   it('skips notices whose chapter or work is gone', () => {

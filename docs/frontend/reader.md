@@ -14,7 +14,7 @@ pela API.
 | `/obras/:slug` | detalhes, biblioteca/favorito, nota do leitor (`RatingControl`), lista de capítulos com estado de leitura |
 | `/ler/:capitulo` | visualizador (`?pagina=N` abre numa página) |
 | `/biblioteca` | abas biblioteca (por status), favoritos, listas e histórico — exige login |
-| `/listas/:id` | lista feita pelo leitor: obras em ordem, organizar (cada mudança é salva na hora), editar e excluir — exige login; só o dono abre |
+| `/listas/:id` | lista feita pelo leitor: obras em ordem, organizar (cada mudança é salva na hora), editar, excluir e tornar pública; as públicas abrem para todos, com link para compartilhar e denúncia |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra — exige login. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
 | `/perfil` | estatísticas, nome, senha e sessões — exige login |
 | `/entrar`, `/cadastro`, `/recuperar-senha`, `/redefinir-senha` (alias `/reset-password`) | conta |

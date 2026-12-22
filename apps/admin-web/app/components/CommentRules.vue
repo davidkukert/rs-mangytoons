@@ -1,18 +1,25 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
-import { ADD_BANNED_WORD, COMMENT_SETTINGS, REMOVE_BANNED_WORD, SET_COMMENTS_ENABLED, UNSUSPEND_COMMENTER } from '~/graphql/operations'
+import { ADD_BANNED_WORD, COMMENT_SETTINGS, REMOVE_BANNED_WORD, SET_COMMENTS_ENABLED, SET_PUBLIC_LISTS, UNSUSPEND_COMMENTER } from '~/graphql/operations'
 import type { CommentSettings } from '~/utils/comments'
 
-/** Comments on or off in the site, banned words and who is suspended. */
+/** Comments and public lists on or off in the site, banned words and who is suspended. */
 const api = useApi()
 const { confirm } = useConfirm()
-const state = useAsync(async () => (await api.request<{ commentSettings: CommentSettings }>(COMMENT_SETTINGS)).commentSettings)
-const s = computed(() => state.data.value)
+const state = useAsync(() => api.request<{ commentSettings: CommentSettings, publicListsEnabled: boolean }>(COMMENT_SETTINGS))
+const s = computed(() => state.data.value?.commentSettings)
+const lists = computed(() => state.data.value?.publicListsEnabled)
 
 async function toggleSite() {
   const on = !s.value!.enabled
   if (!on && !await confirm({ title: 'Desligar os comentários do site?', message: 'Eles somem de todos os capítulos e ninguém comenta. Nada é apagado: tudo volta quando você ligar de novo.', confirmLabel: 'Desligar', danger: true })) return
   if (await withFeedback(() => api.request(SET_COMMENTS_ENABLED, { w: null, e: on }), on ? 'Comentários ligados.' : 'Comentários desligados.')) await state.refresh()
+}
+
+async function toggleLists() {
+  const on = !lists.value
+  if (!on && !await confirm({ title: 'Desligar as listas públicas do site?', message: 'As listas dos leitores passam a ser vistas só por quem as criou. Nada é apagado: tudo volta quando você ligar de novo.', confirmLabel: 'Desligar', danger: true })) return
+  if (await withFeedback(() => api.request(SET_PUBLIC_LISTS, { e: on }), on ? 'Listas públicas ligadas.' : 'Listas públicas desligadas.')) await state.refresh()
 }
 
 const word = ref('')
@@ -59,9 +66,23 @@ async function lift(u: string) {
       </section>
 
       <section class="card">
+        <h2>Listas públicas dos leitores</h2>
+        <p>
+          {{ lists ? 'Ligadas: cada pessoa escolhe quais das suas listas publicar.' : 'Desligadas: só quem criou vê as próprias listas.' }}
+        </p>
+        <UiButton
+          :variant="lists ? 'secondary' : 'primary'"
+          size="sm"
+          @click="toggleLists"
+        >
+          {{ lists ? 'Desligar listas públicas' : 'Ligar listas públicas' }}
+        </UiButton>
+      </section>
+
+      <section class="card">
         <h2>Palavras proibidas</h2>
         <p>
-          O comentário com uma delas é publicado, mas entra na fila para avaliação. Vale a palavra inteira ou a expressão, com ou sem acentos e maiúsculas, a partir de agora.
+          O comentário com uma delas é publicado, mas entra na fila para avaliação; a lista só é publicada depois de aprovada. Vale a palavra inteira ou a expressão, com ou sem acentos e maiúsculas, a partir de agora.
         </p>
         <form
           class="add"
