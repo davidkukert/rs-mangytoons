@@ -8,6 +8,52 @@ type AdminDashboard {
 	upcomingChapters: [UpcomingChapter!]!
 }
 
+"""
+A notice for every reader.
+"""
+type Announcement {
+	id: ID!
+	message: String!
+	tone: AnnouncementTone!
+	"""
+	A path of the site or an https address.
+	"""
+	linkUrl: String
+	linkLabel: String
+	startsAt: DateTime!
+	"""
+	`null`: until someone ends it.
+	"""
+	endsAt: DateTime
+	"""
+	Readers see it now.
+	"""
+	isActive: Boolean!
+}
+
+input AnnouncementInput {
+	message: String!
+	tone: AnnouncementTone!
+	"""
+	A path of the site (`/catalogo`) or an https address.
+	"""
+	linkUrl: String
+	linkLabel: String
+	"""
+	When omitted: now, or unchanged.
+	"""
+	startsAt: DateTime
+	"""
+	When omitted, the notice stays until someone ends it.
+	"""
+	endsAt: DateTime
+}
+
+enum AnnouncementTone {
+	INFO
+	WARNING
+}
+
 input AuditFilterInput {
 	entityType: String
 	entityId: ID
@@ -174,6 +220,38 @@ type ChapterReadState {
 enum ChapterStatus {
 	DRAFT
 	PUBLISHED
+}
+
+"""
+A hand-picked, ordered list of works.
+"""
+type Collection {
+	id: ID!
+	slug: String!
+	title: String!
+	description: String!
+	isPublished: Boolean!
+	updatedAt: DateTime!
+	"""
+	Works in the chosen order. Unpublished ones (`includeHidden`) require
+	`showcase.manage`.
+	"""
+	works(first: Int! = 12, includeHidden: Boolean! = false): [Work!]!
+	workCount(includeHidden: Boolean! = false): Int!
+}
+
+input CollectionInput {
+	title: String!
+	"""
+	Generated from the title when omitted.
+	"""
+	slug: String
+	description: String! = ""
+	isPublished: Boolean! = false
+	"""
+	All the works, in order.
+	"""
+	workIds: [ID!]!
 }
 
 enum ContentRating {
@@ -609,6 +687,32 @@ type Mutation {
 	Removes the signed-in user's rating (idempotent).
 	"""
 	removeRating(workId: ID!): Work!
+	"""
+	Replaces the highlights of the home page, in order. An empty list goes
+	back to the most popular works. Requires `showcase.manage`.
+	"""
+	setFeaturedWorks(workIds: [ID!]!): [Work!]!
+	"""
+	Creates (without `id`) or replaces a collection. Requires
+	`showcase.manage`.
+	"""
+	saveCollection(id: ID, input: CollectionInput!): Collection!
+	"""
+	Deletes the list for good; its works stay. Requires `showcase.manage`.
+	"""
+	deleteCollection(id: ID!): Boolean!
+	"""
+	Order of the collections on the home page. Requires `showcase.manage`.
+	"""
+	reorderCollections(ids: [ID!]!): [Collection!]!
+	"""
+	Creates (without `id`) or replaces a notice. Requires `showcase.manage`.
+	"""
+	saveAnnouncement(id: ID, input: AnnouncementInput!): Announcement!
+	"""
+	Requires `showcase.manage`.
+	"""
+	deleteAnnouncement(id: ID!): Boolean!
 }
 
 """
@@ -738,6 +842,30 @@ type Query {
 	`dashboard.read`.
 	"""
 	workInsights(workId: ID!): WorkInsights!
+	"""
+	Highlights of the home page: the works chosen by the team or, without
+	any, the most popular ones.
+	"""
+	featuredWorks(limit: Int! = 5): [Work!]!
+	"""
+	The chosen highlights, also those readers can't open yet. Requires
+	`showcase.manage`.
+	"""
+	featuredSelection: [Work!]!
+	"""
+	Published collections with works, in the chosen order. All of them
+	(`includeHidden`) require `showcase.manage`.
+	"""
+	collections(first: Int! = 6, includeHidden: Boolean! = false): [Collection!]!
+	"""
+	A collection by id or slug (`null` when missing or not published).
+	"""
+	collection(id: ID, slug: String): Collection
+	"""
+	Notices on show now, the most recent first. Past and future ones
+	(`all`) require `showcase.manage`.
+	"""
+	announcements(all: Boolean! = false): [Announcement!]!
 	"""
 	Requires `users.read`.
 	"""

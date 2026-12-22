@@ -10,6 +10,7 @@ mod dashboard;
 mod library;
 mod notifications;
 mod ratings;
+mod showcase;
 mod system;
 
 use async_graphql::MergedObject;
@@ -25,6 +26,7 @@ pub struct QueryRoot(
     library::LibraryQuery,
     notifications::NotificationQuery,
     ratings::RatingQuery,
+    showcase::ShowcaseQuery,
     admin::AdminQuery,
     dashboard::DashboardQuery,
 );
@@ -39,4 +41,5 @@ pub struct MutationRoot(
     library::LibraryMutation,
     notifications::NotificationMutation,
     ratings::RatingMutation,
+    showcase::ShowcaseMutation,
 );

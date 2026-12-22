@@ -24,6 +24,7 @@
             "dashboard.read",
             "media.upload",
             "roles.manage",
+            "showcase.manage",
             "taxonomy.manage",
             "users.manage",
             "users.read",

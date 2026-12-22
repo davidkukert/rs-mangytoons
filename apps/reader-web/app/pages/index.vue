@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { GENRE_WORKS, HOME } from '~/graphql/operations'
-import { resumeTarget, type ChapterRef, type FeaturedWork, type Term, type WorkCard } from '~/graphql/types'
+import { GENRE_WORKS, HOME, HOME_COLLECTIONS } from '~/graphql/operations'
+import { resumeTarget, type ChapterRef, type CollectionRail, type FeaturedWork, type Term, type WorkCard } from '~/graphql/types'
 
 useHead({ title: 'Mangytoons — mangás, manhwas e manhuas' })
 const api = useApi()
 const { signedIn } = useSession()
 
 interface HomeData {
-  featured: { nodes: FeaturedWork[] }
+  featured: FeaturedWork[]
   genres: Term[]
   latest: { nodes: WorkCard[] }
   popular: { nodes: WorkCard[] }
@@ -36,8 +36,11 @@ const continueItems = computed(() =>
 )
 const resume = computed(() => Object.fromEntries(continueItems.value.map(c => [c.id, c.to])))
 
+// extra rails: without them the home page is still complete, so a failure is not shown
+const collections = useAsync(() => api.request<{ collections: CollectionRail[] }>(HOME_COLLECTIONS))
+
 // genre spotlight: the main genre of the top featured work
-const spotlightGenre = computed(() => data.value?.featured.nodes[0]?.genres[0] ?? null)
+const spotlightGenre = computed(() => data.value?.featured[0]?.genres[0] ?? null)
 const spotlight = useAsync(
   () => spotlightGenre.value
     ? api.request<{ works: { nodes: WorkCard[] } }>(GENRE_WORKS, { genre: spotlightGenre.value.id })
@@ -87,8 +90,8 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
       @retry="refresh"
     >
       <HeroCarousel
-        v-if="data?.featured.nodes.length"
-        :works="data.featured.nodes"
+        v-if="data?.featured.length"
+        :works="data.featured"
         :resume="resume"
       />
 
@@ -117,6 +120,19 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
         heading-id="h-novos"
         :items="data?.latest.nodes ?? []"
         more-to="/catalogo?ordem=LATEST_CHAPTER"
+      >
+        <template #item="{ item }">
+          <WorkCard :work="item" />
+        </template>
+      </WorkRail>
+
+      <WorkRail
+        v-for="c in collections.data.value?.collections ?? []"
+        :key="c.id"
+        :title="c.title"
+        :heading-id="`h-colecao-${c.id}`"
+        :items="c.works"
+        :more-to="`/colecoes/${c.slug}`"
       >
         <template #item="{ item }">
           <WorkCard :work="item" />

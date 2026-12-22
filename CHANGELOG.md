@@ -16,10 +16,20 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Painel no celular: tabelas sem colunas ordenáveis não deixam mais um cabeçalho
   vazio para leitores de tela.
 
+### Vitrine
+
+- Painel: página "Vitrine" para escolher e ordenar os destaques do início, criar
+  coleções de obras e publicar avisos com início e fim. Sem destaques escolhidos,
+  o início continua mostrando as obras mais populares.
+- Leitor: coleções no início, cada uma com sua página (`/colecoes/:slug`), e faixa
+  de aviso que pode ser fechada.
+- Permissão nova `showcase.manage`, dada aos cargos Administrador e Editor.
+
 ### Atualização
 
-- Migração nova, compatível com a 0.3.1: tabela `ratings` e colunas de totais em
-  `works`.
+- Migrações novas, compatíveis com a 0.3.1: tabela `ratings` e colunas de totais
+  em `works`; tabelas `featured_works`, `collections`, `collection_works` e
+  `announcements`.
 
 ## [0.3.1] - 2026-12-22
 

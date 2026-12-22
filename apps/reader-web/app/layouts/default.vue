@@ -5,6 +5,7 @@
       class="skip-link"
     >Pular para o conteúdo</a>
     <AppHeader />
+    <AnnouncementBar />
     <main
       id="conteudo"
       class="container main"

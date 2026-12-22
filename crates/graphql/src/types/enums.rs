@@ -104,3 +104,10 @@ pub enum LibraryStatus {
     OnHold,
     Dropped,
 }
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::showcase::AnnouncementTone")]
+pub enum AnnouncementTone {
+    Info,
+    Warning,
+}

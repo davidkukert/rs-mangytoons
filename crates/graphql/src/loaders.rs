@@ -344,3 +344,87 @@ impl Loaders {
         }
     }
 }
+
+/// First works of a collection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CollectionWorksKey {
+    pub id: Uuid,
+    pub include_hidden: bool,
+    pub limit: i64,
+}
+
+impl Loader<CollectionWorksKey> for CatalogLoader {
+    type Value = Vec<domain::catalog::Work>;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[CollectionWorksKey],
+    ) -> Result<HashMap<CollectionWorksKey, Vec<domain::catalog::Work>>, LoadError> {
+        // usually a single group: every collection of a query with the same arguments
+        let mut groups: HashMap<(bool, i64), Vec<Uuid>> = HashMap::new();
+        for k in keys {
+            groups
+                .entry((k.include_hidden, k.limit))
+                .or_default()
+                .push(k.id);
+        }
+        let mut out = HashMap::new();
+        for ((include_hidden, limit), ids) in groups {
+            let found = self
+                .app
+                .works_of_collections(&ids, include_hidden, limit)
+                .await
+                .map_err(Arc::new)?;
+            out.extend(found.into_iter().map(|(id, works)| {
+                let key = CollectionWorksKey {
+                    id,
+                    include_hidden,
+                    limit,
+                };
+                (key, works)
+            }));
+        }
+        Ok(out)
+    }
+}
+
+/// Number of works of a collection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CollectionCountKey {
+    pub id: Uuid,
+    pub include_hidden: bool,
+}
+
+impl Loader<CollectionCountKey> for CatalogLoader {
+    type Value = i64;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[CollectionCountKey],
+    ) -> Result<HashMap<CollectionCountKey, i64>, LoadError> {
+        let mut out = HashMap::new();
+        for include_hidden in [false, true] {
+            let ids: Vec<Uuid> = keys
+                .iter()
+                .filter(|k| k.include_hidden == include_hidden)
+                .map(|k| k.id)
+                .collect();
+            if ids.is_empty() {
+                continue;
+            }
+            let found = self
+                .app
+                .collection_work_counts(&ids, include_hidden)
+                .await
+                .map_err(Arc::new)?;
+            out.extend(
+                found
+                    .into_iter()
+                    .map(|(id, n)| (CollectionCountKey { id, include_hidden }, n)),
+            );
+        }
+        Ok(out)
+    }
+}

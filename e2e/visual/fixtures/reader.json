@@ -10,7 +10,7 @@
     "about": "/sobre"
   },
   "responses": {
-    "c08a029b7b811b74d45a": {
+    "93923f121ef64fa1ec42": {
       "data": {
         "genres": [
           {
@@ -299,206 +299,309 @@
             }
           ]
         },
-        "featured": {
-          "nodes": [
-            {
-              "id": "0193f000-0000-7000-8000-000000000502",
-              "slug": "jardim-de-neon",
-              "title": "Jardim de Neon",
-              "type": "MANHWA",
-              "status": "ONGOING",
-              "ratingAverage": 9.1,
-              "synopsis": "Em uma metrópole sem céu, uma botânica hacker cultiva a última floresta do mundo.",
-              "latestChapter": {
-                "id": "0193f000-0000-7000-8000-000000000613",
-                "displayNumber": "3",
-                "title": "Capítulo 3",
-                "publishedAt": "2026-12-14T10:35:26.048790+00:00"
-              },
-              "cover": {
-                "url": "https://media.fixture/67ce02ea649ec32d.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/57ecea4604ba569e.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/f5327a60217dcc8c.jpg",
-                    "width": 320
-                  }
-                ]
-              },
-              "genres": [
-                {
-                  "id": "0193f000-0000-7000-8000-000000000104",
-                  "slug": "drama",
-                  "name": "Drama"
-                },
-                {
-                  "id": "0193f000-0000-7000-8000-000000000107",
-                  "slug": "ficcao-cientifica",
-                  "name": "Ficção científica"
-                }
-              ],
-              "chapters": {
-                "nodes": [
-                  {
-                    "id": "0193f000-0000-7000-8000-000000000611"
-                  }
-                ]
-              }
+        "featured": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000502",
+            "slug": "jardim-de-neon",
+            "title": "Jardim de Neon",
+            "type": "MANHWA",
+            "status": "ONGOING",
+            "ratingAverage": 9.1,
+            "synopsis": "Em uma metrópole sem céu, uma botânica hacker cultiva a última floresta do mundo.",
+            "latestChapter": {
+              "id": "0193f000-0000-7000-8000-000000000613",
+              "displayNumber": "3",
+              "title": "Capítulo 3",
+              "publishedAt": "2026-12-14T10:35:26.048790+00:00"
             },
-            {
-              "id": "0193f000-0000-7000-8000-000000000501",
-              "slug": "a-lamina-do-crepusculo",
-              "title": "A Lâmina do Crepúsculo",
-              "type": "MANGA",
-              "status": "ONGOING",
-              "ratingAverage": null,
-              "synopsis": "Uma espadachim aprendiz descobre que sua lâmina guarda a memória de mil batalhas.",
-              "latestChapter": {
-                "id": "0193f000-0000-7000-8000-000000000603",
-                "displayNumber": "3",
-                "title": "Capítulo 3",
-                "publishedAt": "2026-12-14T10:35:26.048790+00:00"
-              },
-              "cover": {
-                "url": "https://media.fixture/3df8ba9b3bda8714.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/3800bde88dd33868.jpg",
-                    "width": 320
-                  }
-                ]
-              },
-              "chapters": {
-                "nodes": [
-                  {
-                    "id": "0193f000-0000-7000-8000-000000000601"
-                  }
-                ]
-              },
-              "genres": [
+            "cover": {
+              "url": "https://media.fixture/67ce02ea649ec32d.png",
+              "width": 360,
+              "height": 540,
+              "variants": [
                 {
-                  "id": "0193f000-0000-7000-8000-000000000101",
-                  "slug": "acao",
-                  "name": "Ação"
+                  "url": "https://media.fixture/57ecea4604ba569e.jpg",
+                  "width": 160
                 },
                 {
-                  "id": "0193f000-0000-7000-8000-000000000105",
-                  "slug": "fantasia",
-                  "name": "Fantasia"
+                  "url": "https://media.fixture/f5327a60217dcc8c.jpg",
+                  "width": 320
                 }
               ]
             },
-            {
-              "id": "0193f000-0000-7000-8000-000000000503",
-              "slug": "o-ultimo-dragao-de-jade",
-              "title": "O Último Dragão de Jade",
-              "type": "MANHUA",
-              "status": "COMPLETED",
-              "ratingAverage": 7.6,
-              "synopsis": "Um discípulo de cultivo precisa proteger o ovo do último dragão de jade.",
-              "latestChapter": {
-                "id": "0193f000-0000-7000-8000-000000000623",
-                "displayNumber": "3",
-                "title": "Capítulo 3",
-                "publishedAt": "2026-12-14T10:35:26.048790+00:00"
+            "genres": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000104",
+                "slug": "drama",
+                "name": "Drama"
               },
-              "chapters": {
-                "nodes": [
-                  {
-                    "id": "0193f000-0000-7000-8000-000000000621"
-                  }
-                ]
-              },
-              "genres": [
-                {
-                  "id": "0193f000-0000-7000-8000-000000000102",
-                  "slug": "aventura",
-                  "name": "Aventura"
-                },
-                {
-                  "id": "0193f000-0000-7000-8000-000000000105",
-                  "slug": "fantasia",
-                  "name": "Fantasia"
-                }
-              ],
-              "cover": {
-                "url": "https://media.fixture/5661054e9d8a034d.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/f42c92c8f904e257.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/61cee5817d4235f2.jpg",
-                    "width": 320
-                  }
-                ]
+              {
+                "id": "0193f000-0000-7000-8000-000000000107",
+                "slug": "ficcao-cientifica",
+                "name": "Ficção científica"
               }
-            },
-            {
-              "id": "0193f000-0000-7000-8000-000000000504",
-              "slug": "cafe-na-lua",
-              "title": "Café na Lua",
-              "type": "MANGA",
-              "status": "HIATUS",
-              "ratingAverage": 8.4,
-              "synopsis": "A barista do único café da base lunar ouve as histórias de quem está longe de casa.",
-              "chapters": {
-                "nodes": [
-                  {
-                    "id": "0193f000-0000-7000-8000-000000000631"
-                  }
-                ]
-              },
-              "latestChapter": {
-                "id": "0193f000-0000-7000-8000-000000000633",
-                "displayNumber": "3",
-                "title": "Capítulo 3",
-                "publishedAt": "2026-12-14T10:35:26.048790+00:00"
-              },
-              "genres": [
+            ],
+            "chapters": {
+              "nodes": [
                 {
-                  "id": "0193f000-0000-7000-8000-000000000103",
-                  "slug": "comedia",
-                  "name": "Comédia"
-                },
-                {
-                  "id": "0193f000-0000-7000-8000-000000000108",
-                  "slug": "slice-of-life",
-                  "name": "Slice of life"
+                  "id": "0193f000-0000-7000-8000-000000000611"
                 }
-              ],
-              "cover": {
-                "url": "https://media.fixture/fe6360bef5f2ceae.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
-                    "width": 320
-                  }
-                ]
-              }
+              ]
             }
-          ]
-        }
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000501",
+            "slug": "a-lamina-do-crepusculo",
+            "title": "A Lâmina do Crepúsculo",
+            "type": "MANGA",
+            "status": "ONGOING",
+            "ratingAverage": null,
+            "synopsis": "Uma espadachim aprendiz descobre que sua lâmina guarda a memória de mil batalhas.",
+            "latestChapter": {
+              "id": "0193f000-0000-7000-8000-000000000603",
+              "displayNumber": "3",
+              "title": "Capítulo 3",
+              "publishedAt": "2026-12-14T10:35:26.048790+00:00"
+            },
+            "cover": {
+              "url": "https://media.fixture/3df8ba9b3bda8714.png",
+              "width": 360,
+              "height": 540,
+              "variants": [
+                {
+                  "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
+                  "width": 160
+                },
+                {
+                  "url": "https://media.fixture/3800bde88dd33868.jpg",
+                  "width": 320
+                }
+              ]
+            },
+            "chapters": {
+              "nodes": [
+                {
+                  "id": "0193f000-0000-7000-8000-000000000601"
+                }
+              ]
+            },
+            "genres": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000101",
+                "slug": "acao",
+                "name": "Ação"
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000105",
+                "slug": "fantasia",
+                "name": "Fantasia"
+              }
+            ]
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000503",
+            "slug": "o-ultimo-dragao-de-jade",
+            "title": "O Último Dragão de Jade",
+            "type": "MANHUA",
+            "status": "COMPLETED",
+            "ratingAverage": 7.6,
+            "synopsis": "Um discípulo de cultivo precisa proteger o ovo do último dragão de jade.",
+            "latestChapter": {
+              "id": "0193f000-0000-7000-8000-000000000623",
+              "displayNumber": "3",
+              "title": "Capítulo 3",
+              "publishedAt": "2026-12-14T10:35:26.048790+00:00"
+            },
+            "chapters": {
+              "nodes": [
+                {
+                  "id": "0193f000-0000-7000-8000-000000000621"
+                }
+              ]
+            },
+            "genres": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000102",
+                "slug": "aventura",
+                "name": "Aventura"
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000105",
+                "slug": "fantasia",
+                "name": "Fantasia"
+              }
+            ],
+            "cover": {
+              "url": "https://media.fixture/5661054e9d8a034d.png",
+              "width": 360,
+              "height": 540,
+              "variants": [
+                {
+                  "url": "https://media.fixture/f42c92c8f904e257.jpg",
+                  "width": 160
+                },
+                {
+                  "url": "https://media.fixture/61cee5817d4235f2.jpg",
+                  "width": 320
+                }
+              ]
+            }
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000504",
+            "slug": "cafe-na-lua",
+            "title": "Café na Lua",
+            "type": "MANGA",
+            "status": "HIATUS",
+            "ratingAverage": 8.4,
+            "synopsis": "A barista do único café da base lunar ouve as histórias de quem está longe de casa.",
+            "chapters": {
+              "nodes": [
+                {
+                  "id": "0193f000-0000-7000-8000-000000000631"
+                }
+              ]
+            },
+            "latestChapter": {
+              "id": "0193f000-0000-7000-8000-000000000633",
+              "displayNumber": "3",
+              "title": "Capítulo 3",
+              "publishedAt": "2026-12-14T10:35:26.048790+00:00"
+            },
+            "genres": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000103",
+                "slug": "comedia",
+                "name": "Comédia"
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000108",
+                "slug": "slice-of-life",
+                "name": "Slice of life"
+              }
+            ],
+            "cover": {
+              "url": "https://media.fixture/fe6360bef5f2ceae.png",
+              "width": 360,
+              "height": 540,
+              "variants": [
+                {
+                  "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
+                  "width": 160
+                },
+                {
+                  "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
+                  "width": 320
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "4f5358cd1dc486f9d988": {
+      "data": {
+        "collections": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000c01",
+            "slug": "para-comecar",
+            "title": "Para começar",
+            "works": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000504",
+                "slug": "cafe-na-lua",
+                "title": "Café na Lua",
+                "type": "MANGA",
+                "status": "HIATUS",
+                "ratingAverage": 8.4,
+                "latestChapter": {
+                  "id": "0193f000-0000-7000-8000-000000000633",
+                  "displayNumber": "3",
+                  "title": "Capítulo 3",
+                  "publishedAt": "2026-12-14T10:35:26.048790+00:00"
+                },
+                "cover": {
+                  "url": "https://media.fixture/fe6360bef5f2ceae.png",
+                  "width": 360,
+                  "height": 540,
+                  "variants": [
+                    {
+                      "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
+                      "width": 160
+                    },
+                    {
+                      "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
+                      "width": 320
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000501",
+                "slug": "a-lamina-do-crepusculo",
+                "title": "A Lâmina do Crepúsculo",
+                "type": "MANGA",
+                "status": "ONGOING",
+                "ratingAverage": null,
+                "latestChapter": {
+                  "id": "0193f000-0000-7000-8000-000000000603",
+                  "displayNumber": "3",
+                  "title": "Capítulo 3",
+                  "publishedAt": "2026-12-14T10:35:26.048790+00:00"
+                },
+                "cover": {
+                  "url": "https://media.fixture/3df8ba9b3bda8714.png",
+                  "width": 360,
+                  "height": 540,
+                  "variants": [
+                    {
+                      "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
+                      "width": 160
+                    },
+                    {
+                      "url": "https://media.fixture/3800bde88dd33868.jpg",
+                      "width": 320
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000502",
+                "slug": "jardim-de-neon",
+                "title": "Jardim de Neon",
+                "type": "MANHWA",
+                "status": "ONGOING",
+                "ratingAverage": 9.1,
+                "latestChapter": {
+                  "id": "0193f000-0000-7000-8000-000000000613",
+                  "displayNumber": "3",
+                  "title": "Capítulo 3",
+                  "publishedAt": "2026-12-14T10:35:26.048790+00:00"
+                },
+                "cover": {
+                  "url": "https://media.fixture/67ce02ea649ec32d.png",
+                  "width": 360,
+                  "height": 540,
+                  "variants": [
+                    {
+                      "url": "https://media.fixture/57ecea4604ba569e.jpg",
+                      "width": 160
+                    },
+                    {
+                      "url": "https://media.fixture/f5327a60217dcc8c.jpg",
+                      "width": 320
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "2fdf284fb4ab9ebaee3d": {
+      "data": {
+        "announcements": []
       }
     },
     "7f8aac0aa691659c5715": {

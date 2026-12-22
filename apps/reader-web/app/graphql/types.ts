@@ -47,6 +47,18 @@ export interface FeaturedWork extends WorkCard {
   chapters: { nodes: { id: string }[] }
 }
 
+/** A hand-picked list of works. */
+export interface CollectionRail {
+  id: string
+  slug: string
+  title: string
+  works: WorkCard[]
+}
+export interface CollectionDetail extends CollectionRail {
+  description: string
+  workCount: number
+}
+
 export interface WorkDetail extends WorkCard {
   altTitles: string[]
   synopsis: string

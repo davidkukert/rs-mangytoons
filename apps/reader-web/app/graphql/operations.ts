@@ -7,9 +7,7 @@ const USER = 'id email username displayName roles createdAt'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
 
 export const HOME = `query Home($signedIn: Boolean!) {
-  featured: works(sort: POPULAR, first: 5) {
-    nodes { ${WORK_CARD} synopsis genres { id slug name } chapters(first: 1) { nodes { id } } }
-  }
+  featured: featuredWorks { ${WORK_CARD} synopsis genres { id slug name } chapters(first: 1) { nodes { id } } }
   genres { id slug name }
   latest: works(sort: LATEST_CHAPTER, first: 12) { nodes { ${WORK_CARD} } }
   popular: works(sort: POPULAR, first: 12) { nodes { ${WORK_CARD} } }
@@ -20,6 +18,13 @@ export const HOME = `query Home($signedIn: Boolean!) {
     work { ${WORK_CARD} }
   }
 }`
+
+/** Collections of the home page (apart from HOME: together they would exceed the complexity limit). */
+export const HOME_COLLECTIONS = `query HomeCollections { collections(first: 6) { id slug title works(first: 12) { ${WORK_CARD} } } }`
+export const COLLECTION = `query Collection($slug: String!) {
+  collection(slug: $slug) { id slug title description workCount works(first: 100) { ${WORK_CARD} } }
+}`
+export const ANNOUNCEMENTS = 'query Announcements { announcements { id message tone linkUrl linkLabel endsAt } }'
 
 /** Works of one genre (the home page's genre spotlight). */
 export const GENRE_WORKS = `query GenreWorks($genre: ID!) {

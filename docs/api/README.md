@@ -250,6 +250,20 @@ Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(w
 | `works(sort: TOP_RATED)` | obras com menos de 5 notas ficam por último |
 | `workInsights(workId)` | painel, com `dashboard.read`: leitores, biblioteca, distribuição das notas e, por capítulo publicado, quem abriu, terminou e parou (sem ler há mais de 14 dias e com capítulos por ler) |
 
+### Vitrine
+
+| Operação | Observação |
+|----------|------------|
+| `featuredWorks(limit)` | destaques escolhidos que o leitor pode abrir; sem nenhum, as obras mais populares |
+| `collections(first)` / `collection(id, slug)` | coleções publicadas e com obras; `works(first)` na ordem escolhida |
+| `announcements` | avisos no ar agora |
+| `featuredSelection`, `collections(includeHidden: true)`, `announcements(all: true)` | tudo, inclusive rascunhos e obras não publicadas |
+| `setFeaturedWorks(workIds)` | substitui os destaques (até 10); lista vazia volta ao automático |
+| `saveCollection(id, input)` / `deleteCollection(id)` / `reorderCollections(ids)` | sem `id`, cria; até 50 coleções de 100 obras |
+| `saveAnnouncement(id, input)` / `deleteAnnouncement(id)` | o link é um caminho do site ou `https://`; sem fim, fica até ser encerrado |
+
+As quatro últimas linhas exigem `showcase.manage`.
+
 ### Notificações
 
 Na **primeira** publicação de um capítulo, imediata ou agendada, a mesma transação

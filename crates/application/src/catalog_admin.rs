@@ -77,7 +77,7 @@ pub struct NamedInput {
     pub alt_names: Option<Vec<String>>,
 }
 
-fn dedup(ids: &[Uuid]) -> Vec<Uuid> {
+pub(crate) fn dedup(ids: &[Uuid]) -> Vec<Uuid> {
     let mut out = Vec::new();
     for id in ids {
         if !out.contains(id) {

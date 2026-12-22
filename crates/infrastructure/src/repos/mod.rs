@@ -12,6 +12,7 @@ pub mod ratings;
 pub mod roles;
 pub mod security_events;
 pub mod sessions;
+pub mod showcase;
 pub mod terms;
 pub mod users;
 pub mod works;

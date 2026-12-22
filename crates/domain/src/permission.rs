@@ -13,6 +13,7 @@ text_enum! {
         RolesManage => "roles.manage",
         AuditRead => "audit.read",
         ContentPurge => "content.purge",
+        ShowcaseManage => "showcase.manage",
     }
 }
 

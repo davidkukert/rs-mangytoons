@@ -20,6 +20,7 @@ pub mod rate_limit;
 pub mod ratings;
 pub mod seed;
 mod seed_art;
+pub mod showcase;
 pub mod system;
 pub mod users;
 
