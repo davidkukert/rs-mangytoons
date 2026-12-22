@@ -233,6 +233,10 @@ type Collection {
 	isPublished: Boolean!
 	updatedAt: DateTime!
 	"""
+	Display name of who made the list it was copied from.
+	"""
+	credit: String
+	"""
 	Works in the chosen order. Unpublished ones (`includeHidden`) require
 	`showcase.manage`.
 	"""
@@ -1009,6 +1013,10 @@ type Mutation {
 	"""
 	setListPublic(id: ID!, public: Boolean!): ReadingList!
 	"""
+	Likes a list of someone else or takes the like back.
+	"""
+	setListLiked(id: ID!, liked: Boolean!): ReadingList!
+	"""
 	Asks the moderators to look at a list of someone else.
 	"""
 	reportList(id: ID!, reason: CommentReason!): Boolean!
@@ -1046,6 +1054,11 @@ type Mutation {
 	Deletes the list for good; its works stay. Requires `showcase.manage`.
 	"""
 	deleteCollection(id: ID!): Boolean!
+	"""
+	A new draft collection from a public list of a reader, with credit.
+	Requires `showcase.manage`.
+	"""
+	copyListToCollection(listId: ID!): Collection!
 	"""
 	Order of the collections on the home page. Requires `showcase.manage`.
 	"""
@@ -1151,6 +1164,14 @@ type ProgressUpdatePayload {
 	progress (e.g. from another device); the client should adopt `progress`.
 	"""
 	applied: Boolean!
+}
+
+enum PublicListSort {
+	"""
+	Latest published first.
+	"""
+	RECENT
+	MOST_LIKED
 }
 
 enum PublicationStatus {
@@ -1268,6 +1289,23 @@ type Query {
 	"""
 	readingList(id: ID!): ReadingList
 	"""
+	Public lists of every reader, while they have something to read.
+	"""
+	publicLists(
+		"""
+		Part of the name.
+		"""
+		search: String,
+		"""
+		Only the ones that have this work.
+		"""
+		workId: ID,		sort: PublicListSort! = RECENT,		first: Int,		after: String
+	): ReadingListConnection!
+	"""
+	Lists of others the viewer liked, the latest liked first.
+	"""
+	myLikedLists(first: Int, after: String): ReadingListConnection!
+	"""
 	Whether readers can make their lists public.
 	"""
 	publicListsEnabled: Boolean!
@@ -1303,7 +1341,12 @@ type Query {
 	Published collections with works, in the chosen order. All of them
 	(`includeHidden`) require `showcase.manage`.
 	"""
-	collections(first: Int! = 6, includeHidden: Boolean! = false): [Collection!]!
+	collections(		first: Int! = 6,		includeHidden: Boolean! = false,
+		"""
+		Only the ones that have this work.
+		"""
+		workId: ID
+	): [Collection!]!
 	"""
 	A collection by id or slug (`null` when missing or not published).
 	"""
@@ -1383,6 +1426,11 @@ type ReadingList {
 	Only for its owner; `null` for the others.
 	"""
 	state: ReadingListState
+	likeCount: Int!
+	"""
+	The viewer liked it.
+	"""
+	liked: Boolean!
 	"""
 	The viewer already reported it as it is now.
 	"""
@@ -1399,6 +1447,15 @@ type ReadingList {
 	Works in the chosen order.
 	"""
 	works(first: Int, after: String): WorkConnection!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ReadingListConnection {
+	nodes: [ReadingList!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
 }
 
 enum ReadingListState {

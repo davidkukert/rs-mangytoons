@@ -1,6 +1,11 @@
 use std::collections::HashMap;
 
-use domain::{catalog::Work, comment::CommentReason, reading_list::ReadingList, Timestamp};
+use domain::{
+    catalog::Work,
+    comment::{fold_words, CommentReason},
+    reading_list::ReadingList,
+    Timestamp,
+};
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
 use uuid::Uuid;
 
@@ -8,16 +13,25 @@ use super::{showcase::PUBLIC_WORK, works::WORK_COLUMNS};
 
 const COLUMNS: &str = "l.id, l.user_id, l.title, l.description, l.is_public, l.version, l.words, \
     l.approved_version, l.refused_at, l.hidden_at, l.queued_at, l.created_at, l.updated_at, \
-    (l.is_public AND l.hidden_at IS NULL \
+    l.published_at, l.like_count";
+/// Anyone can open it now.
+const LISTED: &str = "(l.is_public AND l.hidden_at IS NULL \
       AND (cardinality(l.words) = 0 OR l.approved_version IS NOT DISTINCT FROM l.version) \
       AND (SELECT lists_enabled FROM comment_settings) \
-      AND EXISTS (SELECT 1 FROM users o WHERE o.id = l.user_id AND o.status = 'active' AND o.deleted_at IS NULL)) \
-    AS listed";
+      AND EXISTS (SELECT 1 FROM users o WHERE o.id = l.user_id AND o.status = 'active' AND o.deleted_at IS NULL))";
+
+/// It has something to read.
+fn readable() -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM reading_list_works lw JOIN works w ON w.id = lw.work_id \
+          WHERE lw.list_id = l.id AND {PUBLIC_WORK})"
+    )
+}
 
 /// The most recently changed first.
 pub async fn of_user<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<Vec<ReadingList>> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT {COLUMNS} FROM reading_lists l WHERE l.user_id = $1 ORDER BY l.updated_at DESC, l.id"
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l WHERE l.user_id = $1 ORDER BY l.updated_at DESC, l.id"
     )))
     .bind(user)
     .fetch_all(db)
@@ -26,7 +40,7 @@ pub async fn of_user<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<Ve
 
 pub async fn find<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<ReadingList>> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT {COLUMNS} FROM reading_lists l WHERE l.id = $1"
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l WHERE l.id = $1"
     )))
     .bind(id)
     .fetch_optional(db)
@@ -36,7 +50,7 @@ pub async fn find<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<
 /// Changes to one list wait for each other.
 pub async fn lock<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Option<ReadingList>> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT {COLUMNS} FROM reading_lists l WHERE l.id = $1 FOR UPDATE"
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l WHERE l.id = $1 FOR UPDATE"
     )))
     .bind(id)
     .fetch_optional(db)
@@ -62,13 +76,14 @@ pub async fn insert<'e>(
     description: &str,
 ) -> sqlx::Result<ReadingList> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "INSERT INTO reading_lists AS l (id, user_id, title, description) VALUES ($1, $2, $3, $4) \
-         RETURNING {COLUMNS}"
+        "INSERT INTO reading_lists AS l (id, user_id, title, description, search_text) VALUES ($1, $2, $3, $4, $5) \
+         RETURNING {COLUMNS}, {LISTED} AS listed"
     )))
     .bind(domain::new_id())
     .bind(user)
     .bind(title)
     .bind(description)
+    .bind(fold_words(title))
     .fetch_one(db)
     .await
 }
@@ -82,21 +97,22 @@ pub async fn update<'e>(
     words: &[String],
 ) -> sqlx::Result<ReadingList> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "UPDATE reading_lists l SET title = $2, description = $3, words = $4, \
+        "UPDATE reading_lists l SET title = $2, description = $3, words = $4, search_text = $5, \
            version = version + 1, updated_at = now() \
-         WHERE l.id = $1 RETURNING {COLUMNS}"
+         WHERE l.id = $1 RETURNING {COLUMNS}, {LISTED} AS listed"
     )))
     .bind(id)
     .bind(title)
     .bind(description)
     .bind(words)
+    .bind(fold_words(title))
     .fetch_one(db)
     .await
 }
 
 pub async fn touch<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<ReadingList> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "UPDATE reading_lists l SET updated_at = now() WHERE l.id = $1 RETURNING {COLUMNS}"
+        "UPDATE reading_lists l SET updated_at = now() WHERE l.id = $1 RETURNING {COLUMNS}, {LISTED} AS listed"
     )))
     .bind(id)
     .fetch_one(db)
@@ -239,7 +255,7 @@ pub async fn with_work<'e>(
 
 pub async fn by_ids<'e>(db: impl PgExecutor<'e>, ids: &[Uuid]) -> sqlx::Result<Vec<ReadingList>> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT {COLUMNS} FROM reading_lists l WHERE l.id = ANY($1)"
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l WHERE l.id = ANY($1)"
     )))
     .bind(ids)
     .fetch_all(db)
@@ -253,7 +269,9 @@ pub async fn set_public<'e>(
     words: &[String],
 ) -> sqlx::Result<()> {
     sqlx::query(
-        "UPDATE reading_lists SET is_public = $2, words = $3, refused_at = NULL WHERE id = $1",
+        "UPDATE reading_lists SET is_public = $2, words = $3, refused_at = NULL, \
+           published_at = CASE WHEN $2 THEN COALESCE(published_at, now()) ELSE published_at END \
+         WHERE id = $1",
     )
     .bind(id)
     .bind(public)
@@ -271,7 +289,7 @@ pub async fn requeue<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<Read
              (cardinality(l.words) > 0 AND l.approved_version IS DISTINCT FROM l.version) \
              OR EXISTS (SELECT 1 FROM list_reports r WHERE r.list_id = l.id AND r.closed_at IS NULL)) \
            THEN COALESCE(l.queued_at, now()) END \
-         WHERE l.id = $1 RETURNING {COLUMNS}"
+         WHERE l.id = $1 RETURNING {COLUMNS}, {LISTED} AS listed"
     )))
     .bind(id)
     .fetch_one(db)
@@ -394,7 +412,7 @@ pub async fn queue<'e>(
         ("l.queued_at", ">", "ASC")
     };
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT {COLUMNS}, u.display_name, u.username, \
+        "SELECT {COLUMNS}, {LISTED} AS listed, u.display_name, u.username, \
            EXISTS (SELECT 1 FROM comment_suspensions s WHERE s.user_id = l.user_id AND (s.until IS NULL OR s.until > now())) AS suspended \
          FROM reading_lists l JOIN users u ON u.id = l.user_id \
          WHERE {at} IS NOT NULL AND ($1::timestamptz IS NULL OR ({at}, l.id) {cmp} ($1, $2)) \
@@ -429,4 +447,155 @@ pub async fn set_enabled<'e>(db: impl PgExecutor<'e>, on: bool) -> sqlx::Result<
         .execute(db)
         .await?;
     Ok(r.rows_affected() == 1)
+}
+
+// ----- finding and liking ----------------------------------------------------------
+
+#[derive(Debug, Clone, Default)]
+pub struct ListSearch<'a> {
+    pub name: Option<&'a str>,
+    /// Only lists that have it.
+    pub work: Option<Uuid>,
+}
+
+const MATCHES: &str = "($1::text IS NULL OR l.search_text LIKE '%' || $1 || '%') \
+    AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM reading_list_works x WHERE x.list_id = l.id AND x.work_id = $2))";
+
+/// `fold_words` leaves no LIKE wildcards.
+fn name_of(q: &ListSearch<'_>) -> Option<String> {
+    q.name.map(fold_words).filter(|n| !n.is_empty())
+}
+
+/// Public lists with something to read, the latest published first.
+pub async fn recent<'e>(
+    db: impl PgExecutor<'e>,
+    q: &ListSearch<'_>,
+    after: Option<(Timestamp, Uuid)>,
+    limit: i64,
+) -> sqlx::Result<Vec<ReadingList>> {
+    let readable = readable();
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l \
+         WHERE {LISTED} AND l.published_at IS NOT NULL AND {readable} AND {MATCHES} \
+           AND ($3::timestamptz IS NULL OR (l.published_at, l.id) < ($3, $4)) \
+         ORDER BY l.published_at DESC, l.id DESC LIMIT $5"
+    )))
+    .bind(name_of(q))
+    .bind(q.work)
+    .bind(after.map(|a| a.0))
+    .bind(after.map(|a| a.1))
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
+/// The same lists, the most liked first.
+pub async fn most_liked<'e>(
+    db: impl PgExecutor<'e>,
+    q: &ListSearch<'_>,
+    after: Option<(i32, Uuid)>,
+    limit: i64,
+) -> sqlx::Result<Vec<ReadingList>> {
+    let readable = readable();
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l \
+         WHERE {LISTED} AND l.published_at IS NOT NULL AND {readable} AND {MATCHES} \
+           AND ($3::int IS NULL OR (l.like_count, l.id) < ($3, $4)) \
+         ORDER BY l.like_count DESC, l.id DESC LIMIT $5"
+    )))
+    .bind(name_of(q))
+    .bind(q.work)
+    .bind(after.map(|a| a.0))
+    .bind(after.map(|a| a.1))
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn count_public<'e>(db: impl PgExecutor<'e>, q: &ListSearch<'_>) -> sqlx::Result<i64> {
+    let readable = readable();
+    sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT count(*) FROM reading_lists l \
+         WHERE {LISTED} AND l.published_at IS NOT NULL AND {readable} AND {MATCHES}"
+    )))
+    .bind(name_of(q))
+    .bind(q.work)
+    .fetch_one(db)
+    .await
+}
+
+/// The list must be locked, so the count stays right.
+pub async fn set_liked(
+    conn: &mut PgConnection,
+    id: Uuid,
+    user: Uuid,
+    liked: bool,
+) -> sqlx::Result<()> {
+    let sql = if liked {
+        "INSERT INTO list_likes (list_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM list_likes WHERE list_id = $1 AND user_id = $2"
+    };
+    sqlx::query(sql)
+        .bind(id)
+        .bind(user)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query(
+        "UPDATE reading_lists SET like_count = (SELECT count(*) FROM list_likes WHERE list_id = $1) \
+         WHERE id = $1",
+    )
+    .bind(id)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+pub async fn is_liked<'e>(db: impl PgExecutor<'e>, id: Uuid, user: Uuid) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM list_likes WHERE list_id = $1 AND user_id = $2)",
+    )
+    .bind(id)
+    .bind(user)
+    .fetch_one(db)
+    .await
+}
+
+/// Lists the user liked that are still public, the latest liked first.
+pub async fn liked_by<'e>(
+    db: impl PgExecutor<'e>,
+    user: Uuid,
+    after: Option<(Timestamp, Uuid)>,
+    limit: i64,
+) -> sqlx::Result<Vec<(Timestamp, ReadingList)>> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        liked_at: Timestamp,
+        #[sqlx(flatten)]
+        list: ReadingList,
+    }
+    let rows: Vec<Row> = sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT k.created_at AS liked_at, {COLUMNS}, {LISTED} AS listed \
+         FROM list_likes k JOIN reading_lists l ON l.id = k.list_id \
+         WHERE k.user_id = $1 AND {LISTED} \
+           AND ($2::timestamptz IS NULL OR (k.created_at, k.list_id) < ($2, $3)) \
+         ORDER BY k.created_at DESC, k.list_id DESC LIMIT $4"
+    )))
+    .bind(user)
+    .bind(after.map(|a| a.0))
+    .bind(after.map(|a| a.1))
+    .bind(limit)
+    .fetch_all(db)
+    .await?;
+    Ok(rows.into_iter().map(|r| (r.liked_at, r.list)).collect())
+}
+
+pub async fn count_liked_by<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<i64> {
+    sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT count(*) FROM list_likes k JOIN reading_lists l ON l.id = k.list_id \
+         WHERE k.user_id = $1 AND {LISTED}"
+    )))
+    .bind(user)
+    .fetch_one(db)
+    .await
 }

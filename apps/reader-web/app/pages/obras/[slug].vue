@@ -462,6 +462,10 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
         </div>
       </div>
 
+      <AppearsIn
+        :work-id="work.id"
+        class="similar"
+      />
       <WorkRail
         v-if="similarWorks.length"
         class="similar"

@@ -26,6 +26,8 @@ pub struct CollectionInput {
     pub description: String,
     pub is_published: bool,
     pub work_ids: Vec<Uuid>,
+    /// Who made the list it comes from; only for new collections.
+    pub credit: Option<Uuid>,
 }
 
 pub struct AnnouncementInput {
@@ -123,18 +125,20 @@ impl App {
     // ----- collections --------------------------------------------------------
 
     /// Published collections with something to read; all of them with
-    /// `include_hidden` (for who manages the showcase).
+    /// `include_hidden` (for who manages the showcase). With `work`, only the
+    /// ones that have it.
     pub async fn collections(
         &self,
         actor: &Actor,
         include_hidden: bool,
+        work: Option<Uuid>,
         limit: i32,
     ) -> AppResult<Vec<Collection>> {
         if include_hidden {
             actor.require(Permission::ShowcaseManage)?;
         }
         let limit = i64::from(limit).clamp(1, MAX_COLLECTIONS);
-        Ok(repos::showcase::collections(&self.db, !include_hidden, limit).await?)
+        Ok(repos::showcase::collections(&self.db, !include_hidden, work, limit).await?)
     }
 
     /// Unpublished collections only for who manages the showcase.
@@ -210,6 +214,7 @@ impl App {
                 title,
                 description,
                 is_published: input.is_published,
+                credit_user_id: input.credit,
                 created_at: now,
                 updated_at: now,
             },
@@ -240,6 +245,45 @@ impl App {
         audit::record(&mut *tx, actor, action, "collection", Some(id), changes).await?;
         tx.commit().await?;
         Ok(saved)
+    }
+
+    /// A new draft collection with the texts and the first works of a public
+    /// list, crediting who made it.
+    pub async fn copy_list_to_collection(
+        &self,
+        actor: &Actor,
+        list: Uuid,
+    ) -> AppResult<Collection> {
+        actor.require(Permission::ShowcaseManage)?;
+        let list = repos::reading_lists::find(&self.db, list)
+            .await?
+            .filter(|l| l.listed)
+            .ok_or(AppError::NotFound("list"))?;
+        let works =
+            repos::reading_lists::works(&self.db, list.id, None, MAX_COLLECTION_WORKS as i64)
+                .await?;
+        let base = match domain::validation::slugify(&list.title) {
+            s if s.is_empty() => "lista".to_string(),
+            s => s,
+        };
+        let mut slug = base.clone();
+        let mut n = 1;
+        while repos::showcase::find_collection_by_slug(&self.db, &slug)
+            .await?
+            .is_some()
+        {
+            n += 1;
+            slug = format!("{base}-{n}");
+        }
+        let input = CollectionInput {
+            title: list.title,
+            slug: Some(slug),
+            description: list.description,
+            is_published: false,
+            work_ids: works.into_iter().map(|(_, w)| w.id).collect(),
+            credit: Some(list.user_id),
+        };
+        self.save_collection(actor, None, input).await
     }
 
     /// Deletes the list, not its works. The audit log keeps what it had.
@@ -276,9 +320,9 @@ impl App {
         let mut tx = self.db.begin().await?;
         repos::showcase::lock(&mut tx).await?;
         let titles = |list: &[Collection]| list.iter().map(|c| c.title.clone()).collect::<Vec<_>>();
-        let before = repos::showcase::collections(&mut *tx, false, MAX_COLLECTIONS).await?;
+        let before = repos::showcase::collections(&mut *tx, false, None, MAX_COLLECTIONS).await?;
         repos::showcase::order_collections(&mut *tx, ids).await?;
-        let after = repos::showcase::collections(&mut *tx, false, MAX_COLLECTIONS).await?;
+        let after = repos::showcase::collections(&mut *tx, false, None, MAX_COLLECTIONS).await?;
         audit::record(
             &mut *tx,
             actor,

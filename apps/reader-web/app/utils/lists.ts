@@ -1,4 +1,4 @@
-import type { ReadingListState } from '~/graphql/types'
+import type { PublicListCard, ReadingListState } from '~/graphql/types'
 
 /** What went wrong with a list, naming the limits. */
 export function listError(e: unknown): string {
@@ -9,6 +9,9 @@ export function listError(e: unknown): string {
 }
 
 export const workCountLabel = (n: number) => (n === 1 ? '1 obra' : `${n} obras`)
+
+export const likeCountLabel = (n: number) => (n === 1 ? '1 curtida' : `${n} curtidas`)
+export const publicListMeta = (l: PublicListCard) => [`De ${l.owner}`, workCountLabel(l.workCount), l.likeCount ? likeCountLabel(l.likeCount) : ''].filter(Boolean).join(' · ')
 
 /** Who sees a list now, for its owner. */
 export const LIST_STATE_LABEL: Record<ReadingListState, string> = {

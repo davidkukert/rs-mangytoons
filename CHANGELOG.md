@@ -15,6 +15,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   compartilhar. Listas de outras pessoas podem ser denunciadas.
 - Palavra proibida no nome ou na descrição: a lista só é publicada depois de
   aprovada. Quem criou recebe a resposta nas notificações.
+- Leitor: página "Coleções", com as escolhas da equipe e as listas públicas, por
+  mais recentes ou mais curtidas e com busca pelo nome. Dá para curtir listas; as
+  curtidas ficam na biblioteca. A página da obra mostra onde ela aparece.
+- Painel: em "Vitrine", copiar uma lista pública para uma coleção, com crédito a
+  quem a criou.
 - Painel: aba "Listas" em "Relatos" para aprovar, recusar, ocultar e restaurar, e
   opção para desligar as listas públicas do site.
 

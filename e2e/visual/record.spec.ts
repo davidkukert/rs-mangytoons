@@ -83,6 +83,8 @@ test('record the reader screens', async ({ page, request }) => {
   await settle(page)
   await page.goto(`${READER_URL}/sobre`)
   await settle(page)
+  await page.goto(`${READER_URL}/colecoes`)
+  await settle(page)
   await page.goto(`${READER_URL}/catalogo?vista=lista&ordem=TITLE_ASC`)
   await settle(page)
   await page.goto(`${READER_URL}/catalogo`)
@@ -95,7 +97,7 @@ test('record the reader screens', async ({ page, request }) => {
   expect(chapter).toBeTruthy()
   await page.goto(`${READER_URL}${chapter}`)
   await settle(page)
-  await rec.save('reader', { home: '/', catalog: '/catalogo', 'catalog-list': '/catalogo?vista=lista&ordem=TITLE_ASC', work: work!, chapter: chapter!, about: '/sobre' }, {}, request)
+  await rec.save('reader', { home: '/', catalog: '/catalogo', 'catalog-list': '/catalogo?vista=lista&ordem=TITLE_ASC', work: work!, chapter: chapter!, about: '/sobre', collections: '/colecoes' }, {}, request)
 })
 
 test('record the admin screens', async ({ page, request }) => {

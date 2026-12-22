@@ -1,5 +1,6 @@
 use async_graphql::{Context, Object, ID};
 use domain::{
+    identity::UserStatus,
     showcase::{Announcement, Collection, MAX_COLLECTION_WORKS},
     Permission,
 };
@@ -8,7 +9,7 @@ use super::{enums::AnnouncementTone, work::WorkNode};
 use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
-    loaders::{load_err, CollectionCountKey, CollectionWorksKey},
+    loaders::{load_err, CollectionCountKey, CollectionWorksKey, UserKey},
     scalars::{id_of, DateTime},
 };
 
@@ -41,6 +42,21 @@ impl CollectionNode {
     }
     async fn updated_at(&self) -> DateTime {
         self.0.updated_at
+    }
+    /// Display name of who made the list it was copied from.
+    async fn credit(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
+        let Some(id) = self.0.credit_user_id else {
+            return Ok(None);
+        };
+        let user = ctx
+            .loaders()
+            .users
+            .load_one(UserKey(id))
+            .await
+            .map_err(load_err)?;
+        Ok(user
+            .filter(|u| u.status == UserStatus::Active)
+            .map(|u| u.display_name))
     }
     /// Works in the chosen order. Unpublished ones (`includeHidden`) require
     /// `showcase.manage`.

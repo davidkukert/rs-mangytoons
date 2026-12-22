@@ -22,7 +22,7 @@ export const HOME = `query Home($signedIn: Boolean!) {
 /** Collections of the home page (apart from HOME: together they would exceed the complexity limit). */
 export const HOME_COLLECTIONS = `query HomeCollections { collections(first: 6) { id slug title works(first: 12) { ${WORK_CARD} } } }`
 export const COLLECTION = `query Collection($slug: String!) {
-  collection(slug: $slug) { id slug title description workCount works(first: 100) { ${WORK_CARD} } }
+  collection(slug: $slug) { id slug title description credit workCount works(first: 100) { ${WORK_CARD} } }
 }`
 export const ANNOUNCEMENTS = 'query Announcements { announcements { id message tone linkUrl linkLabel endsAt } }'
 
@@ -174,14 +174,33 @@ export const MY_LISTS = `query MyLists { myLists { id title description state up
 export const READING_LIST = `query ReadingList($id: ID!, $after: String) {
   publicListsEnabled
   readingList(id: $id) {
-    id title description state mine owner reported
+    id title description state mine owner reported liked likeCount
     works(first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${WORK_CARD} } }
   }
 }`
 export const LISTS_FOR_WORK = `query ListsForWork($w: ID!) { myLists { id title workCount } myListsWith(workId: $w) }`
 export const SAVE_LIST = `mutation SaveList($id: ID, $t: String!, $d: String!) { saveList(id: $id, title: $t, description: $d) { id title description state } }`
 export const SET_LIST_PUBLIC = `mutation SetListPublic($id: ID!, $p: Boolean!) { setListPublic(id: $id, public: $p) { state } }`
+export const SET_LIST_LIKED = `mutation SetListLiked($id: ID!, $l: Boolean!) { setListLiked(id: $id, liked: $l) { liked likeCount } }`
 export const REPORT_LIST = `mutation ReportList($id: ID!, $r: CommentReason!) { reportList(id: $id, reason: $r) }`
 export const DELETE_LIST = `mutation DeleteList($id: ID!) { deleteList(id: $id) }`
 export const SET_WORK_IN_LIST = `mutation SetWorkInList($l: ID!, $w: ID!, $p: Boolean!) { setWorkInList(listId: $l, workId: $w, present: $p) { workCount } }`
 export const REORDER_LIST = `mutation ReorderList($id: ID!, $w: [ID!]!) { reorderList(id: $id, workIds: $w) { id } }`
+
+// ----- collections and public lists ------------------------------------------------------
+const PUBLIC_LIST = `id title owner workCount likeCount previews { id title cover { ${IMAGE} } }`
+/** Up to 50 collections: only what the covers need, to stay under the complexity limit. */
+export const TEAM_COLLECTIONS = `query TeamCollections {
+  publicListsEnabled
+  collections(first: 50) { id slug title workCount works(first: 4) { id title cover { url width variants { url width } } } }
+}`
+export const PUBLIC_LISTS = `query PublicLists($q: String, $s: PublicListSort!, $after: String) {
+  publicLists(search: $q, sort: $s, first: 24, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${PUBLIC_LIST} } }
+}`
+export const MY_LIKED_LISTS = `query MyLikedLists($after: String) {
+  myLikedLists(first: 24, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${PUBLIC_LIST} } }
+}`
+export const APPEARS_IN = `query AppearsIn($w: ID!) {
+  collections(workId: $w, first: 4) { id slug title }
+  publicLists(workId: $w, sort: MOST_LIKED, first: 4) { nodes { id title owner } }
+}`

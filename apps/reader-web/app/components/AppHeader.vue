@@ -63,6 +63,7 @@ async function signOut() {
       >
         <NuxtLink to="/">Início</NuxtLink>
         <NuxtLink to="/catalogo">Catálogo</NuxtLink>
+        <NuxtLink to="/colecoes">Coleções</NuxtLink>
         <NuxtLink to="/biblioteca">Biblioteca</NuxtLink>
       </nav>
 

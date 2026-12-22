@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookMarked, Compass, House, LogIn, User } from 'lucide-vue-next'
+import { BookMarked, Compass, House, LibraryBig, LogIn, User } from 'lucide-vue-next'
 
 /** Main navigation on small screens (fixed to the bottom, thumb-friendly). */
 const { signedIn } = useSession()
@@ -8,6 +8,7 @@ const route = useRoute()
 const items = computed(() => [
   { to: '/', label: 'Início', icon: House, active: route.path === '/' },
   { to: '/catalogo', label: 'Catálogo', icon: Compass, active: route.path.startsWith('/catalogo') || route.path.startsWith('/obras') },
+  { to: '/colecoes', label: 'Coleções', icon: LibraryBig, active: route.path.startsWith('/colecoes') || route.path.startsWith('/listas') },
   { to: '/biblioteca', label: 'Biblioteca', icon: BookMarked, active: route.path.startsWith('/biblioteca') },
   signedIn.value
     ? { to: '/perfil', label: 'Perfil', icon: User, active: route.path.startsWith('/perfil') }
@@ -46,7 +47,7 @@ const items = computed(() => [
   bottom: 0;
   z-index: var(--z-header);
   display: none;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   border-top: var(--border-width) solid var(--border);

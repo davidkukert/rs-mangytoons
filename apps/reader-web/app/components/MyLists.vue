@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ListPlus, Plus } from 'lucide-vue-next'
-import { MY_LISTS } from '~/graphql/operations'
-import type { ReadingListCard, ReadingListTexts } from '~/graphql/types'
+import { MY_LIKED_LISTS, MY_LISTS } from '~/graphql/operations'
+import type { Connection, PublicListCard, ReadingListCard, ReadingListTexts } from '~/graphql/types'
 
-/** The reader's own lists, in the library. */
+/** The reader's own lists and the ones they liked, in the library. */
 const api = useApi()
 const creating = ref(false)
 const { data, error, pending, refresh } = useAsync(() => api.request<{ myLists: ReadingListCard[] }>(MY_LISTS))
 const lists = computed(() => data.value?.myLists ?? [])
+const liked = useMore<PublicListCard>(async after =>
+  (await api.request<{ myLikedLists: Connection<PublicListCard> }>(MY_LIKED_LISTS, { after })).myLikedLists)
 const created = (l: ReadingListTexts) => navigateTo(`/listas/${l.id}`)
 </script>
 
@@ -51,31 +53,46 @@ const created = (l: ReadingListTexts) => navigateTo(`/listas/${l.id}`)
             v-for="l in lists"
             :key="l.id"
           >
-            <NuxtLink :to="`/listas/${l.id}`">
-              <span
-                class="covers"
-                aria-hidden="true"
-              >
-                <WorkCover
-                  v-for="w in l.previews"
-                  :key="w.id"
-                  :cover="w.cover"
-                  :title="w.title"
-                  sizes="4rem"
-                  decorative
-                />
-                <ListPlus
-                  v-if="!l.previews.length"
-                  :size="24"
-                />
-              </span>
-              <strong>{{ l.title }}</strong>
-              <span class="meta">{{ workCountLabel(l.workCount) }} · {{ LIST_STATE_LABEL[l.state ?? 'PRIVATE'] }}</span>
-            </NuxtLink>
+            <ListCard
+              :to="`/listas/${l.id}`"
+              :title="l.title"
+              :covers="l.previews"
+              :meta="`${workCountLabel(l.workCount)} · ${LIST_STATE_LABEL[l.state ?? 'PRIVATE']}`"
+            />
           </li>
         </ul>
       </template>
     </StateBlock>
+    <section
+      v-if="liked.items.value.length"
+      class="liked"
+      aria-labelledby="h-curtidas"
+    >
+      <h2 id="h-curtidas">
+        Listas que você curtiu
+      </h2>
+      <ul class="lists">
+        <li
+          v-for="l in liked.items.value"
+          :key="l.id"
+        >
+          <ListCard
+            :to="`/listas/${l.id}`"
+            :title="l.title"
+            :covers="l.previews"
+            :meta="publicListMeta(l)"
+          />
+        </li>
+      </ul>
+      <UiButton
+        v-if="liked.hasMore.value"
+        class="more"
+        :loading="liked.loadingMore.value"
+        @click="liked.loadMore"
+      >
+        Carregar mais
+      </UiButton>
+    </section>
     <ListFormDialog
       v-model:open="creating"
       @saved="created"
@@ -107,43 +124,16 @@ const created = (l: ReadingListTexts) => navigateTo(`/listas/${l.id}`)
   list-style: none;
 }
 
-.lists a {
-  display: grid;
-  gap: var(--space-1);
-  height: 100%;
-  padding: var(--space-3);
-  align-content: start;
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: inherit;
-  text-decoration: none;
+.liked {
+  margin-top: var(--space-8);
 }
 
-.lists a:hover {
-  border-color: var(--accent);
+h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-xl);
 }
 
-.covers {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-2);
-  min-height: 5rem;
-  margin-bottom: var(--space-2);
-  color: var(--muted);
-}
-
-.covers > svg {
-  grid-column: 1 / -1;
-  place-self: center;
-}
-
-.lists strong {
-  overflow-wrap: anywhere;
-}
-
-.meta {
-  color: var(--muted);
-  font-size: var(--text-sm);
+.more {
+  margin-top: var(--space-4);
 }
 </style>

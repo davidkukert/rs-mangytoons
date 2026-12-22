@@ -50,7 +50,8 @@ useHead({ title: 'Termos de uso — Mangytoons' })
       Suas listas são privadas até você torná-las públicas, e podem voltar a ser
       privadas quando quiser. Uma lista pública mostra o nome, a descrição, as
       obras e seu nome de exibição a qualquer pessoa. Ela pode passar por
-      avaliação antes de ser publicada, ser denunciada e ser ocultada.
+      avaliação antes de ser publicada, ser denunciada e ser ocultada. A equipe
+      pode copiar a seleção de obras para uma coleção do site, com seu nome.
     </p>
     <h2>Uso adequado</h2>
     <p>

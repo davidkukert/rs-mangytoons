@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ArrowUpDown, Flag, Globe, Lock, Pencil, Share2, Trash2, X } from 'lucide-vue-next'
-import { DELETE_LIST, READING_LIST, REORDER_LIST, SET_LIST_PUBLIC, SET_WORK_IN_LIST } from '~/graphql/operations'
+import { ArrowUpDown, Flag, Globe, Heart, Lock, Pencil, Share2, Trash2, X } from 'lucide-vue-next'
+import { DELETE_LIST, READING_LIST, REORDER_LIST, SET_LIST_LIKED, SET_LIST_PUBLIC, SET_WORK_IN_LIST } from '~/graphql/operations'
 import type { Connection, ReadingListState, ReadingListTexts, WorkCard } from '~/graphql/types'
 
 const api = useApi()
@@ -10,7 +10,7 @@ const share = useShare()
 const toast = useUiToast()
 const id = computed(() => String(route.params.id))
 
-interface Detail extends ReadingListTexts { mine: boolean, owner: string | null, reported: boolean, works: Connection<WorkCard> }
+interface Detail extends ReadingListTexts { mine: boolean, owner: string | null, reported: boolean, liked: boolean, likeCount: number, works: Connection<WorkCard> }
 const publicListsEnabled = ref(true)
 const works = ref<WorkCard[]>([])
 // at most 200 works, 50 at a time (query complexity)
@@ -58,6 +58,23 @@ async function togglePublic() {
   }
   finally {
     publishing.value = false
+  }
+}
+const liking = ref(false)
+async function toggleLike() {
+  const l = data.value
+  if (!l || liking.value) return
+  if (!signedIn.value) return void navigateTo({ path: '/entrar', query: { next: route.fullPath } })
+  liking.value = true
+  try {
+    const d = await api.request<{ setListLiked: { liked: boolean, likeCount: number } }>(SET_LIST_LIKED, { id: id.value, l: !l.liked })
+    Object.assign(l, d.setListLiked)
+  }
+  catch (e) {
+    toast.push({ title: 'Não foi possível curtir a lista', description: errorMessage(e), tone: 'danger' })
+  }
+  finally {
+    liking.value = false
   }
 }
 const reporting = ref(false)
@@ -181,7 +198,7 @@ async function destroy() {
             :size="14"
             aria-hidden="true"
           />
-          {{ list.mine ? LIST_STATE_LABEL[state] : `De ${list.owner}` }} · {{ workCountLabel(works.length) }}
+          {{ list.mine ? LIST_STATE_LABEL[state] : `De ${list.owner}` }} · {{ workCountLabel(works.length) }}{{ list.mine && list.likeCount ? ` · ${likeCountLabel(list.likeCount)}` : '' }}
         </p>
         <p
           v-if="list.mine && (LIST_STATE_HELP[state] || !publicListsEnabled)"
@@ -190,6 +207,20 @@ async function destroy() {
           {{ LIST_STATE_HELP[state] ?? 'As listas públicas estão desligadas no site por enquanto: só você vê esta lista.' }}
         </p>
         <div class="actions">
+          <button
+            v-if="!list.mine"
+            class="btn btn-sm like"
+            type="button"
+            :aria-pressed="list.liked"
+            @click="toggleLike"
+          >
+            <Heart
+              :size="16"
+              :fill="list.liked ? 'currentColor' : 'none'"
+              aria-hidden="true"
+            />
+            Curtir<span v-if="list.likeCount"> · {{ list.likeCount }}<span class="sr-only"> {{ list.likeCount === 1 ? 'curtida' : 'curtidas' }}</span></span>
+          </button>
           <UiButton
             v-if="state === 'PUBLIC' && publicListsEnabled"
             size="sm"
@@ -380,6 +411,10 @@ async function destroy() {
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-4);
+}
+
+.like[aria-pressed='true'] svg {
+  color: var(--accent);
 }
 
 .row {

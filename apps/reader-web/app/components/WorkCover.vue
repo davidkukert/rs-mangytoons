@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Image } from '~/graphql/types'
+import type { CoverImage } from '~/graphql/types'
 
 /**
  * `decorative`: the title is already next to the cover (cards), so alt is empty.
@@ -7,7 +7,7 @@ import type { Image } from '~/graphql/types'
  * `eager`: above the fold (also raises the fetch priority, for LCP).
  */
 withDefaults(defineProps<{
-  cover: Image | null
+  cover: CoverImage | null
   title: string
   eager?: boolean
   decorative?: boolean

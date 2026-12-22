@@ -28,6 +28,9 @@ pub struct ReadingList {
     pub refused_at: Option<Timestamp>,
     pub hidden_at: Option<Timestamp>,
     pub queued_at: Option<Timestamp>,
+    /// First time it was made public.
+    pub published_at: Option<Timestamp>,
+    pub like_count: i32,
     /// Anyone can open it now: public, accepted, of an active account and
     /// with public lists on in the site.
     pub listed: bool,

@@ -50,6 +50,13 @@ impl ReadingListNode {
     async fn state(&self, ctx: &Context<'_>) -> Option<ReadingListState> {
         (ctx.actor().user_id == Some(self.0.user_id)).then(|| self.0.state().into())
     }
+    async fn like_count(&self) -> i32 {
+        self.0.like_count
+    }
+    /// The viewer liked it.
+    async fn liked(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        ctx.app().list_liked(ctx.actor(), self.0.id).await.gql()
+    }
     /// The viewer already reported it as it is now.
     async fn reported(&self, ctx: &Context<'_>) -> GqlResult<bool> {
         ctx.app().list_reported(ctx.actor(), &self.0).await.gql()
@@ -96,6 +103,13 @@ impl ReadingListNode {
             .map_err(load_err)?
             .unwrap_or_default())
     }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum PublicListSort {
+    /// Latest published first.
+    Recent,
+    MostLiked,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

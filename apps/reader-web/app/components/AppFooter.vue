@@ -23,6 +23,7 @@ const year = new Date().getFullYear()
         <NuxtLink to="/catalogo">Catálogo</NuxtLink>
         <NuxtLink to="/catalogo?ordem=LATEST_CHAPTER">Novos capítulos</NuxtLink>
         <NuxtLink to="/catalogo?ordem=POPULAR">Populares</NuxtLink>
+        <NuxtLink to="/colecoes">Coleções</NuxtLink>
       </nav>
       <nav
         aria-labelledby="rodape-conta"

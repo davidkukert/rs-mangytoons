@@ -433,3 +433,156 @@ async fn who_cannot_publish(pool: PgPool) {
     data(publish(&app, &alice, &up, false).await);
     assert!(seen(&app, &up).await.is_null());
 }
+
+// ----- finding and liking ----------------------------------------------------------
+
+async fn found(app: &TestApp, vars: Value) -> Vec<String> {
+    let q = "query($q: String, $w: ID, $s: PublicListSort! = RECENT, $f: Int, $a: String) { publicLists(search: $q, workId: $w, sort: $s, first: $f, after: $a) { totalCount pageInfo { endCursor } nodes { title } } }";
+    let d = data(app.gql(q, vars).await);
+    d["publicLists"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["title"].as_str().unwrap().to_string())
+        .collect()
+}
+
+async fn like(app: &TestApp, s: &Session, id: &str, on: bool) -> Value {
+    let q =
+        "mutation($id: ID!, $l: Boolean!) { setListLiked(id: $id, liked: $l) { likeCount liked } }";
+    app.as_user(s, q, json!({ "id": id, "l": on })).await
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn finding_and_liking(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let alice = app.register("alice").await;
+    let bruno = app.register("bruno").await;
+    let carla = app.register("carla").await;
+    let w = works(&app).await;
+    let mut ids = Vec::new();
+    for title in ["Ação & Pântano", "Comédia", "Vazia", "Privada"] {
+        let id = create(&app, &alice, title).await;
+        if title != "Vazia" {
+            data(set(&app, &alice, &id, &w[0], true).await);
+        }
+        if title != "Privada" {
+            data(publish(&app, &alice, &id, true).await);
+        }
+        ids.push(id);
+    }
+    data(set(&app, &alice, &ids[1], &w[1], true).await);
+
+    // only public ones with something to read
+    assert_eq!(found(&app, json!({})).await, ["Comédia", "Ação & Pântano"]);
+    assert_eq!(
+        found(&app, json!({ "q": "acao pantano" })).await,
+        ["Ação & Pântano"]
+    );
+    assert!(found(&app, json!({ "q": "100%" })).await.is_empty());
+    assert_eq!(found(&app, json!({ "w": w[1] })).await, ["Comédia"]);
+
+    // two people at once; repeating adds nothing
+    let (a, b) = tokio::join!(
+        like(&app, &bruno, &ids[0], true),
+        like(&app, &carla, &ids[0], true)
+    );
+    data(a);
+    data(b);
+    let r = data(like(&app, &bruno, &ids[0], true).await);
+    assert_eq!(r["setListLiked"], json!({ "likeCount": 2, "liked": true }));
+    assert_eq!(
+        found(&app, json!({ "s": "MOST_LIKED" })).await,
+        ["Ação & Pântano", "Comédia"]
+    );
+    for sort in ["RECENT", "MOST_LIKED"] {
+        let q = "query($s: PublicListSort!, $a: String) { publicLists(sort: $s, first: 1, after: $a) { totalCount pageInfo { hasNextPage endCursor } nodes { title } } }";
+        let one = data(app.gql(q, json!({ "s": sort })).await)["publicLists"].clone();
+        assert_eq!(
+            (&one["totalCount"], &one["pageInfo"]["hasNextPage"]),
+            (&json!(2), &json!(true))
+        );
+        let next = json!({ "s": sort, "a": one["pageInfo"]["endCursor"] });
+        let two = data(app.gql(q, next).await)["publicLists"].clone();
+        assert_ne!(one["nodes"], two["nodes"]);
+        assert_eq!(two["pageInfo"]["hasNextPage"], false);
+    }
+
+    // not one's own, nor what can't be seen
+    assert_eq!(
+        error_code(&like(&app, &alice, &ids[0], true).await),
+        "BAD_USER_INPUT"
+    );
+    assert_eq!(
+        error_code(&like(&app, &bruno, &ids[3], true).await),
+        "NOT_FOUND"
+    );
+    let mine = "{ myLikedLists { totalCount nodes { title } } }";
+    let liked = data(app.as_user(&bruno, mine, json!({})).await);
+    assert_eq!(liked["myLikedLists"]["totalCount"], 1);
+    data(publish(&app, &alice, &ids[0], false).await);
+    let liked = data(app.as_user(&bruno, mine, json!({})).await);
+    assert_eq!(
+        liked["myLikedLists"],
+        json!({ "totalCount": 0, "nodes": [] })
+    );
+    data(publish(&app, &alice, &ids[0], true).await);
+    let r = data(like(&app, &bruno, &ids[0], false).await);
+    assert_eq!(r["setListLiked"], json!({ "likeCount": 1, "liked": false }));
+    // publishing again is not a way back to the top
+    assert_eq!(found(&app, json!({})).await[0], "Comédia");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_list_becomes_a_collection(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let alice = app.register("alice").await;
+    let moderator = app.user_with_role("mod", "moderator").await;
+    let editor = app.user_with_role("editora", "editor").await;
+    let w = works(&app).await;
+    let l = create(&app, &alice, "Terror curto").await;
+    data(set(&app, &alice, &l, &w[1], true).await);
+    data(set(&app, &alice, &l, &w[0], true).await);
+
+    let q = "mutation($l: ID!) { copyListToCollection(listId: $l) { id slug isPublished credit works { id } } }";
+    let private = app.as_user(&editor, q, json!({ "l": l })).await;
+    assert_eq!(error_code(&private), "NOT_FOUND");
+    data(publish(&app, &alice, &l, true).await);
+    let denied = app.as_user(&moderator, q, json!({ "l": l })).await;
+    assert_eq!(error_code(&denied), "FORBIDDEN");
+    let c = data(app.as_user(&editor, q, json!({ "l": l })).await)["copyListToCollection"].clone();
+    assert_eq!(
+        (&c["slug"], &c["isPublished"]),
+        (&json!("terror-curto"), &json!(false))
+    );
+    assert_eq!(c["works"], json!([{ "id": w[1] }, { "id": w[0] }]));
+    let name = c["credit"].clone();
+    assert!(name.is_string());
+    let again = data(app.as_user(&editor, q, json!({ "l": l })).await);
+    assert_eq!(again["copyListToCollection"]["slug"], "terror-curto-2");
+
+    // editing keeps the credit, and the collection stands on its own
+    let save = "mutation($id: ID!, $i: CollectionInput!) { saveCollection(id: $id, input: $i) { credit } }";
+    let input = json!({ "title": "Terror", "isPublished": true, "workIds": [w[0]] });
+    let r = data(
+        app.as_user(&editor, save, json!({ "id": c["id"], "i": input }))
+            .await,
+    );
+    assert_eq!(r["saveCollection"]["credit"], name);
+    data(
+        app.as_user(
+            &alice,
+            "mutation($id: ID!) { deleteList(id: $id) }",
+            json!({ "id": l }),
+        )
+        .await,
+    );
+    let in_work = "query($w: ID!) { collections(workId: $w) { title credit } }";
+    let r = data(app.gql(in_work, json!({ "w": w[0] })).await);
+    assert_eq!(
+        r["collections"],
+        json!([{ "title": "Terror", "credit": name }])
+    );
+    let r = data(app.gql(in_work, json!({ "w": w[1] })).await);
+    assert_eq!(r["collections"], json!([]));
+}

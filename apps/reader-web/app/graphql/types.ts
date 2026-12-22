@@ -3,6 +3,8 @@
 export interface Term { id: string, slug: string, name: string }
 export interface Creator { id: string, name: string }
 export interface Image { url: string, width: number, height: number, variants?: { url: string, width: number }[] | null }
+/** Covers have a fixed shape: the height may be left out of a query. */
+export type CoverImage = Omit<Image, 'height'> & { height?: number }
 export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
 
@@ -55,6 +57,8 @@ export interface CollectionRail {
   works: WorkCard[]
 }
 export interface CollectionDetail extends CollectionRail {
+  /** who made the list it came from */
+  credit: string | null
   description: string
   workCount: number
 }
@@ -65,6 +69,16 @@ export interface ReadingListTexts { id: string, title: string, description: stri
 export interface ReadingListCard extends ReadingListTexts {
   updatedAt: string
   workCount: number
+  previews: { id: string, title: string, cover: Image | null }[]
+}
+
+/** Someone's public list. */
+export interface PublicListCard {
+  id: string
+  title: string
+  owner: string | null
+  workCount: number
+  likeCount: number
   previews: { id: string, title: string, cover: Image | null }[]
 }
 

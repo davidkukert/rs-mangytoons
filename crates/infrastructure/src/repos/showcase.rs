@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::works::WORK_COLUMNS;
 
 const COLLECTION_COLUMNS: &str =
-    "c.id, c.slug, c.title, c.description, c.is_published, c.created_at, c.updated_at";
+    "c.id, c.slug, c.title, c.description, c.is_published, c.credit_user_id, c.created_at, c.updated_at";
 const ANNOUNCEMENT_COLUMNS: &str =
     "id, message, tone, link_url, link_label, starts_at, ends_at, created_at, updated_at";
 /// Works any reader may open.
@@ -72,15 +72,18 @@ pub async fn count_live_works<'e>(db: impl PgExecutor<'e>, ids: &[Uuid]) -> sqlx
 pub async fn collections<'e>(
     db: impl PgExecutor<'e>,
     public_only: bool,
+    work: Option<Uuid>,
     limit: i64,
 ) -> sqlx::Result<Vec<Collection>> {
     sqlx::query_as::<_, Collection>(AssertSqlSafe(format!(
         "SELECT {COLLECTION_COLUMNS} FROM collections c \
-         WHERE NOT $1 OR (c.is_published AND EXISTS (SELECT 1 FROM collection_works cw \
-           JOIN works w ON w.id = cw.work_id WHERE cw.collection_id = c.id AND {PUBLIC_WORK})) \
-         ORDER BY c.position, c.id LIMIT $2"
+         WHERE (NOT $1 OR (c.is_published AND EXISTS (SELECT 1 FROM collection_works cw \
+           JOIN works w ON w.id = cw.work_id WHERE cw.collection_id = c.id AND {PUBLIC_WORK}))) \
+           AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM collection_works x WHERE x.collection_id = c.id AND x.work_id = $2)) \
+         ORDER BY c.position, c.id LIMIT $3"
     )))
     .bind(public_only)
+    .bind(work)
     .bind(limit)
     .fetch_all(db)
     .await
@@ -117,13 +120,14 @@ pub async fn count_collections<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<i64>
 }
 
 /// Inserts (after the others) or updates a collection.
+/// The credit is only written with a new collection.
 pub async fn upsert_collection<'e>(
     db: impl PgExecutor<'e>,
     c: &Collection,
 ) -> sqlx::Result<Collection> {
     sqlx::query_as::<_, Collection>(AssertSqlSafe(format!(
-        "INSERT INTO collections AS c (id, slug, title, description, is_published, position) \
-         VALUES ($1, $2, $3, $4, $5, (SELECT COALESCE(max(position), 0) + 1 FROM collections)) \
+        "INSERT INTO collections AS c (id, slug, title, description, is_published, credit_user_id, position) \
+         VALUES ($1, $2, $3, $4, $5, $6, (SELECT COALESCE(max(position), 0) + 1 FROM collections)) \
          ON CONFLICT (id) DO UPDATE SET slug = EXCLUDED.slug, title = EXCLUDED.title, \
            description = EXCLUDED.description, is_published = EXCLUDED.is_published, updated_at = now() \
          RETURNING {COLLECTION_COLUMNS}"
@@ -133,6 +137,7 @@ pub async fn upsert_collection<'e>(
     .bind(&c.title)
     .bind(&c.description)
     .bind(c.is_published)
+    .bind(c.credit_user_id)
     .fetch_one(db)
     .await
 }

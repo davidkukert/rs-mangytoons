@@ -7,7 +7,8 @@
     "catalog-list": "/catalogo?vista=lista&ordem=TITLE_ASC",
     "work": "/obras/cafe-na-lua",
     "chapter": "/ler/0193f000-0000-7000-8000-000000000631",
-    "about": "/sobre"
+    "about": "/sobre",
+    "collections": "/colecoes"
   },
   "responses": {
     "93923f121ef64fa1ec42": {
@@ -1329,6 +1330,273 @@
           "enabled": true,
           "count": 12,
           "suspension": null
+        }
+      }
+    },
+    "aee36449c870c42698f8": {
+      "data": {
+        "collections": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000c01",
+            "slug": "para-comecar",
+            "title": "Para começar"
+          }
+        ],
+        "publicLists": {
+          "nodes": [
+            {
+              "id": "0193f000-0000-7000-8000-000000000e01",
+              "title": "Terror curto",
+              "owner": "Ana"
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000e02",
+              "title": "Para ler nas férias",
+              "owner": "Bruno"
+            }
+          ]
+        }
+      }
+    },
+    "4bcabc0a870ff4db461d": {
+      "data": {
+        "publicListsEnabled": true,
+        "collections": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000c01",
+            "slug": "para-comecar",
+            "title": "Para começar",
+            "workCount": 3,
+            "works": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000504",
+                "title": "Café na Lua",
+                "cover": {
+                  "url": "https://media.fixture/fe6360bef5f2ceae.png",
+                  "width": 360,
+                  "variants": [
+                    {
+                      "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
+                      "width": 160
+                    },
+                    {
+                      "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
+                      "width": 320
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000501",
+                "title": "A Lâmina do Crepúsculo",
+                "cover": {
+                  "url": "https://media.fixture/3df8ba9b3bda8714.png",
+                  "width": 360,
+                  "variants": [
+                    {
+                      "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
+                      "width": 160
+                    },
+                    {
+                      "url": "https://media.fixture/3800bde88dd33868.jpg",
+                      "width": 320
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000502",
+                "title": "Jardim de Neon",
+                "cover": {
+                  "url": "https://media.fixture/67ce02ea649ec32d.png",
+                  "width": 360,
+                  "variants": [
+                    {
+                      "url": "https://media.fixture/57ecea4604ba569e.jpg",
+                      "width": 160
+                    },
+                    {
+                      "url": "https://media.fixture/f5327a60217dcc8c.jpg",
+                      "width": 320
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "5a7ef80b002705db109d": {
+      "data": {
+        "publicLists": {
+          "totalCount": 3,
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": null
+          },
+          "nodes": [
+            {
+              "id": "0193f000-0000-7000-8000-000000000e01",
+              "title": "Terror curto",
+              "owner": "Ana",
+              "workCount": 4,
+              "likeCount": 12,
+              "previews": [
+                {
+                  "id": "0193f000-0000-7000-8000-000000000502",
+                  "title": "Jardim de Neon",
+                  "cover": {
+                    "url": "https://media.fixture/67ce02ea649ec32d.png",
+                    "width": 360,
+                    "height": 540,
+                    "variants": [
+                      {
+                        "url": "https://media.fixture/57ecea4604ba569e.jpg",
+                        "width": 160
+                      },
+                      {
+                        "url": "https://media.fixture/f5327a60217dcc8c.jpg",
+                        "width": 320
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "0193f000-0000-7000-8000-000000000501",
+                  "title": "A Lâmina do Crepúsculo",
+                  "cover": {
+                    "url": "https://media.fixture/3df8ba9b3bda8714.png",
+                    "width": 360,
+                    "height": 540,
+                    "variants": [
+                      {
+                        "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
+                        "width": 160
+                      },
+                      {
+                        "url": "https://media.fixture/3800bde88dd33868.jpg",
+                        "width": 320
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "0193f000-0000-7000-8000-000000000504",
+                  "title": "Café na Lua",
+                  "cover": {
+                    "url": "https://media.fixture/fe6360bef5f2ceae.png",
+                    "width": 360,
+                    "height": 540,
+                    "variants": [
+                      {
+                        "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
+                        "width": 160
+                      },
+                      {
+                        "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
+                        "width": 320
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "0193f000-0000-7000-8000-000000000503",
+                  "title": "O Último Dragão de Jade",
+                  "cover": {
+                    "url": "https://media.fixture/5661054e9d8a034d.png",
+                    "width": 360,
+                    "height": 540,
+                    "variants": [
+                      {
+                        "url": "https://media.fixture/f42c92c8f904e257.jpg",
+                        "width": 160
+                      },
+                      {
+                        "url": "https://media.fixture/61cee5817d4235f2.jpg",
+                        "width": 320
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000e02",
+              "title": "Para ler nas férias",
+              "owner": "Bruno",
+              "workCount": 2,
+              "likeCount": 3,
+              "previews": [
+                {
+                  "id": "0193f000-0000-7000-8000-000000000502",
+                  "title": "Jardim de Neon",
+                  "cover": {
+                    "url": "https://media.fixture/67ce02ea649ec32d.png",
+                    "width": 360,
+                    "height": 540,
+                    "variants": [
+                      {
+                        "url": "https://media.fixture/57ecea4604ba569e.jpg",
+                        "width": 160
+                      },
+                      {
+                        "url": "https://media.fixture/f5327a60217dcc8c.jpg",
+                        "width": 320
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "0193f000-0000-7000-8000-000000000501",
+                  "title": "A Lâmina do Crepúsculo",
+                  "cover": {
+                    "url": "https://media.fixture/3df8ba9b3bda8714.png",
+                    "width": 360,
+                    "height": 540,
+                    "variants": [
+                      {
+                        "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
+                        "width": 160
+                      },
+                      {
+                        "url": "https://media.fixture/3800bde88dd33868.jpg",
+                        "width": 320
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000e03",
+              "title": "Romances que me fizeram chorar e que eu recomendo a todo mundo",
+              "owner": "Carla",
+              "workCount": 1,
+              "likeCount": 1,
+              "previews": [
+                {
+                  "id": "0193f000-0000-7000-8000-000000000502",
+                  "title": "Jardim de Neon",
+                  "cover": {
+                    "url": "https://media.fixture/67ce02ea649ec32d.png",
+                    "width": 360,
+                    "height": 540,
+                    "variants": [
+                      {
+                        "url": "https://media.fixture/57ecea4604ba569e.jpg",
+                        "width": 160
+                      },
+                      {
+                        "url": "https://media.fixture/f5327a60217dcc8c.jpg",
+                        "width": 320
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       }
     }

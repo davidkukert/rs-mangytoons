@@ -9,7 +9,7 @@ use crate::{
         comment::{CommentAuthor, CommentQueueStatus, CommentReasonCount},
         enums::CommentReason,
         pagination::Connection,
-        reading_list::{ListDecision, ModeratedList, ReadingListNode},
+        reading_list::{ListDecision, ModeratedList, PublicListSort, ReadingListNode},
     },
 };
 
@@ -36,6 +36,47 @@ impl ReadingListQuery {
         let id = parse_id(&id, "id")?;
         let list = ctx.app().reading_list(ctx.actor(), id).await.gql()?;
         Ok(list.map(ReadingListNode))
+    }
+
+    /// Public lists of every reader, while they have something to read.
+    #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
+    async fn public_lists(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Part of the name.", validator(max_length = 80))] search: Option<String>,
+        #[graphql(desc = "Only the ones that have this work.")] work_id: Option<ID>,
+        #[graphql(default_with = "PublicListSort::Recent")] sort: PublicListSort,
+        first: Option<i32>,
+        after: Option<String>,
+    ) -> GqlResult<Connection<ReadingListNode>> {
+        let work = work_id.map(|w| parse_id(&w, "workId")).transpose()?;
+        let page = ctx
+            .app()
+            .public_lists(
+                search.as_deref(),
+                work,
+                sort == PublicListSort::MostLiked,
+                PageRequest::new(first, after),
+            )
+            .await
+            .gql()?;
+        Ok(Connection::from_page(page, ReadingListNode))
+    }
+
+    /// Lists of others the viewer liked, the latest liked first.
+    #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
+    async fn my_liked_lists(
+        &self,
+        ctx: &Context<'_>,
+        first: Option<i32>,
+        after: Option<String>,
+    ) -> GqlResult<Connection<ReadingListNode>> {
+        let page = ctx
+            .app()
+            .my_liked_lists(ctx.actor(), PageRequest::new(first, after))
+            .await
+            .gql()?;
+        Ok(Connection::from_page(page, ReadingListNode))
     }
 
     /// Whether readers can make their lists public.
@@ -172,6 +213,22 @@ impl ReadingListMutation {
         let list = ctx
             .app()
             .set_list_public(ctx.actor(), id, public)
+            .await
+            .gql()?;
+        Ok(ReadingListNode(list))
+    }
+
+    /// Likes a list of someone else or takes the like back.
+    async fn set_list_liked(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        liked: bool,
+    ) -> GqlResult<ReadingListNode> {
+        let id = parse_id(&id, "id")?;
+        let list = ctx
+            .app()
+            .set_list_liked(ctx.actor(), id, liked)
             .await
             .gql()?;
         Ok(ReadingListNode(list))

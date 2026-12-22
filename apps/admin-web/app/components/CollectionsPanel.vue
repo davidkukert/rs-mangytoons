@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LibraryBig, Plus } from 'lucide-vue-next'
+import { Copy, LibraryBig, Plus } from 'lucide-vue-next'
 import { COLLECTION, COLLECTIONS, DELETE_COLLECTION, REORDER_COLLECTIONS, SAVE_COLLECTION } from '~/graphql/operations'
 import { collectionNote, MAX_COLLECTION_WORKS, type CollectionFull, type CollectionRow, type ShowcaseWork } from '~/utils/showcase'
 
@@ -31,8 +31,9 @@ const formError = ref<string | null>(null)
 const tried = ref(false)
 const titleError = computed(() => (tried.value && !form.title.trim() ? 'Dê um título à coleção.' : null))
 const loadingId = ref<string | null>(null)
+const credit = ref<string | null>(null)
 
-async function edit(c: CollectionRow | null) {
+async function edit(c: { id: string } | null) {
   let full: CollectionFull | null = null
   if (c) {
     loadingId.value = c.id
@@ -48,10 +49,17 @@ async function edit(c: CollectionRow | null) {
     }
   }
   Object.assign(form, { id: full?.id ?? null, title: full?.title ?? '', slug: full?.slug ?? '', description: full?.description ?? '', isPublished: full?.isPublished ?? false })
+  credit.value = full?.credit ?? null
   works.value = full?.works ?? []
   formError.value = null
   tried.value = false
   open.value = true
+}
+
+const copying = ref(false)
+async function copied(id: string) {
+  await refresh()
+  await edit({ id })
 }
 
 async function save() {
@@ -93,6 +101,12 @@ async function remove(c: CollectionRow) {
         <p class="muted lead">
           As publicadas aparecem no início, nesta ordem (até 6), e têm uma página própria.
         </p>
+        <UiButton
+          :icon="Copy"
+          @click="copying = true"
+        >
+          Copiar de uma lista
+        </UiButton>
         <UiButton
           variant="primary"
           :icon="Plus"
@@ -142,6 +156,10 @@ async function remove(c: CollectionRow) {
       />
     </div>
 
+    <CopyListDialog
+      v-model:open="copying"
+      @copied="copied"
+    />
     <UiDialog
       v-model:open="open"
       :title="form.id ? 'Editar coleção' : 'Nova coleção'"
@@ -159,6 +177,9 @@ async function remove(c: CollectionRow) {
           role="alert"
         >
           {{ formError }}
+        </p>
+        <p v-if="credit">
+          A página credita a lista de <strong>{{ credit }}</strong>.
         </p>
         <UiField
           label="Título"

@@ -103,7 +103,7 @@ test.describe('reader navigation (header, search, theme, bottom bar)', () => {
     expect(header!.height).toBeLessThanOrEqual(56)
 
     const bottom = page.getByRole('navigation', { name: 'Principal' })
-    await expect(bottom.getByRole('link')).toHaveCount(4)
+    await expect(bottom.getByRole('link')).toHaveCount(5)
     const box = await bottom.boundingBox()
     expect(box!.y + box!.height).toBeCloseTo(MOBILE.height, 0)
     await expect(bottom.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')

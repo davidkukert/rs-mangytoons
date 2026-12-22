@@ -19,6 +19,8 @@ pub struct Collection {
     pub title: String,
     pub description: String,
     pub is_published: bool,
+    /// Who made the list it was copied from.
+    pub credit_user_id: Option<Uuid>,
     #[serde(skip)]
     pub created_at: Timestamp,
     #[serde(skip)]

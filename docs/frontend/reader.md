@@ -10,6 +10,7 @@ pela API.
 |------|----------|
 | `/` | continuar lendo, recomendados, novos capítulos, populares |
 | `/catalogo` | busca e filtros (tipo, situação, gêneros, ordenação) sincronizados com a URL |
+| `/colecoes` | coleções da equipe e listas públicas dos leitores, com busca (`q`) e ordem (`ordem=curtidas`) |
 | `/colecoes/:slug` | coleção escolhida pela equipe |
 | `/obras/:slug` | detalhes, biblioteca/favorito, nota do leitor (`RatingControl`), lista de capítulos com estado de leitura |
 | `/ler/:capitulo` | visualizador (`?pagina=N` abre numa página) |

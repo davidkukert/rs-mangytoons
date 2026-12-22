@@ -33,7 +33,9 @@ useHead({ title: () => `${collection.value?.title ?? 'Coleção'} — Mangytoons
     <div v-if="collection">
       <header class="head">
         <p class="eyebrow">
-          Coleção
+          <NuxtLink to="/colecoes">
+            Coleções
+          </NuxtLink>
         </p>
         <h1>{{ collection.title }}</h1>
         <p
@@ -43,7 +45,7 @@ useHead({ title: () => `${collection.value?.title ?? 'Coleção'} — Mangytoons
           {{ collection.description }}
         </p>
         <p class="hint">
-          {{ collection.workCount === 1 ? '1 obra' : `${collection.workCount} obras` }}
+          {{ workCountLabel(collection.workCount) }}{{ collection.credit ? ` · a partir de uma lista de ${collection.credit}` : '' }}
         </p>
       </header>
       <WorkGrid

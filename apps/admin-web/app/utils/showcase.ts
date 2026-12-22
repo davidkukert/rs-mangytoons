@@ -19,6 +19,8 @@ export interface CollectionRow {
   description: string
   isPublished: boolean
   workCount: number
+  /** who made the list it was copied from */
+  credit: string | null
 }
 export interface CollectionFull extends CollectionRow {
   works: ShowcaseWork[]

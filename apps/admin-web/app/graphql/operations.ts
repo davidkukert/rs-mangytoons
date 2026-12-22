@@ -90,7 +90,7 @@ export const SET_COMMENTS_ENABLED = 'mutation SetCommentsEnabled($w: ID, $e: Boo
 
 // ----- showcase (home page of the reader) -----
 const SHOWCASE_WORK = `id title type publicationStatus cover { ${IMAGE} }`
-const COLLECTION_ROW = 'id slug title description isPublished workCount(includeHidden: true)'
+const COLLECTION_ROW = 'id slug title description isPublished credit workCount(includeHidden: true)'
 export const SHOWCASE_SEARCH = `query ShowcaseSearch($q: String!) {
   works(filter: { search: $q, publicationStatuses: [DRAFT, PUBLISHED, ARCHIVED] }, sort: POPULAR, first: 8) { nodes { ${SHOWCASE_WORK} } }
 }`
@@ -101,6 +101,8 @@ export const COLLECTION = `query Collection($id: ID!) {
   collection(id: $id) { ${COLLECTION_ROW} works(first: 100, includeHidden: true) { ${SHOWCASE_WORK} } }
 }`
 export const SAVE_COLLECTION = 'mutation SaveCollection($id: ID, $i: CollectionInput!) { saveCollection(id: $id, input: $i) { id } }'
+export const PUBLIC_LISTS = 'query PublicLists($q: String) { publicLists(search: $q, sort: MOST_LIKED, first: 30) { nodes { id title owner workCount likeCount } } }'
+export const COPY_LIST = 'mutation CopyList($l: ID!) { copyListToCollection(listId: $l) { id } }'
 export const DELETE_COLLECTION = 'mutation DeleteCollection($id: ID!) { deleteCollection(id: $id) }'
 export const REORDER_COLLECTIONS = 'mutation ReorderCollections($ids: [ID!]!) { reorderCollections(ids: $ids) { id } }'
 export const ANNOUNCEMENTS = 'query Announcements { announcements(all: true) { id message tone linkUrl linkLabel startsAt endsAt } }'

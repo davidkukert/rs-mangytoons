@@ -234,6 +234,8 @@ existisse. Só quem criou muda a lista.
 | `reportList(id, reason)` | uma vez por pessoa e versão do texto; a lista continua no ar |
 | `listQueue(status)` / `pendingListCount` | à espera de aprovação ou denunciadas (`PENDING`), ou ocultas (`HIDDEN`); com `comments.moderate` |
 | `moderateList(id, version, decision)` | `APPROVE`, `REFUSE` (só antes de publicar), `HIDE`, `RESTORE`; `CONFLICT` se o texto mudou. Quem criou recebe um aviso; com `comments.moderate` |
+| `publicLists(search, workId, sort)` | públicas e com obras; `sort`: `RECENT` (padrão, pela primeira publicação) ou `MOST_LIKED`; a busca ignora maiúsculas e acentos |
+| `setListLiked(id, liked)` / `myLikedLists` | listas de outras pessoas; as que deixam de ser públicas somem das curtidas |
 | `publicListsEnabled` / `setPublicListsEnabled(enabled)` | listas públicas no site todo; mudar exige `comments.moderate` |
 
 ## Biblioteca, favoritos e progresso
@@ -273,10 +275,11 @@ Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(w
 | Operação | Observação |
 |----------|------------|
 | `featuredWorks(limit)` | destaques escolhidos que o leitor pode abrir; sem nenhum, as obras mais populares |
-| `collections(first)` / `collection(id, slug)` | coleções publicadas e com obras; `works(first)` na ordem escolhida |
+| `collections(first, workId)` / `collection(id, slug)` | coleções publicadas e com obras (`workId`: só as que têm a obra); `works(first)` na ordem escolhida |
 | `announcements` | avisos no ar agora |
 | `featuredSelection`, `collections(includeHidden: true)`, `announcements(all: true)` | tudo, inclusive rascunhos e obras não publicadas |
 | `setFeaturedWorks(workIds)` | substitui os destaques (até 10); lista vazia volta ao automático |
+| `copyListToCollection(listId)` | coleção nova, em rascunho, com as primeiras 100 obras de uma lista pública e crédito (`credit`) a quem a criou |
 | `saveCollection(id, input)` / `deleteCollection(id)` / `reorderCollections(ids)` | sem `id`, cria; até 50 coleções de 100 obras |
 | `saveAnnouncement(id, input)` / `deleteAnnouncement(id)` | o link é um caminho do site ou `https://`; sem fim, fica até ser encerrado |
 

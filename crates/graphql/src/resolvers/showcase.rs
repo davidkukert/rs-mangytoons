@@ -49,10 +49,12 @@ impl ShowcaseQuery {
         ctx: &Context<'_>,
         #[graphql(default = 6)] first: i32,
         #[graphql(default = false)] include_hidden: bool,
+        #[graphql(desc = "Only the ones that have this work.")] work_id: Option<ID>,
     ) -> GqlResult<Vec<CollectionNode>> {
+        let work = work_id.map(|w| parse_id(&w, "workId")).transpose()?;
         let list = ctx
             .app()
-            .collections(ctx.actor(), include_hidden, first)
+            .collections(ctx.actor(), include_hidden, work, first)
             .await
             .gql()?;
         Ok(list.into_iter().map(CollectionNode).collect())
@@ -154,6 +156,7 @@ impl ShowcaseMutation {
             slug: input.slug,
             description: input.description,
             is_published: input.is_published,
+            credit: None,
         };
         let id = optional_id(id)?;
         Ok(CollectionNode(
@@ -169,6 +172,22 @@ impl ShowcaseMutation {
         let id = parse_id(&id, "id")?;
         ctx.app().delete_collection(ctx.actor(), id).await.gql()?;
         Ok(true)
+    }
+
+    /// A new draft collection from a public list of a reader, with credit.
+    /// Requires `showcase.manage`.
+    async fn copy_list_to_collection(
+        &self,
+        ctx: &Context<'_>,
+        list_id: ID,
+    ) -> GqlResult<CollectionNode> {
+        let list = parse_id(&list_id, "listId")?;
+        Ok(CollectionNode(
+            ctx.app()
+                .copy_list_to_collection(ctx.actor(), list)
+                .await
+                .gql()?,
+        ))
     }
 
     /// Order of the collections on the home page. Requires `showcase.manage`.

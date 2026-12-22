@@ -408,4 +408,92 @@ impl App {
         tx.commit().await?;
         Ok(())
     }
+
+    // ----- finding and liking ---------------------------------------------
+
+    /// Public lists with something to read, by the latest or the most liked.
+    pub async fn public_lists(
+        &self,
+        name: Option<&str>,
+        work: Option<Uuid>,
+        most_liked: bool,
+        page: PageRequest,
+    ) -> AppResult<Page<ReadingList>> {
+        let size = page.size()?;
+        let q = repos::reading_lists::ListSearch { name, work };
+        let total = repos::reading_lists::count_public(&self.db, &q).await?;
+        if most_liked {
+            let after = page.cursor::<PositionCursor>()?.map(|c| (c.0, c.1));
+            let rows = repos::reading_lists::most_liked(&self.db, &q, after, size + 1).await?;
+            return Ok(Page::from_rows(
+                rows,
+                size,
+                total,
+                |l| encode_cursor(&PositionCursor(l.like_count, l.id)),
+                |l| l,
+            ));
+        }
+        let after = page.cursor::<TimeCursor>()?.map(|c| (c.0, c.1));
+        let rows = repos::reading_lists::recent(&self.db, &q, after, size + 1).await?;
+        Ok(Page::from_rows(
+            rows,
+            size,
+            total,
+            |l| encode_cursor(&TimeCursor(l.published_at.unwrap_or(l.created_at), l.id)),
+            |l| l,
+        ))
+    }
+
+    /// Repeating changes nothing.
+    pub async fn set_list_liked(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        liked: bool,
+    ) -> AppResult<ReadingList> {
+        let user = actor.require_user()?;
+        let mut tx = self.db.begin().await?;
+        let list = repos::reading_lists::lock(&mut *tx, id)
+            .await?
+            .filter(|l| self.may_see_list(actor, l))
+            .ok_or(LIST)?;
+        if list.user_id == user {
+            return Err(AppError::validation("id", "this list is yours"));
+        }
+        repos::reading_lists::set_liked(&mut tx, id, user, liked).await?;
+        let list = repos::reading_lists::find(&mut *tx, id)
+            .await?
+            .ok_or(LIST)?;
+        tx.commit().await?;
+        Ok(list)
+    }
+
+    pub async fn list_liked(&self, actor: &Actor, id: Uuid) -> AppResult<bool> {
+        match actor.user_id {
+            Some(u) => Ok(repos::reading_lists::is_liked(&self.db, id, u).await?),
+            None => Ok(false),
+        }
+    }
+
+    /// Lists the actor liked, while they are public.
+    pub async fn my_liked_lists(
+        &self,
+        actor: &Actor,
+        page: PageRequest,
+    ) -> AppResult<Page<ReadingList>> {
+        let user = actor.require_user()?;
+        let size = page.size()?;
+        let after = page.cursor::<TimeCursor>()?.map(|c| (c.0, c.1));
+        let (rows, total) = tokio::try_join!(
+            repos::reading_lists::liked_by(&self.db, user, after, size + 1),
+            repos::reading_lists::count_liked_by(&self.db, user),
+        )?;
+        Ok(Page::from_rows(
+            rows,
+            size,
+            total,
+            |(at, l)| encode_cursor(&TimeCursor(*at, l.id)),
+            |(_, l)| l,
+        ))
+    }
 }
