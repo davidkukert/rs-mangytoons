@@ -533,6 +533,14 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
     padding: var(--space-3) var(--ui-dt-pad-x);
   }
 
+  .ui-dt tbody tr + tr {
+    border-top: var(--border-width) solid var(--border);
+  }
+
+  .ui-dt tbody tr:hover td {
+    background: none;
+  }
+
   .ui-dt tbody tr:has(> .ui-dt-media) {
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: var(--space-3);
@@ -540,14 +548,6 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
 
   .ui-dt tbody tr:has(> .ui-dt-media) > td:not(.ui-dt-media, .ui-dt-lead, .ui-dt-check) {
     grid-column: 1 / -1;
-  }
-
-  .ui-dt tbody tr + tr {
-    border-top: var(--border-width) solid var(--border);
-  }
-
-  .ui-dt tbody tr:hover td {
-    background: none;
   }
 
   .ui-dt tbody tr.selected {
@@ -564,7 +564,7 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
   }
 
   .ui-dt td[data-label] {
-    padding-left: 6.75rem;
+    padding-left: calc(var(--space-20) + var(--space-6) + var(--space-1));
   }
 
   .ui-dt td[data-label]::before {
