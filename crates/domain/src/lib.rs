@@ -13,6 +13,7 @@ pub mod library;
 pub mod notification;
 pub mod permission;
 pub mod rating;
+pub mod report;
 pub mod showcase;
 pub mod validation;
 

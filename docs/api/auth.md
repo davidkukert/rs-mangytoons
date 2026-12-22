@@ -53,6 +53,7 @@ hash fictício quando a conta não existe (evita enumeração por tempo de respo
 | `works.manage` / `works.publish` | ✔ | ✔ | | |
 | `taxonomy.manage` | ✔ | ✔ | | |
 | `showcase.manage` | ✔ | ✔ | | |
+| `reports.manage` | ✔ | ✔ | ✔ | |
 | `chapters.manage` / `media.upload` | ✔ | ✔ | | |
 | `users.read` / `users.manage` | ✔ | | ✔ | |
 | `roles.manage` | ✔ | | | |

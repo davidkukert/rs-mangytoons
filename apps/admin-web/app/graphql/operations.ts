@@ -51,6 +51,16 @@ export const BULK_WORKS = 'mutation Bulk($ids: [ID!]!, $action: BulkWorkAction!)
 export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { ${IMAGE} } } }`
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
 
+// ----- reports from readers -----
+export const PENDING_REPORTS = 'query PendingReports { openReportCount }'
+export const REPORT_QUEUE = `query ReportQueue($s: ReportStatus!, $after: String) {
+  reportQueue(status: $s, first: 20, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { chapterId displayNumber title workId workTitle count lastReportedAt reports { id kind pageNumber details createdAt closedAt } }
+  }
+}`
+export const SET_REPORT_STATUS = 'mutation SetReportStatus($ids: [ID!]!, $s: ReportStatus!) { setReportStatus(ids: $ids, status: $s) }'
+
 // ----- showcase (home page of the reader) -----
 const SHOWCASE_WORK = `id title type publicationStatus cover { ${IMAGE} }`
 const COLLECTION_ROW = 'id slug title description isPublished workCount(includeHidden: true)'

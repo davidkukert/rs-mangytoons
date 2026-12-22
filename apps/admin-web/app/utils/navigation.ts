@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { BookOpen, GalleryHorizontalEnd, LayoutDashboard, PenTool, ScrollText, ShieldCheck, Tags, Users } from 'lucide-vue-next'
+import { BookOpen, Flag, GalleryHorizontalEnd, LayoutDashboard, PenTool, ScrollText, ShieldCheck, Tags, Users } from 'lucide-vue-next'
 
 /** Sections of the panel and the permission each one requires. */
 export interface NavItem {
@@ -21,6 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/criadores', label: 'Autores e artistas', icon: PenTool, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/taxonomias', label: 'Gêneros, categorias e tags', icon: Tags, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/vitrine', label: 'Vitrine', icon: GalleryHorizontalEnd, group: 'Conteúdo', anyOf: ['showcase.manage'] },
+  { to: '/relatos', label: 'Relatos', icon: Flag, group: 'Conteúdo', anyOf: ['reports.manage'] },
   { to: '/usuarios', label: 'Usuários', icon: Users, group: 'Pessoas', anyOf: ['users.read'] },
   { to: '/cargos', label: 'Cargos e permissões', icon: ShieldCheck, group: 'Pessoas', anyOf: ['roles.manage'] },
   { to: '/auditoria', label: 'Auditoria', icon: ScrollText, group: 'Sistema', anyOf: ['audit.read'] },

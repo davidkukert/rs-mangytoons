@@ -23,6 +23,7 @@
             "content.purge",
             "dashboard.read",
             "media.upload",
+            "reports.manage",
             "roles.manage",
             "showcase.manage",
             "taxonomy.manage",
@@ -721,6 +722,11 @@
             }
           ]
         }
+      }
+    },
+    "230cbd600ff1f2e2e98b": {
+      "data": {
+        "openReportCount": 3
       }
     }
   },

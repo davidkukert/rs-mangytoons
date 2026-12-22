@@ -6,6 +6,8 @@ defineProps<{
   sections: { group: NavGroup | null, items: NavItem[] }[]
   collapsed: boolean
   isActive: (to: string) => boolean
+  /** what waits for someone, by route */
+  counts?: Record<string, number>
 }>()
 </script>
 
@@ -49,6 +51,10 @@ defineProps<{
                 aria-hidden="true"
               />
               <span :class="{ 'sr-only': collapsed }">{{ item.label }}</span>
+              <span
+                v-if="counts?.[item.to]"
+                class="count"
+              >{{ counts[item.to]! > 99 ? '99+' : counts[item.to] }}<span class="sr-only"> pendentes</span></span>
             </NuxtLink>
           </UiTooltip>
         </li>
@@ -94,7 +100,27 @@ ul {
   text-decoration: none;
 }
 
+.count {
+  min-width: var(--space-5);
+  margin-left: auto;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  line-height: var(--space-5);
+  text-align: center;
+}
+
+.collapsed .count {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
 .collapsed .link {
+  position: relative;
   justify-content: center;
   padding: 0;
 }

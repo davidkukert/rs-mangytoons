@@ -22,6 +22,15 @@ function isActive(to: string) {
   return to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`)
 }
 
+// ----- what waits for someone -----------------------------------------------------------
+const pending = usePendingCounts()
+watch(() => route.path, () => void pending.refresh(), { immediate: true })
+function onVisible() {
+  if (document.visibilityState === 'visible') void pending.refresh()
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisible))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
+
 // ----- breadcrumbs -------------------------------------------------------------------
 const trailState = useTrailState()
 const trail = computed(() => {
@@ -95,6 +104,7 @@ async function signOut() {
         :sections="sections"
         :collapsed="collapsed"
         :is-active="isActive"
+        :counts="pending.counts.value"
       />
       <button
         type="button"
@@ -123,6 +133,7 @@ async function signOut() {
         :sections="sections"
         :collapsed="false"
         :is-active="isActive"
+        :counts="pending.counts.value"
       />
     </UiDrawer>
 

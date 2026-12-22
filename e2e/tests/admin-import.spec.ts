@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, E2E_PREFIX } from '../env'
-import { confirmDialog, expectAccessible, gql, png, trackErrors, uniqueName, zip } from '../helpers'
+import { apiToken, confirmDialog, expectAccessible, gql, png, trackErrors, uniqueName, zip } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required for admin tests')
 
@@ -11,12 +11,11 @@ const pageImage = (chapter: number, page: number) => png(40 + page, 60, [20 * ch
 
 test('chapter import: review, connection drops, order and schedule', async ({ page }) => {
   const errors = trackErrors(page)
-  const { login } = await gql<{ login: { accessToken: string } }>(
-    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }', { l: ADMIN_LOGIN, p: ADMIN_PASSWORD })
+  const token = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
   const { createWork: work } = await gql<{ createWork: { id: string } }>(
-    'mutation($i: CreateWorkInput!) { createWork(input: $i) { id } }', { i: { title: uniqueName(`${E2E_PREFIX} `), type: 'MANGA' } }, login.accessToken)
+    'mutation($i: CreateWorkInput!) { createWork(input: $i) { id } }', { i: { title: uniqueName(`${E2E_PREFIX} `), type: 'MANGA' } }, token)
   // the work has chapter 11 already: the import must end up before it
-  await gql('mutation($w: ID!) { createVolume(workId: $w, input: { number: 1 }) { id } createChapter(workId: $w, input: { number: 11 }) { id } }', { w: work.id }, login.accessToken)
+  await gql('mutation($w: ID!) { createVolume(workId: $w, input: { number: 1 }) { id } createChapter(workId: $w, input: { number: 11 }) { id } }', { w: work.id }, token)
 
   await page.goto(`${ADMIN_URL}/obras/${work.id}?aba=conteudo`)
   await page.getByLabel('E-mail ou usuário').fill(ADMIN_LOGIN)
@@ -65,12 +64,12 @@ test('chapter import: review, connection drops, order and schedule', async ({ pa
   expect(uploads).toBe(CHAPTERS + 1)
 
   const { work: after } = await gql<{ work: { chapters: { nodes: { id: string, number: number, publicationStatus: string, volumeId: string | null }[] } } }>(
-    'query($w: ID!) { work(id: $w) { chapters(first: 50, includeHidden: true) { nodes { id number publicationStatus volumeId } } } }', { w: work.id }, login.accessToken)
+    'query($w: ID!) { work(id: $w) { chapters(first: 50, includeHidden: true) { nodes { id number publicationStatus volumeId } } } }', { w: work.id }, token)
   const chapters = after.chapters.nodes
   expect(chapters.map(c => c.number)).toEqual(Array.from({ length: CHAPTERS + 1 }, (_, i) => i + 1))
   for (const c of chapters.slice(0, CHAPTERS)) {
     expect(c.publicationStatus).toBe('DRAFT')
-    const { chapter } = await gql<{ chapter: { pages: { image: { width: number } }[] } }>('query($id: ID!) { chapter(id: $id) { pages { image { width } } } }', { id: c.id }, login.accessToken)
+    const { chapter } = await gql<{ chapter: { pages: { image: { width: number } }[] } }>('query($id: ID!) { chapter(id: $id) { pages { image { width } } } }', { id: c.id }, token)
     expect(chapter.pages.map(p => p.image.width), `chapter ${c.number}`).toEqual(Array.from({ length: PAGES }, (_, p) => 41 + p))
   }
   expect(chapters[0]!.volumeId).not.toBeNull()

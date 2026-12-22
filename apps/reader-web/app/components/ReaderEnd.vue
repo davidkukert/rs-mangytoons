@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Flag } from 'lucide-vue-next'
 import type { ReaderChapter } from '~/graphql/types'
 
 /**
@@ -13,7 +13,7 @@ const props = defineProps<{
   active: boolean
   autoAdvance: boolean
 }>()
-const emit = defineEmits<{ next: [] }>()
+const emit = defineEmits<{ next: [], report: [] }>()
 
 const SECONDS = 5
 const left = ref<number | null>(null)
@@ -107,6 +107,14 @@ onBeforeUnmount(stop)
       :icon="ArrowLeft"
     >
       Voltar para a obra
+    </UiButton>
+    <UiButton
+      variant="ghost"
+      size="sm"
+      :icon="Flag"
+      @click="stop(); emit('report')"
+    >
+      Relatar problema
     </UiButton>
   </section>
 </template>

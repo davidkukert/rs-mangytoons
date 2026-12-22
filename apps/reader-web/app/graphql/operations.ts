@@ -94,12 +94,14 @@ export const REMOVE_RATING = `mutation RemoveRating($w: ID!) { work: removeRatin
 
 export const SET_MUTED = `mutation SetMuted($w: ID!, $m: Boolean!) { setWorkMuted(workId: $w, muted: $m) }`
 
+export const REPORT_PROBLEM = 'mutation ReportProblem($i: ReportInput!) { reportProblem(input: $i) { id } }'
+
 export const UNREAD_NOTIFICATIONS = `query UnreadNotifications { unreadNotificationCount }`
 export const MY_NOTIFICATIONS = `query MyNotifications($first: Int!, $after: String) {
   unreadNotificationCount
   myNotifications(first: $first, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
-    nodes { id createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } }
+    nodes { id kind createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } }
   }
 }`
 export const MARK_NOTIFICATIONS = `mutation MarkNotifications($ids: [ID!]!) { markNotificationsRead(ids: $ids) }`

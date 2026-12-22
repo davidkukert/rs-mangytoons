@@ -14,6 +14,7 @@ text_enum! {
         AuditRead => "audit.read",
         ContentPurge => "content.purge",
         ShowcaseManage => "showcase.manage",
+        ReportsManage => "reports.manage",
     }
 }
 

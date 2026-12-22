@@ -4,4 +4,6 @@
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
+  <!-- here and not in the layout: the reading page has none -->
+  <UiToastHost />
 </template>

@@ -1,4 +1,4 @@
-//! New-chapter notices and per-work mutes. Except for the fan-out and the
+//! Notices (new chapters, resolved reports) and per-work mutes. Except for the fan-out and the
 //! clean-up, every query is scoped by `user_id`.
 
 use domain::{notification::Notification, Timestamp};
@@ -30,6 +30,14 @@ pub async fn notify_followers<'e>(
     Ok(r.rows_affected())
 }
 
+/// Every notice of the user $1: the ones about new chapters, and the user's
+/// resolved reports (a report is its own notice, for 90 days).
+const NOTICES: &str = "(SELECT id, user_id, work_id, chapter_id, created_at, read_at, \
+      'new_chapter' AS kind FROM notifications WHERE user_id = $1 \
+    UNION ALL SELECT id, user_id, work_id, chapter_id, closed_at, notice_read_at, \
+      'report_resolved' FROM reports WHERE user_id = $1 AND status = 'resolved' \
+        AND closed_at > now() - interval '90 days')";
+
 /// Newest first; keyset on `(created_at, id)`. Notices of chapters that are no
 /// longer public are left out.
 pub async fn list<'e>(
@@ -39,9 +47,9 @@ pub async fn list<'e>(
     limit: i64,
 ) -> sqlx::Result<Vec<Notification>> {
     sqlx::query_as::<_, Notification>(AssertSqlSafe(format!(
-        "SELECT n.id, n.user_id, n.work_id, n.chapter_id, n.created_at, n.read_at \
-         FROM notifications n JOIN works w ON w.id = n.work_id JOIN chapters c ON c.id = n.chapter_id \
-         WHERE n.user_id = $1 AND {VISIBLE_WORK} AND {VISIBLE_CHAPTER} \
+        "SELECT n.id, n.user_id, n.work_id, n.chapter_id, n.created_at, n.read_at, n.kind \
+         FROM {NOTICES} n JOIN works w ON w.id = n.work_id JOIN chapters c ON c.id = n.chapter_id \
+         WHERE {VISIBLE_WORK} AND {VISIBLE_CHAPTER} \
            AND ($2::timestamptz IS NULL OR (n.created_at, n.id) < ($2, $3)) \
          ORDER BY n.created_at DESC, n.id DESC LIMIT $4"
     )))
@@ -64,9 +72,9 @@ pub async fn count<'e>(
         ""
     };
     sqlx::query_scalar(AssertSqlSafe(format!(
-        "SELECT count(*) FROM notifications n JOIN works w ON w.id = n.work_id \
+        "SELECT count(*) FROM {NOTICES} n JOIN works w ON w.id = n.work_id \
          JOIN chapters c ON c.id = n.chapter_id \
-         WHERE n.user_id = $1 AND {VISIBLE_WORK} AND {VISIBLE_CHAPTER} {unread}"
+         WHERE {VISIBLE_WORK} AND {VISIBLE_CHAPTER} {unread}"
     )))
     .bind(user_id)
     .fetch_one(db)
@@ -79,15 +87,19 @@ pub async fn mark_read<'e>(
     user_id: Uuid,
     ids: Option<&[Uuid]>,
 ) -> sqlx::Result<u64> {
-    let r = sqlx::query(
-        "UPDATE notifications SET read_at = now() \
-         WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2))",
+    let r = sqlx::query_scalar::<_, i64>(
+        "WITH n AS (UPDATE notifications SET read_at = now() \
+           WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1), \
+         r AS (UPDATE reports SET notice_read_at = now() \
+           WHERE user_id = $1 AND status = 'resolved' AND notice_read_at IS NULL \
+             AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1) \
+         SELECT (SELECT count(*) FROM n) + (SELECT count(*) FROM r)",
     )
     .bind(user_id)
     .bind(ids)
-    .execute(db)
+    .fetch_one(db)
     .await?;
-    Ok(r.rows_affected())
+    Ok(r as u64)
 }
 
 pub async fn mark_chapter_read<'e>(

@@ -3,6 +3,7 @@ use domain::notification::Notification;
 
 use super::{
     content::ChapterNode,
+    enums::NotificationKind,
     library::{visible_chapter, visible_work},
     work::WorkNode,
 };
@@ -10,11 +11,14 @@ use crate::{error::GqlResult, scalars::DateTime};
 
 pub struct NotificationNode(pub Notification);
 
-/// A new chapter of a work the user follows.
+/// A notice about a chapter.
 #[Object(name = "Notification")]
 impl NotificationNode {
     async fn id(&self) -> ID {
         self.0.id.into()
+    }
+    async fn kind(&self) -> NotificationKind {
+        self.0.kind.into()
     }
     async fn created_at(&self) -> DateTime {
         self.0.created_at

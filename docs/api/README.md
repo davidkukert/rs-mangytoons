@@ -264,6 +264,16 @@ Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(w
 
 As quatro últimas linhas exigem `showcase.manage`.
 
+### Relatos de problemas
+
+| Operação | Observação |
+|----------|------------|
+| `reportProblem(input)` | capítulo, tipo e página opcional; `OTHER` exige `details`. Repetir um relato aberto só o atualiza. Até 20 por hora por conta |
+| `reportQueue(status, first, after)` | capítulos com relatos no estado pedido, o último relatado primeiro (`reports.manage`) |
+| `setReportStatus(ids, status)` | resolve, recusa ou reabre até 100; devolve quantos mudaram (`reports.manage`) |
+| `openReportCount` | relatos abertos, para o menu (`reports.manage`) |
+| `Notification.kind` | `NEW_CHAPTER` ou `REPORT_RESOLVED` |
+
 ### Notificações
 
 Na **primeira** publicação de um capítulo, imediata ou agendada, a mesma transação

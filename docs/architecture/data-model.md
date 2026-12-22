@@ -23,6 +23,7 @@ reverter tudo (somente fora de produção): `cargo run -p api -- migrate-down 0`
 | Usuário | `library_entries`, `favorites`, `reading_progress`, `reading_history` | Progresso por (usuário, obra) com `client_updated_at` para resolver conflitos. Histórico por (usuário, capítulo). |
 | Avaliações | `ratings` | Uma nota (1 a 10) por (usuário, obra). Um gatilho mantém `works.rating_count` e `rating_sum`; `rating_rank` (coluna gerada) ordena "Mais bem avaliadas": 0 com menos de 5 notas, depois a média puxada para 7 como se houvesse mais 10 notas. |
 | Vitrine | `featured_works`, `collections`, `collection_works`, `announcements` | Destaques, coleções ordenadas e avisos do início. Alterações passam por uma trava única (`pg_advisory_xact_lock`), para posições e limites valerem com várias pessoas editando. Coleções e avisos são apagados de vez: a auditoria guarda o conteúdo, e as obras não são afetadas |
+| Relatos | `reports` | Problema em um capítulo, com página opcional e estado `open`, `resolved` ou `rejected`. Um índice único parcial impede repetir o mesmo relato enquanto está aberto. O relato resolvido é o próprio aviso do leitor (`notice_read_at`), por 90 dias |
 | Notificações | `notifications`, `notification_mutes` | Um aviso por (usuário, capítulo), criado na transação que publica o capítulo pela primeira vez; apagado após 90 dias por uma tarefa da API. Silenciamento por (usuário, obra). |
 
 ## Estratégia de exclusão lógica

@@ -688,6 +688,16 @@ type Mutation {
 	"""
 	removeRating(workId: ID!): Work!
 	"""
+	Tells the team about a problem in a chapter. Repeating it while it is
+	open updates the same report.
+	"""
+	reportProblem(input: ReportInput!): Report!
+	"""
+	Closes or reopens up to 100 reports; returns how many changed. Who
+	reported is notified when it is resolved. Requires `reports.manage`.
+	"""
+	setReportStatus(ids: [ID!]!, status: ReportStatus!): Int!
+	"""
 	Replaces the highlights of the home page, in order. An empty list goes
 	back to the most popular works. Requires `showcase.manage`.
 	"""
@@ -716,10 +726,11 @@ type Mutation {
 }
 
 """
-A new chapter of a work the user follows.
+A notice about a chapter.
 """
 type Notification {
 	id: ID!
+	kind: NotificationKind!
 	createdAt: DateTime!
 	"""
 	`null` while unread.
@@ -736,6 +747,17 @@ type NotificationConnection {
 	nodes: [Notification!]!
 	pageInfo: PageInfo!
 	totalCount: Int!
+}
+
+enum NotificationKind {
+	"""
+	A chapter of a work the user follows was published.
+	"""
+	NEW_CHAPTER
+	"""
+	A problem the user reported in the chapter was resolved.
+	"""
+	REPORT_RESOLVED
 }
 
 type Page {
@@ -833,7 +855,8 @@ type Query {
 	recommendedWorks(limit: Int! = 12): [Work!]!
 	"""
 	New chapters of the works the signed-in user reads ("reading" in the
-	library) or favorited, newest first. Kept for 90 days.
+	library) or favorited, and reported problems that were resolved, newest
+	first. Kept for 90 days.
 	"""
 	myNotifications(first: Int, after: String): NotificationConnection!
 	unreadNotificationCount: Int!
@@ -842,6 +865,15 @@ type Query {
 	`dashboard.read`.
 	"""
 	workInsights(workId: ID!): WorkInsights!
+	"""
+	Chapters with reports in the given state, the latest reported first.
+	Requires `reports.manage`.
+	"""
+	reportQueue(status: ReportStatus! = OPEN, first: Int, after: String): ReportedChapterConnection!
+	"""
+	Requires `reports.manage`.
+	"""
+	openReportCount: Int!
 	"""
 	Highlights of the home page: the works chosen by the team or, without
 	any, the most popular ones.
@@ -979,6 +1011,74 @@ input RegisterInputGql {
 	username: String!
 	displayName: String
 	password: String!
+}
+
+"""
+A problem in a chapter reported by a reader.
+"""
+type Report {
+	id: ID!
+	kind: ReportKind!
+	"""
+	`null`: the whole chapter.
+	"""
+	pageNumber: Int
+	details: String!
+	status: ReportStatus!
+	createdAt: DateTime!
+	closedAt: DateTime
+}
+
+input ReportInput {
+	chapterId: ID!
+	kind: ReportKind!
+	"""
+	Omit when it is about the whole chapter.
+	"""
+	pageNumber: Int
+	"""
+	Required for `OTHER`.
+	"""
+	details: String! = ""
+}
+
+enum ReportKind {
+	MISSING_PAGE
+	WRONG_ORDER
+	UNREADABLE
+	OTHER
+}
+
+enum ReportStatus {
+	OPEN
+	RESOLVED
+	REJECTED
+}
+
+"""
+A chapter and what readers reported about it.
+"""
+type ReportedChapter {
+	chapterId: ID!
+	displayNumber: String!
+	title: String!
+	workId: ID!
+	workTitle: String!
+	"""
+	Reports in the requested state; `reports` has the latest 50.
+	"""
+	count: Int!
+	lastReportedAt: DateTime!
+	reports: [Report!]!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ReportedChapterConnection {
+	nodes: [ReportedChapter!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
 }
 
 type Role {

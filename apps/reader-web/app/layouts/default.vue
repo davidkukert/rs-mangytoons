@@ -15,7 +15,6 @@
     </main>
     <AppFooter />
     <AppBottomNav />
-    <UiToastHost />
   </div>
 </template>
 

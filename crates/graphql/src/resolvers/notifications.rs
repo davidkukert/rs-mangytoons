@@ -14,7 +14,8 @@ pub struct NotificationQuery;
 #[Object]
 impl NotificationQuery {
     /// New chapters of the works the signed-in user reads ("reading" in the
-    /// library) or favorited, newest first. Kept for 90 days.
+    /// library) or favorited, and reported problems that were resolved, newest
+    /// first. Kept for 90 days.
     #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
     async fn my_notifications(
         &self,

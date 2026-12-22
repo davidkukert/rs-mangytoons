@@ -4,15 +4,25 @@ import AxeBuilder from '@axe-core/playwright'
 import { API_URL } from './env'
 
 /** Calls the GraphQL API directly (setup and cleanup only). */
-export async function gql<T = Record<string, unknown>>(query: string, variables: Record<string, unknown> = {}, token?: string): Promise<T> {
+export async function gql<T = Record<string, unknown>>(query: string, variables: Record<string, unknown> = {}, token?: string, headers: Record<string, string> = {}): Promise<T> {
   const res = await fetch(API_URL, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers },
     body: JSON.stringify({ query, variables }),
   })
   const body = await res.json() as { data?: T, errors?: { message: string }[] }
   if (body.errors?.length) throw new Error(body.errors.map(e => e.message).join('; '))
   return body.data as T
+}
+
+/**
+ * Another address for each account set up through the API: the sign-in and
+ * sign-up limits are per IP, and here every test comes from the same one. The
+ * API only believes it when started with TRUST_PROXY=true, as in the CI.
+ */
+function otherAddress(): Record<string, string> {
+  const n = () => Math.floor(Math.random() * 254) + 1
+  return { 'x-forwarded-for': `10.${n()}.${n()}.${n()}` }
 }
 
 export function uniqueName(prefix: string): string {
@@ -25,7 +35,7 @@ export async function registerReader(): Promise<{ login: string, password: strin
   const password = 'senha-segura-123'
   await gql(`mutation($e: String!, $u: String!, $p: String!) {
     register(input: { email: $e, username: $u, password: $p, displayName: "Leitora E2E" }) { user { id } }
-  }`, { e: `${login}@example.com`, u: login, p: password })
+  }`, { e: `${login}@example.com`, u: login, p: password }, undefined, otherAddress())
   return { login, password }
 }
 
@@ -110,7 +120,7 @@ export function zip(files: { path: string, data: Buffer }[]): Buffer {
 /** Access token of an account. */
 export async function apiToken(login: string, password: string): Promise<string> {
   const d = await gql<{ login: { accessToken: string } }>(
-    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }', { l: login, p: password })
+    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }', { l: login, p: password }, undefined, otherAddress())
   return d.login.accessToken
 }
 

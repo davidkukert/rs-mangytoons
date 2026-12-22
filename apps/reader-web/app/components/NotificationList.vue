@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NotificationGroup } from '~/utils/notifications'
 
-/** New-chapter notices; following one opens the first unread chapter. */
+/** Notices; following one opens its chapter (the first unread one). */
 defineProps<{ groups: NotificationGroup[] }>()
 const emit = defineEmits<{ follow: [group: NotificationGroup] }>()
 </script>

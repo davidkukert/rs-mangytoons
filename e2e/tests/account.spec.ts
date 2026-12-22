@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { READER_URL } from '../env'
-import { expectAccessible, gql, registerReader, trackErrors } from '../helpers'
+import { apiToken, expectAccessible, gql, registerReader, trackErrors } from '../helpers'
 
 const WORKS = {
   lamina: '0193f000-0000-7000-8000-000000000501',
@@ -20,13 +20,10 @@ async function signIn(page: Page, login: string, password: string) {
 /** A reader with three works in the library (two "Lendo", one "Quero ler"). */
 async function readerWithLibrary() {
   const creds = await registerReader()
-  const { login } = await gql<{ login: { accessToken: string } }>(
-    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }',
-    { l: creds.login, p: creds.password },
-  )
+  const token = await apiToken(creds.login, creds.password)
   const set = 'mutation($w: ID!, $s: LibraryStatus!) { setLibraryStatus(workId: $w, status: $s) { status } }'
   for (const [w, s] of [[WORKS.dragao, 'READING'], [WORKS.cafe, 'PLAN_TO_READ'], [WORKS.lamina, 'READING']] as const) {
-    await gql(set, { w, s }, login.accessToken)
+    await gql(set, { w, s }, token)
   }
   return creds
 }

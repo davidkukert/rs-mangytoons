@@ -7,6 +7,7 @@ function item(id: string, work: string, number: number, day: number, hour: numbe
   const at = new Date(2026, 11, day, hour).toISOString()
   return {
     id,
+    kind: 'NEW_CHAPTER',
     createdAt: at,
     readAt: read ? at : null,
     chapter: { id: `c${id}`, number, displayNumber: String(number), title: '' },
@@ -35,6 +36,16 @@ describe('groupNotifications', () => {
     expect(day!.groups[0]).toMatchObject({ target: 'c2', unreadIds: ['2', '1'] })
     const [read] = groupNotifications([item('1', 'a', 6, 21, 14, true), item('2', 'a', 5, 21, 13, true)], NOW)
     expect(read!.groups[0]).toMatchObject({ target: 'c2', unreadIds: [] })
+  })
+
+  it('keeps resolved reports apart from new chapters', () => {
+    const resolved = (i: NotificationItem): NotificationItem => ({ ...i, kind: 'REPORT_RESOLVED' })
+    const [day] = groupNotifications([resolved(item('9', 'a', 2, 21, 14)), item('8', 'a', 7, 21, 13), resolved(item('7', 'a', 1, 21, 12, true)), item('6', 'a', 6, 21, 11)], NOW)
+    expect(day!.groups.map(g => [g.text, g.target, g.unreadIds])).toEqual([
+      ['Corrigido: Capítulo 2', 'c9', ['9']],
+      ['2 capítulos novos: 6 e 7', 'c6', ['6', '8']],
+      ['Corrigido: Capítulo 1', 'c7', []],
+    ])
   })
 
   it('skips notices whose chapter or work is gone', () => {

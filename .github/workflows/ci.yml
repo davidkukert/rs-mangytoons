@@ -109,7 +109,9 @@ jobs:
         run: |
           # every request comes from 127.0.0.1: the per-IP limit would throttle
           # the load smoke test (rate limiting has its own integration tests)
-          RATE_LIMIT_PER_MINUTE=0 nohup ./target/debug/api serve > api.log 2>&1 &
+          # TRUST_PROXY: accounts created by the test helpers come from addresses
+          # of their own (e2e/helpers.ts), since the sign-in limits are per IP
+          RATE_LIMIT_PER_MINUTE=0 TRUST_PROXY=true nohup ./target/debug/api serve > api.log 2>&1 &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/ready && break; sleep 1; done
       - name: Build and serve the frontends
         env:

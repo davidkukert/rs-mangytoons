@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, E2E_PREFIX } from '../env'
-import { confirmDialog, gql, png, registerReader, trackErrors, uniqueName } from '../helpers'
+import { apiToken, confirmDialog, gql, png, registerReader, trackErrors, uniqueName } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required for admin tests')
 
@@ -29,16 +29,13 @@ function files() {
 
 /** An empty (production) database has no genres: create one for the workflow. */
 async function ensureGenre() {
-  const { login } = await gql<{ login: { accessToken: string } }>(
-    'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }',
-    { l: ADMIN_LOGIN, p: ADMIN_PASSWORD },
-  )
-  const { genres } = await gql<{ genres: { id: string }[] }>('{ genres { id } }', {}, login.accessToken)
+  const token = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
+  const { genres } = await gql<{ genres: { id: string }[] }>('{ genres { id } }', {}, token)
   if (genres.length) return
   await gql(
     'mutation($n: String!) { createTerm(kind: GENRE, input: { name: $n }) { id } }',
     { n: uniqueName('genero-e2e-') },
-    login.accessToken,
+    token,
   )
 }
 

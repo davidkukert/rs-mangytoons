@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronLeft, ChevronRight, Keyboard, Maximize, Minimize, Settings2 } from 'lucide-vue-next'
+import { ArrowLeft, ChevronLeft, ChevronRight, Flag, Keyboard, Maximize, Minimize, Settings2 } from 'lucide-vue-next'
 import { READER_CHAPTER, UPDATE_PROGRESS } from '~/graphql/operations'
 import type { ReaderChapter } from '~/graphql/types'
 import { ApiError } from '#web-core/graphql'
@@ -54,11 +54,13 @@ const hider = new AutoHide((v) => {
 })
 const panel = ref(false)
 const help = ref(false)
+const report = ref(false)
 const fullscreen = ref(false)
 const HINT_KEY = 'mt.reader.hint'
 const hint = ref(false)
 watch(panel, v => hider.pin('panel', v))
 watch(help, v => hider.pin('help', v))
+watch(report, v => hider.pin('report', v))
 
 function onBarsFocusOut(e: FocusEvent) {
   const next = e.relatedTarget as Node | null
@@ -197,7 +199,7 @@ function onKey(e: KeyboardEvent) {
     if (help.value || panel.value) return // the dialog/drawer closes itself
     return
   }
-  if (help.value) return
+  if (help.value || report.value) return
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
   const shortcut: Record<string, () => void> = {
     'f': toggleFullscreen,
@@ -373,6 +375,11 @@ onBeforeUnmount(() => {
   saver?.dispose()
 })
 
+/** From the settings panel: it gives way to the dialog. */
+function openReport() {
+  panel.value = false
+  report.value = true
+}
 function nextChapter() {
   if (chapter.value?.next) router.push(`/ler/${chapter.value.next.id}`)
 }
@@ -566,7 +573,22 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
             :direction="dir"
             :can-double="canDouble"
           />
+          <UiButton
+            class="report-button"
+            variant="ghost"
+            size="sm"
+            :icon="Flag"
+            @click="openReport"
+          >
+            Relatar problema neste cap√≠tulo
+          </UiButton>
         </UiDrawer>
+
+        <ReportDialog
+          v-model:open="report"
+          :chapter="chapter"
+          :current-page="lastShown"
+        />
 
         <UiDialog
           v-model:open="help"
@@ -630,6 +652,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
               :active="ended"
               :auto-advance="settings.autoAdvance"
               @next="nextChapter"
+              @report="openReport"
             />
           </div>
           <div
@@ -673,6 +696,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
               :active="endVisible"
               :auto-advance="settings.autoAdvance"
               @next="nextChapter"
+              @report="openReport"
             />
           </div>
         </div>
@@ -691,6 +715,10 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
   min-height: 100dvh;
   background: var(--reader-bg);
   color: var(--fg);
+}
+
+.report-button {
+  margin-top: var(--space-4);
 }
 
 .unavailable {

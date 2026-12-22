@@ -111,3 +111,29 @@ pub enum AnnouncementTone {
     Info,
     Warning,
 }
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::report::ReportKind")]
+pub enum ReportKind {
+    MissingPage,
+    WrongOrder,
+    Unreadable,
+    Other,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::report::ReportStatus")]
+pub enum ReportStatus {
+    Open,
+    Resolved,
+    Rejected,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::notification::NotificationKind")]
+pub enum NotificationKind {
+    /// A chapter of a work the user follows was published.
+    NewChapter,
+    /// A problem the user reported in the chapter was resolved.
+    ReportResolved,
+}

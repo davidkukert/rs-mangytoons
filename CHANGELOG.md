@@ -25,11 +25,22 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   de aviso que pode ser fechada.
 - Permissão nova `showcase.manage`, dada aos cargos Administrador e Editor.
 
+### Relatos de problemas
+
+- Leitor: "Relatar problema" no fim do capítulo e nos ajustes de leitura (página
+  faltando, fora de ordem, ilegível ou outro), já com a página atual. Quem
+  relatou recebe um aviso no sino quando o problema é resolvido.
+- Painel: página "Relatos", com os problemas agrupados por capítulo, link para o
+  editor e as ações resolver, recusar e reabrir. O menu mostra quantos estão
+  abertos.
+- Permissão nova `reports.manage`, dada aos cargos Administrador, Editor e
+  Moderador.
+
 ### Atualização
 
 - Migrações novas, compatíveis com a 0.3.1: tabela `ratings` e colunas de totais
   em `works`; tabelas `featured_works`, `collections`, `collection_works` e
-  `announcements`.
+  `announcements`; tabela `reports`.
 
 ## [0.3.1] - 2026-12-22
 

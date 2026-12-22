@@ -33,6 +33,7 @@ pub mod policy {
     pub const RESET_REQUEST_PER_ACCOUNT: Limit = Limit::per(3, 3600);
     pub const RESET_CONFIRM_PER_IP: Limit = Limit::per(20, 3600);
     pub const REFRESH_PER_IP: Limit = Limit::per(120, 3600);
+    pub const REPORTS_PER_USER: Limit = Limit::per(20, 3600);
     pub const PASSWORD_CHANGE_PER_USER: Limit = Limit::per(10, 3600);
 }
 
