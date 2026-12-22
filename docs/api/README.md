@@ -83,6 +83,8 @@ do usuário e URLs assinadas. Detalhes de segurança e cabeçalhos em
   (histograma);
 - `graphql_operations_total`, `graphql_operations_with_errors_total` e
   `http_rate_limited_total`;
+- `scheduled_chapters_published_total`, `scheduled_publication_failures_total` e
+  `scheduled_publication_last_run_timestamp_seconds` (tarefa de publicação agendada);
 - `db_pool_connections{state}`, `mangytoons_uptime_seconds` e `mangytoons_build_info`.
 
 Exige `Authorization: Bearer <METRICS_TOKEN>` quando o token está configurado. Sem
@@ -168,11 +170,17 @@ cache no navegador/CDN. Não armazene URLs: consulte novamente quando expirarem.
 | Criar capítulo (rascunho, no fim da ordem) | `createChapter(workId, input)` | `chapters.manage` |
 | Editar | `updateChapter(id, input)` (`volumeId: null` desvincula) | `chapters.manage` |
 | Publicar / despublicar (exige páginas) | `publishChapter(id)` / `unpublishChapter(id)` | `works.publish` |
+| Agendar ou reagendar (rascunho com páginas, data futura) / cancelar | `scheduleChapter(id, at)` / `unscheduleChapter(id)` | `works.publish` |
 | Lixeira / restaurar | `deleteChapter(id)` / `restoreChapter(id)` | `chapters.manage` |
 | Reordenar (lista completa) | `reorderChapters(workId, chapterIds)` | `chapters.manage` |
 | Enviar páginas (anexa em ordem) | `uploadPages(chapterId, files)` | `chapters.manage` + `media.upload` |
 | Reordenar / remover páginas | `reorderPages(chapterId, pageIds)` / `deletePages(chapterId, pageIds)` | `chapters.manage` |
 | Capa | `setWorkCover(workId, file)` / `removeWorkCover(workId)` | `works.manage` + `media.upload` |
+
+Um capítulo agendado continua `DRAFT`, com `scheduledAt` preenchido, até a tarefa
+periódica da API publicá-lo (a cada 30 s; os atrasados saem quando a API volta).
+Publicar à mão ou mandar para a lixeira cancela o agendamento. A última página de um
+capítulo agendado não pode ser removida (`CONFLICT`).
 
 Listar rascunhos e excluídos: `chapters(includeHidden: true)` (exige `chapters.manage`).
 Número de capítulo é único por obra e idioma (`CONFLICT` em duplicidade) e pode ser
@@ -266,4 +274,5 @@ retorna:
   ativos em 7 dias e sessões ativas;
 - `activity`: uma linha por dia (`day`, `newUsers`, `chaptersPublished`,
   `activeReaders`), incluindo dias sem atividade;
-- `topWorks`: obras mais lidas (`viewCount`, `favorites`, `lastChapterAt`).
+- `topWorks`: obras mais lidas (`viewCount`, `favorites`, `lastChapterAt`);
+- `upcomingChapters`: as 10 próximas publicações agendadas (`scheduledAt`).

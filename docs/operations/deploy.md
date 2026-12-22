@@ -248,6 +248,8 @@ node scripts/smoke.mjs ...
   - p95 acima de 1 s;
   - pico de requisições bloqueadas pelo limite de taxa;
   - pool do banco esgotado;
+  - capítulo agendado que não pôde ser publicado;
+  - tarefa de publicação agendada parada há mais de 5 min;
   - reinício da API.
 
   Configure o Alertmanager (ou o equivalente do seu provedor) para enviar os

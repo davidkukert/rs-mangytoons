@@ -467,6 +467,7 @@ onMounted(() => {
                 <template #cell-publicationStatus="{ row }">
                   <PubBadge
                     :status="row.publicationStatus"
+                    :scheduled-at="row.scheduledAt"
                     chapter
                   />
                 </template>

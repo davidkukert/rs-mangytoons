@@ -73,6 +73,8 @@ fn admin_operations() -> Vec<String> {
         format!("mutation {{ updateChapter(id: \"{c}\", input: {{ title: \"X\" }}) {{ id }} }}"),
         format!("mutation {{ publishChapter(id: \"{c}\") {{ id }} }}"),
         format!("mutation {{ unpublishChapter(id: \"{c}\") {{ id }} }}"),
+        format!("mutation {{ scheduleChapter(id: \"{c}\", at: \"2099-01-01T00:00:00Z\") {{ id }} }}"),
+        format!("mutation {{ unscheduleChapter(id: \"{c}\") {{ id }} }}"),
         format!("mutation {{ deleteChapter(id: \"{c}\") {{ id }} }}"),
         format!("mutation {{ restoreChapter(id: \"{c}\") {{ id }} }}"),
         format!("mutation {{ reorderChapters(workId: \"{w}\", chapterIds: [\"{c}\"]) {{ id }} }}"),

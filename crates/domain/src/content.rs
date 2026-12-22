@@ -44,6 +44,8 @@ pub struct Chapter {
     pub publication_status: ChapterStatus,
     pub page_count: i32,
     pub published_at: Option<Timestamp>,
+    /// When the periodic job will publish this draft.
+    pub scheduled_at: Option<Timestamp>,
     pub created_by: Option<Uuid>,
     pub updated_by: Option<Uuid>,
     pub created_at: Timestamp,
@@ -54,11 +56,16 @@ pub struct Chapter {
 impl Chapter {
     /// Human friendly chapter number: `12` or `12.5`.
     pub fn display_number(&self) -> String {
-        if self.number.fract() == 0.0 {
-            format!("{}", self.number as i64)
-        } else {
-            format!("{}", self.number)
-        }
+        display_number(self.number)
+    }
+}
+
+/// Human friendly chapter number: `12` or `12.5`.
+pub fn display_number(number: f64) -> String {
+    if number.fract() == 0.0 {
+        format!("{}", number as i64)
+    } else {
+        format!("{number}")
     }
 }
 

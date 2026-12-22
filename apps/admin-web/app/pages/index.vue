@@ -11,8 +11,9 @@ type TotalKey = 'worksPublished' | 'worksDraft' | 'worksArchived' | 'worksDelete
   | 'chaptersDeleted' | 'pages' | 'mediaBytes' | 'mediaPendingGc' | 'usersTotal' | 'usersActive' | 'usersSuspended'
   | 'usersNewLast7Days' | 'readersActiveLast7Days' | 'sessionsActive'
 interface TopWork { id: string, title: string, slug: string, viewCount: number, favorites: number, lastChapterAt: string | null, cover: { url: string, width: number, height: number } | null }
+interface Upcoming { id: string, workId: string, workTitle: string, displayNumber: string, title: string, scheduledAt: string }
 interface Dash {
-  adminDashboard: { totals: Record<TotalKey, number>, activity: DayActivity[], topWorks: TopWork[] }
+  adminDashboard: { totals: Record<TotalKey, number>, activity: DayActivity[], topWorks: TopWork[], upcomingChapters?: Upcoming[] }
 }
 
 const PERIODS = [7, 14, 30, 90]
@@ -65,6 +66,13 @@ const kpis = computed<Kpi[]>(() => {
 const DELTA_ICON = { up: ArrowUpRight, down: ArrowDownRight, flat: Minus }
 
 const chartPoints = computed(() => current.value.map(a => ({ day: a.day, value: a.activeReaders })))
+
+const upcoming = computed(() => data.value?.adminDashboard.upcomingChapters ?? [])
+const UPCOMING_COLUMNS: UiColumn[] = [
+  { key: 'scheduledAt', label: 'Quando' },
+  { key: 'chapter', label: 'Capítulo' },
+  { key: 'workTitle', label: 'Obra' },
+]
 
 const TOP_COLUMNS: UiColumn[] = [
   { key: 'cover', label: 'Capa', hideLabel: true, width: '3.5rem' },
@@ -207,6 +215,36 @@ const TOP_COLUMNS: UiColumn[] = [
             </div>
           </details>
         </ActivityChart>
+      </section>
+
+      <section
+        v-if="upcoming.length"
+        aria-labelledby="h-agenda"
+      >
+        <h2 id="h-agenda">
+          Próximas publicações
+        </h2>
+        <UiDataTable
+          :columns="UPCOMING_COLUMNS"
+          :rows="upcoming"
+          :row-key="c => c.id"
+          :density-toggle="false"
+          label="Próximas publicações"
+        >
+          <template #cell-scheduledAt="{ row }">
+            {{ formatDateTime(row.scheduledAt) }}
+          </template>
+          <template #cell-chapter="{ row }">
+            <NuxtLink :to="`/obras/${row.workId}/capitulos/${row.id}`">
+              {{ chapterLabel(row) }}
+            </NuxtLink>
+          </template>
+          <template #cell-workTitle="{ row }">
+            <NuxtLink :to="`/obras/${row.workId}`">
+              {{ row.workTitle }}
+            </NuxtLink>
+          </template>
+        </UiDataTable>
       </section>
 
       <section aria-labelledby="h-top">

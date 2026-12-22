@@ -84,6 +84,33 @@ pub async fn daily_activity<'e>(
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
+pub struct UpcomingChapter {
+    pub id: Uuid,
+    pub work_id: Uuid,
+    pub work_title: String,
+    pub number: f64,
+    pub title: String,
+    pub scheduled_at: Timestamp,
+}
+
+/// Next scheduled publications, soonest first.
+pub async fn upcoming_chapters<'e>(
+    db: impl PgExecutor<'e>,
+    limit: i64,
+) -> sqlx::Result<Vec<UpcomingChapter>> {
+    sqlx::query_as::<_, UpcomingChapter>(
+        "SELECT c.id, c.work_id, w.title AS work_title, c.number, c.title, c.scheduled_at \
+         FROM chapters c JOIN works w ON w.id = c.work_id \
+         WHERE c.scheduled_at IS NOT NULL AND c.deleted_at IS NULL \
+           AND c.publication_status = 'draft' AND w.deleted_at IS NULL \
+         ORDER BY c.scheduled_at, c.position, c.id LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct TopWork {
     pub id: Uuid,
     pub title: String,

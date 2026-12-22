@@ -4,6 +4,7 @@ pub mod config;
 pub mod graphql_http;
 pub mod health;
 pub mod http;
+pub mod jobs;
 pub mod metrics;
 pub mod state;
 pub mod telemetry;
@@ -101,16 +102,37 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
         .await
         .with_context(|| format!("failed to bind {addr}"))?;
     tracing::info!(%addr, env = state.config.app_env.as_str(), "api listening");
+    let (stop, stopped) = tokio::sync::watch::channel(());
+    let job = tokio::spawn(jobs::publish_scheduled(state.clone(), stopped));
     axum::serve(
         listener,
         http::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(shutdown_signal())
     .await?;
+    // let a run in progress finish before exiting
+    drop(stop);
+    let _ = job.await;
     Ok(())
 }
 
+/// Ctrl+C, or SIGTERM as sent by `docker stop`.
 async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = term.recv() => {}
+            },
+            Err(e) => {
+                tracing::warn!(error = %e, "cannot listen for SIGTERM");
+                let _ = tokio::signal::ctrl_c().await;
+            }
+        }
+    }
+    #[cfg(not(unix))]
     let _ = tokio::signal::ctrl_c().await;
     tracing::info!("shutdown signal received");
 }

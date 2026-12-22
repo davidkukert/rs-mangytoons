@@ -58,13 +58,18 @@ async function saveFields() {
   }
 }
 
-type Action = 'publishChapter' | 'unpublishChapter' | 'deleteChapter' | 'restoreChapter'
+type Action = 'publishChapter' | 'unpublishChapter' | 'deleteChapter' | 'restoreChapter' | 'unscheduleChapter'
 async function act(action: Action, label: string, message?: string, danger = false) {
   if (message && !await confirm({ title: `${label}?`, message, confirmLabel: label, danger })) return
   await withFeedback(async () => {
     const d = await api.request<Record<string, ChapterRow>>(CHAPTER_ACTION(action), { id: chapterId })
     Object.assign(detail.data.value!.chapter!, d[action])
   }, `${label}: concluído.`)
+}
+
+const scheduleOpen = ref(false)
+function onScheduled(c: ChapterRow) {
+  Object.assign(detail.data.value!.chapter!, c)
 }
 
 // ----- pages: order, removal, replacement ----------------------------------------
@@ -84,6 +89,9 @@ function resetOrder() {
 }
 async function removePages(ids: string[]) {
   const n = ids.length
+  if (chapter.value?.scheduledAt && n >= pages.value.length) {
+    return toast.error(new Error('O capítulo está agendado e precisa de ao menos uma página. Cancele o agendamento antes de remover todas.'))
+  }
   const ok = await confirm({
     title: n === 1 ? 'Remover a página?' : `Remover ${n} páginas?`,
     message: 'As páginas restantes serão renumeradas. As imagens removidas são apagadas do armazenamento após o período de retenção.',
@@ -161,6 +169,7 @@ const previewOpen = ref(false)
               <PubBadge
                 :status="chapter.publicationStatus"
                 :deleted="!!chapter.deletedAt"
+                :scheduled-at="chapter.scheduledAt"
                 chapter
               />
               <span class="muted">{{ chapter.pageCount }} página(s) · posição {{ chapter.position }}</span>
@@ -175,12 +184,27 @@ const previewOpen = ref(false)
               Pré-visualizar
             </UiButton>
             <template v-if="!chapter.deletedAt">
+              <template v-if="can('works.publish') && chapter.publicationStatus === 'DRAFT'">
+                <UiButton
+                  v-if="chapter.scheduledAt"
+                  @click="act('unscheduleChapter', 'Cancelar agendamento', 'O capítulo continua como rascunho e não será publicado sozinho.')"
+                >
+                  Cancelar agendamento
+                </UiButton>
+                <UiButton
+                  :disabled="blocked"
+                  aria-describedby="checklist"
+                  @click="scheduleOpen = true"
+                >
+                  {{ chapter.scheduledAt ? 'Reagendar' : 'Agendar' }}
+                </UiButton>
+              </template>
               <UiButton
                 v-if="can('works.publish') && chapter.publicationStatus === 'DRAFT'"
                 variant="primary"
                 :disabled="blocked"
                 aria-describedby="checklist"
-                @click="act('publishChapter', 'Publicar', 'O capítulo ficará visível para os leitores (se a obra estiver publicada).')"
+                @click="act('publishChapter', 'Publicar', 'O capítulo ficará visível para os leitores (se a obra estiver publicada).' + (chapter.scheduledAt ? ' O agendamento será cancelado.' : ''))"
               >
                 Publicar
               </UiButton>
@@ -192,7 +216,7 @@ const previewOpen = ref(false)
               </UiButton>
               <UiButton
                 variant="danger"
-                @click="act('deleteChapter', 'Mover para a lixeira', 'O capítulo sairá da obra e poderá ser restaurado depois.', true)"
+                @click="act('deleteChapter', 'Mover para a lixeira', 'O capítulo sairá da obra e poderá ser restaurado depois.' + (chapter.scheduledAt ? ' O agendamento será cancelado.' : ''), true)"
               >
                 Lixeira
               </UiButton>
@@ -206,6 +230,13 @@ const previewOpen = ref(false)
             </UiButton>
           </div>
         </div>
+
+        <ScheduleDialog
+          v-model:open="scheduleOpen"
+          :chapter-id="chapterId"
+          :scheduled-at="chapter.scheduledAt"
+          @scheduled="onScheduled"
+        />
 
         <div class="layout">
           <div class="main">

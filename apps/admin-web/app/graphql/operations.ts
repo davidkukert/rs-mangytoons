@@ -6,7 +6,7 @@ const WORK_FULL = `${WORK_ROW} altTitles synopsis originalLanguage originCountry
   genres { id name } categories { id name } tags { id name } authors { id name } artists { id name }`
 const TERM = 'id slug name description deletedAt'
 const CREATOR = 'id slug name altNames bio deletedAt'
-const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt updatedAt deletedAt'
+const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt scheduledAt updatedAt deletedAt'
 const PAGE = 'id number image { url width height contentType byteSize }'
 const USER_ROW = 'id email username displayName status roles createdAt lastLoginAt'
 const ROLE = 'id key name description isSystem permissions'
@@ -25,6 +25,7 @@ export const DASHBOARD = `query Dashboard($days: Int!) {
     }
     activity { day newUsers chaptersPublished activeReaders }
     topWorks { id title slug viewCount favorites lastChapterAt cover { ${IMAGE} } }
+    upcomingChapters { id workId workTitle displayNumber title scheduledAt }
   }
 }`
 
@@ -81,8 +82,9 @@ export const CHAPTER_DETAIL = `query ChapterDetail($id: ID!) {
   chapter(id: $id) { ${CHAPTER} work { id title slug publicationStatus volumes { id number title } } pages { ${PAGE} } }
 }`
 export const UPDATE_CHAPTER = `mutation UpdateChapter($id: ID!, $i: ChapterInputGql!) { updateChapter(id: $id, input: $i) { ${CHAPTER} } }`
-export const CHAPTER_ACTION = (name: 'publishChapter' | 'unpublishChapter' | 'deleteChapter' | 'restoreChapter') =>
+export const CHAPTER_ACTION = (name: 'publishChapter' | 'unpublishChapter' | 'deleteChapter' | 'restoreChapter' | 'unscheduleChapter') =>
   `mutation ChapterAction($id: ID!) { ${name}(id: $id) { ${CHAPTER} } }`
+export const SCHEDULE_CHAPTER = `mutation ScheduleChapter($id: ID!, $at: DateTime!) { scheduleChapter(id: $id, at: $at) { ${CHAPTER} } }`
 export const UPLOAD_PAGES = `mutation UploadPages($c: ID!, $files: [Upload!]!) { uploadPages(chapterId: $c, files: $files) { ${PAGE} } }`
 export const REORDER_PAGES = `mutation ReorderPages($c: ID!, $ids: [ID!]!) { reorderPages(chapterId: $c, pageIds: $ids) { ${PAGE} } }`
 export const DELETE_PAGES = `mutation DeletePages($c: ID!, $ids: [ID!]!) { deletePages(chapterId: $c, pageIds: $ids) { ${PAGE} } }`

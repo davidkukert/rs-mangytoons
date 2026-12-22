@@ -78,6 +78,8 @@ export interface ChapterRow {
   publicationStatus: string
   pageCount: number
   publishedAt: string | null
+  /** set while a draft waits for its automatic publication */
+  scheduledAt: string | null
   updatedAt: string
   deletedAt: string | null
 }

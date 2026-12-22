@@ -5,6 +5,22 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Atualização
+
+- Migração nova, compatível com a 0.2.0: `chapters.scheduled_at`.
+
+### Publicação agendada
+
+- Capítulos podem ser agendados no editor ("Agendar", "Reagendar" e "Cancelar
+  agendamento"). Continuam como rascunho, invisíveis para os leitores, até a API
+  publicá-los na hora marcada (verificação a cada 30 s, segura com várias
+  réplicas; os atrasados saem quando a API volta).
+- Selo "Agendado para…" no editor e na lista de capítulos, e "Próximas
+  publicações" no painel inicial.
+- API: `scheduleChapter`, `unscheduleChapter`, `Chapter.scheduledAt` e
+  `adminDashboard.upcomingChapters`. Métricas e alertas da tarefa de publicação.
+- A API encerra de forma limpa com `SIGTERM` (`docker stop`), não só com Ctrl+C.
+
 ### Segurança
 
 - Ferramentas dos frontends atualizadas (Vitest 5, `vue-tsc` 3) e `minimatch`

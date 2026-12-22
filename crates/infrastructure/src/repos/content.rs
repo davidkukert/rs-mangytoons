@@ -3,14 +3,17 @@
 use sqlx::AssertSqlSafe;
 use std::collections::HashMap;
 
-use domain::content::{Chapter, ChapterStatus, Media, MediaKind, Page, Volume};
+use domain::{
+    content::{Chapter, ChapterStatus, Media, MediaKind, Page, Volume},
+    Timestamp,
+};
 use sqlx::{PgConnection, PgExecutor};
 use uuid::Uuid;
 
 const VOLUME_COLUMNS: &str =
     "v.id, v.work_id, v.number, v.title, v.created_at, v.updated_at, v.deleted_at";
 pub const CHAPTER_COLUMNS: &str = "c.id, c.work_id, c.volume_id, c.number, c.title, c.language, \
-    c.position, c.publication_status, c.page_count, c.published_at, c.created_by, c.updated_by, \
+    c.position, c.publication_status, c.page_count, c.published_at, c.scheduled_at, c.created_by, c.updated_by, \
     c.created_at, c.updated_at, c.deleted_at";
 const MEDIA_COLUMNS: &str = "m.id, m.kind, m.storage_key, m.content_type, m.byte_size, m.width, \
     m.height, m.checksum_sha256, m.original_filename, m.created_by, m.created_at, m.deleted_at, \
@@ -194,6 +197,57 @@ pub async fn find_chapters<'e>(
     .await
 }
 
+/// Loads a chapter and locks its row until the transaction ends.
+pub async fn lock_chapter(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Chapter>> {
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
+        "SELECT {CHAPTER_COLUMNS} FROM chapters c WHERE c.id = $1 FOR UPDATE"
+    )))
+    .bind(id)
+    .fetch_optional(conn)
+    .await
+}
+
+const DUE: &str =
+    "c.scheduled_at <= now() AND c.deleted_at IS NULL AND c.publication_status = 'draft'";
+
+/// Drafts whose scheduled time has come, oldest first.
+pub async fn due_chapter_ids<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT c.id FROM chapters c WHERE {DUE} ORDER BY c.scheduled_at, c.position, c.id"
+    )))
+    .fetch_all(db)
+    .await
+}
+
+/// Locks a chapter if it is still due; `None` when it no longer is or when
+/// another instance is already publishing it.
+pub async fn lock_due_chapter(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Option<Chapter>> {
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
+        "SELECT {CHAPTER_COLUMNS} FROM chapters c WHERE c.id = $1 AND {DUE} FOR UPDATE SKIP LOCKED"
+    )))
+    .bind(id)
+    .fetch_optional(conn)
+    .await
+}
+
+/// Sets or clears the scheduled time. `actor` is `None` for the system.
+pub async fn set_chapter_schedule<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    at: Option<Timestamp>,
+    actor: Option<Uuid>,
+) -> sqlx::Result<Chapter> {
+    sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
+        "UPDATE chapters c SET scheduled_at = $2, updated_by = COALESCE($3, c.updated_by), \
+         updated_at = now() WHERE c.id = $1 RETURNING {CHAPTER_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(at)
+    .bind(actor)
+    .fetch_one(db)
+    .await
+}
+
 /// Neighbour chapter in reading order among visible chapters.
 pub async fn neighbour<'e>(
     db: impl PgExecutor<'e>,
@@ -272,7 +326,8 @@ pub async fn set_chapter_status<'e>(
     actor: Option<Uuid>,
 ) -> sqlx::Result<Chapter> {
     sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
-        "UPDATE chapters c SET publication_status = $2, updated_by = $3, updated_at = now(), \
+        "UPDATE chapters c SET publication_status = $2, updated_by = COALESCE($3, c.updated_by), \
+           updated_at = now(), scheduled_at = NULL, \
            published_at = CASE WHEN $2 = 'published' THEN COALESCE(c.published_at, now()) ELSE c.published_at END \
          WHERE c.id = $1 RETURNING {CHAPTER_COLUMNS}"
     )))
@@ -291,6 +346,7 @@ pub async fn set_chapter_deleted<'e>(
 ) -> sqlx::Result<Chapter> {
     sqlx::query_as::<_, Chapter>(AssertSqlSafe(format!(
         "UPDATE chapters c SET deleted_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_by = $3, \
+         scheduled_at = NULL, \
          updated_at = now() WHERE c.id = $1 RETURNING {CHAPTER_COLUMNS}"
     )))
     .bind(id)

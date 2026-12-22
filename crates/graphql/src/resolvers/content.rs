@@ -5,7 +5,7 @@ use domain::content::ChapterStatus;
 use crate::{
     context::CtxExt,
     error::{invalid, GqlResult, ResultExt},
-    scalars::{parse_id, parse_ids},
+    scalars::{parse_id, parse_ids, DateTime},
     types::{
         content::{ChapterNode, PageNode, VolumeNode},
         work::WorkNode,
@@ -175,6 +175,31 @@ impl ContentMutation {
                 .set_chapter_status(ctx.actor(), id, ChapterStatus::Published)
                 .await
                 .gql()?,
+        ))
+    }
+
+    /// Schedules (or reschedules) the publication of a draft that has pages.
+    /// Requires `works.publish`; `at` must be in the future.
+    async fn schedule_chapter(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        at: DateTime,
+    ) -> GqlResult<ChapterNode> {
+        let id = parse_id(&id, "id")?;
+        Ok(ChapterNode(
+            ctx.app()
+                .schedule_chapter(ctx.actor(), id, at)
+                .await
+                .gql()?,
+        ))
+    }
+
+    /// Cancels the scheduled publication; the chapter stays a draft.
+    async fn unschedule_chapter(&self, ctx: &Context<'_>, id: ID) -> GqlResult<ChapterNode> {
+        let id = parse_id(&id, "id")?;
+        Ok(ChapterNode(
+            ctx.app().unschedule_chapter(ctx.actor(), id).await.gql()?,
         ))
     }
 

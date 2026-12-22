@@ -72,11 +72,24 @@ impl TopWork {
     }
 }
 
+/// A draft waiting for its scheduled publication.
+#[derive(SimpleObject)]
+pub struct UpcomingChapter {
+    pub id: ID,
+    pub work_id: ID,
+    pub work_title: String,
+    pub display_number: String,
+    pub title: String,
+    pub scheduled_at: DateTime,
+}
+
 #[derive(SimpleObject)]
 pub struct AdminDashboard {
     pub totals: DashboardTotals,
     pub activity: Vec<DailyActivity>,
     pub top_works: Vec<TopWork>,
+    /// Next 10 scheduled publications, soonest first.
+    pub upcoming_chapters: Vec<UpcomingChapter>,
 }
 
 #[derive(Default)]
@@ -119,6 +132,18 @@ impl DashboardQuery {
                     new_users: a.new_users,
                     chapters_published: a.chapters_published,
                     active_readers: a.active_readers,
+                })
+                .collect(),
+            upcoming_chapters: d
+                .upcoming_chapters
+                .into_iter()
+                .map(|c| UpcomingChapter {
+                    id: id_of(c.id),
+                    work_id: id_of(c.work_id),
+                    work_title: c.work_title,
+                    display_number: domain::content::display_number(c.number),
+                    title: c.title,
+                    scheduled_at: c.scheduled_at,
                 })
                 .collect(),
             top_works: d

@@ -37,7 +37,7 @@
         }
       }
     },
-    "a14c881ccf337bf4929c": {
+    "33bf5aee805b3d08698d": {
       "data": {
         "adminDashboard": {
           "totals": {
@@ -344,7 +344,8 @@
                 ]
               }
             }
-          ]
+          ],
+          "upcomingChapters": []
         }
       }
     },

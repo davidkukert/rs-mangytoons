@@ -2,13 +2,16 @@
 
 use std::collections::HashMap;
 
+use chrono::Utc;
 use domain::{
     content::{Chapter, ChapterStatus, Media, MediaKind, MediaVariant, Volume},
     validation::{validate_language, validate_len},
-    Permission,
+    Permission, Timestamp,
 };
 use infrastructure::{
-    crypto, images,
+    crypto,
+    db::PgConnection,
+    images,
     repos::{
         self,
         content::{ChapterFields, ChapterVisibility, NewMedia, PageWithMedia},
@@ -82,6 +85,72 @@ fn clean_filename(name: Option<String>) -> Option<String> {
             .collect::<String>()
     })
     .filter(|n| !n.is_empty())
+}
+
+/// Outcome of one run of [`App::publish_due_chapters`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ScheduledRun {
+    pub published: u64,
+    pub failed: u64,
+}
+
+/// Loads and locks a chapter whose publication is about to change.
+async fn lock_for_publishing(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    id: Uuid,
+) -> AppResult<Chapter> {
+    actor.require(Permission::ChaptersManage)?;
+    let ch = repos::content::lock_chapter(conn, id)
+        .await?
+        .ok_or(AppError::NotFound("chapter"))?;
+    if ch.deleted_at.is_some() {
+        return Err(AppError::Conflict(
+            "chapter is deleted; restore it first".into(),
+        ));
+    }
+    Ok(ch)
+}
+
+fn require_pages(ch: &Chapter) -> AppResult<()> {
+    if ch.page_count == 0 {
+        return Err(AppError::Conflict(
+            "a chapter needs pages before being published".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// The single path that makes a chapter public, by hand or on schedule.
+/// `before` must be locked by the caller's transaction.
+async fn publish_locked(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    before: &Chapter,
+) -> AppResult<Chapter> {
+    let ch = repos::content::set_chapter_status(
+        &mut *conn,
+        before.id,
+        ChapterStatus::Published,
+        actor.user_id,
+    )
+    .await?;
+    repos::content::refresh_work_last_chapter(&mut *conn, ch.work_id).await?;
+    let mut changes = json!({ "workId": ch.work_id });
+    // no user behind it: the periodic job
+    if actor.user_id.is_none() {
+        changes["scheduledAt"] = json!(before.scheduled_at);
+    }
+    audit::record(
+        &mut *conn,
+        actor,
+        "chapter.published",
+        "chapter",
+        Some(ch.id),
+        changes,
+    )
+    .await?;
+    Ok(ch)
 }
 
 impl App {
@@ -476,6 +545,7 @@ impl App {
         Ok(ch)
     }
 
+    /// Publishes or unpublishes now; either way a pending schedule is cancelled.
     pub async fn set_chapter_status(
         &self,
         actor: &Actor,
@@ -483,36 +553,135 @@ impl App {
         status: ChapterStatus,
     ) -> AppResult<Chapter> {
         actor.require(Permission::WorksPublish)?;
-        let before = self.chapter_for_management(actor, id).await?;
-        if before.deleted_at.is_some() {
-            return Err(AppError::Conflict(
-                "chapter is deleted; restore it first".into(),
-            ));
-        }
-        if status == ChapterStatus::Published && before.page_count == 0 {
-            return Err(AppError::Conflict(
-                "a chapter needs pages before being published".into(),
-            ));
+        let mut tx = self.db.begin().await?;
+        let before = lock_for_publishing(&mut tx, actor, id).await?;
+        let ch = if status == ChapterStatus::Published {
+            require_pages(&before)?;
+            publish_locked(&mut tx, actor, &before).await?
+        } else {
+            let ch =
+                repos::content::set_chapter_status(&mut *tx, id, status, actor.user_id).await?;
+            repos::content::refresh_work_last_chapter(&mut *tx, ch.work_id).await?;
+            audit::record(
+                &mut *tx,
+                actor,
+                "chapter.unpublished",
+                "chapter",
+                Some(id),
+                json!({ "workId": ch.work_id }),
+            )
+            .await?;
+            ch
+        };
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    /// Schedules (or reschedules) the publication of a draft. Same rules as
+    /// publishing it now, checked again when the time comes.
+    pub async fn schedule_chapter(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        at: Timestamp,
+    ) -> AppResult<Chapter> {
+        actor.require(Permission::WorksPublish)?;
+        if at <= Utc::now() {
+            return Err(AppError::validation("at", "must be in the future"));
         }
         let mut tx = self.db.begin().await?;
-        let ch = repos::content::set_chapter_status(&mut *tx, id, status, actor.user_id).await?;
-        repos::content::refresh_work_last_chapter(&mut *tx, ch.work_id).await?;
-        let action = if status == ChapterStatus::Published {
-            "chapter.published"
-        } else {
-            "chapter.unpublished"
-        };
+        let before = lock_for_publishing(&mut tx, actor, id).await?;
+        if before.publication_status == ChapterStatus::Published {
+            return Err(AppError::Conflict("chapter is already published".into()));
+        }
+        require_pages(&before)?;
+        let ch =
+            repos::content::set_chapter_schedule(&mut *tx, id, Some(at), actor.user_id).await?;
         audit::record(
             &mut *tx,
             actor,
-            action,
+            "chapter.scheduled",
             "chapter",
             Some(id),
-            json!({ "workId": ch.work_id }),
+            json!({ "scheduledAt": { "before": before.scheduled_at, "after": ch.scheduled_at } }),
         )
         .await?;
         tx.commit().await?;
         Ok(ch)
+    }
+
+    /// Cancels a schedule; the chapter stays a draft.
+    pub async fn unschedule_chapter(&self, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
+        actor.require(Permission::WorksPublish)?;
+        let mut tx = self.db.begin().await?;
+        let before = lock_for_publishing(&mut tx, actor, id).await?;
+        if before.scheduled_at.is_none() {
+            return Ok(before);
+        }
+        let ch = repos::content::set_chapter_schedule(&mut *tx, id, None, actor.user_id).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.unscheduled",
+            "chapter",
+            Some(id),
+            json!({ "scheduledAt": { "before": before.scheduled_at, "after": null } }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    /// Publishes every chapter whose scheduled time has come, each in its own
+    /// transaction so one failure does not hold back the others. Safe to run
+    /// in several instances at once. Fails only if the due list cannot be read.
+    pub async fn publish_due_chapters(&self) -> AppResult<ScheduledRun> {
+        let mut run = ScheduledRun::default();
+        for id in repos::content::due_chapter_ids(&self.db).await? {
+            match self.publish_due_chapter(id).await {
+                Ok(Some(true)) => run.published += 1,
+                Ok(Some(false)) => run.failed += 1,
+                Ok(None) => {}
+                Err(e) => {
+                    // stays scheduled: tried again on the next run
+                    tracing::error!(chapter_id = %id, error = %e, "scheduled publication failed");
+                    run.failed += 1;
+                }
+            }
+        }
+        Ok(run)
+    }
+
+    /// `Some(true)` published, `Some(false)` schedule dropped because the
+    /// chapter cannot be published, `None` nothing left to do.
+    async fn publish_due_chapter(&self, id: Uuid) -> AppResult<Option<bool>> {
+        let system = Actor::default();
+        let mut tx = self.db.begin().await?;
+        let Some(ch) = repos::content::lock_due_chapter(&mut tx, id).await? else {
+            return Ok(None);
+        };
+        let publishable = ch.page_count > 0;
+        if publishable {
+            publish_locked(&mut tx, &system, &ch).await?;
+        } else {
+            repos::content::set_chapter_schedule(&mut *tx, id, None, None).await?;
+            audit::record(
+                &mut *tx,
+                &system,
+                "chapter.schedule_failed",
+                "chapter",
+                Some(id),
+                json!({ "scheduledAt": ch.scheduled_at, "reason": "no pages" }),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        if publishable {
+            tracing::info!(chapter_id = %id, "scheduled chapter published");
+        } else {
+            tracing::error!(chapter_id = %id, "schedule dropped: the chapter has no pages");
+        }
+        Ok(Some(publishable))
     }
 
     pub async fn set_chapter_deleted(
@@ -809,6 +978,9 @@ impl App {
             return Err(AppError::validation("pageIds", "provide at least one page"));
         }
         let mut tx = self.db.begin().await?;
+        let chapter = repos::content::lock_chapter(&mut tx, chapter_id)
+            .await?
+            .ok_or(AppError::NotFound("chapter"))?;
         let media = repos::content::delete_pages(&mut tx, chapter_id, page_ids).await?;
         if media.len() != page_ids.len() {
             return Err(AppError::validation(
@@ -818,6 +990,11 @@ impl App {
         }
         repos::works::soft_delete_media(&mut *tx, &media).await?;
         let remaining = repos::content::page_ids_of(&mut *tx, chapter_id).await?;
+        if remaining.is_empty() && chapter.scheduled_at.is_some() {
+            return Err(AppError::Conflict(
+                "chapter is scheduled; cancel the schedule before removing its last page".into(),
+            ));
+        }
         repos::content::renumber_pages(&mut tx, chapter_id, &remaining).await?;
         audit::record(
             &mut *tx,

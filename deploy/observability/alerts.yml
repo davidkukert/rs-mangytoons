@@ -50,6 +50,22 @@ groups:
         annotations:
           summary: "No idle database connections for 5 minutes"
 
+      - alert: ScheduledPublicationFailing
+        expr: increase(scheduled_publication_failures_total[15m]) > 0
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "A scheduled chapter could not be published (see the API logs and the audit trail)"
+
+      - alert: ScheduledPublicationStalled
+        expr: |
+          time() - scheduled_publication_last_run_timestamp_seconds > 300
+            or (mangytoons_uptime_seconds > 300 unless scheduled_publication_last_run_timestamp_seconds)
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "The scheduled publication job has not completed a run for 5 minutes"
+
       - alert: ApiRestarted
         expr: mangytoons_uptime_seconds < 300
         for: 0m

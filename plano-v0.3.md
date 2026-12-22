@@ -1,7 +1,7 @@
 # Plano da v0.3 --- publicação e notificações
 
-> **Situação:** proposta, aguardando aprovação. As decisões em aberto estão
-> na seção 6.
+> **Situação:** aprovado em 2026-12-21, com as propostas da seção 6. As
+> alternativas ficam registradas lá.
 
 ## 1. Objetivo
 
@@ -159,7 +159,7 @@ ordem.
 -   Migrações apenas aditivas, com `down`, compatíveis com a v0.2.0 para
     permitir rollback.
 
-## 6. Decisões em aberto
+## 6. Decisões tomadas
 
 | Decisão | Proposta | Alternativa |
 |---|---|---|

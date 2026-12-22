@@ -145,6 +145,10 @@ impl ChapterNode {
     async fn published_at(&self) -> Option<DateTime> {
         self.0.published_at
     }
+    /// When this draft will be published automatically (`null`: not scheduled).
+    async fn scheduled_at(&self) -> Option<DateTime> {
+        self.0.scheduled_at
+    }
     async fn created_at(&self) -> DateTime {
         self.0.created_at
     }

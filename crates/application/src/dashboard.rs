@@ -3,7 +3,7 @@
 use domain::Permission;
 use infrastructure::repos::{
     self,
-    dashboard::{DailyActivity, TopWork, Totals},
+    dashboard::{DailyActivity, TopWork, Totals, UpcomingChapter},
 };
 
 use crate::{Actor, App, AppResult};
@@ -12,6 +12,7 @@ pub struct Dashboard {
     pub totals: Totals,
     pub activity: Vec<DailyActivity>,
     pub top_works: Vec<TopWork>,
+    pub upcoming_chapters: Vec<UpcomingChapter>,
 }
 
 /// Longest period the dashboard covers (twice the longest preset, so the
@@ -26,6 +27,7 @@ impl App {
             totals: repos::dashboard::totals(&self.db).await?,
             activity: repos::dashboard::daily_activity(&self.db, days).await?,
             top_works: repos::dashboard::top_works(&self.db, 10).await?,
+            upcoming_chapters: repos::dashboard::upcoming_chapters(&self.db, 10).await?,
         })
     }
 }

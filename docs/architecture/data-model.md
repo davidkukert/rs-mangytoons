@@ -19,7 +19,7 @@ reverter tudo (somente fora de produção): `cargo run -p api -- migrate-down 0`
 | Sessões | `sessions`, `password_reset_tokens` | Somente hashes SHA-256 de tokens. |
 | Segurança/auditoria | `security_events`, `audit_logs` | Eventos de login/sessão; alterações administrativas com diff antes/depois. |
 | Catálogo | `works`, `creators`, `work_creators`, `genres`, `categories`, `tags`, `work_genres`, `work_categories`, `work_tags` | Autor e artista são `creators` com papel (`author`/`artist`) na relação. `works.search_text` + índice trigram para busca. |
-| Conteúdo | `volumes`, `chapters`, `pages`, `media` | `chapters.position` define a ordem; `pages.page_number` é único por capítulo (restrição adiável para reordenação). `media` guarda só metadados e a chave do objeto S3; `media.variants` (JSONB) lista as cópias reduzidas das capas. |
+| Conteúdo | `volumes`, `chapters`, `pages`, `media` | `chapters.position` define a ordem; `chapters.scheduled_at` marca o rascunho que a API publicará sozinha; `pages.page_number` é único por capítulo (restrição adiável para reordenação). `media` guarda só metadados e a chave do objeto S3; `media.variants` (JSONB) lista as cópias reduzidas das capas. |
 | Usuário | `library_entries`, `favorites`, `reading_progress`, `reading_history` | Progresso por (usuário, obra) com `client_updated_at` para resolver conflitos. Histórico por (usuário, capítulo). |
 
 ## Estratégia de exclusão lógica

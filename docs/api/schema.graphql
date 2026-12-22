@@ -2,6 +2,10 @@ type AdminDashboard {
 	totals: DashboardTotals!
 	activity: [DailyActivity!]!
 	topWorks: [TopWork!]!
+	"""
+	Next 10 scheduled publications, soonest first.
+	"""
+	upcomingChapters: [UpcomingChapter!]!
 }
 
 input AuditFilterInput {
@@ -88,6 +92,10 @@ type Chapter {
 	publicationStatus: ChapterStatus!
 	pageCount: Int!
 	publishedAt: DateTime
+	"""
+	When this draft will be published automatically (`null`: not scheduled).
+	"""
+	scheduledAt: DateTime
 	createdAt: DateTime!
 	updatedAt: DateTime!
 	deletedAt: DateTime
@@ -487,6 +495,15 @@ type Mutation {
 	Requires `works.publish`; the chapter must have pages.
 	"""
 	publishChapter(id: ID!): Chapter!
+	"""
+	Schedules (or reschedules) the publication of a draft that has pages.
+	Requires `works.publish`; `at` must be in the future.
+	"""
+	scheduleChapter(id: ID!, at: DateTime!): Chapter!
+	"""
+	Cancels the scheduled publication; the chapter stays a draft.
+	"""
+	unscheduleChapter(id: ID!): Chapter!
 	unpublishChapter(id: ID!): Chapter!
 	"""
 	Soft delete.
@@ -825,6 +842,18 @@ type TopWork {
 	The work's cover (thumbnail in the dashboard table).
 	"""
 	cover: Image
+}
+
+"""
+A draft waiting for its scheduled publication.
+"""
+type UpcomingChapter {
+	id: ID!
+	workId: ID!
+	workTitle: String!
+	displayNumber: String!
+	title: String!
+	scheduledAt: DateTime!
 }
 
 input UpdateProfileInput {

@@ -5,7 +5,7 @@
 use std::{
     fmt::Write as _,
     sync::atomic::{AtomicU64, Ordering::Relaxed},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use axum::{
@@ -53,6 +53,10 @@ pub struct Metrics {
     graphql_operations: AtomicU64,
     graphql_errors: AtomicU64,
     rate_limited: AtomicU64,
+    scheduled_published: AtomicU64,
+    scheduled_failures: AtomicU64,
+    /// Unix time of the last completed run of the publication job (0: none yet).
+    scheduled_last_run: AtomicU64,
 }
 
 impl Default for Metrics {
@@ -64,6 +68,9 @@ impl Default for Metrics {
             graphql_operations: AtomicU64::new(0),
             graphql_errors: AtomicU64::new(0),
             rate_limited: AtomicU64::new(0),
+            scheduled_published: AtomicU64::new(0),
+            scheduled_failures: AtomicU64::new(0),
+            scheduled_last_run: AtomicU64::new(0),
         }
     }
 }
@@ -88,6 +95,16 @@ impl Metrics {
 
     pub fn record_rate_limited(&self) {
         self.rate_limited.fetch_add(1, Relaxed);
+    }
+
+    /// A completed run of the scheduled publication job.
+    pub fn record_scheduled_run(&self, published: u64, failed: u64) {
+        self.scheduled_published.fetch_add(published, Relaxed);
+        self.scheduled_failures.fetch_add(failed, Relaxed);
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        self.scheduled_last_run.store(now.as_secs(), Relaxed);
     }
 
     /// Renders every metric; `pool` is `(size, idle)` of the database pool.
@@ -174,10 +191,31 @@ impl Metrics {
                 "Requests rejected by the global rate limit.",
                 &self.rate_limited,
             ),
+            (
+                "scheduled_chapters_published_total",
+                "Chapters published by the scheduled publication job.",
+                &self.scheduled_published,
+            ),
+            (
+                "scheduled_publication_failures_total",
+                "Scheduled chapters the job could not publish.",
+                &self.scheduled_failures,
+            ),
         ] {
             let _ = writeln!(out, "# HELP {name} {help}");
             let _ = writeln!(out, "# TYPE {name} counter");
             let _ = writeln!(out, "{name} {}", v.load(Relaxed));
+        }
+
+        let last_run = self.scheduled_last_run.load(Relaxed);
+        if last_run > 0 {
+            let name = "scheduled_publication_last_run_timestamp_seconds";
+            let _ = writeln!(
+                out,
+                "# HELP {name} Last completed run of the scheduled publication job."
+            );
+            let _ = writeln!(out, "# TYPE {name} gauge");
+            let _ = writeln!(out, "{name} {last_run}");
         }
 
         let _ = writeln!(out, "# HELP db_pool_connections Database pool connections.");
@@ -251,7 +289,12 @@ mod tests {
         m.record_request("/nope", StatusCode::NOT_FOUND, Duration::from_millis(1));
         m.record_graphql(0);
         m.record_graphql(2);
+        assert!(!m.render((0, 0)).contains("last_run_timestamp"));
+        m.record_scheduled_run(2, 1);
         let text = m.render((5, 3));
+        assert!(text.contains("scheduled_chapters_published_total 2"));
+        assert!(text.contains("scheduled_publication_failures_total 1"));
+        assert!(text.contains("scheduled_publication_last_run_timestamp_seconds "));
         assert!(text.contains("http_requests_total{route=\"/graphql\",status=\"2xx\"} 1"));
         assert!(text.contains("http_requests_total{route=\"/graphql\",status=\"4xx\"} 1"));
         assert!(text.contains("http_requests_total{route=\"other\",status=\"4xx\"} 1"));
