@@ -5,6 +5,13 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Cores
+
+- Paleta nova nos três temas: fundos e cinzas sem o tom arroxeado, sépia com tom
+  de papel em vez de amarelo, e o mesmo magenta com texto branco em todos eles.
+- O vermelho das ações de exclusão não se confunde mais com a cor da marca.
+- Ícones do site e do aplicativo instalado acompanham o novo magenta.
+
 ### Leitor
 
 - A barra superior não cobre mais o início da página ao abrir o capítulo, em

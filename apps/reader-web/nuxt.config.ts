@@ -26,7 +26,7 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         { name: 'description', content: 'Leia mangás, manhwas e manhuas.' },
         // updated at runtime to the active theme's background (useTheme)
-        { name: 'theme-color', content: '#0f0e14' },
+        { name: 'theme-color', content: '#111113' },
         // signed media URLs and reset tokens must not leak through Referer
         { name: 'referrer', content: 'no-referrer' },
       ],

@@ -46,9 +46,9 @@ const TEXT: [string, string][] = [
   ['fg', 'bg'], ['fg', 'surface'], ['fg', 'surface-2'], ['fg', 'surface-3'],
   ['muted', 'bg'], ['muted', 'surface'], ['muted', 'surface-2'],
   ['subtle', 'bg'], ['subtle', 'surface'],
-  ['accent', 'bg'], ['accent', 'surface'], ['accent-fg', 'accent'], ['accent-fg', 'accent-hover'],
+  ['accent-text', 'bg'], ['accent-text', 'surface'], ['accent-text', 'surface-2'], ['accent-fg', 'accent'], ['accent-fg', 'accent-hover'],
   ['accent-soft-fg', 'accent-soft'],
-  ['danger', 'surface'], ['danger', 'danger-soft'], ['danger-fg', 'danger'],
+  ['danger', 'surface'], ['danger', 'danger-soft'], ['danger-fg', 'danger-solid'],
   ['ok', 'surface'], ['ok', 'ok-soft'],
   ['warn', 'surface'], ['warn', 'warn-soft'],
   ['info', 'surface'], ['info', 'info-soft'],
@@ -58,7 +58,7 @@ const TEXT: [string, string][] = [
 const NON_TEXT: [string, string][] = [
   ['border-strong', 'surface'], ['border-strong', 'bg'],
   ['focus', 'bg'], ['focus', 'surface'],
-  ['accent', 'surface'],
+  ['accent', 'surface'], ['accent', 'bg'],
 ]
 
 describe('design token contrast', () => {

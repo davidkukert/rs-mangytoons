@@ -332,7 +332,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 .all {
   justify-content: space-between;
   min-height: var(--control-h);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: var(--weight-semibold);
 }
 

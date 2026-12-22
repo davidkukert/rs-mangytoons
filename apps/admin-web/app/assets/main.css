@@ -24,7 +24,7 @@ h2 {
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .grid-2 {
@@ -98,7 +98,7 @@ a {
 }
 
 .tab[aria-selected='true'] {
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 

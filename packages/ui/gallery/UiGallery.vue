@@ -26,7 +26,7 @@ watchEffect(() => {
 
 const COLORS = [
   'bg', 'surface', 'surface-2', 'surface-3', 'fg', 'muted', 'subtle', 'border', 'border-strong',
-  'accent', 'accent-hover', 'accent-soft', 'danger', 'danger-soft', 'ok', 'ok-soft', 'warn', 'warn-soft', 'info', 'info-soft', 'focus',
+  'accent', 'accent-hover', 'accent-text', 'accent-soft', 'danger', 'danger-solid', 'danger-soft', 'ok', 'ok-soft', 'warn', 'warn-soft', 'info', 'info-soft', 'focus',
 ]
 const TYPE_SCALE = ['5xl', '4xl', '3xl', '2xl', 'xl', 'lg', 'base', 'sm', 'xs']
 

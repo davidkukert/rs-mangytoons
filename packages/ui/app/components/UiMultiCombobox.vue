@@ -292,7 +292,7 @@ watch(query, () => {
 }
 
 .ui-multi-option.create {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: var(--weight-semibold);
 }
 

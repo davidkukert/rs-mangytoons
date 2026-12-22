@@ -66,7 +66,7 @@ const items = computed(() => [
 }
 
 .item.active {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .item:focus-visible {

@@ -263,7 +263,7 @@ const percent = computed(() => (props.progress == null ? null : Math.round(props
 }
 
 .link:hover .title {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -572,7 +572,7 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
 }
 
 .fav[aria-pressed='true'] {
-  color: var(--accent);
+  color: var(--accent-text);
   border-color: var(--accent);
 }
 

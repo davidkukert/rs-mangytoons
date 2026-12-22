@@ -85,7 +85,7 @@ defineProps<{
 }
 
 .ui-tabs-trigger[data-state='active'] {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .ui-tabs-trigger:focus-visible {

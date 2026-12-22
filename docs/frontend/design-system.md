@@ -31,8 +31,8 @@ técnica (props, arquivos, regras de lint) fica em
 | Superfícies | `--bg`, `--surface`, `--surface-2`, `--surface-3`, `--reader-bg`, `--overlay` | `--bg` é o fundo da página; `--surface` cartões, diálogos e tabelas; `-2`/`-3` hover, campos desabilitados e trilhos; `--reader-bg` só no visualizador; `--overlay` atrás de modais |
 | Texto | `--fg`, `--muted`, `--subtle` | `--fg` conteúdo; `--muted` metadados e ajuda; `--subtle` só para texto grande ou decorativo (contraste menor) |
 | Bordas | `--border`, `--border-strong` | `--border` separa superfícies; `--border-strong` contorna controles de formulário (3:1, WCAG 1.4.11) |
-| Marca | `--accent`, `--accent-hover`, `--accent-fg`, `--accent-soft`, `--accent-soft-fg` | Ação principal, item ativo, progresso. `-soft` para fundos de destaque (chip ativo, selo) com `-soft-fg` por cima |
-| Status | `--ok`, `--warn`, `--danger`, `--info` e `*-soft` | Só para estado (publicado, rascunho, erro, aviso), sempre com texto ou ícone junto: a cor nunca é a única pista |
+| Marca | `--accent`, `--accent-hover`, `--accent-fg`, `--accent-text`, `--accent-soft`, `--accent-soft-fg` | Ação principal, item ativo, progresso. `--accent` é preenchimento (o mesmo magenta em todos os temas, com `--accent-fg` por cima); para texto e ícone na cor da marca use `--accent-text`. `-soft` para fundos de destaque (chip ativo, selo) com `-soft-fg` por cima |
+| Status | `--ok`, `--warn`, `--danger`, `--info` e `*-soft` | Só para estado (publicado, rascunho, erro, aviso), sempre com texto ou ícone junto: a cor nunca é a única pista. `--danger-solid` (com `--danger-fg`) só preenche o botão que destrói algo |
 | Foco | `--focus` | Contorno de `:focus-visible` (3 px, aplicado globalmente em `base.css`) |
 | Tipografia | `--font-sans` (Inter), `--font-display` (Bricolage Grotesque), `--text-2xs`…`--text-5xl`, `--weight-*`, `--leading-*`, `--tracking-*` | Display para títulos e marca; Inter para todo o resto. Corpo em `--text-base`; metadados `--text-sm`/`--text-xs` |
 | Espaço | `--space-0`…`--space-20` (escala de 4 px) | Dentro de componentes `1`–`4`; entre blocos `6`–`10`; entre seções `12`–`20` |
@@ -42,7 +42,8 @@ técnica (props, arquivos, regras de lint) fica em
 | Movimento | `--duration-fast`/`base`/`slow`, `--ease-out`, `--ease-in-out` | `fast` hover e cor; `base` abrir/fechar; `slow` só para entradas grandes |
 | Layout | `--container-max`, `--container-gutter` | Largura máxima do conteúdo (classe `.container`) |
 
-Temas: claro, escuro (padrão do leitor) e sépia. O tema é aplicado antes da
+Temas: claro, escuro (padrão do leitor) e sépia. Claro e escuro usam cinzas quase
+neutros, para não competir com as capas; o sépia usa tons de papel. O tema é aplicado antes da
 primeira pintura (script em `apps/reader-web/nuxt.config.ts`), então telas novas
 não precisam tratar "flash" de tema. Teste sempre nos três: a galeria aceita
 `/_ui?tema=dark`.

@@ -101,7 +101,7 @@ const year = new Date().getFullYear()
 }
 
 .links a:hover {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 

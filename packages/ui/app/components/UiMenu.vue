@@ -158,7 +158,7 @@ function select(item: UiMenuEntry) {
 .ui-menu-check {
   display: inline-flex;
   margin-left: auto;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .ui-menu-separator {

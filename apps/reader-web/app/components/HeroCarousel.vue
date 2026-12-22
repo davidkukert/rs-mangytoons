@@ -275,7 +275,7 @@ const readTo = computed(() => {
 
 .eyebrow {
   margin: 0 0 var(--space-2);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .title {

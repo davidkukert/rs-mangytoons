@@ -415,7 +415,7 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
 
 .ui-dt-sort-icon.active {
   opacity: 1;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .ui-dt-sort:hover {
@@ -443,7 +443,7 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
 }
 
 .ui-dt a:hover {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
 }
 
