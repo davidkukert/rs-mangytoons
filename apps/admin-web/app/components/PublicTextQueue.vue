@@ -1,38 +1,45 @@
 <script setup lang="ts">
-import { ListOrdered } from 'lucide-vue-next'
-import { LIST_QUEUE, MODERATE_LIST } from '~/graphql/operations'
+import { ListOrdered, UserRound } from 'lucide-vue-next'
+import { LIST_QUEUE, MODERATE_LIST, MODERATE_PROFILE, PROFILE_QUEUE } from '~/graphql/operations'
 import type { Connection } from '~/graphql/types'
-import type { ModeratedList } from '~/utils/comments'
+import type { ModeratedText } from '~/utils/comments'
 
-/** Readers' lists waiting for approval or reported, and the ones hidden. */
+/** Readers' public lists or profiles waiting for approval or reported, and the ones hidden. */
+const props = defineProps<{ of: 'lists' | 'profiles' }>()
+const lists = props.of === 'lists'
+const QUEUE = lists ? LIST_QUEUE : PROFILE_QUEUE
+const MODERATE = lists ? MODERATE_LIST : MODERATE_PROFILE
+const T = lists
+  ? { published: 'Lista publicada.', kept: 'Lista mantida.', refused: 'Lista recusada: voltou a ser privada.', hidden: 'Lista oculta.', restored: 'Lista restaurada.', meta: ['Oculta', 'Publicada'], one: 'Lista', queue: 'Listas para moderar', filter: 'Ocultas', empty: ['Nenhuma lista oculta', 'Listas com palavras proibidas esperam aqui antes de serem publicadas, junto com as denunciadas.', 'As listas que você ocultar aparecem aqui e podem ser restauradas.'] as const }
+  : { published: 'Perfil publicado.', kept: 'Perfil mantido.', refused: 'Perfil recusado: a página foi desligada.', hidden: 'Perfil oculto.', restored: 'Perfil restaurado.', meta: ['Oculto', 'Publicado'], one: 'Perfil', queue: 'Perfis para moderar', filter: 'Ocultos', empty: ['Nenhum perfil oculto', 'Perfis com palavras proibidas no nome ou no texto esperam aqui antes de serem publicados, junto com os denunciados.', 'Os perfis que você ocultar aparecem aqui e podem ser restaurados.'] as const }
 const api = useApi()
 const pending = usePendingCounts()
 
 const status = ref<'PENDING' | 'HIDDEN'>('PENDING')
-const list = usePagedList<ModeratedList>(async after =>
-  (await api.request<{ listQueue: Connection<ModeratedList> }>(LIST_QUEUE, { s: status.value, after })).listQueue, [status])
+const list = usePagedList<ModeratedText>(async after =>
+  (await api.request<{ queue: Connection<ModeratedText> }>(QUEUE, { s: status.value, after })).queue, [status])
 const refresh = () => Promise.all([list.refresh(), pending.refresh()])
 
 const busy = ref<string | null>(null)
-async function decide(l: ModeratedList, decision: 'APPROVE' | 'REFUSE' | 'HIDE' | 'RESTORE') {
-  const done = { APPROVE: l.awaitsApproval ? 'Lista publicada.' : 'Lista mantida.', REFUSE: 'Lista recusada: voltou a ser privada.', HIDE: 'Lista oculta.', RESTORE: 'Lista restaurada.' }
+async function decide(l: ModeratedText, decision: 'APPROVE' | 'REFUSE' | 'HIDE' | 'RESTORE') {
+  const done = { APPROVE: l.awaitsApproval ? T.published : T.kept, REFUSE: T.refused, HIDE: T.hidden, RESTORE: T.restored }
   busy.value = l.id
-  await withFeedback(() => api.request(MODERATE_LIST, { id: l.id, v: l.version, d: decision }), done[decision])
+  await withFeedback(() => api.request(MODERATE, { id: l.id, v: l.version, d: decision }), done[decision])
   busy.value = null
   // also after a failure: the owner may have edited it
   await refresh()
 }
-const suspending = ref<ModeratedList['author'] | null>(null)
-const metaOf = (l: ModeratedList) => `${l.hidden ? 'Oculta' : l.awaitsApproval ? 'Esperando aprovação' : 'Publicada'} · alterada ${relativeTime(l.updatedAt)}`
+const suspending = ref<ModeratedText['author'] | null>(null)
+const metaOf = (l: ModeratedText) => `${l.hidden ? T.meta[0] : l.awaitsApproval ? 'Esperando aprovação' : T.meta[1]} · última mudança ${relativeTime(l.updatedAt)}`
 </script>
 
 <template>
   <div>
     <div class="toolbar">
       <div class="field">
-        <label for="fila-listas">Mostrar</label>
+        <label :for="`fila-${of}`">Mostrar</label>
         <select
-          id="fila-listas"
+          :id="`fila-${of}`"
           v-model="status"
           class="input"
         >
@@ -40,7 +47,7 @@ const metaOf = (l: ModeratedList) => `${l.hidden ? 'Oculta' : l.awaitsApproval ?
             Para avaliar
           </option>
           <option value="HIDDEN">
-            Ocultas
+            {{ T.filter }}
           </option>
         </select>
       </div>
@@ -53,14 +60,14 @@ const metaOf = (l: ModeratedList) => `${l.hidden ? 'Oculta' : l.awaitsApproval ?
       <ul
         v-if="list.rows.value.length"
         class="lists"
-        aria-label="Listas para moderar"
+        :aria-label="T.queue"
       >
         <ModerationCard
           v-for="l in list.rows.value"
           :key="l.id"
           :author="l.author"
           :meta="metaOf(l)"
-          :label="`Lista ${l.title}`"
+          :label="`${T.one} ${l.title}`"
           :words="l.words"
           :reports="l.reports"
           @suspend="suspending = $event"
@@ -120,9 +127,9 @@ const metaOf = (l: ModeratedList) => `${l.hidden ? 'Oculta' : l.awaitsApproval ?
       </ul>
       <UiEmptyState
         v-else
-        :icon="ListOrdered"
-        :title="status === 'PENDING' ? 'Nada para avaliar' : 'Nenhuma lista oculta'"
-        :description="status === 'PENDING' ? 'Listas com palavras proibidas esperam aqui antes de serem publicadas, junto com as denunciadas.' : 'As listas que você ocultar aparecem aqui e podem ser restauradas.'"
+        :icon="lists ? ListOrdered : UserRound"
+        :title="status === 'PENDING' ? 'Nada para avaliar' : T.empty[0]"
+        :description="status === 'PENDING' ? T.empty[1] : T.empty[2]"
       />
       <UiButton
         v-if="list.hasMore.value"

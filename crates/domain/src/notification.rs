@@ -17,6 +17,13 @@ text_enum! {
         ListRestored => "list_restored",
         /// Someone answered a comment of the reader.
         CommentReply => "comment_reply",
+        /// Someone the reader follows published a list.
+        NewList => "new_list",
+        /// What a moderator decided about the reader's page.
+        ProfileApproved => "profile_approved",
+        ProfileRefused => "profile_refused",
+        ProfileHidden => "profile_hidden",
+        ProfileRestored => "profile_restored",
     }
 }
 
@@ -24,6 +31,7 @@ text_enum! {
     /// What a person can turn on and off.
     pub enum NotificationTopic {
         CommentReply => "comment_reply",
+        NewList => "new_list",
     }
 }
 

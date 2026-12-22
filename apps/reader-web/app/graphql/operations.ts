@@ -97,7 +97,7 @@ export const SET_MUTED = `mutation SetMuted($w: ID!, $m: Boolean!) { setWorkMute
 export const REPORT_PROBLEM = 'mutation ReportProblem($i: ReportInput!) { reportProblem(input: $i) { id } }'
 
 // ----- comments -----
-const COMMENT_FIELDS = 'id state body author spoiler createdAt editedAt replyCount mine reported'
+const COMMENT_FIELDS = 'id state body author spoiler createdAt editedAt replyCount mine reported blocked authorProfileId'
 export const COMMENT_SPACE = 'query CommentSpace($id: ID!) { commentSpace(chapterId: $id) { enabled count suspension { until } } }'
 export const COMMENTS = `query Comments($id: ID!, $after: String) {
   comments(chapterId: $id, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } }
@@ -177,7 +177,7 @@ export const MY_LISTS = `query MyLists { myLists { id title description state up
 export const READING_LIST = `query ReadingList($id: ID!, $after: String) {
   publicListsEnabled
   readingList(id: $id) {
-    id title description state mine owner reported liked likeCount
+    id title description state mine owner ownerProfileId reported liked likeCount
     works(first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${WORK_CARD} } }
   }
 }`
@@ -190,6 +190,18 @@ export const DELETE_LIST = `mutation DeleteList($id: ID!) { deleteList(id: $id) 
 export const SET_WORK_IN_LIST = `mutation SetWorkInList($l: ID!, $w: ID!, $p: Boolean!) { setWorkInList(listId: $l, workId: $w, present: $p) { workCount } }`
 export const REORDER_LIST = `mutation ReorderList($id: ID!, $w: [ID!]!) { reorderList(id: $id, workIds: $w) { id } }`
 
+// ----- public profiles, following and blocking -------------------------------------------
+const MY_PROFILE_FIELDS = 'id state isPublic bio showLists showSince followerCount'
+export const MY_PROFILE = `query MyProfile { myProfile { ${MY_PROFILE_FIELDS} } }`
+export const SAVE_PROFILE = `mutation SaveProfile($i: SaveProfileInput!) { saveProfile(input: $i) { ${MY_PROFILE_FIELDS} } }`
+export const PUBLIC_PROFILE = 'query PublicProfile($id: ID!) { profile(id: $id) { id name bio since followerCount showsLists mine listed following blocked reported } }'
+export const MY_FOLLOWING = 'query MyFollowing($after: String) { myFollowing(first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { id name } } }'
+export const MY_BLOCKS = 'query MyBlocks { myBlocks { id name } }'
+export const SET_FOLLOWING = 'mutation SetFollowing($p: ID!, $f: Boolean!) { setFollowing(profileId: $p, following: $f) { following followerCount } }'
+export const SET_BLOCKED = 'mutation SetBlocked($p: PersonInput!, $b: Boolean!) { setBlocked(person: $p, blocked: $b) }'
+export const UNBLOCK = 'mutation Unblock($id: ID!) { unblock(id: $id) }'
+export const REPORT_PROFILE = 'mutation ReportProfile($id: ID!, $r: CommentReason!) { reportProfile(id: $id, reason: $r) }'
+
 // ----- collections and public lists ------------------------------------------------------
 const PUBLIC_LIST = `id title owner workCount likeCount previews { id title cover { ${IMAGE} } }`
 /** Up to 50 collections: only what the covers need, to stay under the complexity limit. */
@@ -199,6 +211,9 @@ export const TEAM_COLLECTIONS = `query TeamCollections {
 }`
 export const PUBLIC_LISTS = `query PublicLists($q: String, $s: PublicListSort!, $after: String) {
   publicLists(search: $q, sort: $s, first: 24, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${PUBLIC_LIST} } }
+}`
+export const PROFILE_LISTS = `query ProfileLists($id: ID!, $after: String) {
+  profile(id: $id) { lists(first: 24, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${PUBLIC_LIST} } } }
 }`
 export const MY_LIKED_LISTS = `query MyLikedLists($after: String) {
   myLikedLists(first: 24, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${PUBLIC_LIST} } }

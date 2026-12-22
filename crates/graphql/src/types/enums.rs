@@ -145,6 +145,13 @@ pub enum NotificationKind {
     ListRestored,
     /// Someone answered a comment of the user.
     CommentReply,
+    /// Someone the user follows published a list.
+    NewList,
+    /// What a moderator decided about the user's page.
+    ProfileApproved,
+    ProfileRefused,
+    ProfileHidden,
+    ProfileRestored,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -152,6 +159,8 @@ pub enum NotificationKind {
 pub enum NotificationTopic {
     /// Answers to one's comments.
     CommentReply,
+    /// Lists published by people one follows.
+    NewList,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

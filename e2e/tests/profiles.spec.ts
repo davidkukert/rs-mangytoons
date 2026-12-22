@@ -1,0 +1,136 @@
+import { expect, test, type Page } from '@playwright/test'
+import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, E2E_PREFIX, READER_URL } from '../env'
+import { apiToken, expectAccessible, gql, publishChapter, registerReader, trackErrors, uniqueName } from '../helpers'
+
+test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required to moderate')
+
+async function signIn(page: Page, url: string, login: string, password: string) {
+  await page.goto(`${url}/entrar`)
+  await page.getByLabel('E-mail ou usuário').fill(login)
+  await page.getByLabel('Senha', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await page.waitForURL(u => !u.pathname.startsWith('/entrar'))
+}
+const width = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth)
+const PHONE = { width: 320, height: 640 }
+
+test('public profile: opening, following, moderation and blocking', async ({ page, browser }) => {
+  test.slow()
+  const errors = trackErrors(page)
+  const editor = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
+  const title = uniqueName(`${E2E_PREFIX} `)
+  const { createWork: work } = await gql<{ createWork: { id: string } }>('mutation($i: CreateWorkInput!) { createWork(input: $i) { id } }', { i: { title, type: 'MANGA' } }, editor)
+  await gql('mutation($id: ID!) { publishWork(id: $id) { id } }', { id: work.id }, editor)
+  const chapter = await publishChapter(editor, work.id, 1)
+  const word = uniqueName('lodo')
+  await gql('mutation($w: String!) { addBannedWord(word: $w) { enabled } }', { w: word }, editor)
+
+  // Ana has a public list and turns the page on
+  const ana = await registerReader()
+  const token = await apiToken(ana.login, ana.password)
+  const name = uniqueName('Ana ')
+  await gql('mutation($n: String) { updateProfile(input: { displayName: $n }) { id } }', { n: name }, token)
+  const newList = async (t: string) => {
+    const { saveList: l } = await gql<{ saveList: { id: string } }>('mutation($t: String!) { saveList(title: $t) { id } }', { t }, token)
+    await gql('mutation($l: ID!, $w: ID!) { setWorkInList(listId: $l, workId: $w, present: true) { id } }', { l: l.id, w: work.id }, token)
+    await gql('mutation($l: ID!) { setListPublic(id: $l, public: true) { id } }', { l: l.id }, token)
+    return l.id
+  }
+  const first = await newList('Terror curto')
+  await page.setViewportSize(PHONE)
+  await signIn(page, READER_URL, ana.login, ana.password)
+  await page.goto(`${READER_URL}/perfil`)
+  const mine = page.getByRole('region', { name: 'Perfil público' })
+  await expect(mine.getByLabel('Ter um perfil público')).not.toBeChecked()
+  await mine.getByLabel('Ter um perfil público').check()
+  await mine.getByLabel('Sobre você (opcional)').fill(`Leio terror e ${word}`)
+  await mine.getByRole('button', { name: 'Salvar perfil' }).click()
+  await expect(mine.getByText(/precisa de avaliação/)).toBeVisible()
+  await expectAccessible(page, 'profile waiting for approval')
+  expect(await width(page)).toBeLessThanOrEqual(320)
+
+  // the team approves it
+  const team = await browser.newContext({ viewport: PHONE })
+  const panel = await team.newPage()
+  const panelErrors = trackErrors(panel)
+  await signIn(panel, ADMIN_URL, ADMIN_LOGIN, ADMIN_PASSWORD)
+  await panel.goto(`${ADMIN_URL}/relatos?aba=perfis`)
+  const cards = panel.getByRole('list', { name: 'Perfis para moderar' }).locator(':scope > li').filter({ hasText: name })
+  await expect(cards.locator('mark')).toHaveText(word)
+  await expectAccessible(panel, 'profile queue on a phone')
+  expect(await width(panel)).toBeLessThanOrEqual(320)
+  await cards.getByRole('button', { name: 'Aprovar' }).click()
+  await expect(cards).toHaveCount(0)
+  await page.goto(`${READER_URL}/notificacoes`)
+  await page.getByRole('main').getByRole('link', { name: /Aprovado pela moderação/ }).click()
+  await mine.getByRole('link', { name: 'Ver minha página' }).click()
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await expectAccessible(page, 'own page')
+  expect(await width(page)).toBeLessThanOrEqual(320)
+
+  // Bia gets there from the list, follows and hears about the next one
+  const bia = await registerReader()
+  const theirs = await browser.newContext({ viewport: PHONE })
+  const other = await theirs.newPage()
+  const otherErrors = trackErrors(other)
+  await signIn(other, READER_URL, bia.login, bia.password)
+  await other.goto(`${READER_URL}/listas/${first}`)
+  await other.getByRole('link', { name }).click()
+  await expect(other.getByRole('list', { name: `Listas de ${name}` }).getByRole('link', { name: /Terror curto/ })).toBeVisible()
+  await expect(other.getByText(ana.login)).toHaveCount(0)
+  await other.getByRole('button', { name: 'Seguir' }).click()
+  await expect(other.getByRole('button', { name: 'Deixar de seguir' })).toBeVisible()
+  await expect(other.getByText('1 seguidor', { exact: true })).toBeVisible()
+  await expectAccessible(other, 'page of someone followed')
+  expect(await width(other)).toBeLessThanOrEqual(320)
+  await newList('Para as férias')
+  await other.goto(`${READER_URL}/notificacoes`)
+  await expect(other.getByRole('main').getByRole('link', { name: /Para as férias/ })).toContainText(`${name} publicou esta lista`)
+  await other.goto(`${READER_URL}/perfil`)
+  await expect(other.getByRole('list', { name: 'Quem você segue' }).getByRole('link', { name })).toBeVisible()
+  await expectAccessible(other, 'people followed')
+  expect(await width(other)).toBeLessThanOrEqual(320)
+
+  // reported
+  await other.getByRole('list', { name: 'Quem você segue' }).getByRole('link', { name }).click()
+  await other.getByRole('button', { name: 'Denunciar' }).click()
+  await expectAccessible(other, 'reporting a profile')
+  await other.getByRole('dialog', { name: 'Denunciar perfil' }).getByRole('button', { name: 'Denunciar' }).click()
+  await expect(other.getByText('Denunciado', { exact: true })).toBeVisible()
+  await panel.reload()
+  await cards.getByRole('button', { name: 'Manter' }).click()
+  await expect(cards).toHaveCount(0)
+
+  // Bia comments; Ana blocks them from the comment
+  const biaToken = await apiToken(bia.login, bia.password)
+  await gql('mutation($i: CommentInput!) { addComment(input: $i) { id } }', { i: { chapterId: chapter, body: 'Que coisa chata' } }, biaToken)
+  await page.goto(`${READER_URL}/ler/${chapter}`)
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await page.getByRole('button', { name: 'Comentários (1)' }).click()
+  const drawer = page.getByRole('dialog', { name: /^Comentários/ })
+  await drawer.getByRole('button', { name: 'Bloquear Leitora E2E' }).click()
+  const ask = page.getByRole('dialog', { name: 'Bloquear Leitora E2E?' })
+  await expectAccessible(page, 'blocking someone')
+  await ask.getByRole('button', { name: 'Bloquear' }).click()
+  await expect(drawer.getByText('Que coisa chata')).toHaveCount(0)
+  await expect(drawer.getByRole('button', { name: 'Mostrar comentário' })).toBeVisible()
+  // nothing cut at the side
+  expect(await drawer.evaluate(d => [...d.querySelectorAll('button, p')].every(e => e.getBoundingClientRect().right <= innerWidth))).toBe(true)
+  await expectAccessible(page, 'comment of someone blocked')
+  await other.reload()
+  await expect(other.getByRole('heading', { name: 'Perfil não encontrado' }).first()).toBeAttached()
+  await expectAccessible(other, 'page not found')
+
+  await page.goto(`${READER_URL}/perfil`)
+  await expectAccessible(page, 'people blocked')
+  expect(await width(page)).toBeLessThanOrEqual(320)
+  await page.getByRole('button', { name: 'Desbloquear Leitora E2E' }).click()
+  await expect(page.getByRole('list', { name: 'Quem você bloqueou' })).toHaveCount(0)
+  await other.reload()
+  await expect(other.getByRole('button', { name: 'Seguir', exact: true })).toBeVisible()
+
+  await gql('mutation($w: String!) { removeBannedWord(word: $w) { enabled } }', { w: word }, editor)
+  expect([...errors, ...otherErrors, ...panelErrors]).toEqual([])
+  await team.close()
+  await theirs.close()
+})

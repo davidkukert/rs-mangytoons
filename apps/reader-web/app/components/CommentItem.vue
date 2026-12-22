@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Flag, Pencil, Trash2 } from 'lucide-vue-next'
+import { Ban, Flag, Pencil, Trash2 } from 'lucide-vue-next'
 import { ADD_COMMENT, COMMENT_REPLIES, DELETE_COMMENT, EDIT_COMMENT, REPORT_COMMENT } from '~/graphql/operations'
 import type { Connection, ReaderComment } from '~/graphql/types'
 
@@ -21,7 +21,12 @@ const toast = useUiToast()
 const { signedIn } = useSession()
 
 const revealed = ref(false)
-const covered = computed(() => props.comment.spoiler && !props.comment.mine && !revealed.value)
+const covered = computed(() => (props.comment.spoiler || props.comment.blocked) && !props.comment.mine && !revealed.value)
+const blocking = ref(false)
+function blocked() {
+  revealed.value = false
+  emit('update', { ...props.comment, blocked: true })
+}
 const PLACEHOLDER = { VISIBLE: '', HIDDEN: 'Comentário oculto pela moderação.', DELETED: 'Comentário excluído.' }
 
 /** what is open below the text */
@@ -116,7 +121,13 @@ function onReplyCount(n: number) {
     />
     <div class="content">
       <p class="meta">
-        <strong>{{ comment.author ?? (comment.body ? 'Conta removida' : 'Comentário') }}</strong>
+        <strong>
+          <NuxtLink
+            v-if="comment.authorProfileId"
+            :to="`/pessoas/${comment.authorProfileId}`"
+          >{{ comment.author }}</NuxtLink>
+          <template v-else>{{ comment.author ?? (comment.body ? 'Conta removida' : 'Comentário') }}</template>
+        </strong>
         <span
           v-if="comment.mine"
           class="badge"
@@ -145,13 +156,19 @@ function onReplyCount(n: number) {
             Só você ainda o vê.
           </template>
         </p>
+        <p
+          v-if="comment.body && covered && comment.blocked"
+          class="gone"
+        >
+          Você bloqueou esta pessoa.
+        </p>
         <UiButton
           v-if="comment.body && covered"
           size="sm"
           class="cover"
           @click="revealed = true"
         >
-          Mostrar spoiler
+          {{ comment.blocked ? 'Mostrar comentário' : 'Mostrar spoiler' }}
         </UiButton>
         <p
           v-else-if="comment.body"
@@ -273,6 +290,13 @@ function onReplyCount(n: number) {
           size="sm"
           @click="panel = 'report'"
         />
+        <UiIconButton
+          v-if="comment.body && comment.author && signedIn && !comment.mine && !comment.blocked"
+          :icon="Ban"
+          :label="`Bloquear ${comment.author}`"
+          size="sm"
+          @click="blocking = true"
+        />
       </div>
       <CommentForm
         v-if="panel === 'reply'"
@@ -309,6 +333,13 @@ function onReplyCount(n: number) {
       >
         Mais respostas
       </UiButton>
+      <BlockDialog
+        v-if="comment.author && !comment.mine"
+        v-model:open="blocking"
+        :name="comment.author"
+        :person="{ commentId: comment.id }"
+        @blocked="blocked"
+      />
     </div>
   </li>
 </template>
@@ -344,6 +375,10 @@ function onReplyCount(n: number) {
   gap: 0 var(--space-2);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+
+.meta a {
+  color: inherit;
 }
 
 .meta time,

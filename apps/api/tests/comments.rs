@@ -498,7 +498,10 @@ async fn answers_ring_the_bell(pool: PgPool) {
     let p = data(app.as_user(&alice, prefs, json!({})).await);
     assert_eq!(
         p["notificationPreferences"],
-        json!([{ "topic": "COMMENT_REPLY", "channel": "BELL", "enabled": true }])
+        json!([
+            { "topic": "COMMENT_REPLY", "channel": "BELL", "enabled": true },
+            { "topic": "NEW_LIST", "channel": "BELL", "enabled": true }
+        ])
     );
     assert_eq!(
         error_code(&app.gql(prefs, json!({})).await),

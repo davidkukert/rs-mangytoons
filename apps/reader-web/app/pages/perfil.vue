@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { LogOut, Monitor, Smartphone } from 'lucide-vue-next'
-import { CHANGE_PASSWORD, LOGOUT_ALL, PROFILE, REVOKE_SESSION, SET_NOTIFICATION_PREFERENCE, UPDATE_PROFILE } from '~/graphql/operations'
-import type { NotificationPreference, ReadingStats, SessionInfo, User } from '~/graphql/types'
+import { CHANGE_PASSWORD, LOGOUT_ALL, MY_PROFILE, PROFILE, REVOKE_SESSION, SET_NOTIFICATION_PREFERENCE, UPDATE_PROFILE } from '~/graphql/operations'
+import type { MyProfile, NotificationPreference, ReadingStats, SessionInfo, User } from '~/graphql/types'
 import { ApiError } from '#web-core/graphql'
 import { deviceName, isMobileDevice, passwordProblem } from '~/utils/account'
 import type { ReaderAppearance, ReaderMode } from '~/utils/reader'
@@ -34,6 +34,8 @@ async function saveName() {
     const d = await api.request<{ updateProfile: User }>(UPDATE_PROFILE, { name: value })
     user.value = d.updateProfile
     name.value = d.updateProfile.displayName
+    // the name is on the public page too
+    void page.refresh()
     toast.push({ title: 'Nome atualizado', tone: 'ok' })
   }
   catch (e) {
@@ -43,6 +45,14 @@ async function saveName() {
     savingName.value = false
   }
 }
+
+// ----- public page ------------------------------------------------------------------
+const page = useAsync(async () => (await api.request<{ myProfile: MyProfile }>(MY_PROFILE)).myProfile)
+watch(page.data, async (p, before) => {
+  if (!p || before || !useRoute().hash) return
+  await nextTick()
+  document.querySelector(useRoute().hash)?.scrollIntoView()
+})
 
 // ----- security -------------------------------------------------------------------
 const pw = reactive({ current: '', next: '' })
@@ -105,7 +115,7 @@ const appearanceModel = computed({
 })
 
 // ----- notices (this account) ---------------------------------------------------------
-const TOPIC_LABEL: Record<NotificationPreference['topic'], string> = { COMMENT_REPLY: 'Avisar quando responderem a um comentário meu' }
+const TOPIC_LABEL: Record<NotificationPreference['topic'], string> = { COMMENT_REPLY: 'Avisar quando responderem a um comentário meu', NEW_LIST: 'Avisar quando alguém que sigo publicar uma lista' }
 const notices = computed(() => profile.data.value?.notificationPreferences ?? [])
 const savingNotice = ref(false)
 async function setNotice(p: NotificationPreference, box: HTMLInputElement) {
@@ -252,6 +262,36 @@ async function logoutEverywhere() {
           Salvar nome
         </UiButton>
       </form>
+    </section>
+
+    <section
+      class="card"
+      aria-labelledby="h-publico"
+    >
+      <h2 id="h-publico">
+        Perfil público
+      </h2>
+      <StateBlock
+        :pending="page.pending.value && !page.data.value"
+        :error="page.data.value ? null : page.error.value"
+        @retry="page.refresh"
+      >
+        <PublicProfileForm
+          v-if="page.data.value"
+          :profile="page.data.value"
+          @saved="page.data.value = $event"
+        />
+      </StateBlock>
+    </section>
+
+    <section
+      class="card"
+      aria-labelledby="h-pessoas"
+    >
+      <h2 id="h-pessoas">
+        Pessoas
+      </h2>
+      <MyPeople />
     </section>
 
     <section

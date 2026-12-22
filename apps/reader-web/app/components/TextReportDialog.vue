@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { REPORT_LIST } from '~/graphql/operations'
+import { REPORT_LIST, REPORT_PROFILE } from '~/graphql/operations'
 
-/** Asks the moderators to look at someone else's public list. */
+/** Asks the moderators to look at someone else's public list or profile. */
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ listId: string }>()
+const props = defineProps<{ kind: 'list' | 'profile', id: string }>()
 const emit = defineEmits<{ reported: [] }>()
 
 const api = useApi()
@@ -18,7 +18,7 @@ async function send() {
   sending.value = true
   error.value = null
   try {
-    await api.request(REPORT_LIST, { id: props.listId, r: reason.value })
+    await api.request(props.kind === 'list' ? REPORT_LIST : REPORT_PROFILE, { id: props.id, r: reason.value })
     open.value = false
     emit('reported')
   }
@@ -34,8 +34,8 @@ async function send() {
 <template>
   <UiDialog
     v-model:open="open"
-    title="Denunciar lista"
-    description="A moderação vai avaliar o nome e a descrição. Quem criou não fica sabendo quem denunciou."
+    :title="kind === 'list' ? 'Denunciar lista' : 'Denunciar perfil'"
+    :description="kind === 'list' ? 'A moderação vai avaliar o nome e a descrição. Quem criou não fica sabendo quem denunciou.' : 'A moderação vai avaliar o nome e o texto. A pessoa não fica sabendo quem denunciou.'"
     size="sm"
   >
     <form
@@ -44,9 +44,9 @@ async function send() {
       @submit.prevent="send"
     >
       <UiField label="Motivo">
-        <template #default="{ id }">
+        <template #default="{ id: field }">
           <select
-            :id="id"
+            :id="field"
             v-model="reason"
             class="input"
           >

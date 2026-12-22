@@ -10,6 +10,7 @@ mod content;
 mod dashboard;
 mod library;
 mod notifications;
+mod profiles;
 mod ratings;
 mod reading_lists;
 mod reports;
@@ -29,6 +30,7 @@ pub struct QueryRoot(
     content::ContentQuery,
     library::LibraryQuery,
     notifications::NotificationQuery,
+    profiles::ProfileQuery,
     ratings::RatingQuery,
     reading_lists::ReadingListQuery,
     reports::ReportQuery,
@@ -47,6 +49,7 @@ pub struct MutationRoot(
     content::ContentMutation,
     library::LibraryMutation,
     notifications::NotificationMutation,
+    profiles::ProfileMutation,
     ratings::RatingMutation,
     reading_lists::ReadingListMutation,
     reports::ReportMutation,

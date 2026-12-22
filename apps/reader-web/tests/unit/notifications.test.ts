@@ -40,6 +40,20 @@ describe('groupNotifications', () => {
     ])
   })
 
+  it('tells about lists of people followed and the own profile', () => {
+    const plain = { createdAt: item('1', 'a', 1, 21, 10).createdAt, readAt: null, chapter: null, work: null }
+    const [day] = groupNotifications([
+      { ...plain, id: '1', kind: 'NEW_LIST', actor: 'Ana', list: { id: 'l', title: 'Terror curto' } },
+      { ...plain, id: '2', kind: 'PROFILE_HIDDEN' },
+      // the list is not open any more
+      { ...plain, id: '3', kind: 'NEW_LIST', actor: 'Ana', list: null },
+    ], NOW)
+    expect(day!.groups.map(g => [g.title, g.text, g.to])).toEqual([
+      ['Terror curto', 'Ana publicou esta lista', '/listas/l'],
+      ['Seu perfil público', 'Ocultado pela moderação: só você vê sua página.', '/perfil#h-publico'],
+    ])
+  })
+
   it('opens the first unread chapter in reading order', () => {
     const [day] = groupNotifications([item('1', 'a', 6, 21, 14), item('2', 'a', 5, 21, 13), item('3', 'a', 4, 21, 12, true)], NOW)
     expect(day!.groups[0]).toMatchObject({ to: '/ler/c2', unreadIds: ['2', '1'] })

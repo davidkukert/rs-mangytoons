@@ -114,7 +114,9 @@ impl App {
                     self.require_publisher(user).await?;
                 }
                 repos::reading_lists::update(&mut *tx, id, &title, &description, &words).await?;
-                repos::reading_lists::requeue(&mut *tx, id).await?
+                let list = repos::reading_lists::requeue(&mut *tx, id).await?;
+                repos::reading_lists::announce(&mut *tx, id).await?;
+                list
             }
             None => {
                 if repos::reading_lists::lock_and_count(&mut tx, user).await? >= MAX_LISTS {
@@ -173,6 +175,9 @@ impl App {
             )));
         }
         let list = repos::reading_lists::touch(&mut *tx, id).await?;
+        if present {
+            repos::reading_lists::announce(&mut *tx, id).await?;
+        }
         tx.commit().await?;
         Ok(list)
     }
@@ -212,7 +217,7 @@ impl App {
     }
 
     /// Who may put texts in front of everyone now.
-    async fn require_publisher(&self, user: Uuid) -> AppResult<()> {
+    pub(crate) async fn require_publisher(&self, user: Uuid) -> AppResult<()> {
         if repos::comments::suspension(&self.db, user).await?.is_some() {
             return Err(AppError::Forbidden);
         }
@@ -252,6 +257,7 @@ impl App {
             domain::comment::find_banned(&format!("{}\n{}", list.title, list.description), &banned);
         repos::reading_lists::set_public(&mut *tx, id, public, &words).await?;
         let list = repos::reading_lists::requeue(&mut *tx, id).await?;
+        repos::reading_lists::announce(&mut *tx, id).await?;
         tx.commit().await?;
         Ok(list)
     }
@@ -377,6 +383,7 @@ impl App {
         };
         repos::reading_lists::close_reports(&mut *tx, id).await?;
         repos::reading_lists::requeue(&mut *tx, id).await?;
+        repos::reading_lists::announce(&mut *tx, id).await?;
         if let Some(kind) = notice {
             repos::notifications::notify_about_list(&mut *tx, list.user_id, kind, id).await?;
         }
@@ -420,9 +427,13 @@ impl App {
         page: PageRequest,
     ) -> AppResult<Page<ReadingList>> {
         let size = page.size()?;
-        let q = repos::reading_lists::ListSearch { name, work };
-        let total = repos::reading_lists::count_public(&self.db, &q).await?;
+        let q = repos::reading_lists::ListSearch {
+            name,
+            work,
+            owner: None,
+        };
         if most_liked {
+            let total = repos::reading_lists::count_public(&self.db, &q).await?;
             let after = page.cursor::<PositionCursor>()?.map(|c| (c.0, c.1));
             let rows = repos::reading_lists::most_liked(&self.db, &q, after, size + 1).await?;
             return Ok(Page::from_rows(
@@ -433,8 +444,21 @@ impl App {
                 |l| l,
             ));
         }
+        self.recent_lists(&q, page).await
+    }
+
+    /// Public lists, the latest published first.
+    pub(crate) async fn recent_lists(
+        &self,
+        q: &repos::reading_lists::ListSearch<'_>,
+        page: PageRequest,
+    ) -> AppResult<Page<ReadingList>> {
+        let size = page.size()?;
         let after = page.cursor::<TimeCursor>()?.map(|c| (c.0, c.1));
-        let rows = repos::reading_lists::recent(&self.db, &q, after, size + 1).await?;
+        let (rows, total) = tokio::try_join!(
+            repos::reading_lists::recent(&self.db, q, after, size + 1),
+            repos::reading_lists::count_public(&self.db, q),
+        )?;
         Ok(Page::from_rows(
             rows,
             size,

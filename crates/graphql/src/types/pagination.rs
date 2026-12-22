@@ -36,6 +36,11 @@ pub struct PageInfo {
     name = "ReadingListConnection",
     params(super::reading_list::ReadingListNode)
 ))]
+#[graphql(concrete(name = "ProfileConnection", params(super::profile::ProfileNode)))]
+#[graphql(concrete(
+    name = "ModeratedProfileConnection",
+    params(super::profile::ModeratedProfile)
+))]
 #[graphql(concrete(name = "CommentConnection", params(super::comment::CommentNode)))]
 #[graphql(concrete(
     name = "ModeratedCommentConnection",

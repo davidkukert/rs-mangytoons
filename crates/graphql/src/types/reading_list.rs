@@ -5,6 +5,7 @@ use domain::reading_list::ReadingList;
 use super::{
     comment::{CommentAuthor, CommentReasonCount},
     pagination::Connection,
+    profile::open_profile,
     work::WorkNode,
 };
 use crate::{
@@ -40,6 +41,10 @@ impl ReadingListNode {
             .await
             .map_err(load_err)?;
         Ok(user.map(|u| u.display_name))
+    }
+    /// Page of who made it, while it is public.
+    async fn owner_profile_id(&self, ctx: &Context<'_>) -> GqlResult<Option<ID>> {
+        open_profile(ctx, self.0.user_id).await
     }
     /// Made by the viewer.
     #[graphql(name = "mine")]

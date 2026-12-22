@@ -3,19 +3,20 @@ use std::collections::HashMap;
 use domain::{
     catalog::Work,
     comment::{fold_words, CommentReason},
+    notification::{NotificationChannel, NotificationKind, NotificationTopic},
     reading_list::ReadingList,
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
 use uuid::Uuid;
 
-use super::{showcase::PUBLIC_WORK, works::WORK_COLUMNS};
+use super::{profiles::OPEN, showcase::PUBLIC_WORK, works::WORK_COLUMNS};
 
 const COLUMNS: &str = "l.id, l.user_id, l.title, l.description, l.is_public, l.version, l.words, \
     l.approved_version, l.refused_at, l.hidden_at, l.queued_at, l.created_at, l.updated_at, \
     l.published_at, l.like_count";
 /// Anyone can open it now.
-const LISTED: &str = "(l.is_public AND l.hidden_at IS NULL \
+pub(super) const LISTED: &str = "(l.is_public AND l.hidden_at IS NULL \
       AND (cardinality(l.words) = 0 OR l.approved_version IS NOT DISTINCT FROM l.version) \
       AND (SELECT lists_enabled FROM comment_settings) \
       AND EXISTS (SELECT 1 FROM users o WHERE o.id = l.user_id AND o.status = 'active' AND o.deleted_at IS NULL))";
@@ -449,6 +450,29 @@ pub async fn set_enabled<'e>(db: impl PgExecutor<'e>, on: bool) -> sqlx::Result<
     Ok(r.rows_affected() == 1)
 }
 
+/// Tells the followers of its owner, the first time the list is public with
+/// something to read. Goes after every change that can make it so.
+pub async fn announce<'e>(db: impl PgExecutor<'e>, id: Uuid) -> sqlx::Result<()> {
+    let readable = readable();
+    sqlx::query(AssertSqlSafe(format!(
+        "WITH a AS (UPDATE reading_lists l SET announced_at = now() \
+           WHERE l.id = $1 AND l.announced_at IS NULL AND {LISTED} AND {readable} RETURNING l.id, l.user_id) \
+         INSERT INTO user_notices (user_id, kind, list_id) \
+         SELECT f.follower_id, $2, a.id FROM a JOIN follows f ON f.user_id = a.user_id \
+         JOIN profiles p ON p.user_id = a.user_id AND p.show_lists AND {OPEN} \
+         WHERE NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = a.user_id AND b.blocked_id = f.follower_id) \
+           AND NOT EXISTS (SELECT 1 FROM notification_preferences s WHERE s.user_id = f.follower_id \
+             AND s.topic = $3 AND s.channel = $4 AND NOT s.enabled)"
+    )))
+    .bind(id)
+    .bind(NotificationKind::NewList)
+    .bind(NotificationTopic::NewList)
+    .bind(NotificationChannel::Bell)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 // ----- finding and liking ----------------------------------------------------------
 
 #[derive(Debug, Clone, Default)]
@@ -456,10 +480,12 @@ pub struct ListSearch<'a> {
     pub name: Option<&'a str>,
     /// Only lists that have it.
     pub work: Option<Uuid>,
+    pub owner: Option<Uuid>,
 }
 
 const MATCHES: &str = "($1::text IS NULL OR l.search_text LIKE '%' || $1 || '%') \
-    AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM reading_list_works x WHERE x.list_id = l.id AND x.work_id = $2))";
+    AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM reading_list_works x WHERE x.list_id = l.id AND x.work_id = $2)) \
+    AND ($3::uuid IS NULL OR l.user_id = $3)";
 
 /// `fold_words` leaves no LIKE wildcards.
 fn name_of(q: &ListSearch<'_>) -> Option<String> {
@@ -477,11 +503,12 @@ pub async fn recent<'e>(
     sqlx::query_as(AssertSqlSafe(format!(
         "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l \
          WHERE {LISTED} AND l.published_at IS NOT NULL AND {readable} AND {MATCHES} \
-           AND ($3::timestamptz IS NULL OR (l.published_at, l.id) < ($3, $4)) \
-         ORDER BY l.published_at DESC, l.id DESC LIMIT $5"
+           AND ($4::timestamptz IS NULL OR (l.published_at, l.id) < ($4, $5)) \
+         ORDER BY l.published_at DESC, l.id DESC LIMIT $6"
     )))
     .bind(name_of(q))
     .bind(q.work)
+    .bind(q.owner)
     .bind(after.map(|a| a.0))
     .bind(after.map(|a| a.1))
     .bind(limit)
@@ -500,11 +527,12 @@ pub async fn most_liked<'e>(
     sqlx::query_as(AssertSqlSafe(format!(
         "SELECT {COLUMNS}, {LISTED} AS listed FROM reading_lists l \
          WHERE {LISTED} AND l.published_at IS NOT NULL AND {readable} AND {MATCHES} \
-           AND ($3::int IS NULL OR (l.like_count, l.id) < ($3, $4)) \
-         ORDER BY l.like_count DESC, l.id DESC LIMIT $5"
+           AND ($4::int IS NULL OR (l.like_count, l.id) < ($4, $5)) \
+         ORDER BY l.like_count DESC, l.id DESC LIMIT $6"
     )))
     .bind(name_of(q))
     .bind(q.work)
+    .bind(q.owner)
     .bind(after.map(|a| a.0))
     .bind(after.map(|a| a.1))
     .bind(limit)
@@ -520,6 +548,7 @@ pub async fn count_public<'e>(db: impl PgExecutor<'e>, q: &ListSearch<'_>) -> sq
     )))
     .bind(name_of(q))
     .bind(q.work)
+    .bind(q.owner)
     .fetch_one(db)
     .await
 }

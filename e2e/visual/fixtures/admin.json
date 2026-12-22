@@ -730,11 +730,12 @@
         "workCommentsEnabled": true
       }
     },
-    "39f2dfb7c60a76c65218": {
+    "b2fbe65bc5b2e2fa3f85": {
       "data": {
         "openReportCount": 2,
         "pendingCommentCount": 1,
-        "pendingListCount": 0
+        "pendingListCount": 0,
+        "pendingProfileCount": 0
       }
     }
   },

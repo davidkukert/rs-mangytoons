@@ -98,6 +98,21 @@ type AuthPayload {
 	user: User!
 }
 
+"""
+A person the viewer blocked.
+"""
+type BlockedPerson {
+	"""
+	Of the block; see `unblock`.
+	"""
+	id: ID!
+	"""
+	`null` when the account was removed.
+	"""
+	name: String
+	createdAt: DateTime!
+}
+
 type BulkFailure {
 	id: ID!
 	code: String!
@@ -280,6 +295,14 @@ type Comment {
 	Written by the viewer.
 	"""
 	mine: Boolean!
+	"""
+	Page of the author, while it is public.
+	"""
+	authorProfileId: ID
+	"""
+	The viewer blocked its author: keep the text covered.
+	"""
+	blocked: Boolean!
 	"""
 	The viewer already reported it.
 	"""
@@ -724,6 +747,43 @@ type ModeratedListConnection {
 }
 
 """
+A page as moderators see it.
+"""
+type ModeratedProfile {
+	id: ID!
+	"""
+	Send it back with the decision.
+	"""
+	version: Int!
+	name: String!
+	bio: String!
+	hidden: Boolean!
+	"""
+	Not public until someone approves it.
+	"""
+	awaitsApproval: Boolean!
+	updatedAt: DateTime!
+	"""
+	Banned words found in the texts.
+	"""
+	words: [String!]!
+	"""
+	Open reports, by reason.
+	"""
+	reports: [CommentReasonCount!]!
+	author: CommentAuthor!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ModeratedProfileConnection {
+	nodes: [ModeratedProfile!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+"""
 Decision about a comment.
 """
 enum ModerationAction {
@@ -1002,6 +1062,34 @@ type Mutation {
 	"""
 	setWorkMuted(workId: ID!, muted: Boolean!): Boolean!
 	"""
+	Saves the viewer's page. Public with banned words in the name or the
+	bio, it goes to `IN_REVIEW` first. `FORBIDDEN` while suspended.
+	"""
+	saveProfile(input: SaveProfileInput!): MyProfile!
+	"""
+	Following brings a notice when the person publishes a list. The person
+	only knows how many follow them.
+	"""
+	setFollowing(profileId: ID!, following: Boolean!): Profile!
+	"""
+	Who is blocked no longer opens the viewer's page, follows them or
+	answers their comments, and is not told.
+	"""
+	setBlocked(person: PersonInput!, blocked: Boolean!): Boolean!
+	"""
+	Takes back a block of `myBlocks`.
+	"""
+	unblock(id: ID!): Boolean!
+	"""
+	Asks the moderators to look at the page of someone else.
+	"""
+	reportProfile(id: ID!, reason: CommentReason!): Boolean!
+	"""
+	Decides about a page; `CONFLICT` when its texts changed since
+	`version`. Requires `comments.moderate`.
+	"""
+	moderateProfile(id: ID!, version: Int!, decision: ListDecision!): Boolean!
+	"""
 	Rates a work from 1 to 10, or changes the rating. New ratings need a
 	finished chapter of the work (`CONFLICT` otherwise).
 	"""
@@ -1091,6 +1179,22 @@ type Mutation {
 }
 
 """
+The viewer's own page and its settings.
+"""
+type MyProfile {
+	"""
+	`null` until it is saved for the first time.
+	"""
+	id: ID
+	state: ReadingListState!
+	isPublic: Boolean!
+	bio: String!
+	showLists: Boolean!
+	showSince: Boolean!
+	followerCount: Int!
+}
+
+"""
 A notice about a chapter or a list.
 """
 type Notification {
@@ -1159,6 +1263,17 @@ enum NotificationKind {
 	Someone answered a comment of the user.
 	"""
 	COMMENT_REPLY
+	"""
+	Someone the user follows published a list.
+	"""
+	NEW_LIST
+	"""
+	What a moderator decided about the user's page.
+	"""
+	PROFILE_APPROVED
+	PROFILE_REFUSED
+	PROFILE_HIDDEN
+	PROFILE_RESTORED
 }
 
 type NotificationPreference {
@@ -1172,6 +1287,10 @@ enum NotificationTopic {
 	Answers to one's comments.
 	"""
 	COMMENT_REPLY
+	"""
+	Lists published by people one follows.
+	"""
+	NEW_LIST
 }
 
 type OwnSuspension {
@@ -1201,6 +1320,67 @@ type PageInfo {
 type Permission {
 	key: String!
 	description: String!
+}
+
+"""
+Someone, by what the viewer sees of them.
+"""
+input PersonInput @oneOf {
+	profileId: ID
+	"""
+	Who wrote the comment.
+	"""
+	commentId: ID
+	"""
+	Who made the list.
+	"""
+	listId: ID
+}
+
+"""
+The page a person chose to have. Never shows the e-mail, the user name or
+what they read.
+"""
+type Profile {
+	id: ID!
+	name: String!
+	bio: String!
+	"""
+	When the account was made; `null` when the person does not show it.
+	"""
+	since: DateTime
+	followerCount: Int!
+	"""
+	The person shows their public lists here.
+	"""
+	showsLists: Boolean!
+	"""
+	Public lists, the latest published first.
+	"""
+	lists(first: Int, after: String): ReadingListConnection!
+	mine: Boolean!
+	"""
+	Others can open it now.
+	"""
+	listed: Boolean!
+	following: Boolean!
+	"""
+	The viewer blocked this person.
+	"""
+	blocked: Boolean!
+	"""
+	The viewer already reported it as it is now.
+	"""
+	reported: Boolean!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ProfileConnection {
+	nodes: [Profile!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
 }
 
 type ProgressUpdatePayload {
@@ -1328,6 +1508,29 @@ type Query {
 	"""
 	notificationPreferences: [NotificationPreference!]!
 	unreadNotificationCount: Int!
+	"""
+	`null` when it does not exist, is not public or is not for the viewer.
+	"""
+	profile(id: ID!): Profile
+	myProfile: MyProfile!
+	"""
+	People the viewer follows, while their pages are public, the latest
+	followed first.
+	"""
+	myFollowing(first: Int, after: String): ProfileConnection!
+	"""
+	People the viewer blocked (at most 500), the latest first.
+	"""
+	myBlocks: [BlockedPerson!]!
+	"""
+	Pages waiting for approval or reported, the oldest first, or the hidden
+	ones, the latest first. Requires `comments.moderate`.
+	"""
+	profileQueue(status: CommentQueueStatus! = PENDING, first: Int, after: String): ModeratedProfileConnection!
+	"""
+	Requires `comments.moderate`.
+	"""
+	pendingProfileCount: Int!
 	"""
 	Readers, drop-off, favorites and ratings of a work. Requires
 	`dashboard.read`.
@@ -1475,6 +1678,10 @@ type ReadingList {
 	Display name of who made it.
 	"""
 	owner: String
+	"""
+	Page of who made it, while it is public.
+	"""
+	ownerProfileId: ID
 	"""
 	Made by the viewer.
 	"""
@@ -1678,6 +1885,16 @@ input RoleInput {
 	name: String!
 	description: String! = ""
 	permissions: [String!]!
+}
+
+input SaveProfileInput {
+	isPublic: Boolean!
+	"""
+	Plain text, up to 300 characters.
+	"""
+	bio: String!
+	showLists: Boolean!
+	showSince: Boolean!
 }
 
 type SecurityEvent {
@@ -2044,6 +2261,10 @@ type WorkViewerState {
 Directs the executor to include this field or fragment only when the `if` argument is true.
 """
 directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+"""
+Indicates that an Input Object is a OneOf Input Object (and thus requires exactly one of its field be provided)
+"""
+directive @oneOf on INPUT_OBJECT
 """
 Directs the executor to skip this field or fragment when the `if` argument is true.
 """

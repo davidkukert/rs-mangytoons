@@ -9,6 +9,7 @@ pub mod dashboard;
 pub mod library;
 pub mod notifications;
 pub mod password_resets;
+pub mod profiles;
 pub mod ratings;
 pub mod reading_lists;
 pub mod reports;

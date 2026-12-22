@@ -28,7 +28,14 @@ export const LIST_STATE_HELP: Partial<Record<ReadingListState, string>> = {
   HIDDEN: 'A moderação tirou esta lista do ar. Só você continua vendo.',
 }
 
-/** Why someone reports a comment or a list. */
+/** The same for the public page. */
+export const PROFILE_STATE_HELP: Partial<Record<ReadingListState, string>> = {
+  IN_REVIEW: 'Seu nome ou o texto tem uma palavra que precisa de avaliação. Enquanto a moderação não decide, só você vê a página. A resposta chega no sino.',
+  REFUSED: 'A moderação não aprovou seu nome ou o texto, e a página foi desligada. Mude o que está escrito e ligue de novo.',
+  HIDDEN: 'A moderação tirou sua página do ar. Só você continua vendo.',
+}
+
+/** Why someone reports a comment, a list or a profile. */
 export const REPORT_REASONS = [
   { value: 'OFFENSIVE', label: 'Ofensa ou discurso de ódio' },
   { value: 'SPOILER', label: 'Spoiler sem aviso' },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowUpDown, Flag, Globe, Heart, Lock, Pencil, Share2, Trash2, X } from 'lucide-vue-next'
+import { ArrowUpDown, Ban, Flag, Globe, Heart, Lock, Pencil, Share2, Trash2, X } from 'lucide-vue-next'
 import { DELETE_LIST, READING_LIST, REORDER_LIST, SET_LIST_LIKED, SET_LIST_PUBLIC, SET_WORK_IN_LIST } from '~/graphql/operations'
 import type { Connection, ReadingListState, ReadingListTexts, WorkCard } from '~/graphql/types'
 
@@ -10,7 +10,7 @@ const share = useShare()
 const toast = useUiToast()
 const id = computed(() => String(route.params.id))
 
-interface Detail extends ReadingListTexts { mine: boolean, owner: string | null, reported: boolean, liked: boolean, likeCount: number, works: Connection<WorkCard> }
+interface Detail extends ReadingListTexts { mine: boolean, owner: string | null, ownerProfileId: string | null, reported: boolean, liked: boolean, likeCount: number, works: Connection<WorkCard> }
 const publicListsEnabled = ref(true)
 const works = ref<WorkCard[]>([])
 // at most 200 works, 50 at a time (query complexity)
@@ -77,6 +77,7 @@ async function toggleLike() {
     liking.value = false
   }
 }
+const blocking = ref(false)
 const reporting = ref(false)
 function reported() {
   if (data.value) data.value.reported = true
@@ -198,7 +199,14 @@ async function destroy() {
             :size="14"
             aria-hidden="true"
           />
-          {{ list.mine ? LIST_STATE_LABEL[state] : `De ${list.owner}` }} · {{ workCountLabel(works.length) }}{{ list.mine && list.likeCount ? ` · ${likeCountLabel(list.likeCount)}` : '' }}
+          <span>
+            <template v-if="list.mine">{{ LIST_STATE_LABEL[state] }}</template>
+            <template v-else>De <NuxtLink
+              v-if="list.ownerProfileId"
+              :to="`/pessoas/${list.ownerProfileId}`"
+            >{{ list.owner }}</NuxtLink><template v-else>{{ list.owner }}</template></template>
+            · {{ workCountLabel(works.length) }}{{ list.mine && list.likeCount ? ` · ${likeCountLabel(list.likeCount)}` : '' }}
+          </span>
         </p>
         <p
           v-if="list.mine && (LIST_STATE_HELP[state] || !publicListsEnabled)"
@@ -252,6 +260,15 @@ async function destroy() {
               @click="reporting = signedIn"
             >
               Denunciar
+            </UiButton>
+            <UiButton
+              v-if="signedIn"
+              size="sm"
+              variant="ghost"
+              :icon="Ban"
+              @click="blocking = true"
+            >
+              Bloquear quem criou
             </UiButton>
           </template>
           <template v-else>
@@ -337,10 +354,16 @@ async function destroy() {
         :eager="6"
       />
 
-      <ListReportDialog
+      <TextReportDialog
+        :id="id"
         v-model:open="reporting"
-        :list-id="id"
+        kind="list"
         @reported="reported"
+      />
+      <BlockDialog
+        v-model:open="blocking"
+        :name="list.owner ?? 'esta pessoa'"
+        :person="{ listId: id }"
       />
       <ListFormDialog
         v-model:open="editing"

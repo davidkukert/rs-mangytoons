@@ -2,7 +2,7 @@
 import { SUSPEND_COMMENTER } from '~/graphql/operations'
 import type { ModeratedAuthor } from '~/utils/comments'
 
-/** Stops a person from commenting and publishing lists; open while `author` is set. */
+/** Stops a person from commenting and publishing lists or a profile; open while `author` is set. */
 const author = defineModel<ModeratedAuthor | null>('author', { required: true })
 const emit = defineEmits<{ done: [] }>()
 const api = useApi()
@@ -41,7 +41,7 @@ async function suspend() {
       class="suspend"
       @submit.prevent="suspend"
     >
-      <p>A pessoa continua lendo e pode apagar o que escreveu, mas não comenta, não edita e não publica listas.</p>
+      <p>A pessoa continua lendo e pode apagar o que escreveu, mas não comenta, não edita e não publica listas nem perfil.</p>
       <UiField label="Por quanto tempo">
         <template #default="{ id }">
           <select

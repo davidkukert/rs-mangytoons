@@ -198,6 +198,11 @@ impl App {
                 .await?
                 .filter(|p| p.is_visible() && p.chapter_id == chapter.id)
                 .ok_or(AppError::NotFound("comment"))?;
+            if let Some(author) = parent.user_id {
+                if repos::profiles::is_blocked(&mut *tx, author, user).await? {
+                    return Err(AppError::Forbidden);
+                }
+            }
             if parent.parent_id.is_some() {
                 return Err(AppError::validation("parentId", "answer the first comment"));
             }

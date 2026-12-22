@@ -8,7 +8,10 @@ use domain::{
 use sqlx::{AssertSqlSafe, PgExecutor};
 use uuid::Uuid;
 
-use super::library::{VISIBLE_CHAPTER, VISIBLE_WORK};
+use super::{
+    library::{VISIBLE_CHAPTER, VISIBLE_WORK},
+    reading_lists::LISTED,
+};
 
 /// Notifies everyone who reads or favorited the chapter's work and did not
 /// mute it. Does nothing while the work itself is hidden from readers.
@@ -35,18 +38,26 @@ pub async fn notify_followers<'e>(
 
 /// Every notice of the user $1: the ones about new chapters, the user's
 /// resolved reports (a report is its own notice, for 90 days) and the others.
-const NOTICES: &str =
+fn notices() -> String {
+    format!(
     "(SELECT id, user_id, work_id, chapter_id, NULL::uuid AS list_id, NULL::uuid AS thread_id, NULL::uuid AS actor_id, created_at, read_at, \
       'new_chapter' AS kind FROM notifications WHERE user_id = $1 \
     UNION ALL SELECT id, user_id, work_id, chapter_id, NULL, NULL, NULL, closed_at, notice_read_at, \
       'report_resolved' FROM reports WHERE user_id = $1 AND status = 'resolved' \
         AND closed_at > now() - interval '90 days' \
-    UNION ALL SELECT o.id, o.user_id, m.work_id, m.chapter_id, o.list_id, m.parent_id, m.user_id, \
+    UNION ALL SELECT o.id, o.user_id, m.work_id, m.chapter_id, o.list_id, m.parent_id, \
+      COALESCE(m.user_id, CASE WHEN o.kind = 'new_list' THEN l.user_id END), \
       o.created_at, o.read_at, o.kind \
       FROM user_notices o LEFT JOIN comments m ON m.id = o.comment_id \
+        LEFT JOIN reading_lists l ON l.id = o.list_id \
       WHERE o.user_id = $1 AND (o.comment_id IS NULL OR (m.hidden_at IS NULL AND m.deleted_at IS NULL \
         AND (SELECT enabled FROM comment_settings) \
-        AND EXISTS (SELECT 1 FROM works k WHERE k.id = m.work_id AND k.comments_enabled))))";
+        AND EXISTS (SELECT 1 FROM works k WHERE k.id = m.work_id AND k.comments_enabled))) \
+        AND (o.kind <> 'new_list' OR {LISTED}) \
+        AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1 \
+          AND b.blocked_id IN (m.user_id, l.user_id)))"
+    )
+}
 /// Notices about a chapter readers can no longer open are left out.
 const SHOWN: &str =
     "LEFT JOIN works w ON w.id = n.work_id LEFT JOIN chapters c ON c.id = n.chapter_id";
@@ -58,10 +69,11 @@ pub async fn list<'e>(
     after: Option<(Timestamp, Uuid)>,
     limit: i64,
 ) -> sqlx::Result<Vec<Notification>> {
+    let notices = notices();
     sqlx::query_as::<_, Notification>(AssertSqlSafe(format!(
         "SELECT n.id, n.user_id, n.work_id, n.chapter_id, n.list_id, n.thread_id, n.actor_id, n.created_at, n.read_at, n.kind \
-         FROM {NOTICES} n {SHOWN} \
-         WHERE (n.list_id IS NOT NULL OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER})) \
+         FROM {notices} n {SHOWN} \
+         WHERE (n.work_id IS NULL OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER})) \
            AND ($2::timestamptz IS NULL OR (n.created_at, n.id) < ($2, $3)) \
          ORDER BY n.created_at DESC, n.id DESC LIMIT $4"
     )))
@@ -83,9 +95,10 @@ pub async fn count<'e>(
     } else {
         ""
     };
+    let notices = notices();
     sqlx::query_scalar(AssertSqlSafe(format!(
-        "SELECT count(*) FROM {NOTICES} n {SHOWN} \
-         WHERE (n.list_id IS NOT NULL OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER})) {unread}"
+        "SELECT count(*) FROM {notices} n {SHOWN} \
+         WHERE (n.work_id IS NULL OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER})) {unread}"
     )))
     .bind(user_id)
     .fetch_one(db)
@@ -195,6 +208,19 @@ pub async fn notify_about_list<'e>(
         .map(|_| ())
 }
 
+pub async fn notify_about_profile<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: Uuid,
+    kind: NotificationKind,
+) -> sqlx::Result<()> {
+    sqlx::query("INSERT INTO user_notices (user_id, kind) VALUES ($1, $2)")
+        .bind(user_id)
+        .bind(kind)
+        .execute(db)
+        .await
+        .map(|_| ())
+}
+
 /// Tells the author of the answered comment, unless they answered themselves
 /// or turned these notices off.
 pub async fn notify_about_reply<'e>(db: impl PgExecutor<'e>, reply_id: Uuid) -> sqlx::Result<()> {
@@ -202,6 +228,7 @@ pub async fn notify_about_reply<'e>(db: impl PgExecutor<'e>, reply_id: Uuid) -> 
         "INSERT INTO user_notices (user_id, kind, comment_id) \
          SELECT p.user_id, $2, c.id FROM comments c JOIN comments p ON p.id = c.parent_id \
          WHERE c.id = $1 AND p.user_id IS NOT NULL AND p.user_id IS DISTINCT FROM c.user_id \
+           AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = p.user_id AND b.blocked_id = c.user_id) \
            AND NOT EXISTS (SELECT 1 FROM notification_preferences s WHERE s.user_id = p.user_id \
              AND s.topic = $3 AND s.channel = $4 AND NOT s.enabled)",
     )

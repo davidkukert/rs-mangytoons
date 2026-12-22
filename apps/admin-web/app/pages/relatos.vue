@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Flag, ListOrdered, MessageCircle, ShieldAlert } from 'lucide-vue-next'
+import { Flag, ListOrdered, MessageCircle, ShieldAlert, UserRound } from 'lucide-vue-next'
 
 useHead({ title: 'Relatos — Mangytoons Admin' })
 const { can } = useSession()
@@ -10,6 +10,7 @@ const tabs = computed<UiTab[]>(() => [
     ? [
         { value: 'comentarios', label: 'Comentários', icon: MessageCircle, count: counts.value.comentarios || undefined },
         { value: 'listas', label: 'Listas', icon: ListOrdered, count: counts.value.listas || undefined },
+        { value: 'perfis', label: 'Perfis', icon: UserRound, count: counts.value.perfis || undefined },
         { value: 'regras', label: 'Regras', icon: ShieldAlert },
       ]
     : []),
@@ -40,7 +41,10 @@ const tab = computed({
         <CommentQueue />
       </template>
       <template #listas>
-        <ListQueue />
+        <PublicTextQueue of="lists" />
+      </template>
+      <template #perfis>
+        <PublicTextQueue of="profiles" />
       </template>
       <template #regras>
         <CommentRules />

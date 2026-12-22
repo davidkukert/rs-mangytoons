@@ -110,13 +110,27 @@ impl App {
                 return Err(AppError::validation("preferences", "too large (max 8 KiB)"));
             }
         }
+        let banned = match display_name {
+            Some(_) => Some(repos::comments::banned_words(&self.db).await?),
+            None => None,
+        };
+        let mut tx = self.db.begin().await?;
+        let before = repos::users::find_by_id(&mut *tx, user_id)
+            .await?
+            .ok_or(AppError::Unauthenticated)?;
         repos::users::update_profile(
-            &self.db,
+            &mut *tx,
             user_id,
             display_name.as_deref(),
             preferences.as_ref(),
         )
         .await?;
+        if let (Some(name), Some(banned)) = (&display_name, banned) {
+            if *name != before.display_name {
+                self.recheck_profile(&mut tx, user_id, &banned).await?;
+            }
+        }
+        tx.commit().await?;
         self.load_profile(user_id)
             .await?
             .ok_or(AppError::Unauthenticated)

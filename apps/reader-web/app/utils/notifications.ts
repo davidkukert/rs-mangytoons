@@ -4,7 +4,7 @@ import { groupByDay } from './library'
 
 export interface NotificationItem {
   id: string
-  kind: 'NEW_CHAPTER' | 'REPORT_RESOLVED' | 'COMMENT_REPLY' | keyof typeof LIST_NOTICE
+  kind: 'NEW_CHAPTER' | 'REPORT_RESOLVED' | 'COMMENT_REPLY' | 'NEW_LIST' | keyof typeof LIST_NOTICE | keyof typeof PROFILE_NOTICE
   createdAt: string
   readAt: string | null
   chapter: (ChapterRef & { number: number }) | null
@@ -23,6 +23,13 @@ const LIST_NOTICE = {
   LIST_RESTORED: 'Restaurada pela moderação: sua lista está de volta.',
 }
 
+const PROFILE_NOTICE = {
+  PROFILE_APPROVED: 'Aprovado pela moderação: sua página está pública.',
+  PROFILE_REFUSED: 'Não aprovado pela moderação: sua página foi desligada.',
+  PROFILE_HIDDEN: 'Ocultado pela moderação: só você vê sua página.',
+  PROFILE_RESTORED: 'Restaurado pela moderação: sua página está de volta.',
+}
+
 /** New chapters of one work on the same day are one notice, and so are the answers to one comment; the others are one each. */
 export interface NotificationGroup {
   key: string
@@ -39,8 +46,11 @@ export interface NotificationGroup {
 
 function toGroup(items: NotificationItem[]): NotificationGroup {
   const n = items[0]!
+  if (n.kind in PROFILE_NOTICE) {
+    return { key: n.id, title: 'Seu perfil público', cover: null, text: PROFILE_NOTICE[n.kind as keyof typeof PROFILE_NOTICE], to: '/perfil#h-publico', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
+  }
   if (n.list) {
-    return { key: n.id, title: n.list.title, cover: null, text: LIST_NOTICE[n.kind as keyof typeof LIST_NOTICE] ?? '', to: `/listas/${n.list.id}`, unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
+    return { key: n.id, title: n.list.title, cover: null, text: n.kind === 'NEW_LIST' ? `${n.actor ?? 'Alguém que você segue'} publicou esta lista` : LIST_NOTICE[n.kind as keyof typeof LIST_NOTICE] ?? '', to: `/listas/${n.list.id}`, unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
   }
   if (n.kind === 'REPORT_RESOLVED') {
     return { key: n.id, title: n.work!.title, cover: n.work!.cover, text: `Corrigido: ${chapterLabel(n.chapter!)}`, to: `/ler/${n.chapter!.id}`, unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
@@ -68,7 +78,7 @@ function toGroup(items: NotificationItem[]): NotificationGroup {
 
 /** Notices (newest first) by local day, then by work. */
 export function groupNotifications(items: NotificationItem[], now = new Date()): { label: string, groups: NotificationGroup[] }[] {
-  const shown = items.filter(i => i.list || (i.work && i.chapter))
+  const shown = items.filter(i => i.list || i.kind in PROFILE_NOTICE || (i.work && i.chapter))
   return groupByDay(shown, i => i.createdAt, now).map((day) => {
     const works = new Map<string, NotificationItem[]>()
     for (const i of day.items) {

@@ -1,8 +1,9 @@
 use application::comments::{CommentView, Suspension};
-use async_graphql::{Enum, Object, SimpleObject, ID};
+use async_graphql::{Context, Enum, Object, SimpleObject, ID};
 use uuid::Uuid;
 
-use super::enums::CommentReason;
+use super::{enums::CommentReason, profile::open_profile};
+use crate::error::GqlResult;
 use crate::scalars::{id_of, DateTime};
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -70,6 +71,17 @@ impl CommentNode {
     #[graphql(name = "mine")]
     async fn is_mine(&self) -> bool {
         self.mine()
+    }
+    /// Page of the author, while it is public.
+    async fn author_profile_id(&self, ctx: &Context<'_>) -> GqlResult<Option<ID>> {
+        match self.view.comment.user_id.filter(|_| self.readable()) {
+            Some(user) => open_profile(ctx, user).await,
+            None => Ok(None),
+        }
+    }
+    /// The viewer blocked its author: keep the text covered.
+    async fn blocked(&self) -> bool {
+        self.view.blocked
     }
     /// The viewer already reported it.
     async fn reported(&self) -> bool {

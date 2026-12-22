@@ -18,10 +18,10 @@ export function usePendingCounts() {
       counts.value = {}
       return
     }
-    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number }>(PENDING_COUNTS, { reports, comments }).catch(() => null)
+    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number, pendingProfileCount?: number }>(PENDING_COUNTS, { reports, comments }).catch(() => null)
     if (!d) return
-    const [relatos, comentarios, listas] = [d.openReportCount ?? 0, d.pendingCommentCount ?? 0, d.pendingListCount ?? 0]
-    counts.value = { '/relatos': relatos + comentarios + listas, relatos, comentarios, listas }
+    const [relatos, comentarios, listas, perfis] = [d.openReportCount ?? 0, d.pendingCommentCount ?? 0, d.pendingListCount ?? 0, d.pendingProfileCount ?? 0]
+    counts.value = { '/relatos': relatos + comentarios + listas + perfis, relatos, comentarios, listas, perfis }
   }
   return { counts, refresh }
 }

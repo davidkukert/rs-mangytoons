@@ -1,4 +1,4 @@
-/** Moderation of comments and public lists. */
+/** Moderation of comments, public lists and profiles. */
 
 export interface ModeratedAuthor { id: string, displayName: string, username: string, suspended: boolean }
 
@@ -23,7 +23,8 @@ export interface ModeratedComment {
   workCommentsEnabled: boolean
 }
 
-export interface ModeratedList {
+/** A list or a profile: its name and a longer text. */
+export interface ModeratedText {
   id: string
   version: number
   title: string

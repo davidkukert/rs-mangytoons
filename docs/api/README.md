@@ -238,6 +238,19 @@ existisse. Só quem criou muda a lista.
 | `setListLiked(id, liked)` / `myLikedLists` | listas de outras pessoas; as que deixam de ser públicas somem das curtidas |
 | `publicListsEnabled` / `setPublicListsEnabled(enabled)` | listas públicas no site todo; mudar exige `comments.moderate` |
 
+### Perfis públicos
+
+O perfil tem um id próprio e nunca mostra e-mail, nome de usuário ou histórico.
+
+| Operação | Observações |
+|----------|------------|
+| `myProfile` / `saveProfile(input)` | desligado até a pessoa ligar; ela escolhe texto (300 caracteres), listas e data de entrada. Com palavra proibida no nome ou no texto, fica `IN_REVIEW`; mudar o nome de exibição passa pela mesma verificação |
+| `profile(id)` | `null` se não for público ou se a pessoa bloqueou quem pede. O id vem em `ReadingList.ownerProfileId` e `Comment.authorProfileId` |
+| `setFollowing(profileId, following)` / `myFollowing` | quem segue recebe `NEW_LIST` uma vez por lista, quando ela é publicada e tem obras |
+| `setBlocked(person, blocked)` / `myBlocks` / `unblock(id)` | `person` é um perfil, um comentário ou uma lista. Quem foi bloqueado não abre o perfil, não segue e não responde aos comentários de quem bloqueou, e não é avisado. Os comentários dele vêm com `blocked` |
+| `reportProfile(id, reason)` | uma denúncia por pessoa e versão do texto |
+| `profileQueue(status)` / `pendingProfileCount` / `moderateProfile(id, version, decision)` | como nas listas, com `comments.moderate` |
+
 ## Biblioteca, favoritos e progresso
 
 Dados pessoais do usuário autenticado. Não há argumento de usuário: todas as operações
@@ -308,7 +321,7 @@ As quatro últimas linhas exigem `showcase.manage`.
 | `reportQueue(status, first, after)` | capítulos com relatos no estado pedido, o último relatado primeiro (`reports.manage`) |
 | `setReportStatus(ids, status)` | resolve, recusa ou reabre até 100; devolve quantos mudaram (`reports.manage`) |
 | `openReportCount` | relatos abertos, para o menu (`reports.manage`) |
-| `Notification.kind` | `NEW_CHAPTER`, `REPORT_RESOLVED`, `COMMENT_REPLY` (com `commentId`, o comentário respondido, e `actor`) ou `LIST_*` |
+| `Notification.kind` | `NEW_CHAPTER`, `REPORT_RESOLVED`, `COMMENT_REPLY` (com `commentId`, o comentário respondido, e `actor`), `NEW_LIST`, `LIST_*` ou `PROFILE_*` |
 
 ### Notificações
 
@@ -323,7 +336,7 @@ novo. Avisos de capítulos despublicados ou excluídos somem da lista e da conta
 | `unreadNotificationCount` | consulta leve, para o contador |
 | `markNotificationsRead(ids)` | até 100 ids; os de outra conta são ignorados |
 | `markAllNotificationsRead` | todos os do usuário |
-| `notificationPreferences` / `setNotificationPreference(topic, channel, enabled)` | o que cada pessoa quer receber, por assunto (`COMMENT_REPLY`) e canal (`BELL`); vale para avisos novos |
+| `notificationPreferences` / `setNotificationPreference(topic, channel, enabled)` | o que cada pessoa quer receber, por assunto (`COMMENT_REPLY`, `NEW_LIST`) e canal (`BELL`); vale para avisos novos |
 | `setWorkMuted(workId, muted)` | silencia ou volta a avisar; estado em `Work.viewer.notificationsMuted` |
 
 `updateReadingProgress` também marca como lido o aviso do capítulo.

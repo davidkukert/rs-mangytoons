@@ -5,6 +5,22 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Perfis e pessoas
+
+- Leitor: perfil público, desligado até a pessoa ligar. Mostra o nome de exibição
+  e só o que ela escolher: texto curto, listas públicas e desde quando lê. E-mail,
+  nome de usuário e histórico nunca aparecem.
+- Leitor: seguir pessoas, com aviso quando publicarem uma lista, e bloquear a
+  partir do perfil, de um comentário ou de uma lista. Quem foi bloqueado não abre
+  o perfil, não segue e não responde aos comentários de quem bloqueou.
+- Painel: aba "Perfis" em "Relatos", com os que têm palavra proibida, que esperam
+  aprovação, e os denunciados.
+
+### Atualização
+
+- Uma migração nova, compatível com a 0.5.0-rc.1: `profiles`, `profile_reports`,
+  `follows`, `user_blocks` e a coluna `reading_lists.announced_at`.
+
 ## [0.5.0-rc.1] - 2026-12-22
 
 Versão de teste, com as quatro primeiras partes da 0.5.

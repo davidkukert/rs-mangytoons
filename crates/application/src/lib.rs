@@ -17,6 +17,7 @@ pub mod error;
 pub mod library;
 pub mod notifications;
 pub mod pagination;
+pub mod profiles;
 pub mod rate_limit;
 pub mod ratings;
 pub mod reading_lists;

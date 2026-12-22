@@ -468,3 +468,24 @@ impl Loader<ListKey> for CatalogLoader {
         Ok(list.into_iter().map(|l| (ListKey(l.id), l)).collect())
     }
 }
+
+/// Public page of an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct OpenProfileKey(pub Uuid);
+
+impl Loader<OpenProfileKey> for CatalogLoader {
+    type Value = Uuid;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[OpenProfileKey],
+    ) -> Result<HashMap<OpenProfileKey, Uuid>, LoadError> {
+        let users: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let open = self.app.open_profiles(&users).await.map_err(Arc::new)?;
+        Ok(open
+            .into_iter()
+            .map(|(user, id)| (OpenProfileKey(user), id))
+            .collect())
+    }
+}

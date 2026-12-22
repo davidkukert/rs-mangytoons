@@ -185,6 +185,8 @@ pub struct CommentView {
     pub reply_count: i64,
     /// The viewer reported it already.
     pub reported: bool,
+    /// The viewer blocked its author.
+    pub blocked: bool,
 }
 
 /// What each viewer finds in a chapter: visible comments, their own hidden
@@ -198,7 +200,8 @@ fn shown() -> String {
 
 const VIEW: &str = "u.display_name AS author, \
     (SELECT count(*) FROM comments a WHERE a.parent_id = c.id AND a.hidden_at IS NULL AND a.deleted_at IS NULL) AS reply_count, \
-    EXISTS (SELECT 1 FROM comment_reports r WHERE r.comment_id = c.id AND r.user_id = $2) AS reported";
+    EXISTS (SELECT 1 FROM comment_reports r WHERE r.comment_id = c.id AND r.user_id = $2) AS reported, \
+    EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $2 AND b.blocked_id = c.user_id) AS blocked";
 const AUTHOR: &str = "LEFT JOIN users u ON u.id = c.user_id AND u.deleted_at IS NULL";
 
 /// Comments of a chapter, the newest first.

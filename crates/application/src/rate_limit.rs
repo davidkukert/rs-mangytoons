@@ -35,6 +35,8 @@ pub mod policy {
     pub const REFRESH_PER_IP: Limit = Limit::per(120, 3600);
     /// New comments and edits.
     pub const COMMENTS_PER_USER: Limit = Limit::per(10, 5 * 60);
+    /// Following, blocking and their opposites.
+    pub const FOLLOWS_PER_USER: Limit = Limit::per(60, 3600);
     pub const REPORTS_PER_USER: Limit = Limit::per(20, 3600);
     pub const PASSWORD_CHANGE_PER_USER: Limit = Limit::per(10, 3600);
 }

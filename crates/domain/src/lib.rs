@@ -13,6 +13,7 @@ pub mod identity;
 pub mod library;
 pub mod notification;
 pub mod permission;
+pub mod profile;
 pub mod rating;
 pub mod reading_list;
 pub mod report;

@@ -9,7 +9,7 @@ export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
 
 /** What the account wants to be told about, and where. */
-export interface NotificationPreference { topic: 'COMMENT_REPLY', channel: 'BELL', enabled: boolean }
+export interface NotificationPreference { topic: 'COMMENT_REPLY' | 'NEW_LIST', channel: 'BELL', enabled: boolean }
 
 export type LibraryStatus = 'READING' | 'PLAN_TO_READ' | 'COMPLETED' | 'ON_HOLD' | 'DROPPED'
 export type WorkDirectionValue = 'RTL' | 'LTR' | 'VERTICAL'
@@ -76,6 +76,34 @@ export interface ReadingListCard extends ReadingListTexts {
 }
 
 /** Someone's public list. */
+/** The reader's own page and what they chose to show. */
+export interface MyProfile {
+  /** null until saved for the first time */
+  id: string | null
+  state: ReadingListState
+  isPublic: boolean
+  bio: string
+  showLists: boolean
+  showSince: boolean
+  followerCount: number
+}
+
+export interface PublicProfile {
+  id: string
+  name: string
+  bio: string
+  since: string | null
+  followerCount: number
+  showsLists: boolean
+  mine: boolean
+  /** others can open it now */
+  listed: boolean
+  following: boolean
+  /** by the viewer */
+  blocked: boolean
+  reported: boolean
+}
+
 export interface PublicListCard {
   id: string
   title: string
@@ -188,6 +216,10 @@ export interface ReaderComment {
   mine: boolean
   /** by the viewer */
   reported: boolean
+  /** the viewer blocked the author */
+  blocked: boolean
+  /** while the author has a public page */
+  authorProfileId: string | null
 }
 
 /** The comments section of a chapter for the viewer. */

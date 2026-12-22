@@ -39,7 +39,7 @@ pub struct ReadingList {
     pub updated_at: Timestamp,
 }
 
-/// How a list is, for its owner.
+/// How a list (or a profile) is, for its owner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListState {
     Private,
@@ -52,7 +52,7 @@ pub enum ListState {
     Hidden,
 }
 
-/// What a moderator decides about a list.
+/// What a moderator decides about a list (or a profile).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListDecision {
     /// It is fine: published, or kept when it was only reported.
@@ -69,16 +69,30 @@ impl ReadingList {
     }
 
     pub fn state(&self) -> ListState {
-        if self.hidden_at.is_some() {
-            ListState::Hidden
-        } else if self.awaits_approval() {
-            ListState::InReview
-        } else if self.is_public {
-            ListState::Public
-        } else if self.refused_at.is_some() {
-            ListState::Refused
-        } else {
-            ListState::Private
-        }
+        moderated_state(
+            self.is_public,
+            self.awaits_approval(),
+            self.refused_at.is_some(),
+            self.hidden_at.is_some(),
+        )
+    }
+}
+
+pub(crate) fn moderated_state(
+    public: bool,
+    awaiting: bool,
+    refused: bool,
+    hidden: bool,
+) -> ListState {
+    if hidden {
+        ListState::Hidden
+    } else if awaiting {
+        ListState::InReview
+    } else if public {
+        ListState::Public
+    } else if refused {
+        ListState::Refused
+    } else {
+        ListState::Private
     }
 }
