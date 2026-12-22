@@ -155,7 +155,7 @@ watch(kind, () => {
           <code>{{ row.slug }}</code>
         </template>
         <template #cell-description="{ row }">
-          <span class="muted">{{ row.description }}</span>
+          <span class="muted">{{ row.description || '—' }}</span>
         </template>
         <template #cell-actions="{ row }">
           <span class="row-actions">

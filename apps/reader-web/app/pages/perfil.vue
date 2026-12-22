@@ -420,6 +420,7 @@ async function logoutEverywhere() {
 <style scoped>
 .profile {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   max-width: 48rem;
   margin-inline: auto;
@@ -442,6 +443,7 @@ async function logoutEverywhere() {
 
 .card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 
@@ -460,7 +462,7 @@ async function logoutEverywhere() {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
   gap: var(--space-3);
   margin: 0;
 }
@@ -512,7 +514,7 @@ async function logoutEverywhere() {
 
 .prefs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: var(--space-4);
 }
 

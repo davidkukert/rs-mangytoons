@@ -311,4 +311,14 @@ async function signOut() {
     display: none;
   }
 }
+
+@media (width < 360px) {
+  .brand :deep(.ui-logo) {
+    --logo-size: 1.625rem;
+  }
+
+  .actions {
+    gap: var(--space-1);
+  }
+}
 </style>

@@ -32,6 +32,8 @@ não pode usar.
   cabeçalho (quando a API permite), densidade confortável/compacta comum a todas
   (`mt.admin.density`), seleção com barra de ações em massa, skeleton e estado
   vazio. Links nas células não são sublinhados até o hover.
+  Abaixo de 640 px cada linha vira um cartão: a primeira coluna com rótulo é o
+  título, e colunas com `block: true` ocupam a largura toda.
 
 ## Seções
 

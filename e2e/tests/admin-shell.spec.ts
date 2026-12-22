@@ -81,6 +81,31 @@ test.describe('admin shell', () => {
     expect(errors).toEqual([])
   })
 
+  test('every screen fits a 320 px phone, with tables as cards', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await signIn(page)
+    const fits = async (path: string) => {
+      await page.goto(`${ADMIN_URL}${path}`)
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320)
+      // nothing is cut at the right edge either
+      const cut = await page.locator('main :is(td, .btn, .input, .badge):visible').evaluateAll(els =>
+        els.filter(e => !e.closest('.sr-only') && e.getBoundingClientRect().right > innerWidth + 0.5).map(e => e.textContent!.trim() || e.className))
+      expect(cut, path).toEqual([])
+    }
+    for (const path of ['/', '/obras/nova', '/criadores', '/taxonomias', '/usuarios', '/cargos', '/auditoria', '/obras']) await fits(path)
+
+    // still a table for assistive technology, with the labels beside the values
+    const row = page.getByRole('table').getByRole('row').nth(1)
+    await expect(row.getByRole('cell').nth(3)).toHaveAttribute('data-label', 'Tipo')
+    await expectAccessible(page, 'admin works as cards')
+
+    await fits((await row.getByRole('link').first().getAttribute('href'))!)
+    await page.goto(`${ADMIN_URL}/usuarios`)
+    await fits((await page.getByRole('table').getByRole('link').first().getAttribute('href'))!)
+  })
+
   test('dashboard: period, chart, links and empty state', async ({ page }) => {
     const errors = trackErrors(page)
     await signIn(page)

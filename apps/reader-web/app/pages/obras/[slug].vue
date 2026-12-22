@@ -645,4 +645,63 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
     font-size: var(--text-base);
   }
 }
+
+/* phones: title and numbers beside the cover; the rest uses the whole width */
+@media (width < 480px) {
+  .banner {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 0 var(--space-4);
+  }
+
+  .info {
+    display: contents;
+  }
+
+  .cover {
+    grid-row: 1 / 4;
+  }
+
+  .title,
+  .alt,
+  .stats {
+    grid-column: 2;
+  }
+
+  .title {
+    grid-row: 1;
+  }
+
+  .alt {
+    grid-row: 2;
+  }
+
+  .stats {
+    grid-row: 3;
+    margin-top: var(--space-2);
+  }
+
+  .badges,
+  .credits {
+    grid-column: 1 / -1;
+    margin: var(--space-4) 0 0;
+  }
+
+  .cta {
+    margin-top: var(--space-5);
+  }
+
+  .actions {
+    gap: var(--space-2);
+  }
+
+  .actions > .btn:not(.btn-icon) {
+    flex: 1 1 auto;
+    padding-inline: var(--space-4);
+  }
+
+  .actions > .btn:first-child {
+    flex-basis: 100%;
+  }
+}
 </style>

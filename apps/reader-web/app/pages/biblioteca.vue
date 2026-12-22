@@ -586,4 +586,19 @@ const EMPTY = computed(() => {
     scrollbar-width: none;
   }
 }
+
+/* phones: the three sections fit without scrolling */
+@media (width < 480px) {
+  .section-link {
+    flex: 1 0 auto;
+    justify-content: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+    font-size: var(--text-sm);
+  }
+
+  .section-link > svg {
+    display: none;
+  }
+}
 </style>

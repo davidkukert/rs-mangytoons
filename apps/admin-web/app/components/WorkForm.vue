@@ -537,7 +537,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
 .grid-3 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: 0 var(--space-4);
 }
 
@@ -576,6 +576,26 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
   .preview {
     position: static;
+  }
+}
+
+@media (width < 480px) {
+  /* the four sections in a single line */
+  .sections {
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .sections a {
+    padding-inline: var(--space-1);
+  }
+
+  .savebar-status {
+    flex-basis: 100%;
+  }
+
+  .savebar > :deep(.btn) {
+    flex: 1;
   }
 }
 </style>

@@ -16,6 +16,15 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - As páginas se ajustam ao espaço real da tela, sem rolagem lateral no celular.
   No modo horizontal, páginas maiores que a tela podem ser roladas.
 - No modo página a página, a página seguinte abre no topo.
+- Telas estreitas (a partir de 320 px): o título do capítulo aparece inteiro, o
+  destaque do início e a página da obra usam a largura toda, e o catálogo, a
+  biblioteca e o perfil foram reorganizados.
+
+### Painel
+
+- No celular, as tabelas viram cartões, com o nome de cada campo ao lado do valor.
+- Taxonomias, Autores, Cargos e Auditoria não rolam mais a página para o lado, e
+  os filtros usam a largura toda.
 
 ## [0.3.0] - 2026-12-22
 

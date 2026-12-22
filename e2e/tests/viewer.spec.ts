@@ -119,6 +119,16 @@ test.describe('chapter viewer', () => {
     })
   }
 
+  test('a very narrow phone shows the whole title and reachable settings', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await openFirstChapter(page, 'jardim-de-neon', { mode: 'paged' })
+    const title = page.locator('.topbar strong')
+    await expect(title).toHaveText('Jardim de Neon')
+    expect(await title.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+    await page.getByRole('button', { name: 'Ajustes' }).click()
+    await expect(page.getByRole('dialog', { name: 'Ajustes de leitura' })).toBeVisible()
+  })
+
   test('the column width setting resizes the pages and scrolling hides the bars', async ({ page }) => {
     await page.setViewportSize(DESKTOP)
     await openFirstChapter(page, 'jardim-de-neon', { mode: 'vertical' })

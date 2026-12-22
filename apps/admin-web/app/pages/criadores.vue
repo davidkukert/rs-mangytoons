@@ -142,7 +142,7 @@ async function toggle(c: Creator) {
           <span>{{ list.total.value }} registro(s)</span>
         </template>
         <template #cell-altNames="{ row }">
-          <span class="muted">{{ row.altNames.join(', ') }}</span>
+          <span class="muted">{{ row.altNames.join(', ') || '—' }}</span>
         </template>
         <template #cell-slug="{ row }">
           <code>{{ row.slug }}</code>

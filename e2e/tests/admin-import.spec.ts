@@ -92,7 +92,7 @@ test('chapter import: review, connection drops, order and schedule', async ({ pa
   await expect(rows.nth(1)).toContainText(/Agendado para 05\/01\/2099/)
   await expect(rows.nth(2)).toContainText(/Agendado para 12\/01\/2099/)
   // the table scrolls inside its box, not the page
-  await page.setViewportSize({ width: 390, height: 844 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   expect(errors.filter(e => !/ERR_CONNECTION_RESET/.test(e))).toEqual([])
 })

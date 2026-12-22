@@ -185,6 +185,19 @@ test.describe('profile', () => {
     await expect(page.getByText('Capítulos iniciados')).toBeVisible()
     await expectAccessible(page, 'profile')
 
+    // signed-in screens on a very narrow phone: nothing beyond the right margin
+    const size = page.viewportSize()!
+    await page.setViewportSize({ width: 320, height: 640 })
+    for (const path of ['/biblioteca', '/obras/jardim-de-neon', '/perfil']) {
+      await page.goto(`${READER_URL}${path}`)
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(320)
+      const account = (await page.getByRole('banner').getByRole('button', { name: /^Conta de/ }).boundingBox())!
+      expect(account.x + account.width, path).toBeLessThanOrEqual(320 - 8)
+    }
+    await page.setViewportSize(size)
+
     // display name
     await page.getByLabel('Nome de exibição').fill('Leitora Renomeada')
     await page.getByRole('button', { name: 'Salvar nome' }).click()

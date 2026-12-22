@@ -119,7 +119,7 @@ function zoom(delta: number) {
       <label
         class="label"
         for="largura-coluna"
-      >Largura máxima da coluna: {{ settings.maxWidth }} px</label>
+      >Largura máxima da coluna: {{ settings.maxWidth }}&nbsp;px</label>
       <input
         id="largura-coluna"
         v-model.number="settings.maxWidth"

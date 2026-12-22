@@ -38,7 +38,7 @@ const COLUMNS: UiColumn[] = [
   { key: 'actor', label: 'Quem' },
   { key: 'action', label: 'Ação' },
   { key: 'entityType', label: 'Entidade' },
-  { key: 'changes', label: 'Alterações' },
+  { key: 'changes', label: 'Alterações', block: true },
 ]
 </script>
 

@@ -57,7 +57,7 @@ const editorOpen = computed({
 })
 const COLUMNS: UiColumn[] = [
   { key: 'name', label: 'Cargo' },
-  { key: 'permissions', label: 'Permissões' },
+  { key: 'permissions', label: 'Permissões', block: true },
   { key: 'actions', label: 'Ações', hideLabel: true, align: 'end' },
 ]
 async function remove(r: Role) {

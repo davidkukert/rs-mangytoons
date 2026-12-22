@@ -443,7 +443,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
               aria-live="polite"
             >{{ saveLabel }}</span>
             <button
-              class="btn btn-ghost btn-sm btn-icon"
+              class="btn btn-ghost btn-sm btn-icon shortcuts-button"
               type="button"
               aria-label="Atalhos de teclado (?)"
               @click="help = true"
@@ -467,7 +467,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
               />
             </button>
             <button
-              class="btn btn-sm"
+              class="btn btn-sm settings-button"
               type="button"
               :aria-expanded="panel"
               @click="panel = !panel"
@@ -476,7 +476,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
                 :size="16"
                 aria-hidden="true"
               />
-              Ajustes
+              <span class="settings-label">Ajustes</span>
             </button>
           </header>
 
@@ -979,6 +979,40 @@ kbd {
   .save,
   .chapter-link {
     display: none;
+  }
+}
+
+/* phones: the room goes to the title, and the buttons get easier to tap */
+@media (width < 480px) {
+  .bars {
+    --control-h-sm: 2.5rem;
+  }
+
+  .topbar,
+  .bottombar {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+
+  .shortcuts-button {
+    display: none;
+  }
+
+  .settings-button {
+    width: var(--control-h-sm);
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+
+  /* the label stays for screen readers */
+  .settings-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

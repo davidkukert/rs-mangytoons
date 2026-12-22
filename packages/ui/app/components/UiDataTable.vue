@@ -11,6 +11,10 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Rows3, Rows4 } from 'lucide-vue-next'
  * Cells show `row[column.key]` unless a `#cell-<key>="{ row }"` slot is given.
  * `#bulk="{ count, clear }"` appears while rows are selected; `#toolbar` sits
  * next to the density switch; `#footer` goes below (pagination, "load more").
+ *
+ * On phones each row becomes a card: the first labelled column is its title and
+ * the others show their label beside the value. The explicit ARIA roles keep it
+ * a table for screen readers when the CSS changes `display`.
  */
 const props = withDefaults(defineProps<{
   columns: UiColumn[]
@@ -82,6 +86,16 @@ function cell(row: T, key: string): unknown {
   return (row as Record<string, unknown>)[key]
 }
 
+/** the column that titles a card on phones */
+const leadKey = computed(() => props.columns.find(c => !c.hideLabel)?.key)
+function cellClass(col: UiColumn, i: number) {
+  return [`align-${col.align ?? 'start'}`, {
+    'ui-dt-lead': col.key === leadKey.value,
+    'ui-dt-media': !!col.hideLabel && i === 0,
+    'ui-dt-block': col.block,
+  }]
+}
+
 const showSkeleton = computed(() => props.loading && !props.rows.length)
 const empty = computed(() => !props.loading && !props.rows.length)
 const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
@@ -131,15 +145,17 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
     <div class="ui-dt-frame">
       <table
         class="ui-dt"
+        role="table"
         :aria-label="label"
         :aria-busy="loading || undefined"
       >
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             <th
               v-if="selectable"
               class="ui-dt-check"
               scope="col"
+              role="columnheader"
             >
               <input
                 type="checkbox"
@@ -154,8 +170,9 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
               v-for="col in columns"
               :key="col.key"
               scope="col"
+              role="columnheader"
               :aria-sort="ariaSort(col)"
-              :class="`align-${col.align ?? 'start'}`"
+              :class="[`align-${col.align ?? 'start'}`, { 'ui-dt-sortable': col.sortable }]"
               :style="col.width ? { width: col.width } : undefined"
             >
               <button
@@ -194,9 +211,13 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
             </td>
           </tr>
         </tbody>
-        <tbody v-else-if="empty">
-          <tr>
+        <tbody
+          v-else-if="empty"
+          role="rowgroup"
+        >
+          <tr role="row">
             <td
+              role="cell"
               :colspan="span"
               class="ui-dt-empty"
             >
@@ -211,15 +232,20 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
             </td>
           </tr>
         </tbody>
-        <tbody v-else>
+        <tbody
+          v-else
+          role="rowgroup"
+        >
           <tr
             v-for="(row, i) in rows"
             :key="keys[i]"
+            role="row"
             :class="[rowClass?.(row), { selected: selectable && selected.includes(keys[i]!) }]"
           >
             <td
               v-if="selectable"
               class="ui-dt-check"
+              role="cell"
             >
               <input
                 type="checkbox"
@@ -229,9 +255,11 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
               >
             </td>
             <td
-              v-for="col in columns"
+              v-for="(col, c) in columns"
               :key="col.key"
-              :class="`align-${col.align ?? 'start'}`"
+              role="cell"
+              :class="cellClass(col, c)"
+              :data-label="col.hideLabel || col.key === leadKey ? undefined : col.label"
             >
               <slot
                 :name="`cell-${col.key}`"
@@ -308,6 +336,7 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
 /* `overflow: clip` keeps the rounded corners without becoming a scroll
    container, so the header can stick to the page while it scrolls */
 .ui-dt-frame {
+  position: relative; /* holds the .sr-only texts, or they would widen the page */
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -450,6 +479,119 @@ const span = computed(() => props.columns.length + (props.selectable ? 1 : 0))
 
   .ui-dt td {
     white-space: nowrap;
+  }
+}
+
+/* phones: one card per row */
+@media (width < 640px) {
+  .ui-dt,
+  .ui-dt thead,
+  .ui-dt tbody,
+  .ui-dt td {
+    display: block;
+  }
+
+  .ui-dt-frame {
+    overflow: clip;
+  }
+
+  .ui-dt td {
+    position: relative;
+    padding: var(--space-0-5) 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ui-dt .align-end,
+  .ui-dt .align-center {
+    text-align: left;
+  }
+
+  /* what is left of the header: select all and the sortable columns */
+  .ui-dt thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    padding-inline: var(--ui-dt-pad-x);
+    background: var(--surface-2);
+  }
+
+  .ui-dt thead th {
+    padding-inline: 0;
+    border: 0;
+  }
+
+  .ui-dt thead th:not(.ui-dt-sortable, .ui-dt-check) {
+    display: none;
+  }
+
+  .ui-dt tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-3) var(--ui-dt-pad-x);
+  }
+
+  .ui-dt tbody tr:has(> .ui-dt-media) {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
+
+  .ui-dt tbody tr:has(> .ui-dt-media) > td:not(.ui-dt-media, .ui-dt-lead, .ui-dt-check) {
+    grid-column: 1 / -1;
+  }
+
+  .ui-dt tbody tr + tr {
+    border-top: var(--border-width) solid var(--border);
+  }
+
+  .ui-dt tbody tr:hover td {
+    background: none;
+  }
+
+  .ui-dt tbody tr.selected {
+    background: var(--accent-soft);
+  }
+
+  .ui-dt tbody .ui-dt-check {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--ui-dt-pad-x);
+    grid-column: auto;
+    z-index: var(--z-raised);
+    width: auto;
+  }
+
+  .ui-dt td[data-label] {
+    padding-left: 6.75rem;
+  }
+
+  .ui-dt td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+  }
+
+  .ui-dt td.ui-dt-block {
+    padding-left: 0;
+  }
+
+  .ui-dt td.ui-dt-block::before {
+    position: static;
+    display: block;
+  }
+
+  .ui-dt .ui-dt-lead {
+    align-self: center;
+    padding-bottom: var(--space-1);
+    font-weight: var(--weight-semibold);
+  }
+
+  .ui-dt tbody tr:has(> .ui-dt-check) .ui-dt-lead {
+    padding-right: var(--space-8);
   }
 }
 </style>

@@ -444,4 +444,20 @@ function onFiltersButton() {
     flex-basis: 100%;
   }
 }
+
+/* phones: filters and view in one line, the order below using the whole width */
+@media (width < 480px) {
+  .views {
+    margin-left: auto;
+  }
+
+  .sort {
+    order: 2;
+    flex: 1 1 100%;
+  }
+
+  .sort > :last-child {
+    flex: 1;
+  }
+}
 </style>

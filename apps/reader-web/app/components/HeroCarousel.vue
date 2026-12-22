@@ -402,6 +402,46 @@ const readTo = computed(() => {
   }
 }
 
+/* phones: only the title sits beside the cover; the rest uses the whole width */
+@media (width < 480px) {
+  .slide {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 var(--space-4);
+  }
+
+  .info {
+    display: contents;
+  }
+
+  .poster {
+    grid-row: 1 / 3;
+    margin-bottom: var(--space-4);
+  }
+
+  .eyebrow {
+    align-self: end;
+    margin-top: var(--space-4);
+  }
+
+  .genres,
+  .synopsis,
+  .actions {
+    grid-column: 1 / -1;
+  }
+
+  .synopsis {
+    margin-bottom: var(--space-4);
+    font-size: var(--text-base);
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .actions > * {
+    flex: 1 1 auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .slide-enter-active,
   .slide-leave-active {

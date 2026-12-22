@@ -56,6 +56,8 @@ export interface UiColumn {
   width?: string
   /** the label is only for screen readers (e.g. a thumbnail column) */
   hideLabel?: boolean
+  /** on phones, the label goes above the value, which gets the whole width */
+  block?: boolean
 }
 
 export type UiSortDir = 'asc' | 'desc'

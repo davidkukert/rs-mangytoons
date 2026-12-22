@@ -29,7 +29,7 @@ a {
 
 .grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 0 1rem;
 }
 
@@ -74,6 +74,7 @@ a {
 .cell-sub {
   color: var(--muted);
   font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
 }
 
 .tabs {
@@ -115,4 +116,24 @@ a {
   display: flex;
   justify-content: center;
   margin-top: 1rem;
+}
+
+/* phones: filters share the whole width instead of leaving gaps */
+@media (width < 640px) {
+  .toolbar .field:not(.grow) {
+    flex: 1 1 8rem;
+  }
+
+  .toolbar .field .input {
+    min-width: 0;
+  }
+
+  .toolbar fieldset.field:not(.grow) {
+    flex-basis: 100%;
+  }
+
+  /* a borderless button lines up with the text above it */
+  .row-actions > .btn-ghost:first-child {
+    margin-left: calc(var(--space-3) * -1);
+  }
 }
