@@ -40,7 +40,8 @@ pela API.
 - Ajuste à tela (padrão), à largura, à altura ou tamanho original; zoom de 50% a 300%;
   tela cheia (botão ou tecla `F`); temas claro, escuro e sépia.
 - A página abre sempre abaixo da barra superior, em todos os modos; a barra só passa por
-  cima das páginas durante a leitura, com a tela rolada. No modo vertical, a largura
+  cima das páginas durante a leitura, com a tela rolada. Nos modos página a página,
+  página dupla e horizontal, a barra inferior também tem espaço próprio. No modo vertical, a largura
   máxima da coluna vale para todos os ajustes (o zoom amplia a partir dela).
 - Tamanhos em `pageImageStyle`, a partir do espaço real (`--page-w`, `--page-h`), sem
   contar a barra de rolagem nem a barra superior.

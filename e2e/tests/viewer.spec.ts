@@ -97,7 +97,7 @@ test.describe('chapter viewer', () => {
   })
 
   for (const [device, viewport] of Object.entries({ desktop: DESKTOP, phone: MOBILE })) {
-    test(`pages open below the top bar and fit the screen (${device})`, async ({ page }) => {
+    test(`pages open clear of the bars and fit the screen (${device})`, async ({ page }) => {
       await page.setViewportSize(viewport)
       for (const mode of ['vertical', 'horizontal', 'paged']) {
         for (const fit of ['screen', 'width', 'height']) {
@@ -108,6 +108,10 @@ test.describe('chapter viewer', () => {
           expect(img.y, label).toBeGreaterThanOrEqual(bar.y + bar.height - 0.5)
           expect(img.x, label).toBeGreaterThanOrEqual(-0.5)
           expect(img.x + img.width, label).toBeLessThanOrEqual(viewport.width + 0.5)
+          if (mode !== 'vertical' && fit !== 'width') {
+            const foot = (await page.locator('.bottombar').boundingBox())!
+            expect(img.y + img.height, label).toBeLessThanOrEqual(foot.y + 0.5)
+          }
           if (mode === 'vertical') expect(img.width, label).toBeLessThanOrEqual(480.5)
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), label).toBe(0)
         }
@@ -143,7 +147,8 @@ test.describe('chapter viewer', () => {
     const first = page.locator('[data-page="1"]')
     await first.evaluate(el => el.scrollTo(0, el.scrollHeight))
     const img = (await page.getByAltText('Página 1 de 6').boundingBox())!
-    expect(Math.round(img.y + img.height)).toBeLessThanOrEqual(DESKTOP.height)
+    const foot = (await page.locator('.bottombar').boundingBox())!
+    expect(img.y + img.height).toBeLessThanOrEqual(foot.y + 0.5)
   })
 
   test('end of chapter: next chapter card and automatic advance', async ({ page }) => {

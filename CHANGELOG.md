@@ -9,6 +9,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - A barra superior não cobre mais o início da página ao abrir o capítulo, em
   nenhum modo; ela só passa por cima das páginas com a tela rolada.
+- Nos modos página a página, página dupla e horizontal, a barra inferior também
+  não cobre mais o pé da página.
 - A largura máxima da coluna vale para todos os ajustes de página do modo
   vertical e também amplia imagens pequenas.
 - As páginas se ajustam ao espaço real da tela, sem rolagem lateral no celular.

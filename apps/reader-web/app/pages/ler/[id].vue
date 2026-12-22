@@ -684,6 +684,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
 <style scoped>
 .reader {
   --reader-bar: calc(3.5rem + env(safe-area-inset-top));
+  --reader-foot: calc(3rem + env(safe-area-inset-bottom));
   /* room for one page: `cqi` is the width of .strip/.stage without scrollbars */
   --page-w: 100cqi;
   --page-h: calc(100dvh - var(--reader-bar));
@@ -745,7 +746,8 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
 
 .bottombar {
   bottom: 0;
-  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+  height: var(--reader-foot);
+  padding-block: 0 env(safe-area-inset-bottom);
   border-top: var(--border-width) solid var(--border);
 }
 
@@ -871,6 +873,18 @@ kbd {
   box-sizing: border-box;
   padding-top: var(--reader-bar);
   container-type: inline-size;
+}
+
+/* page by page and sideways: the bottom bar has its own room too */
+.mode-paged,
+.mode-double,
+.mode-horizontal {
+  --page-h: calc(100dvh - var(--reader-bar) - var(--reader-foot));
+}
+
+.stage,
+.mode-horizontal .strip {
+  padding-bottom: var(--reader-foot);
 }
 
 /* vertical: one column; `safe` keeps zoomed pages reachable by scrolling */
