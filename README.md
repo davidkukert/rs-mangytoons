@@ -111,7 +111,7 @@ compose.yaml   infraestrutura local
 
 ## Produção
 
-Versão atual: **0.4.0**; em teste: **0.5.0-rc.2** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Versão atual: **0.4.0**; em teste: **0.5.0-rc.3** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 - **Imagens:** uma por aplicação (`api`, `reader`, `admin`), publicadas pelo
   workflow `release.yml` em tags `vX.Y.Z`. Cada uma é implantada e revertida

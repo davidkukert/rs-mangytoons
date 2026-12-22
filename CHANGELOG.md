@@ -5,6 +5,10 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.5.0-rc.3] - 2026-12-22
+
+Versão de teste, com avisos por push e e-mail, assinaturas com Pix e leitura offline.
+
 ### Assinaturas com Pix
 
 - Leitor: página "Assinatura", para comprar dias de acesso com Pix, ver as compras e
@@ -504,7 +508,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.5.0-rc.2...HEAD
+[Não publicado]: ../../compare/v0.5.0-rc.3...HEAD
+[0.5.0-rc.3]: ../../compare/v0.5.0-rc.2...v0.5.0-rc.3
 [0.5.0-rc.2]: ../../compare/v0.5.0-rc.1...v0.5.0-rc.2
 [0.5.0-rc.1]: ../../compare/v0.4.0...v0.5.0-rc.1
 [0.4.0]: ../../compare/v0.3.1...v0.4.0
