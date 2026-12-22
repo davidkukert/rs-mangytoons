@@ -681,8 +681,8 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
               :chapter="chapter"
               :active="ended"
               :auto-advance="settings.autoAdvance"
-              @next="nextChapter"
               :comments="commentCount"
+              @next="nextChapter"
               @report="openReport"
               @comments="openComments"
             />
@@ -727,8 +727,8 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
               :chapter="chapter"
               :active="endVisible"
               :auto-advance="settings.autoAdvance"
-              @next="nextChapter"
               :comments="commentCount"
+              @next="nextChapter"
               @report="openReport"
               @comments="openComments"
             />

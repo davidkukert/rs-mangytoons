@@ -5,6 +5,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.4.0] - 2026-12-22
+
 ### Avaliações e desempenho das obras
 
 - Leitores dão nota de 1 a 10 às obras de que já leram um capítulo até o fim, e
@@ -54,11 +56,13 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ### Atualização
 
-- Migrações novas, compatíveis com a 0.3.1: tabela `ratings` e colunas de totais
-  em `works`; tabelas `featured_works`, `collections`, `collection_works` e
-  `announcements`; tabela `reports`;
-  tabelas `comments`, `comment_reports`, `banned_words`, `comment_suspensions` e
-  `comment_settings`, e a coluna `works.comments_enabled`.
+- Quatro migrações novas, compatíveis com a 0.3.1:
+  - `ratings` e as colunas de totais em `works`;
+  - `featured_works`, `collections`, `collection_works` e `announcements`;
+  - `reports`;
+  - `comments`, `comment_reports`, `banned_words`, `comment_suspensions`,
+    `comment_settings` e a coluna `works.comments_enabled`.
+- Nenhuma variável de ambiente nova.
 
 ## [0.3.1] - 2026-12-22
 
@@ -373,7 +377,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.3.1...HEAD
+[Não publicado]: ../../compare/v0.4.0...HEAD
+[0.4.0]: ../../compare/v0.3.1...v0.4.0
 [0.3.1]: ../../compare/v0.3.0...v0.3.1
 [0.3.0]: ../../compare/v0.2.0...v0.3.0
 [0.2.0]: ../../compare/v0.1.0...v0.2.0
