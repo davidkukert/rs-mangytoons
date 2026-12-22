@@ -1,6 +1,7 @@
 //! Manga platform API: configuration, HTTP server and bootstrap.
 
 pub mod config;
+pub mod downloads;
 pub mod graphql_http;
 pub mod health;
 pub mod http;

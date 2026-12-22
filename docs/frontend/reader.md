@@ -20,6 +20,7 @@ pela API.
 | `/pessoas/:id` | perfil público: texto, listas, seguir, bloquear e denunciar. A pessoa liga e escolhe o que mostrar em `/perfil` |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra, respostas a comentários e decisões sobre listas — exige login. A resposta abre `/ler/:id?comentario=`, já na conversa. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
 | `/perfil` | estatísticas, nome, senha, notificações (`NoticeSettings`: sino, push e e-mail por assunto), sessões e "Seus dados" (baixar a cópia, excluir a conta) — exige login |
+| `/downloads` | capítulos baixados neste navegador, espaço usado e apagar; funciona sem internet — exige login |
 | `/assinatura` | planos, compra com Pix, renovação, compras e desistência. O provedor devolve para `?pedido=`, que confere o pagamento por cerca de 80 s |
 | `/emails#confirmar=…`, `/emails#sair=…` | links dos e-mails: confirmar o endereço ou parar o resumo, sem login |
 | `/entrar`, `/cadastro`, `/recuperar-senha`, `/redefinir-senha` (alias `/reset-password`) | conta |
@@ -137,7 +138,12 @@ carregamento (em desenvolvimento, como `/sw.js?dev`, só com o push):
 Um deploy novo é percebido na próxima navegação (o HTML vem da rede e aponta
 para os arquivos novos). Para mudar a estratégia, troque `VERSION` em `sw.js`: os
 caches antigos são apagados na ativação. Os testes E2E bloqueiam o service worker,
-exceto `tests/pwa.spec.ts` e `tests/deliveries.spec.ts`.
+exceto `tests/pwa.spec.ts`, `tests/deliveries.spec.ts` e `tests/downloads.spec.ts`.
+
+Os capítulos baixados ficam no IndexedDB (`utils/download-store.ts`), não no cache do
+service worker. `useDownloads` baixa, expira e confere com a API; `plugins/zz-offline.client.ts`
+faz isso ao abrir o site e quando a internet volta, junto com o progresso não enviado.
+Sem internet, a conta vista por último (`mt.user`) mantém a pessoa dentro do site.
 
 **Push:** `usePush` pede a permissão, inscreve o navegador e o registra na sessão;
 ao entrar de novo, registra outra vez. O clique só abre páginas do próprio site.

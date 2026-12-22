@@ -66,28 +66,9 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
         }
     }
 
-    let actor = Actor {
-        request_id: request_id.clone(),
-        ip,
-        user_agent: header_str(&headers, header::USER_AGENT.as_str())
-            .map(|ua| ua.chars().take(256).collect()),
-        ..Actor::anonymous()
-    };
-
-    // Authentication: a presented but unusable token rejects the request so
-    // the client can refresh it (instead of silently acting anonymously).
-    let actor = match bearer_token(&headers) {
-        None => actor,
-        Some(token) => match state.app.authenticate(actor, token).await {
-            Ok(actor) => actor,
-            Err(problem) => {
-                let reason = match problem {
-                    TokenProblem::Expired => "TOKEN_EXPIRED",
-                    TokenProblem::Invalid => "TOKEN_INVALID",
-                };
-                return unauthenticated(reason, request_id.as_deref());
-            }
-        },
+    let actor = match identify(&state, &headers, peer).await {
+        Ok(a) => a,
+        Err(resp) => return resp,
     };
 
     let gql_request = match read_request(&state, &actor, &headers, req).await {
@@ -111,6 +92,38 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
         "graphql request"
     );
     GraphQLResponse::from(response).into_response()
+}
+
+/// Who is asking, or the answer to an unusable token.
+pub(crate) async fn identify(
+    state: &AppState,
+    headers: &HeaderMap,
+    peer: Option<SocketAddr>,
+) -> Result<Actor, Response> {
+    let request_id = header_str(headers, REQUEST_ID_HEADER.as_str());
+    let actor = Actor {
+        request_id: request_id.map(str::to_owned),
+        ip: client_ip(headers, peer, state.config.trust_proxy),
+        user_agent: header_str(headers, header::USER_AGENT.as_str())
+            .map(|ua| ua.chars().take(256).collect()),
+        ..Actor::anonymous()
+    };
+
+    // Authentication: a presented but unusable token rejects the request so
+    // the client can refresh it (instead of silently acting anonymously).
+    match bearer_token(headers) {
+        None => Ok(actor),
+        Some(token) => match state.app.authenticate(actor, token).await {
+            Ok(actor) => Ok(actor),
+            Err(problem) => {
+                let reason = match problem {
+                    TokenProblem::Expired => "TOKEN_EXPIRED",
+                    TokenProblem::Invalid => "TOKEN_INVALID",
+                };
+                Err(unauthenticated(reason, request_id))
+            }
+        },
+    }
 }
 
 /// Reads and parses the body with explicit limits: JSON bodies are capped at

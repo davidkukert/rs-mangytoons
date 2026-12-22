@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { ArrowLeft, ChevronLeft, ChevronRight, Flag, Keyboard, Maximize, MessageCircle, Minimize, Settings2 } from 'lucide-vue-next'
-import { COMMENT_SPACE, READER_CHAPTER, UPDATE_PROGRESS } from '~/graphql/operations'
+import { COMMENT_SPACE, READER_CHAPTER } from '~/graphql/operations'
 import type { CommentSpace, ReaderChapter } from '~/graphql/types'
 import { ApiError } from '#web-core/graphql'
 import { AutoHide } from '~/utils/auto-hide'
-import { ProgressSaver, type SaveStatus } from '~/utils/progress-saver'
 import {
   clampPage, effectiveLayout, keyToAction, pageImageStyle, pagesToPreload, SHORTCUTS, spreadIndex, spreads, tapToAction,
   ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, type NavAction,
@@ -20,7 +19,30 @@ const { override: overrideTheme } = useTheme()
 const settings = useReaderSettings()
 const chapterId = String(route.params.id)
 
-const detail = useAsync(() => api.request<{ chapter: ReaderChapter | null }>(READER_CHAPTER, { id: chapterId }))
+const { saver, status: saveStatus } = useProgressSaver()
+saveStatus.value = 'idle'
+const downloads = useDownloads()
+let local: ReaderChapter | null = null
+function release() {
+  local?.pages.forEach(p => URL.revokeObjectURL(p.image.url))
+  local = null
+}
+/** Offline, what was downloaded; online, only its images (saves data). */
+const detail = useAsync(async () => {
+  release()
+  const kept = await downloads.open(chapterId)
+  local = kept
+  try {
+    const { chapter: c } = await api.request<{ chapter: ReaderChapter | null }>(READER_CHAPTER, { id: chapterId })
+    if (!c || c.locked || kept?.pages.length !== c.pages.length) return { chapter: c }
+    return { chapter: { ...c, pages: kept.pages } }
+  }
+  catch (e) {
+    if (!kept || !(e instanceof ApiError && e.isTransient)) throw e
+    const unsent = saver.unsent(chapterId)
+    return { chapter: { ...kept, readState: unsent ?? kept.readState } }
+  }
+})
 const chapter = computed(() => detail.data.value?.chapter ?? null)
 const total = computed(() => chapter.value?.pages.length ?? 0)
 useHead(() => ({
@@ -75,25 +97,6 @@ function dismissHint() {
 }
 
 // ----- progress -----------------------------------------------------------------------
-const saveStatus = ref<SaveStatus>('idle')
-let saver: ProgressSaver | null = null
-
-function setupSaver() {
-  if (!signedIn.value || saver) return
-  const deviceId = useDeviceId()
-  saver = new ProgressSaver({
-    store: localStorage,
-    send: async (u, keepalive) => {
-      await api.request(UPDATE_PROGRESS, { i: { ...u, deviceId } }, { keepalive })
-    },
-    isPermanent: e => e instanceof ApiError && !e.isTransient,
-    onStatus: (s) => {
-      saveStatus.value = s
-    },
-  })
-  saver.restore()
-}
-
 const saveLabel = computed(() => ({
   idle: '',
   pending: 'Salvando…',
@@ -105,12 +108,12 @@ const saveLabel = computed(() => ({
 
 watch(lastShown, (p) => {
   if (!chapter.value || !total.value) return
-  saver?.push(chapter.value.id, p, p >= total.value)
+  if (signedIn.value) saver.push(chapter.value.id, p, p >= total.value)
   preload(p)
 })
 
 function onHide() {
-  if (document.visibilityState === 'hidden') void saver?.flush(true)
+  if (document.visibilityState === 'hidden') void saver.flush(true)
 }
 
 // ----- preloading (nearby pages only) ---------------------------------------------------
@@ -332,8 +335,7 @@ watch(chapter, async (c) => {
     : c.readState && !c.readState.completed ? c.readState.pageNumber : 1
   current.value = clampPage(start, c.pages.length)
   if (mode.value === 'double') current.value = spreadList.value[spreadIndex(current.value, total.value)]?.[0] ?? 1
-  setupSaver()
-  if (c.pages.length) saver?.push(c.id, lastShown.value, lastShown.value >= c.pages.length)
+  if (c.pages.length && signedIn.value) saver.push(c.id, lastShown.value, lastShown.value >= c.pages.length)
   preload(current.value)
   hint.value = paginated.value && !localStorage.getItem(HINT_KEY)
   await nextTick()
@@ -373,8 +375,8 @@ onBeforeUnmount(() => {
   observer?.disconnect()
   hider.dispose()
   overrideTheme(null)
-  void saver?.flush(true)
-  saver?.dispose()
+  release()
+  void saver.flush(true)
 })
 
 /** From the settings panel: it gives way to the dialog. */

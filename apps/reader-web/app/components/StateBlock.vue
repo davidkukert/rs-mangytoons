@@ -8,6 +8,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ retry: [] }>()
 
+const { items: offline } = useDownloads()
 const unavailable = computed(() => {
   const code = (props.error as { code?: string } | null)?.code
   return code === 'NETWORK_ERROR' || code === 'SERVICE_UNAVAILABLE'
@@ -42,6 +43,11 @@ const unavailable = computed(() => {
     >
       Tentar novamente
     </button>
+    <NuxtLink
+      v-if="unavailable && offline.length"
+      class="btn btn-sm"
+      to="/downloads"
+    >Ler o que baixei</NuxtLink>
   </div>
   <div
     v-else-if="empty"

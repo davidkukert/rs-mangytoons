@@ -18,6 +18,14 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   "Liberar para todos" por capítulo.
 - Os pagamentos vêm desligados. Há um modo simulado para testes.
 
+### Leitura offline
+
+- Leitor: assinantes baixam capítulos na página da obra e leem sem internet. A página
+  "Downloads" mostra o espaço usado e apaga. Cada download dura 30 dias e some ao sair da
+  conta ou quando a assinatura termina.
+- Leitor: o progresso de vários capítulos lidos sem internet é enviado quando ela volta.
+- Painel: "Proibir downloads" em cada obra, na aba "Dados".
+
 ### Privacidade
 
 - Leitor: em "Seus dados", no perfil, baixar uma cópia de tudo e excluir a conta.
@@ -43,6 +51,7 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Uma migração compatível com a 0.5.0-rc.2: `push_subscriptions`,
   `email_settings`, `deliveries` e a coluna `in_bell` em `notifications` e `user_notices`.
 - Outra, também compatível: tabelas das assinaturas e a coluna `free_at` em `chapters`.
+- E outra: a coluna `downloads_allowed` em `works`, ligada por padrão.
 - **Na primeira hora depois de atualizar, eventos de segurança com mais de seis meses
   são apagados.** Se precisar deles, faça uma cópia antes.
 - Novas variáveis opcionais: `PUSH_PRIVATE_KEY`, gerada por `api generate-push-key`,

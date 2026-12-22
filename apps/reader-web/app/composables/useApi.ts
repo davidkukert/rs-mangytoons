@@ -25,6 +25,7 @@ export function useApi(): ApiClient {
     readStoredSession: () => loadSession(localStorage),
     onSessionLost: () => {
       user.value = null
+      localStorage.removeItem('mt.user')
     },
   })
   return client

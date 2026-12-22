@@ -1,6 +1,22 @@
 import type { AuthPayload, User } from '~/graphql/types'
 import { LOGIN, LOGOUT, ME, REGISTER } from '~/graphql/operations'
+import { ApiError } from '#web-core/graphql'
 import { saveSession } from '#web-core/session-store'
+
+/** The account as last seen, so that the app also opens offline. */
+const LAST = 'mt.user'
+function remember(u: User | null) {
+  if (u) localStorage.setItem(LAST, JSON.stringify(u))
+  else localStorage.removeItem(LAST)
+}
+function remembered(): User | null {
+  try {
+    return JSON.parse(localStorage.getItem(LAST) ?? 'null') as User | null
+  }
+  catch {
+    return null
+  }
+}
 
 /** Signed-in user and authentication actions. */
 export function useSession() {
@@ -16,20 +32,25 @@ export function useSession() {
     tokens.value = t
     saveSession(localStorage, t)
     user.value = u
+    remember(u)
+  }
+
+  async function refreshUser() {
+    const d = await api.request<{ me: User | null }>(ME)
+    user.value = d.me
+    remember(d.me)
+    if (!d.me) clear()
   }
 
   /** Loads the user for stored tokens (once per app start). */
   async function init() {
     if (ready.value) return
     try {
-      if (tokens.value) {
-        const d = await api.request<{ me: User | null }>(ME)
-        user.value = d.me
-        if (!d.me) clear()
-      }
+      if (tokens.value) await refreshUser()
     }
-    catch {
-      // offline: keep tokens, the user stays signed out until the API returns
+    catch (e) {
+      // offline: goes on as the last account, whose downloads are here
+      if (tokens.value && e instanceof ApiError && e.isTransient) user.value = remembered()
     }
     finally {
       ready.value = true
@@ -50,6 +71,7 @@ export function useSession() {
     tokens.value = null
     saveSession(localStorage, null)
     user.value = null
+    remember(null)
   }
 
   async function logout() {
@@ -62,5 +84,5 @@ export function useSession() {
     clear()
   }
 
-  return { user, signedIn, ready, init, login, register, logout, clear }
+  return { user, signedIn, ready, init, refreshUser, login, register, logout, clear }
 }

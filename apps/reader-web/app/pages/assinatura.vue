@@ -114,7 +114,7 @@ async function regret() {
   <div class="page">
     <h1>Assinatura</h1>
     <p class="lead">
-      Leia antes de todo mundo os capítulos novos das obras com acesso antecipado. Depois de alguns dias, eles ficam grátis para todos.
+      Leia antes de todo mundo os capítulos novos das obras com acesso antecipado. Depois de alguns dias, eles ficam grátis para todos. Baixe capítulos para ler sem internet, nas obras que permitem.
     </p>
 
     <div

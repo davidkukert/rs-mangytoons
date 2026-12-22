@@ -15,7 +15,8 @@ const ASSETS = `mt-assets-${VERSION}`
 const STATIC = `mt-static-${VERSION}`
 const SHELL = `mt-shell-${VERSION}`
 const SHELL_KEY = '/__shell'
-const MAX_ASSETS = 120
+// more than one whole build: the screens to read offline must not be dropped
+const MAX_ASSETS = 250
 // registered as /sw.js?dev by the development server: nothing is cached
 const DEV = new URL(self.location.href).searchParams.has('dev')
 const STATIC_FILES = /\.(?:png|svg|ico|woff2|webmanifest)$/

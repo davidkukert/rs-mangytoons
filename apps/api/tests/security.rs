@@ -44,6 +44,8 @@ fn admin_operations() -> Vec<String> {
         "query { sales { totalCount } }".into(),
         "query { courtesies { id } }".into(),
         format!("query {{ earlyAccess(workId: \"{w}\") }}"),
+        format!("query {{ downloadsAllowed(workId: \"{w}\") }}"),
+        format!("mutation {{ setDownloadsAllowed(workId: \"{w}\", allowed: false) }}"),
         // deliveries and paid access
         format!("mutation {{ retryDelivery(id: \"{n}\") }}"),
         "mutation { sendTestEmail }".into(),

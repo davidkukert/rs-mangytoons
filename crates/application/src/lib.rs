@@ -16,6 +16,7 @@ pub mod comments;
 pub mod content;
 pub mod dashboard;
 pub mod deliveries;
+pub mod downloads;
 pub mod error;
 pub mod library;
 pub mod notifications;

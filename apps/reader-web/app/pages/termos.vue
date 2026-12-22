@@ -102,7 +102,8 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
     <p>
       A assinatura é um acesso por período, pago de uma vez. Ela libera antes
       os capítulos novos das obras com acesso antecipado. Depois do prazo
-      mostrado em cada capítulo, eles ficam grátis para todos.
+      mostrado em cada capítulo, eles ficam grátis para todos. Também permite
+      baixar capítulos para ler sem internet, nas obras que autorizam.
     </p>
     <ul>
       <li>O preço total e a duração aparecem antes de você pagar. Mudanças de preço não afetam o que você já comprou.</li>
@@ -113,6 +114,7 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Depois de 7 dias, os dias que faltam não são devolvidos por desistência.</strong> Se o serviço falhar ou deixar de ser oferecido, seus direitos continuam valendo: fale com a gente.</li>
       <li><strong>Desistir da compra ou excluir a conta encerra o acesso na hora.</strong></li>
       <li><strong>A assinatura não garante obras nem quantidade de capítulos.</strong> Os autores podem parar ou retirar uma obra.</li>
+      <li><strong>Cada download dura 30 dias</strong> e fica só no aparelho em que foi feito. Ele é apagado quando você sai da conta, quando a assinatura termina ou se a obra deixar de permitir. É para uso pessoal: não copie nem distribua.</li>
       <li>A confirmação da compra e estes termos ficam na página Assinatura e, quando o site tem e-mail, vão para o seu endereço.</li>
     </ul>
 
@@ -130,8 +132,8 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
     </ul>
     <p>
       Não vendemos seus dados, não mostramos anúncios e não usamos rastreadores
-      de outras empresas. No seu navegador ficam só a sessão e suas
-      preferências.
+      de outras empresas. No seu navegador ficam só a sessão, suas
+      preferências, a leitura ainda não enviada e os capítulos que você baixar.
     </p>
     <h2>Seus direitos sobre os dados</h2>
     <p>

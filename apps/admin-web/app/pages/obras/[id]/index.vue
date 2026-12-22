@@ -340,6 +340,10 @@ onMounted(() => {
             submit-label="Salvar alterações"
             @submit="save"
           />
+          <WorkDownloads
+            v-if="can('works.manage')"
+            :work-id="id"
+          />
           <WorkComments
             v-if="can('comments.moderate')"
             :work-id="id"

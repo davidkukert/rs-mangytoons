@@ -97,6 +97,9 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   qual pagamento mudou; valor, situação e pedido são lidos do provedor.
 - As páginas de um capítulo de assinante não recebem URL assinada para quem não pode ler.
 - `PAYMENTS=pretend` é recusado em produção.
+- Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
+  O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
+  quem altera o próprio navegador. Não há DRM.
 - Ligar o acesso antecipado registra na auditoria quem confirmou a autorização do titular.
 - `myData` nunca inclui *hashes*, tokens nem dados de outras pessoas. `deleteAccount` pede
   a senha.

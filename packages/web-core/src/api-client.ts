@@ -101,7 +101,14 @@ export function createApiClient(opts: ApiClientOptions) {
     }
   }
 
-  return { request }
+  /** A usable access token, for requests that are not GraphQL. */
+  async function token(): Promise<string | null> {
+    let session = opts.getSession()
+    if (session && accessTokenStale(session)) session = await refresh(session)
+    return session?.accessToken ?? null
+  }
+
+  return { request, token }
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>

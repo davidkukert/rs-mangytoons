@@ -388,6 +388,18 @@ qual pagamento mudou: situação, valor e pedido são sempre lidos do provedor. 
 a API também confere pedidos abertos e devoluções, então um aviso perdido não perde a
 venda. Pagamento repetido, com valor diferente ou de conta excluída é devolvido.
 
+### Leitura offline
+
+Só para assinantes, em obras que não a proíbem. O navegador guarda as páginas por 30 dias;
+a API decide quem pode baixar e, quando há internet, o que pode continuar guardado.
+
+| Operação | Observação |
+|----------|------------|
+| `canDownload(workId)` | se quem pergunta pode baixar capítulos da obra |
+| `GET /downloads/{capítulo}/{página}` | a imagem, com o token no cabeçalho `Authorization`; cada página confere a assinatura. Até 5000 por hora por conta |
+| `checkDownloads(chapterIds)` | até 500: fim da assinatura e quais capítulos podem ficar; o leitor apaga os outros |
+| `downloadsAllowed(workId)` / `setDownloadsAllowed(workId, allowed)` | `works.manage`, com auditoria |
+
 ### Meus dados
 
 | Operação | Observação |

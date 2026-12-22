@@ -10,6 +10,7 @@ mod comments;
 mod content;
 mod dashboard;
 mod deliveries;
+mod downloads;
 mod library;
 mod notifications;
 mod profiles;
@@ -41,6 +42,7 @@ pub struct QueryRoot(
     billing::BillingQuery,
     dashboard::DashboardQuery,
     deliveries::DeliveryQuery,
+    downloads::DownloadsQuery,
 );
 
 #[derive(MergedObject, Default)]
@@ -52,6 +54,7 @@ pub struct MutationRoot(
     comments::CommentMutation,
     content::ContentMutation,
     deliveries::DeliveryMutation,
+    downloads::DownloadsMutation,
     billing::BillingMutation,
     library::LibraryMutation,
     notifications::NotificationMutation,

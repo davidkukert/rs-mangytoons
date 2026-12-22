@@ -673,6 +673,20 @@ type DeliveryTotal {
 	count: Int!
 }
 
+"""
+What the browser may go on keeping for offline reading.
+"""
+type DownloadCheck {
+	"""
+	End of the subscription; `null`: nothing may stay.
+	"""
+	accessUntil: DateTime
+	"""
+	The chapters that may stay, out of the ones asked about.
+	"""
+	allowed: [ID!]!
+}
+
 type Favorite {
 	createdAt: DateTime!
 	work: Work
@@ -1240,6 +1254,11 @@ type Mutation {
 	`deliveries.manage`.
 	"""
 	sendTestEmail: String
+	"""
+	Whether subscribers may keep chapters of the work. Requires
+	`works.manage`.
+	"""
+	setDownloadsAllowed(workId: ID!, allowed: Boolean!): Boolean!
 	"""
 	Starts a purchase, or goes on with the same one. The person pays at
 	`checkoutUrl`. `renew`: make the next charge before the access ends.
@@ -2089,6 +2108,19 @@ type Query {
 	`deliveries.manage`.
 	"""
 	deliveryProblems(first: Int, after: String): DeliveryProblemConnection!
+	"""
+	Whether the caller may keep chapters of the work: subscribers, unless
+	the work forbids it. The pages come from `GET /downloads/{chapter}/{page}`.
+	"""
+	canDownload(workId: ID!): Boolean!
+	"""
+	Asked when the reader comes online, with the chapters kept (up to 500).
+	"""
+	checkDownloads(chapterIds: [ID!]!): DownloadCheck!
+	"""
+	Requires `works.manage`.
+	"""
+	downloadsAllowed(workId: ID!): Boolean!
 }
 
 type ReaderSubscription {

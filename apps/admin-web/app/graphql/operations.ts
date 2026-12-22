@@ -230,4 +230,6 @@ export const BILLING_SETTINGS = 'query BillingSettings { billingSettings { sales
 export const SAVE_BILLING_SETTINGS = 'mutation SaveBillingSettings($i: BillingSettingsInput!) { saveBillingSettings(input: $i) { salesEnabled } }'
 export const EARLY_ACCESS = 'query EarlyAccess($id: ID!) { earlyAccess(workId: $id) }'
 export const SET_EARLY_ACCESS = 'mutation SetEarlyAccess($id: ID!, $d: Int, $a: Boolean!) { setEarlyAccess(workId: $id, days: $d, authorized: $a) }'
+export const DOWNLOADS_ALLOWED = 'query DownloadsAllowed($w: ID!) { downloadsAllowed(workId: $w) }'
+export const SET_DOWNLOADS_ALLOWED = 'mutation SetDownloadsAllowed($w: ID!, $a: Boolean!) { setDownloadsAllowed(workId: $w, allowed: $a) }'
 export const FREE_CHAPTER = 'mutation FreeChapter($id: ID!) { freeChapter(id: $id) }'

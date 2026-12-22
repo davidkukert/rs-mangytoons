@@ -9,6 +9,7 @@ pub mod content;
 pub mod creators;
 pub mod dashboard;
 pub mod deliveries;
+pub mod downloads;
 pub mod library;
 pub mod notifications;
 pub mod password_resets;

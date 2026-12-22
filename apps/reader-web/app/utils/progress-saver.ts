@@ -1,11 +1,12 @@
 /**
  * Debounced, failure-tolerant saving of reading progress.
  *
- * - Only the latest position is kept; it is sent after `delayMs` of quiet.
+ * - Only the latest position of each chapter is kept, in reading order (several
+ *   chapters may be read offline); it is sent after `delayMs` of quiet.
  * - The timestamp is taken when the reader moves (not when sending), so the
  *   server's last-writer-wins policy orders updates correctly across devices.
- * - Failed sends are retried with exponential backoff; the pending update is
- *   persisted so it survives reloads and offline periods.
+ * - Failed sends are retried with exponential backoff; the pending updates are
+ *   persisted so they survive reloads and offline periods.
  */
 import type { KeyValueStore } from '#web-core/session-store'
 
@@ -15,6 +16,9 @@ export interface ProgressUpdate {
   completed: boolean
   clientUpdatedAt: string
 }
+
+/** Chapters read offline and not sent yet. */
+const MAX_QUEUE = 200
 
 export type SaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'retrying' | 'error'
 
@@ -31,7 +35,7 @@ export interface ProgressSaverOptions {
 }
 
 export class ProgressSaver {
-  private pending: ProgressUpdate | null = null
+  private queue: ProgressUpdate[] = []
   private timer: ReturnType<typeof setTimeout> | null = null
   private inFlight: Promise<void> | null = null
   private attempt = 0
@@ -50,26 +54,41 @@ export class ProgressSaver {
     }
   }
 
-  /** Records a new position; replaces any unsent one. */
+  /** Records a new position; replaces the unsent one of the same chapter. */
   push(chapterId: string, pageNumber: number, completed: boolean): void {
-    this.pending = { chapterId, pageNumber, completed, clientUpdatedAt: this.o.now().toISOString() }
+    const update = { chapterId, pageNumber, completed, clientUpdatedAt: this.o.now().toISOString() }
+    this.queue = [...this.queue.filter(u => u.chapterId !== chapterId), update].slice(-MAX_QUEUE)
     this.persist()
     this.attempt = 0
     this.setStatus('pending')
     this.schedule(this.o.delayMs)
   }
 
-  /** Sends a position saved by a previous visit, if any. */
+  /** Sends what was saved by a previous visit, if any. */
   restore(): void {
     const raw = this.o.store?.getItem(this.o.storageKey)
-    if (!raw || this.pending) return
+    if (!raw || this.queue.length) return
     try {
-      this.pending = JSON.parse(raw) as ProgressUpdate
+      // one alone: written by an older version
+      this.queue = [JSON.parse(raw) as ProgressUpdate | ProgressUpdate[]].flat()
       this.schedule(0)
     }
     catch {
       this.o.store?.removeItem(this.o.storageKey)
     }
+  }
+
+  /** Forgets everything (signed out). */
+  reset(): void {
+    this.clearTimer()
+    this.queue = []
+    this.persist()
+    this.setStatus('idle')
+  }
+
+  /** The unsent position in a chapter. */
+  unsent(chapterId: string): ProgressUpdate | undefined {
+    return this.queue.find(u => u.chapterId === chapterId)
   }
 
   /** Sends immediately (e.g. on page hide or leaving the reader). */
@@ -83,7 +102,7 @@ export class ProgressSaver {
   }
 
   get hasPending(): boolean {
-    return this.pending !== null
+    return this.queue.length > 0
   }
 
   private schedule(ms: number): void {
@@ -100,38 +119,11 @@ export class ProgressSaver {
   }
 
   private async sendNow(keepalive: boolean): Promise<void> {
-    if (this.inFlight) {
-      await this.inFlight
-      if (!this.pending) return
-    }
-    const update = this.pending
-    if (!update) return
+    if (this.inFlight) await this.inFlight
+    const updates = [...this.queue]
+    if (!updates.length) return
     this.setStatus('saving')
-    this.inFlight = (async () => {
-      try {
-        await this.o.send(update, keepalive)
-        if (this.pending === update) {
-          this.pending = null
-          this.persist()
-          this.setStatus('saved')
-        }
-        this.attempt = 0
-      }
-      catch (e) {
-        if (this.o.isPermanent?.(e)) {
-          if (this.pending === update) {
-            this.pending = null
-            this.persist()
-          }
-          this.setStatus('error')
-          return
-        }
-        this.attempt += 1
-        this.setStatus('retrying')
-        const backoff = Math.min(this.o.maxBackoffMs, 2000 * 2 ** (this.attempt - 1))
-        this.schedule(backoff)
-      }
-    })()
+    this.inFlight = this.sendAll(updates, keepalive)
     try {
       await this.inFlight
     }
@@ -139,12 +131,36 @@ export class ProgressSaver {
       this.inFlight = null
     }
     // a newer position arrived while sending
-    if (this.pending && this.pending !== update && !this.timer) this.schedule(this.o.delayMs)
+    if (this.queue.some(u => !updates.includes(u)) && !this.timer) this.schedule(this.o.delayMs)
+  }
+
+  /** The oldest first; stops at the first failure worth retrying. */
+  private async sendAll(updates: ProgressUpdate[], keepalive: boolean): Promise<void> {
+    let status: SaveStatus = 'saved'
+    for (const update of updates) {
+      if (!this.queue.includes(update)) continue
+      try {
+        await this.o.send(update, keepalive)
+        this.attempt = 0
+      }
+      catch (e) {
+        if (!this.o.isPermanent?.(e)) {
+          this.attempt += 1
+          this.setStatus('retrying')
+          this.schedule(Math.min(this.o.maxBackoffMs, 2000 * 2 ** (this.attempt - 1)))
+          return
+        }
+        status = 'error'
+      }
+      this.queue = this.queue.filter(u => u !== update)
+      this.persist()
+    }
+    if (!this.queue.length) this.setStatus(status)
   }
 
   private persist(): void {
     if (!this.o.store) return
-    if (this.pending) this.o.store.setItem(this.o.storageKey, JSON.stringify(this.pending))
+    if (this.queue.length) this.o.store.setItem(this.o.storageKey, JSON.stringify(this.queue))
     else this.o.store.removeItem(this.o.storageKey)
   }
 

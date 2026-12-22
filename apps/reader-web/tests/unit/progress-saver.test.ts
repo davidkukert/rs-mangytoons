@@ -84,4 +84,48 @@ describe('ProgressSaver', () => {
     await saver.flush(true)
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ pageNumber: 2, completed: true }), true)
   })
+
+  it('keeps several chapters read offline and sends them in order', async () => {
+    const store = memoryStore()
+    let offline = true
+    const sent: string[] = []
+    const make = () => new ProgressSaver({ store, send: async (u) => {
+      if (offline) throw new ApiError('offline', { code: 'NETWORK_ERROR' })
+      if (u.chapterId === 'gone') throw new ApiError('gone', { code: 'NOT_FOUND' })
+      sent.push(`${u.chapterId}:${u.pageNumber}`)
+    }, isPermanent: e => e instanceof ApiError && !e.isTransient })
+    const saver = make()
+    saver.push('c1', 1, false)
+    saver.push('gone', 1, false)
+    saver.push('c2', 4, false)
+    saver.push('c1', 9, true)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(saver.status).toBe('retrying')
+    expect(saver.unsent('c1')?.pageNumber).toBe(9)
+    saver.dispose()
+
+    offline = false
+    const later = make()
+    later.restore()
+    await later.flush()
+    expect(sent).toEqual(['c2:4', 'c1:9'])
+    expect(later.hasPending).toBe(false)
+    expect(store.data.size).toBe(0)
+
+    later.push('c3', 1, false)
+    later.reset()
+    expect(store.data.size).toBe(0)
+  })
+
+  it('restores what an older version saved', async () => {
+    const store = memoryStore()
+    store.setItem('mt.pendingProgress', JSON.stringify({ chapterId: 'c1', pageNumber: 2, completed: false, clientUpdatedAt: '2026-01-01T00:00:00Z' }))
+    const sent: string[] = []
+    const saver = new ProgressSaver({ store, send: async (u) => {
+      sent.push(u.chapterId)
+    } })
+    saver.restore()
+    await saver.flush()
+    expect(sent).toEqual(['c1'])
+  })
 })

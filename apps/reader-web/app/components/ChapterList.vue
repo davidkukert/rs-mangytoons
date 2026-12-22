@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDownUp, Check, LockKeyhole, Search } from 'lucide-vue-next'
-import { WORK_CHAPTERS } from '~/graphql/operations'
+import { CAN_DOWNLOAD, WORK_CHAPTERS } from '~/graphql/operations'
 import type { ChapterListItem, Connection } from '~/graphql/types'
 import type { VolumeRef } from '~/utils/chapters'
 
@@ -55,6 +55,10 @@ async function loadMore() {
     loadingMore.value = false
   }
 }
+
+/** Subscribers keep chapters to read offline. */
+const { signedIn } = useSession()
+const canDownload = useAsync(async () => signedIn.value && (await api.request<{ canDownload: boolean }>(CAN_DOWNLOAD, { w: props.workId })).canDownload, { watch: [signedIn, () => props.workId] })
 
 // searching needs every chapter: load the remaining pages once
 watch(query, async (q) => {
@@ -221,6 +225,11 @@ function fullDate(iso: string | null) {
                 >{{ relativeTime(c.publishedAt) }}</time>
               </span>
             </NuxtLink>
+            <DownloadButton
+              v-if="canDownload.data.value"
+              :id="c.id"
+              :label="chapterLabel(c)"
+            />
           </li>
         </ol>
       </div>
@@ -323,11 +332,18 @@ function fullDate(iso: string | null) {
   background: var(--surface);
 }
 
+.chapters li {
+  display: flex;
+  align-items: center;
+}
+
 .chapters li + li {
   border-top: var(--border-width) solid var(--border);
 }
 
 .chapter {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
