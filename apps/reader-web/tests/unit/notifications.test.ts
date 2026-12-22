@@ -31,6 +31,15 @@ describe('groupNotifications', () => {
     ])
   })
 
+  it('joins the answers to one comment', () => {
+    const answer = (id: string, commentId: string, hour: number, read = false): NotificationItem => ({ ...item(id, 'a', 2, 21, hour, read), kind: 'COMMENT_REPLY', commentId, actor: 'Ana' })
+    const [day] = groupNotifications([answer('3', 'x', 14), answer('2', 'y', 13), answer('1', 'x', 12, true)], NOW)
+    expect(day!.groups.map(g => [g.text, g.to, g.unreadIds])).toEqual([
+      ['2 respostas ao seu comentário · Capítulo 2', '/ler/c3?comentario=x', ['3']],
+      ['Ana respondeu ao seu comentário · Capítulo 2', '/ler/c2?comentario=y', ['2']],
+    ])
+  })
+
   it('opens the first unread chapter in reading order', () => {
     const [day] = groupNotifications([item('1', 'a', 6, 21, 14), item('2', 'a', 5, 21, 13), item('3', 'a', 4, 21, 12, true)], NOW)
     expect(day!.groups[0]).toMatchObject({ to: '/ler/c2', unreadIds: ['2', '1'] })

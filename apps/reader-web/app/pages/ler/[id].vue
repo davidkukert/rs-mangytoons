@@ -389,6 +389,11 @@ function openComments() {
 /** Without an answer the chapter simply shows no comments. */
 const space = useAsync(async () => (await api.request<{ commentSpace: CommentSpace }>(COMMENT_SPACE, { id: chapterId })).commentSpace)
 const commentCount = computed(() => (space.data.value?.enabled ? space.data.value.count : null))
+/** The answered comment, from a notice. */
+const answered = computed(() => (typeof route.query.comentario === 'string' ? route.query.comentario : null))
+watch(commentCount, (n, before) => {
+  if (n !== null && before === null && answered.value) openComments()
+})
 function onCommentCount(n: number) {
   if (space.data.value) space.data.value.count = Math.max(0, space.data.value.count + n)
 }
@@ -611,6 +616,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
           v-model:open="comments"
           :chapter-id="chapterId"
           :space="space.data.value"
+          :first="answered"
           @count="onCommentCount"
         />
 

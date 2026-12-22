@@ -435,3 +435,80 @@ async fn at_the_same_time(pool: PgPool) {
     }
     assert!(!codes.is_empty() && codes.iter().all(|c| c == "RATE_LIMITED"));
 }
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn answers_ring_the_bell(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let alice = app.register("alice").await;
+    let bruno = app.register("bruno").await;
+    let moderator = app.user_with_role("mod", "moderator").await;
+    let ch = chapter(&app).await;
+    let first = added(&app, &alice, &ch, None, "Que final").await;
+    let q = "{ unreadNotificationCount myNotifications { totalCount nodes { kind actor commentId chapter { id } work { id } list { id } } } }";
+    let bell = async |s: &Session| data(app.as_user(s, q, json!({})).await);
+
+    // one's own answer is no news
+    added(&app, &alice, &ch, Some(&first), "Aliás…").await;
+    let r1 = added(&app, &bruno, &ch, Some(&first), "Concordo").await;
+    let b = bell(&alice).await;
+    assert_eq!(b["unreadNotificationCount"], 1);
+    let n = &b["myNotifications"]["nodes"][0];
+    assert_eq!(
+        (&n["kind"], &n["commentId"]),
+        (&json!("COMMENT_REPLY"), &json!(first))
+    );
+    assert_eq!(
+        (&n["chapter"]["id"], &n["work"]["id"]),
+        (&json!(ch), &json!(WORK))
+    );
+    assert!(n["actor"].is_string());
+    assert_eq!(bell(&bruno).await["myNotifications"]["totalCount"], 0);
+    let one = "query($id: ID!) { comment(id: $id) { body mine } }";
+    let c = data(app.as_user(&alice, one, json!({ "id": first })).await);
+    assert_eq!(c["comment"], json!({ "body": "Que final", "mine": true }));
+
+    // a hidden answer takes its notice along
+    data(decide(&app, &moderator, &r1, 1, "HIDE").await);
+    assert_eq!(bell(&alice).await["unreadNotificationCount"], 0);
+    let c = data(app.as_user(&alice, one, json!({ "id": r1 })).await);
+    assert!(c["comment"].is_null());
+    data(decide(&app, &moderator, &r1, 1, "RESTORE").await);
+    assert_eq!(bell(&alice).await["unreadNotificationCount"], 1);
+
+    // off in the work: listed for who can turn it on again
+    let set = "mutation($w: ID, $e: Boolean!) { setCommentsEnabled(workId: $w, enabled: $e) }";
+    data(
+        app.as_user(&moderator, set, json!({ "w": WORK, "e": false }))
+            .await,
+    );
+    assert_eq!(bell(&alice).await["unreadNotificationCount"], 0);
+    let off = "{ commentSettings { disabledWorks { id } } }";
+    let s = data(app.as_user(&moderator, off, json!({})).await);
+    assert_eq!(
+        s["commentSettings"]["disabledWorks"],
+        json!([{ "id": WORK }])
+    );
+    data(
+        app.as_user(&moderator, set, json!({ "w": WORK, "e": true }))
+            .await,
+    );
+
+    // turned off by the person
+    let prefs = "{ notificationPreferences { topic channel enabled } }";
+    let p = data(app.as_user(&alice, prefs, json!({})).await);
+    assert_eq!(
+        p["notificationPreferences"],
+        json!([{ "topic": "COMMENT_REPLY", "channel": "BELL", "enabled": true }])
+    );
+    assert_eq!(
+        error_code(&app.gql(prefs, json!({})).await),
+        "UNAUTHENTICATED"
+    );
+    let choose = "mutation($e: Boolean!) { setNotificationPreference(topic: COMMENT_REPLY, channel: BELL, enabled: $e) }";
+    data(app.as_user(&alice, choose, json!({ "e": false })).await);
+    added(&app, &bruno, &ch, Some(&first), "De novo").await;
+    assert_eq!(bell(&alice).await["myNotifications"]["totalCount"], 1);
+    data(app.as_user(&alice, choose, json!({ "e": true })).await);
+    added(&app, &bruno, &ch, Some(&first), "Mais uma").await;
+    assert_eq!(bell(&alice).await["myNotifications"]["totalCount"], 2);
+}

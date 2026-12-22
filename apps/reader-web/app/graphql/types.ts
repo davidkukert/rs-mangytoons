@@ -8,6 +8,9 @@ export type CoverImage = Omit<Image, 'height'> & { height?: number }
 export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
 
+/** What the account wants to be told about, and where. */
+export interface NotificationPreference { topic: 'COMMENT_REPLY', channel: 'BELL', enabled: boolean }
+
 export type LibraryStatus = 'READING' | 'PLAN_TO_READ' | 'COMPLETED' | 'ON_HOLD' | 'DROPPED'
 export type WorkDirectionValue = 'RTL' | 'LTR' | 'VERTICAL'
 

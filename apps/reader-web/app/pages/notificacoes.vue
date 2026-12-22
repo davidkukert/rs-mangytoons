@@ -15,7 +15,7 @@ void list.refresh()
       <div>
         <h1>Notificações</h1>
         <p class="muted">
-          Capítulos novos das obras que você está lendo ou favoritou, problemas que você relatou e foram resolvidos e decisões sobre suas listas, dos últimos 90 dias.
+          Capítulos novos das obras que você está lendo ou favoritou, problemas que você relatou e foram resolvidos, respostas aos seus comentários e decisões sobre suas listas, dos últimos 90 dias.
         </p>
       </div>
       <UiButton

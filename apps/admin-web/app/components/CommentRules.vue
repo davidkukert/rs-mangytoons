@@ -16,6 +16,10 @@ async function toggleSite() {
   if (await withFeedback(() => api.request(SET_COMMENTS_ENABLED, { w: null, e: on }), on ? 'Comentários ligados.' : 'Comentários desligados.')) await state.refresh()
 }
 
+async function enableWork(id: string) {
+  if (await withFeedback(() => api.request(SET_COMMENTS_ENABLED, { w: id, e: true }), 'Comentários da obra ligados.')) await state.refresh()
+}
+
 async function toggleLists() {
   const on = !lists.value
   if (!on && !await confirm({ title: 'Desligar as listas públicas do site?', message: 'As listas dos leitores passam a ser vistas só por quem as criou. Nada é apagado: tudo volta quando você ligar de novo.', confirmLabel: 'Desligar', danger: true })) return
@@ -54,7 +58,7 @@ async function lift(u: string) {
       <section class="card">
         <h2>Comentários no site</h2>
         <p>
-          {{ s.enabled ? 'Ligados. Para desligar em uma obra só, use os dados da obra.' : 'Desligados em todos os capítulos.' }}
+          {{ s.enabled ? 'Ligados. Para desligar em uma obra só, use a fila de comentários ou os dados da obra.' : 'Desligados em todos os capítulos.' }}
         </p>
         <UiButton
           :variant="s.enabled ? 'secondary' : 'primary'"
@@ -63,6 +67,27 @@ async function lift(u: string) {
         >
           {{ s.enabled ? 'Desligar comentários' : 'Ligar comentários' }}
         </UiButton>
+        <template v-if="s.disabledWorks.length">
+          <h3>Desligados nestas obras</h3>
+          <ul
+            class="people"
+            aria-label="Obras sem comentários"
+          >
+            <li
+              v-for="w in s.disabledWorks"
+              :key="w.id"
+            >
+              <strong>{{ w.title }}</strong>
+              <UiButton
+                size="sm"
+                :aria-label="`Religar comentários de ${w.title}`"
+                @click="enableWork(w.id)"
+              >
+                Religar
+              </UiButton>
+            </li>
+          </ul>
+        </template>
       </section>
 
       <section class="card">
@@ -221,6 +246,11 @@ async function lift(u: string) {
   border: var(--border-width) solid var(--border);
   border-radius: var(--radius-full);
   overflow-wrap: anywhere;
+}
+
+.card h3 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-md);
 }
 
 .people {

@@ -102,6 +102,7 @@ export const COMMENT_SPACE = 'query CommentSpace($id: ID!) { commentSpace(chapte
 export const COMMENTS = `query Comments($id: ID!, $after: String) {
   comments(chapterId: $id, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } }
 }`
+export const COMMENT = `query Comment($id: ID!) { comment(id: $id) { ${COMMENT_FIELDS} } }`
 export const COMMENT_REPLIES = `query CommentReplies($id: ID!, $after: String) {
   commentReplies(commentId: $id, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } }
 }`
@@ -115,7 +116,7 @@ export const MY_NOTIFICATIONS = `query MyNotifications($first: Int!, $after: Str
   unreadNotificationCount
   myNotifications(first: $first, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
-    nodes { id kind createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } list { id title } }
+    nodes { id kind createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } list { id title } commentId actor }
   }
 }`
 export const MARK_NOTIFICATIONS = `mutation MarkNotifications($ids: [ID!]!) { markNotificationsRead(ids: $ids) }`
@@ -160,7 +161,9 @@ export const RESET_PASSWORD = `mutation ResetPassword($token: String!, $password
 export const CHANGE_PASSWORD = `mutation ChangePassword($current: String!, $next: String!) { changePassword(currentPassword: $current, newPassword: $next) }`
 export const UPDATE_PROFILE = `mutation UpdateProfile($name: String!) { updateProfile(input: { displayName: $name }) { ${USER} } }`
 
+export const SET_NOTIFICATION_PREFERENCE = 'mutation SetNotificationPreference($t: NotificationTopic!, $c: NotificationChannel!, $e: Boolean!) { setNotificationPreference(topic: $t, channel: $c, enabled: $e) }'
 export const PROFILE = `query Profile {
+  notificationPreferences { topic channel enabled }
   mySessions { id createdAt lastUsedAt userAgent ip current }
   myReadingStats {
     chaptersCompleted chaptersStarted worksStarted pagesRead favorites activeDaysLast30 lastReadAt

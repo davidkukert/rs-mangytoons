@@ -351,6 +351,10 @@ type CommentSettings {
 	Who cannot comment now (the latest 200).
 	"""
 	suspensions: [CommentSuspension!]!
+	"""
+	Works whose comments are off (up to 200), by title.
+	"""
+	disabledWorks: [CommentlessWork!]!
 }
 
 """
@@ -390,6 +394,11 @@ type CommentSuspension {
 	until: DateTime
 	reason: String!
 	createdAt: DateTime!
+}
+
+type CommentlessWork {
+	id: ID!
+	title: String!
 }
 
 enum ContentRating {
@@ -662,6 +671,10 @@ type ModeratedComment {
 	chapterTitle: String!
 	workId: ID!
 	workTitle: String!
+	"""
+	Comments are on in the work.
+	"""
+	workCommentsEnabled: Boolean!
 }
 
 """
@@ -980,6 +993,10 @@ type Mutation {
 	"""
 	markAllNotificationsRead: Int!
 	"""
+	Applies to new notices. Returns the new state (idempotent).
+	"""
+	setNotificationPreference(topic: NotificationTopic!, channel: NotificationChannel!, enabled: Boolean!): Boolean!
+	"""
 	Stops or resumes notifications about one work. Returns the new state
 	(idempotent).
 	"""
@@ -1087,9 +1104,24 @@ type Notification {
 	chapter: Chapter
 	work: Work
 	"""
+	The comment of the viewer that was answered.
+	"""
+	commentId: ID
+	"""
+	Display name of who caused it.
+	"""
+	actor: String
+	"""
 	The list the notice is about, while the viewer can open it.
 	"""
 	list: ReadingList
+}
+
+enum NotificationChannel {
+	"""
+	The notices inside the site.
+	"""
+	BELL
 }
 
 """
@@ -1123,6 +1155,23 @@ enum NotificationKind {
 	"""
 	LIST_HIDDEN
 	LIST_RESTORED
+	"""
+	Someone answered a comment of the user.
+	"""
+	COMMENT_REPLY
+}
+
+type NotificationPreference {
+	topic: NotificationTopic!
+	channel: NotificationChannel!
+	enabled: Boolean!
+}
+
+enum NotificationTopic {
+	"""
+	Answers to one's comments.
+	"""
+	COMMENT_REPLY
 }
 
 type OwnSuspension {
@@ -1219,6 +1268,10 @@ type Query {
 	"""
 	comments(chapterId: ID!, first: Int, after: String): CommentConnection!
 	"""
+	`null` when it is not in sight.
+	"""
+	comment(id: ID!): Comment
+	"""
 	Answers to a comment, oldest first.
 	"""
 	commentReplies(commentId: ID!, first: Int, after: String): CommentConnection!
@@ -1266,10 +1319,14 @@ type Query {
 	recommendedWorks(limit: Int! = 12): [Work!]!
 	"""
 	New chapters of the works the signed-in user reads ("reading" in the
-	library) or favorited, and reported problems that were resolved, newest
-	first. Kept for 90 days.
+	library) or favorited, reported problems that were resolved, decisions
+	about their lists and answers to their comments, newest first. Kept for 90 days.
 	"""
 	myNotifications(first: Int, after: String): NotificationConnection!
+	"""
+	What the signed-in user wants to be told about, and where.
+	"""
+	notificationPreferences: [NotificationPreference!]!
 	unreadNotificationCount: Int!
 	"""
 	Readers, drop-off, favorites and ratings of a work. Requires

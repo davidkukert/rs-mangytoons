@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MessageCircle } from 'lucide-vue-next'
-import { COMMENT_QUEUE, MODERATE_COMMENT } from '~/graphql/operations'
+import { COMMENT_QUEUE, MODERATE_COMMENT, SET_COMMENTS_ENABLED } from '~/graphql/operations'
 import type { Connection } from '~/graphql/types'
 import type { ModeratedComment } from '~/utils/comments'
 
@@ -31,8 +31,18 @@ async function decide(c: ModeratedComment, action: keyof typeof DONE) {
   await refresh()
 }
 
+async function toggleWork(c: ModeratedComment) {
+  const on = !c.workCommentsEnabled
+  if (!on && !await confirm({ title: `Desligar os comentários de “${c.workTitle}”?`, message: 'Eles somem de todos os capítulos da obra e ninguém comenta nela. Nada é apagado: tudo volta quando alguém religar, aqui ou em “Regras”.', confirmLabel: 'Desligar', danger: true })) return
+  busy.value = c.id
+  await withFeedback(() => api.request(SET_COMMENTS_ENABLED, { w: c.workId, e: on }), on ? 'Comentários da obra ligados.' : 'Comentários da obra desligados.')
+  busy.value = null
+  await refresh()
+}
+
 const suspending = ref<ModeratedComment['author']>(null)
 const chapterOf = (c: ModeratedComment) => chapterLabel({ displayNumber: c.chapterDisplayNumber, title: c.chapterTitle })
+const notesOf = (c: ModeratedComment) => [...(c.spoiler ? ['Marcado como spoiler'] : []), ...(c.workCommentsEnabled ? [] : ['Comentários desligados na obra'])]
 const metaOf = (c: ModeratedComment) => `${c.workTitle}, ${chapterOf(c)} · ${c.isReply ? 'resposta' : 'comentário'} ${relativeTime(c.createdAt)}${c.editedAt ? ' · editado' : ''}`
 </script>
 
@@ -73,7 +83,7 @@ const metaOf = (c: ModeratedComment) => `${c.workTitle}, ${chapterOf(c)} · ${c.
           :label="`Comentário de ${c.author?.displayName ?? 'Conta removida'}`"
           :words="c.words"
           :reports="c.reports"
-          :notes="c.spoiler ? ['Marcado como spoiler'] : []"
+          :notes="notesOf(c)"
           @suspend="suspending = $event"
         >
           <p>
@@ -124,6 +134,15 @@ const metaOf = (c: ModeratedComment) => `${c.workTitle}, ${chapterOf(c)} · ${c.
               @click="decide(c, 'DELETE')"
             >
               Excluir
+            </UiButton>
+            <UiButton
+              variant="ghost"
+              size="sm"
+              :disabled="!!busy"
+              :aria-label="`${c.workCommentsEnabled ? 'Desligar' : 'Religar'} comentários da obra ${c.workTitle}`"
+              @click="toggleWork(c)"
+            >
+              {{ c.workCommentsEnabled ? 'Desligar' : 'Religar' }} comentários da obra
             </UiButton>
           </template>
         </ModerationCard>

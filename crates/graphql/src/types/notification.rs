@@ -1,9 +1,9 @@
-use async_graphql::{Context, Object, ID};
+use async_graphql::{Context, Object, SimpleObject, ID};
 use domain::notification::Notification;
 
 use super::{
     content::ChapterNode,
-    enums::NotificationKind,
+    enums::{NotificationChannel, NotificationKind, NotificationTopic},
     library::{visible_chapter, visible_work},
     reading_list::ReadingListNode,
     work::WorkNode,
@@ -11,11 +11,18 @@ use super::{
 use crate::{
     context::CtxExt,
     error::GqlResult,
-    loaders::{load_err, ListKey},
-    scalars::DateTime,
+    loaders::{load_err, ListKey, UserKey},
+    scalars::{id_of, DateTime},
 };
 
 pub struct NotificationNode(pub Notification);
+
+#[derive(SimpleObject)]
+pub struct NotificationPreference {
+    pub topic: NotificationTopic,
+    pub channel: NotificationChannel,
+    pub enabled: bool,
+}
 
 /// A notice about a chapter or a list.
 #[Object(name = "Notification")]
@@ -44,6 +51,23 @@ impl NotificationNode {
             Some(id) => visible_work(ctx, id).await,
             None => Ok(None),
         }
+    }
+    /// The comment of the viewer that was answered.
+    async fn comment_id(&self) -> Option<ID> {
+        self.0.thread_id.map(id_of)
+    }
+    /// Display name of who caused it.
+    async fn actor(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
+        let Some(id) = self.0.actor_id else {
+            return Ok(None);
+        };
+        let user = ctx
+            .loaders()
+            .users
+            .load_one(UserKey(id))
+            .await
+            .map_err(load_err)?;
+        Ok(user.map(|u| u.display_name))
     }
     /// The list the notice is about, while the viewer can open it.
     async fn list(&self, ctx: &Context<'_>) -> GqlResult<Option<ReadingListNode>> {

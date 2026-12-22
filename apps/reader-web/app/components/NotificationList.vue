@@ -86,9 +86,11 @@ const emit = defineEmits<{ follow: [group: NotificationGroup] }>()
 }
 
 .text > * {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .text strong {

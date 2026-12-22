@@ -146,6 +146,14 @@ pub struct ModeratedComment {
     pub chapter_title: String,
     pub work_id: ID,
     pub work_title: String,
+    /// Comments are on in the work.
+    pub work_comments_enabled: bool,
+}
+
+#[derive(SimpleObject)]
+pub struct CommentlessWork {
+    pub id: ID,
+    pub title: String,
 }
 
 #[derive(SimpleObject)]
@@ -189,4 +197,6 @@ pub struct CommentSettingsNode {
     pub banned_words: Vec<String>,
     /// Who cannot comment now (the latest 200).
     pub suspensions: Vec<CommentSuspension>,
+    /// Works whose comments are off (up to 200), by title.
+    pub disabled_works: Vec<CommentlessWork>,
 }

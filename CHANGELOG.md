@@ -23,6 +23,13 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Painel: aba "Listas" em "Relatos" para aprovar, recusar, ocultar e restaurar, e
   opção para desligar as listas públicas do site.
 
+### Comentários
+
+- Leitor: aviso nas notificações quando alguém responde ao seu comentário, que
+  abre direto na conversa. Pode ser desligado no perfil.
+- Painel: quem modera desliga e religa os comentários de uma obra na fila ou em
+  "Regras", sem precisar de acesso às obras.
+
 ## [0.4.0] - 2026-12-22
 
 ### Avaliações e desempenho das obras

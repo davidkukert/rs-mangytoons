@@ -44,6 +44,8 @@ pub struct CommentSettings {
     pub enabled: bool,
     pub banned_words: Vec<String>,
     pub suspensions: Vec<Suspension>,
+    /// `(id, title)` of the works whose comments are off.
+    pub disabled_works: Vec<(Uuid, String)>,
 }
 
 const MAX_BANNED_WORDS: usize = 500;
@@ -126,6 +128,24 @@ impl App {
         Ok(Page::from_rows(rows, size, total, view_cursor, |v| v))
     }
 
+    /// One comment, while it is in sight (or the viewer wrote it).
+    pub async fn comment(&self, actor: &Actor, id: Uuid) -> AppResult<Option<CommentView>> {
+        let Some(c) = repos::comments::find(&self.db, id).await? else {
+            return Ok(None);
+        };
+        let mine = c.user_id.is_some() && c.user_id == actor.user_id;
+        if c.deleted_at.is_some()
+            || (c.hidden_at.is_some() && !mine)
+            || self.get_chapter(actor, c.chapter_id).await?.is_none()
+            || !self.comments_open(c.work_id).await?
+        {
+            return Ok(None);
+        }
+        Ok(Some(
+            repos::comments::view(&self.db, id, actor.user_id).await?,
+        ))
+    }
+
     /// Answers to a comment, oldest first.
     pub async fn comment_replies(
         &self,
@@ -196,6 +216,9 @@ impl App {
             },
         )
         .await?;
+        if c.parent_id.is_some() {
+            repos::notifications::notify_about_reply(&mut *tx, c.id).await?;
+        }
         let view = repos::comments::view(&mut *tx, c.id, Some(user)).await?;
         tx.commit().await?;
         Ok(view)
@@ -368,15 +391,17 @@ impl App {
 
     pub async fn comment_settings(&self, actor: &Actor) -> AppResult<CommentSettings> {
         actor.require(Permission::CommentsModerate)?;
-        let (enabled, words, suspensions) = tokio::try_join!(
+        let (enabled, words, suspensions, disabled_works) = tokio::try_join!(
             repos::comments::site_enabled(&self.db),
             repos::comments::banned_words(&self.db),
             repos::comments::suspensions(&self.db, SUSPENSIONS_LISTED),
+            repos::comments::disabled_works(&self.db, SUSPENSIONS_LISTED),
         )?;
         Ok(CommentSettings {
             enabled,
             banned_words: words.into_iter().map(|w| w.1).collect(),
             suspensions,
+            disabled_works,
         })
     }
 

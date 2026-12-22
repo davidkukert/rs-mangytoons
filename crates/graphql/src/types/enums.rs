@@ -143,6 +143,22 @@ pub enum NotificationKind {
     /// A list of the user was taken down by a moderator.
     ListHidden,
     ListRestored,
+    /// Someone answered a comment of the user.
+    CommentReply,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::notification::NotificationTopic")]
+pub enum NotificationTopic {
+    /// Answers to one's comments.
+    CommentReply,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::notification::NotificationChannel")]
+pub enum NotificationChannel {
+    /// The notices inside the site.
+    Bell,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

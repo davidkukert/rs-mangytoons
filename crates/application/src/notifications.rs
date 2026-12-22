@@ -2,7 +2,7 @@
 //! for the first time (see `content`); here the signed-in user reads them.
 
 use chrono::{Duration, Utc};
-use domain::notification::Notification;
+use domain::notification::{Notification, NotificationChannel, NotificationTopic};
 use infrastructure::repos;
 use uuid::Uuid;
 
@@ -69,6 +69,39 @@ impl App {
         }
         repos::notifications::set_muted(&self.db, user, work_id, muted).await?;
         Ok(muted)
+    }
+
+    /// Every topic and channel, with the default where nothing was chosen.
+    pub async fn notification_preferences(
+        &self,
+        actor: &Actor,
+    ) -> AppResult<Vec<(NotificationTopic, NotificationChannel, bool)>> {
+        let user = actor.require_user()?;
+        let chosen = repos::notifications::preferences(&self.db, user).await?;
+        let mut out = Vec::new();
+        for topic in NotificationTopic::ALL {
+            for channel in NotificationChannel::ALL {
+                let enabled = chosen
+                    .iter()
+                    .find(|c| c.0 == *topic && c.1 == *channel)
+                    .map_or(channel.default_enabled(), |c| c.2);
+                out.push((*topic, *channel, enabled));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Notices already received stay.
+    pub async fn set_notification_preference(
+        &self,
+        actor: &Actor,
+        topic: NotificationTopic,
+        channel: NotificationChannel,
+        enabled: bool,
+    ) -> AppResult<()> {
+        let user = actor.require_user()?;
+        repos::notifications::set_preference(&self.db, user, topic, channel, enabled).await?;
+        Ok(())
     }
 
     /// Periodic clean-up; safe to run on several instances at once.

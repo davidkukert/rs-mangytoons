@@ -15,6 +15,29 @@ text_enum! {
         ListRefused => "list_refused",
         ListHidden => "list_hidden",
         ListRestored => "list_restored",
+        /// Someone answered a comment of the reader.
+        CommentReply => "comment_reply",
+    }
+}
+
+text_enum! {
+    /// What a person can turn on and off.
+    pub enum NotificationTopic {
+        CommentReply => "comment_reply",
+    }
+}
+
+text_enum! {
+    /// Where a notice arrives.
+    pub enum NotificationChannel {
+        Bell => "bell",
+    }
+}
+
+impl NotificationChannel {
+    /// Without a choice, only the bell rings.
+    pub fn default_enabled(self) -> bool {
+        self == Self::Bell
     }
 }
 
@@ -28,6 +51,10 @@ pub struct Notification {
     pub work_id: Option<Uuid>,
     pub chapter_id: Option<Uuid>,
     pub list_id: Option<Uuid>,
+    /// The answered comment.
+    pub thread_id: Option<Uuid>,
+    /// Who caused it.
+    pub actor_id: Option<Uuid>,
     pub created_at: Timestamp,
     pub read_at: Option<Timestamp>,
 }

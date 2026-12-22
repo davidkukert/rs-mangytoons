@@ -291,13 +291,14 @@ As quatro últimas linhas exigem `showcase.manage`.
 |----------|------------|
 | `commentSpace(chapterId)` | se os comentários estão ligados, quantos há e se quem pede está suspenso |
 | `comments(chapterId)` / `commentReplies(commentId)` | mais novos primeiro / respostas em ordem; ocultos e excluídos só aparecem, sem texto, se tiverem respostas |
+| `comment(id)` | um comentário à vista, ou `null` |
 | `addComment` / `editComment` / `deleteComment` | texto puro, até 1000 caracteres. `CONFLICT` onde estão desligados, `FORBIDDEN` para quem está suspenso. Até 10 envios a cada 5 minutos |
 | `reportComment(id, reason)` | uma denúncia por pessoa; o comentário entra na fila |
 | `commentQueue(status)` / `pendingCommentCount` | fila (`PENDING`) ou ocultos (`HIDDEN`), com denúncias e palavras encontradas (`comments.moderate`) |
 | `moderateComment(id, version, action)` | `KEEP`, `MARK_SPOILER`, `HIDE`, `RESTORE` ou `DELETE`; `CONFLICT` se o autor editou depois de `version` |
 | `commentSettings`, `addBannedWord`, `removeBannedWord` | palavras inteiras ou expressões, sem diferenciar maiúsculas e acentos; valem para textos novos e edições |
 | `suspendCommenter(userId, days, reason)` / `unsuspendCommenter` | sem `days`, até alguém liberar; moderadores não podem ser suspensos |
-| `setCommentsEnabled(workId, enabled)` | sem `workId`, vale para o site todo |
+| `setCommentsEnabled(workId, enabled)` | sem `workId`, vale para o site todo; as obras desligadas vêm em `commentSettings.disabledWorks` |
 
 ### Relatos de problemas
 
@@ -307,7 +308,7 @@ As quatro últimas linhas exigem `showcase.manage`.
 | `reportQueue(status, first, after)` | capítulos com relatos no estado pedido, o último relatado primeiro (`reports.manage`) |
 | `setReportStatus(ids, status)` | resolve, recusa ou reabre até 100; devolve quantos mudaram (`reports.manage`) |
 | `openReportCount` | relatos abertos, para o menu (`reports.manage`) |
-| `Notification.kind` | `NEW_CHAPTER` ou `REPORT_RESOLVED` |
+| `Notification.kind` | `NEW_CHAPTER`, `REPORT_RESOLVED`, `COMMENT_REPLY` (com `commentId`, o comentário respondido, e `actor`) ou `LIST_*` |
 
 ### Notificações
 
@@ -322,6 +323,7 @@ novo. Avisos de capítulos despublicados ou excluídos somem da lista e da conta
 | `unreadNotificationCount` | consulta leve, para o contador |
 | `markNotificationsRead(ids)` | até 100 ids; os de outra conta são ignorados |
 | `markAllNotificationsRead` | todos os do usuário |
+| `notificationPreferences` / `setNotificationPreference(topic, channel, enabled)` | o que cada pessoa quer receber, por assunto (`COMMENT_REPLY`) e canal (`BELL`); vale para avisos novos |
 | `setWorkMuted(workId, muted)` | silencia ou volta a avisar; estado em `Work.viewer.notificationsMuted` |
 
 `updateReadingProgress` também marca como lido o aviso do capítulo.

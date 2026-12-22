@@ -67,7 +67,7 @@ export const COMMENT_QUEUE = `query CommentQueue($s: CommentQueueStatus!, $after
     totalCount pageInfo { hasNextPage endCursor }
     nodes {
       id version body spoiler hidden isReply createdAt editedAt words reports { reason count } author { id displayName username suspended }
-      chapterId chapterDisplayNumber chapterTitle workId workTitle
+      chapterId chapterDisplayNumber chapterTitle workId workTitle workCommentsEnabled
     }
   }
 }`
@@ -80,7 +80,7 @@ export const LIST_QUEUE = `query ListQueue($s: CommentQueueStatus!, $after: Stri
 }`
 export const MODERATE_LIST = 'mutation ModerateList($id: ID!, $v: Int!, $d: ListDecision!) { moderateList(id: $id, version: $v, decision: $d) }'
 export const SET_PUBLIC_LISTS = 'mutation SetPublicLists($e: Boolean!) { setPublicListsEnabled(enabled: $e) }'
-export const COMMENT_SETTINGS = '{ publicListsEnabled commentSettings { enabled bannedWords suspensions { userId displayName username until reason createdAt } } }'
+export const COMMENT_SETTINGS = '{ publicListsEnabled commentSettings { enabled bannedWords suspensions { userId displayName username until reason createdAt } disabledWorks { id title } } }'
 export const ADD_BANNED_WORD = 'mutation AddBannedWord($w: String!) { addBannedWord(word: $w) { enabled } }'
 export const REMOVE_BANNED_WORD = 'mutation RemoveBannedWord($w: String!) { removeBannedWord(word: $w) { enabled } }'
 export const SUSPEND_COMMENTER = 'mutation SuspendCommenter($u: ID!, $d: Int, $r: String!) { suspendCommenter(userId: $u, days: $d, reason: $r) }'

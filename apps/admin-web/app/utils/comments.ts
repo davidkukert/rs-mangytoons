@@ -19,6 +19,8 @@ export interface ModeratedComment {
   chapterTitle: string
   workId: string
   workTitle: string
+  /** comments are on in the work */
+  workCommentsEnabled: boolean
 }
 
 export interface ModeratedList {
@@ -38,6 +40,7 @@ export interface CommentSettings {
   enabled: boolean
   bannedWords: string[]
   suspensions: { userId: string, displayName: string, username: string, until: string | null, reason: string, createdAt: string }[]
+  disabledWorks: { id: string, title: string }[]
 }
 
 export const COMMENT_REASON_LABEL: Record<string, string> = {

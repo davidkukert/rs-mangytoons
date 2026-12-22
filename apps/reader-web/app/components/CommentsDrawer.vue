@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { MessageCircle } from 'lucide-vue-next'
-import { ADD_COMMENT, COMMENTS } from '~/graphql/operations'
+import { ADD_COMMENT, COMMENT, COMMENTS } from '~/graphql/operations'
 import type { CommentSpace, Connection, ReaderComment } from '~/graphql/types'
 
 /** The comments of a chapter, loaded when first opened. */
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ chapterId: string, space: CommentSpace }>()
+const props = defineProps<{
+  chapterId: string
+  space: CommentSpace
+  /** a comment to show first, with its replies */
+  first?: string | null
+}>()
 const emit = defineEmits<{ count: [number] }>()
 
 const api = useApi()
@@ -17,6 +22,10 @@ const rows = ref<ReaderComment[]>([])
 const cursor = ref<string | null>(null)
 const more = ref(false)
 const page = useAsync(async () => {
+  if (props.first && !rows.value.length) {
+    const { comment } = await api.request<{ comment: ReaderComment | null }>(COMMENT, { id: props.first })
+    if (comment) rows.value.push(comment)
+  }
   const { comments: c } = await api.request<{ comments: Connection<ReaderComment> }>(COMMENTS, { id: props.chapterId, after: cursor.value })
   // comments sent in the meantime are at the top already
   const known = new Set(rows.value.map(r => r.id))
@@ -74,6 +83,7 @@ async function add(body: string, spoiler: boolean) {
           :comment="c"
           :chapter-id="chapterId"
           :can-write="canWrite"
+          :expanded="c.id === first"
           @update="rows[i] = $event"
           @remove="rows.splice(i, 1)"
           @count="emit('count', $event)"

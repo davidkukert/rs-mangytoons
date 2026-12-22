@@ -9,8 +9,8 @@ use crate::{
     types::{
         comment::{
             CommentAuthor, CommentNode, CommentQueueStatus, CommentReasonCount,
-            CommentSettingsNode, CommentSpaceNode, ModeratedComment, ModerationAction,
-            OwnSuspension,
+            CommentSettingsNode, CommentSpaceNode, CommentlessWork, ModeratedComment,
+            ModerationAction, OwnSuspension,
         },
         enums::CommentReason,
         pagination::Connection,
@@ -30,6 +30,14 @@ async fn settings(ctx: &Context<'_>) -> GqlResult<CommentSettingsNode> {
         enabled: s.enabled,
         banned_words: s.banned_words,
         suspensions: s.suspensions.into_iter().map(Into::into).collect(),
+        disabled_works: s
+            .disabled_works
+            .into_iter()
+            .map(|(id, title)| CommentlessWork {
+                id: id_of(id),
+                title,
+            })
+            .collect(),
     })
 }
 
@@ -70,6 +78,13 @@ impl CommentQuery {
             .await
             .gql()?;
         Ok(Connection::from_page(page, |v| node(ctx, v)))
+    }
+
+    /// `null` when it is not in sight.
+    async fn comment(&self, ctx: &Context<'_>, id: ID) -> GqlResult<Option<CommentNode>> {
+        let id = parse_id(&id, "id")?;
+        let v = ctx.app().comment(ctx.actor(), id).await.gql()?;
+        Ok(v.map(|v| node(ctx, v)))
     }
 
     /// Answers to a comment, oldest first.
@@ -142,6 +157,7 @@ impl CommentQuery {
                 chapter_title: q.chapter_title,
                 work_id: id_of(c.work_id),
                 work_title: q.work_title,
+                work_comments_enabled: q.work_enabled,
             }
         }))
     }

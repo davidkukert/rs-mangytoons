@@ -285,6 +285,8 @@ pub struct QueuedComment {
     pub username: Option<String>,
     pub suspended: bool,
     pub work_title: String,
+    /// Comments are on in the work.
+    pub work_enabled: bool,
     pub chapter_number: f64,
     pub chapter_title: String,
 }
@@ -304,7 +306,7 @@ pub async fn queue<'e>(
     sqlx::query_as::<_, QueuedComment>(AssertSqlSafe(format!(
         "SELECT {COLUMNS}, u.display_name, u.username, \
            EXISTS (SELECT 1 FROM comment_suspensions s WHERE s.user_id = c.user_id AND (s.until IS NULL OR s.until > now())) AS suspended, \
-           w.title AS work_title, ch.number AS chapter_number, ch.title AS chapter_title \
+           w.title AS work_title, w.comments_enabled AS work_enabled, ch.number AS chapter_number, ch.title AS chapter_title \
          FROM comments c JOIN chapters ch ON ch.id = c.chapter_id JOIN works w ON w.id = c.work_id {AUTHOR} \
          WHERE {at} IS NOT NULL AND c.deleted_at IS NULL AND ch.deleted_at IS NULL AND w.deleted_at IS NULL \
            AND ($1::timestamptz IS NULL OR ({at}, c.id) {cmp} ($1, $2)) \
@@ -349,6 +351,20 @@ pub async fn work_enabled<'e>(db: impl PgExecutor<'e>, work: Uuid) -> sqlx::Resu
         .bind(work)
         .fetch_optional(db)
         .await
+}
+
+/// Works whose comments are off, by title: `(id, title)`.
+pub async fn disabled_works<'e>(
+    db: impl PgExecutor<'e>,
+    limit: i64,
+) -> sqlx::Result<Vec<(Uuid, String)>> {
+    sqlx::query_as(
+        "SELECT id, title FROM works WHERE NOT comments_enabled AND deleted_at IS NULL \
+         ORDER BY lower(title), id LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(db)
+    .await
 }
 
 pub async fn set_work_enabled<'e>(

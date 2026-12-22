@@ -11,6 +11,8 @@ const props = defineProps<{
   /** may the viewer write here */
   canWrite: boolean
   isReply?: boolean
+  /** start with the replies open */
+  expanded?: boolean
 }>()
 const emit = defineEmits<{ update: [ReaderComment], remove: [], count: [number] }>()
 
@@ -84,6 +86,9 @@ const loadReplies = () => run(async () => {
   cursor.value = c.pageInfo.endCursor
   more.value = c.pageInfo.hasNextPage
   open.value = true
+})
+onMounted(() => {
+  if (props.expanded && props.comment.replyCount) void loadReplies()
 })
 async function reply(body: string, spoiler: boolean) {
   const d = await api.request<{ addComment: ReaderComment }>(ADD_COMMENT, { i: { chapterId: props.chapterId, parentId: props.comment.id, body, spoiler } })

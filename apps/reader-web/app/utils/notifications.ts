@@ -4,12 +4,15 @@ import { groupByDay } from './library'
 
 export interface NotificationItem {
   id: string
-  kind: 'NEW_CHAPTER' | 'REPORT_RESOLVED' | keyof typeof LIST_NOTICE
+  kind: 'NEW_CHAPTER' | 'REPORT_RESOLVED' | 'COMMENT_REPLY' | keyof typeof LIST_NOTICE
   createdAt: string
   readAt: string | null
   chapter: (ChapterRef & { number: number }) | null
   work: { id: string, slug: string, title: string, cover: Image | null } | null
   list?: { id: string, title: string } | null
+  /** the answered comment of the reader, and who answered */
+  commentId?: string | null
+  actor?: string | null
 }
 
 /** What a moderator decided about a list of the reader. */
@@ -20,7 +23,7 @@ const LIST_NOTICE = {
   LIST_RESTORED: 'Restaurada pela moderação: sua lista está de volta.',
 }
 
-/** New chapters of one work on the same day are one notice; resolved reports are one each. */
+/** New chapters of one work on the same day are one notice, and so are the answers to one comment; the others are one each. */
 export interface NotificationGroup {
   key: string
   title: string
@@ -41,6 +44,10 @@ function toGroup(items: NotificationItem[]): NotificationGroup {
   }
   if (n.kind === 'REPORT_RESOLVED') {
     return { key: n.id, title: n.work!.title, cover: n.work!.cover, text: `Corrigido: ${chapterLabel(n.chapter!)}`, to: `/ler/${n.chapter!.id}`, unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
+  }
+  if (n.kind === 'COMMENT_REPLY') {
+    const text = items.length === 1 ? `${n.actor ?? 'Alguém'} respondeu ao seu comentário` : `${items.length} respostas ao seu comentário`
+    return { key: n.id, title: n.work!.title, cover: n.work!.cover, text: `${text} · ${chapterLabel(n.chapter!)}`, to: `/ler/${n.chapter!.id}?comentario=${n.commentId}`, unreadIds: items.filter(i => !i.readAt).map(i => i.id), createdAt: n.createdAt }
   }
   const sorted = [...items].sort((a, b) => a.chapter!.number - b.chapter!.number)
   const unread = sorted.filter(i => !i.readAt)
@@ -65,7 +72,7 @@ export function groupNotifications(items: NotificationItem[], now = new Date()):
   return groupByDay(shown, i => i.createdAt, now).map((day) => {
     const works = new Map<string, NotificationItem[]>()
     for (const i of day.items) {
-      const key = i.kind === 'NEW_CHAPTER' ? i.work!.id : i.id
+      const key = i.kind === 'NEW_CHAPTER' ? i.work!.id : i.kind === 'COMMENT_REPLY' ? i.commentId! : i.id
       const list = works.get(key)
       if (list) list.push(i)
       else works.set(key, [i])
