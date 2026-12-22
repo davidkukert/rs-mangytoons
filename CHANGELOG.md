@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.3.1] - 2026-12-22
+
+Visualizador ajustado à tela, telas de celular mais folgadas e paleta nova. Sem
+migrações nem variáveis de ambiente novas; a API não mudou.
+
 ### Cores
 
 - Paleta nova nos três temas: fundos e cinzas sem o tom arroxeado, sépia com tom
@@ -313,7 +318,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.3.0...HEAD
+[Não publicado]: ../../compare/v0.3.1...HEAD
+[0.3.1]: ../../compare/v0.3.0...v0.3.1
 [0.3.0]: ../../compare/v0.2.0...v0.3.0
 [0.2.0]: ../../compare/v0.1.0...v0.2.0
 [0.1.0]: ../../releases/tag/v0.1.0

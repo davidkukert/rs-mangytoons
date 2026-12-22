@@ -116,7 +116,7 @@ permissão `600`. Para gerar valores, use `openssl rand -base64 32`.
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.2.0/:0.3.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.3.0/:0.3.1/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
