@@ -5,6 +5,18 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Segurança
+
+- Ferramentas dos frontends atualizadas (Vitest 5, `vue-tsc` 3) e `minimatch`
+  corrigido via `overrides`: `npm audit` sem vulnerabilidades. Nenhuma delas
+  chegava ao pacote servido aos usuários.
+
+### Desenvolvimento
+
+- `scripts/dev-reader.sh` e `scripts/dev-admin.sh` reinstalam as dependências
+  quando o `node_modules` está incompleto (antes só quando não existia).
+- Scripts de `scripts/` com permissão de execução.
+
 ## [0.2.0] - 2026-12-21
 
 Redesenho completo do leitor e do painel ([`plano-melhorias.md`](plano-melhorias.md))
