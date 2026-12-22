@@ -1,5 +1,25 @@
 <script setup lang="ts">
+import { Flag, MessageCircle, ShieldAlert } from 'lucide-vue-next'
+
 useHead({ title: 'Relatos — Mangytoons Admin' })
+const { can } = useSession()
+const { counts } = usePendingCounts()
+const tabs = computed<UiTab[]>(() => [
+  ...(can('reports.manage') ? [{ value: 'relatos', label: 'Capítulos', icon: Flag, count: counts.value.relatos || undefined }] : []),
+  ...(can('comments.moderate')
+    ? [
+        { value: 'comentarios', label: 'Comentários', icon: MessageCircle, count: counts.value.comentarios || undefined },
+        { value: 'regras', label: 'Regras', icon: ShieldAlert },
+      ]
+    : []),
+])
+
+const route = useRoute()
+const router = useRouter()
+const tab = computed({
+  get: () => tabs.value.find(t => t.value === route.query.aba)?.value ?? tabs.value[0]?.value,
+  set: v => void router.replace({ query: { aba: v } }),
+})
 </script>
 
 <template>
@@ -7,6 +27,20 @@ useHead({ title: 'Relatos — Mangytoons Admin' })
     <div class="page-head">
       <h1>Relatos</h1>
     </div>
-    <ChapterReports />
+    <UiTabs
+      v-model="tab"
+      :tabs="tabs"
+      label="Relatos"
+    >
+      <template #relatos>
+        <ChapterReports />
+      </template>
+      <template #comentarios>
+        <CommentQueue />
+      </template>
+      <template #regras>
+        <CommentRules />
+      </template>
+    </UiTabs>
   </div>
 </template>

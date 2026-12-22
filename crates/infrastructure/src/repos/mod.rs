@@ -2,6 +2,7 @@
 //! the pool or inside a transaction.
 
 pub mod audit;
+pub mod comments;
 pub mod content;
 pub mod creators;
 pub mod dashboard;

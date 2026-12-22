@@ -16,6 +16,7 @@ com o seed de desenvolvimento aplicado.
 | `tests/notifications.spec.ts` | capítulos novos: sino vazio e com contagem, painel por teclado e a 320 px, página agrupada por dia, abrir o primeiro não lido, aviso lido ao ler o capítulo, marcar tudo, silenciar a obra; axe |
 | `tests/ratings.spec.ts` | avaliar só depois de ler um capítulo, dar nota por teclado a 320 px, mudar e remover, ordenar por nota; aba "Desempenho" do painel no celular e no computador; axe |
 | `tests/showcase.spec.ts` | destaques, coleção e aviso criados no painel a 320 px e vistos no início do leitor; fechar o aviso; axe |
+| `tests/comments.spec.ts` | comentar, responder, denunciar, palavra proibida, moderar, suspender e desligar; 320 px e axe |
 | `tests/reports.spec.ts` | relatar um problema no leitor a 320 px, resolver no painel e receber o aviso no sino; axe |
 | `tests/pwa.spec.ts` | leitor instalável: manifesto, service worker no controle, só arquivos estáticos da própria origem no cache (sem API nem mídia assinada) e casca do app sem rede. Os outros testes rodam com `serviceWorkers: 'block'` |
 | `tests/viewer.spec.ts` | visualizador: escuro por padrão mesmo com o site claro (e o tema do site volta ao sair), dica das zonas de toque, barras que somem com o relógio simulado e voltam com Tab e `M`, ajuda `?`, "Página inteira" cabendo em 1366×768 e 390×844, página dupla (ordem RTL) e volta para página única no celular, fim do capítulo, avanço automático com contagem e "Tentar novamente" numa página que falhou; axe em cada estado |

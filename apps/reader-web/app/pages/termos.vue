@@ -26,8 +26,25 @@ useHead({ title: 'Termos de uso — Mangytoons' })
     <h2>Dados pessoais</h2>
     <p>
       Guardamos apenas o necessário para a sua conta funcionar: e-mail, nome de
-      exibição, biblioteca, favoritos e progresso de leitura. Você pode limpar o
+      exibição, biblioteca, favoritos, progresso de leitura, notas, comentários e
+      relatos. Você pode limpar o
       histórico de leitura a qualquer momento.
+    </p>
+    <h2 id="convivencia">
+      Regras de convivência
+    </h2>
+    <p>Nos comentários, valem estas regras:</p>
+    <ul>
+      <li>Respeite as pessoas. Ofensas, ameaças, assédio e discurso de ódio não são aceitos.</li>
+      <li>Marque como spoiler o que revela a história.</li>
+      <li>Não faça propaganda nem repita a mesma mensagem.</li>
+      <li>Não publique dados pessoais, seus ou de outras pessoas.</li>
+      <li>Não indique cópias não autorizadas das obras.</li>
+    </ul>
+    <p>
+      Seu nome de exibição aparece junto do que você escreve. Você pode editar
+      ou excluir seus comentários e denunciar os de outras pessoas. A moderação
+      pode ocultar ou excluir comentários e suspender quem não segue as regras.
     </p>
     <h2>Uso adequado</h2>
     <p>

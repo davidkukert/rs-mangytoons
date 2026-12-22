@@ -1,7 +1,8 @@
-import { PENDING_REPORTS } from '~/graphql/operations'
+import { PENDING_COUNTS } from '~/graphql/operations'
 
 /**
- * What waits for someone, shown next to the menu items (by route). Refreshed
+ * What waits for someone, shown next to the menu items (by route) and in
+ * the tabs of the page (by tab). Refreshed
  * when the page changes, when the tab is visible again and after an action.
  */
 export function usePendingCounts() {
@@ -11,12 +12,14 @@ export function usePendingCounts() {
 
   /** A failure keeps the last numbers: they are refreshed again soon. */
   async function refresh() {
-    if (!can('reports.manage')) {
+    const reports = can('reports.manage')
+    const comments = can('comments.moderate')
+    if (!reports && !comments) {
       counts.value = {}
       return
     }
-    const d = await api.request<{ openReportCount: number }>(PENDING_REPORTS).catch(() => null)
-    if (d) counts.value = { '/relatos': d.openReportCount }
+    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number }>(PENDING_COUNTS, { reports, comments }).catch(() => null)
+    if (d) counts.value = { '/relatos': (d.openReportCount ?? 0) + (d.pendingCommentCount ?? 0), 'relatos': d.openReportCount ?? 0, 'comentarios': d.pendingCommentCount ?? 0 }
   }
   return { counts, refresh }
 }

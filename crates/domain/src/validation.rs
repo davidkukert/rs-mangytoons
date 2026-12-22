@@ -28,7 +28,7 @@ pub fn slugify(input: &str) -> String {
     out
 }
 
-fn fold_accent(c: char) -> impl Iterator<Item = char> {
+pub(crate) fn fold_accent(c: char) -> impl Iterator<Item = char> {
     let mapped = match c {
         'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'Á' | 'À' | 'Â' | 'Ã' | 'Ä' | 'Å' => 'a',
         'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',

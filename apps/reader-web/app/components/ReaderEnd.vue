@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Flag } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Flag, MessageCircle } from 'lucide-vue-next'
 import type { ReaderChapter } from '~/graphql/types'
 
 /**
@@ -12,8 +12,10 @@ const props = defineProps<{
   /** the card is on screen */
   active: boolean
   autoAdvance: boolean
+  /** how many comments; null where they are off */
+  comments: number | null
 }>()
-const emit = defineEmits<{ next: [], report: [] }>()
+const emit = defineEmits<{ next: [], report: [], comments: [] }>()
 
 const SECONDS = 5
 const left = ref<number | null>(null)
@@ -100,6 +102,13 @@ onBeforeUnmount(stop)
       Você chegou ao capítulo mais recente. Adicione a obra à biblioteca para
       acompanhar as novidades.
     </p>
+    <UiButton
+      v-if="comments !== null"
+      :icon="MessageCircle"
+      @click="stop(); emit('comments')"
+    >
+      {{ comments ? `Comentários (${comments})` : 'Comentar' }}
+    </UiButton>
     <UiButton
       v-if="chapter.work"
       :to="`/obras/${chapter.work.slug}`"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ArrowLeft, ChevronLeft, ChevronRight, Flag, Keyboard, Maximize, Minimize, Settings2 } from 'lucide-vue-next'
-import { READER_CHAPTER, UPDATE_PROGRESS } from '~/graphql/operations'
-import type { ReaderChapter } from '~/graphql/types'
+import { ArrowLeft, ChevronLeft, ChevronRight, Flag, Keyboard, Maximize, MessageCircle, Minimize, Settings2 } from 'lucide-vue-next'
+import { COMMENT_SPACE, READER_CHAPTER, UPDATE_PROGRESS } from '~/graphql/operations'
+import type { CommentSpace, ReaderChapter } from '~/graphql/types'
 import { ApiError } from '#web-core/graphql'
 import { AutoHide } from '~/utils/auto-hide'
 import { ProgressSaver, type SaveStatus } from '~/utils/progress-saver'
@@ -55,12 +55,14 @@ const hider = new AutoHide((v) => {
 const panel = ref(false)
 const help = ref(false)
 const report = ref(false)
+const comments = ref(false)
 const fullscreen = ref(false)
 const HINT_KEY = 'mt.reader.hint'
 const hint = ref(false)
 watch(panel, v => hider.pin('panel', v))
 watch(help, v => hider.pin('help', v))
 watch(report, v => hider.pin('report', v))
+watch(comments, v => hider.pin('comments', v))
 
 function onBarsFocusOut(e: FocusEvent) {
   const next = e.relatedTarget as Node | null
@@ -199,7 +201,7 @@ function onKey(e: KeyboardEvent) {
     if (help.value || panel.value) return // the dialog/drawer closes itself
     return
   }
-  if (help.value || report.value) return
+  if (help.value || report.value || comments.value) return
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
   const shortcut: Record<string, () => void> = {
     'f': toggleFullscreen,
@@ -379,6 +381,16 @@ onBeforeUnmount(() => {
 function openReport() {
   panel.value = false
   report.value = true
+}
+function openComments() {
+  panel.value = false
+  comments.value = true
+}
+/** Without an answer the chapter simply shows no comments. */
+const space = useAsync(async () => (await api.request<{ commentSpace: CommentSpace }>(COMMENT_SPACE, { id: chapterId })).commentSpace)
+const commentCount = computed(() => (space.data.value?.enabled ? space.data.value.count : null))
+function onCommentCount(n: number) {
+  if (space.data.value) space.data.value.count = Math.max(0, space.data.value.count + n)
 }
 function nextChapter() {
   if (chapter.value?.next) router.push(`/ler/${chapter.value.next.id}`)
@@ -573,16 +585,34 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
             :direction="dir"
             :can-double="canDouble"
           />
-          <UiButton
-            class="report-button"
-            variant="ghost"
-            size="sm"
-            :icon="Flag"
-            @click="openReport"
-          >
-            Relatar problema neste cap√≠tulo
-          </UiButton>
+          <div class="chapter-actions">
+            <UiButton
+              v-if="commentCount !== null"
+              variant="ghost"
+              size="sm"
+              :icon="MessageCircle"
+              @click="openComments"
+            >
+              {{ commentCount ? `Coment√°rios (${commentCount})` : 'Coment√°rios' }}
+            </UiButton>
+            <UiButton
+              variant="ghost"
+              size="sm"
+              :icon="Flag"
+              @click="openReport"
+            >
+              Relatar problema neste cap√≠tulo
+            </UiButton>
+          </div>
         </UiDrawer>
+
+        <CommentsDrawer
+          v-if="space.data.value?.enabled"
+          v-model:open="comments"
+          :chapter-id="chapterId"
+          :space="space.data.value"
+          @count="onCommentCount"
+        />
 
         <ReportDialog
           v-model:open="report"
@@ -652,7 +682,9 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
               :active="ended"
               :auto-advance="settings.autoAdvance"
               @next="nextChapter"
+              :comments="commentCount"
               @report="openReport"
+              @comments="openComments"
             />
           </div>
           <div
@@ -696,7 +728,9 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
               :active="endVisible"
               :auto-advance="settings.autoAdvance"
               @next="nextChapter"
+              :comments="commentCount"
               @report="openReport"
+              @comments="openComments"
             />
           </div>
         </div>
@@ -717,7 +751,9 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}‚Ä
   color: var(--fg);
 }
 
-.report-button {
+.chapter-actions {
+  display: grid;
+  justify-items: start;
   margin-top: var(--space-4);
 }
 

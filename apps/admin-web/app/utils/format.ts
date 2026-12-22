@@ -7,6 +7,7 @@ export {
   MIN_RATINGS,
   formatRating,
   relativeTime,
+  formatDateTime,
   chapterLabel,
   errorMessage,
 } from '#web-core/format'
@@ -26,9 +27,4 @@ export function formatBytes(n: number): string {
     i++
   }
   return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i]}`
-}
-
-export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
 }

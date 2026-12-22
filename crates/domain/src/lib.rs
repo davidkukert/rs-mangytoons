@@ -6,6 +6,7 @@ mod macros;
 
 pub mod audit;
 pub mod catalog;
+pub mod comment;
 pub mod content;
 pub mod error;
 pub mod identity;

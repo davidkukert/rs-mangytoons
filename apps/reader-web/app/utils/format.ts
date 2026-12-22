@@ -8,6 +8,7 @@ export {
   SORT_LABEL,
   formatRating,
   relativeTime,
+  formatDateTime,
   chapterLabel,
   errorMessage,
 } from '#web-core/format'

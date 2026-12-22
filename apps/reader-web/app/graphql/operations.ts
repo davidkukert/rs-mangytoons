@@ -96,6 +96,20 @@ export const SET_MUTED = `mutation SetMuted($w: ID!, $m: Boolean!) { setWorkMute
 
 export const REPORT_PROBLEM = 'mutation ReportProblem($i: ReportInput!) { reportProblem(input: $i) { id } }'
 
+// ----- comments -----
+const COMMENT_FIELDS = 'id state body author spoiler createdAt editedAt replyCount mine reported'
+export const COMMENT_SPACE = 'query CommentSpace($id: ID!) { commentSpace(chapterId: $id) { enabled count suspension { until } } }'
+export const COMMENTS = `query Comments($id: ID!, $after: String) {
+  comments(chapterId: $id, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } }
+}`
+export const COMMENT_REPLIES = `query CommentReplies($id: ID!, $after: String) {
+  commentReplies(commentId: $id, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${COMMENT_FIELDS} } }
+}`
+export const ADD_COMMENT = `mutation AddComment($i: CommentInput!) { addComment(input: $i) { ${COMMENT_FIELDS} } }`
+export const EDIT_COMMENT = `mutation EditComment($id: ID!, $body: String!, $spoiler: Boolean!) { editComment(id: $id, body: $body, spoiler: $spoiler) { ${COMMENT_FIELDS} } }`
+export const DELETE_COMMENT = 'mutation DeleteComment($id: ID!) { deleteComment(id: $id) }'
+export const REPORT_COMMENT = 'mutation ReportComment($id: ID!, $reason: CommentReason!) { reportComment(id: $id, reason: $reason) }'
+
 export const UNREAD_NOTIFICATIONS = `query UnreadNotifications { unreadNotificationCount }`
 export const MY_NOTIFICATIONS = `query MyNotifications($first: Int!, $after: String) {
   unreadNotificationCount

@@ -45,6 +45,11 @@ export function chapterLabel(c: { displayNumber: string, title?: string | null }
   return c.title && !/^Cap[ií]tulo \d/.test(c.title) ? `Cap. ${c.displayNumber} — ${c.title}` : `Capítulo ${c.displayNumber}`
 }
 
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso))
+}
+
 /** User-facing message for an error thrown by the API client. */
 export function errorMessage(e: unknown): string {
   if (e && typeof e === 'object' && 'code' in e) {

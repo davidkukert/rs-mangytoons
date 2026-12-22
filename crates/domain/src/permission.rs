@@ -15,6 +15,7 @@ text_enum! {
         ContentPurge => "content.purge",
         ShowcaseManage => "showcase.manage",
         ReportsManage => "reports.manage",
+        CommentsModerate => "comments.moderate",
     }
 }
 

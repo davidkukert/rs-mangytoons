@@ -1322,6 +1322,15 @@
           }
         }
       }
+    },
+    "47bb46a31089ff720b3c": {
+      "data": {
+        "commentSpace": {
+          "enabled": true,
+          "count": 12,
+          "suspension": null
+        }
+      }
     }
   },
   "media": {

@@ -5,6 +5,7 @@ mod admin;
 mod auth;
 mod catalog;
 mod catalog_admin;
+mod comments;
 mod content;
 mod dashboard;
 mod library;
@@ -23,6 +24,7 @@ pub struct QueryRoot(
     account::AccountQuery,
     auth::AuthQuery,
     catalog::CatalogQuery,
+    comments::CommentQuery,
     content::ContentQuery,
     library::LibraryQuery,
     notifications::NotificationQuery,
@@ -39,6 +41,7 @@ pub struct MutationRoot(
     auth::AuthMutation,
     admin::AdminMutation,
     catalog_admin::CatalogAdminMutation,
+    comments::CommentMutation,
     content::ContentMutation,
     library::LibraryMutation,
     notifications::NotificationMutation,

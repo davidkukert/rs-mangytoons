@@ -135,6 +135,11 @@ API antes ou junto dos frontends, que usam campos novos dela. Num rollback para 
 0.2, os capítulos agendados ficam como rascunho até a 0.3 voltar, e os que
 passaram da hora saem assim que ela subir.
 
+A 0.4 traz quatro migrações aditivas e nenhuma variável de ambiente nova. Atualize a
+API antes ou junto dos frontends. Os comentários **vêm ligados**: para começar sem
+eles, desligue em "Relatos", aba "Regras", logo depois do deploy. Num rollback para a
+0.3, notas, vitrine, relatos e comentários ficam guardados e voltam com a 0.4.
+
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.
 

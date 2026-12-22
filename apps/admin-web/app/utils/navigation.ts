@@ -21,7 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/criadores', label: 'Autores e artistas', icon: PenTool, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/taxonomias', label: 'Gêneros, categorias e tags', icon: Tags, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/vitrine', label: 'Vitrine', icon: GalleryHorizontalEnd, group: 'Conteúdo', anyOf: ['showcase.manage'] },
-  { to: '/relatos', label: 'Relatos', icon: Flag, group: 'Conteúdo', anyOf: ['reports.manage'] },
+  { to: '/relatos', label: 'Relatos', icon: Flag, group: 'Conteúdo', anyOf: ['reports.manage', 'comments.moderate'] },
   { to: '/usuarios', label: 'Usuários', icon: Users, group: 'Pessoas', anyOf: ['users.read'] },
   { to: '/cargos', label: 'Cargos e permissões', icon: ShieldCheck, group: 'Pessoas', anyOf: ['roles.manage'] },
   { to: '/auditoria', label: 'Auditoria', icon: ScrollText, group: 'Sistema', anyOf: ['audit.read'] },

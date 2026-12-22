@@ -58,7 +58,7 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 | Introspecção e GraphiQL | desligados em produção |
 | Timeout por requisição | 30 s (408) |
 | Limite global | `RATE_LIMIT_PER_MINUTE` por IP em `/graphql` (padrão 600, 429 + `Retry-After`) |
-| Limites por operação | login (IP e conta), cadastro, redefinição de senha, refresh, troca de senha |
+| Limites por operação | login (IP e conta), cadastro, redefinição de senha, refresh, troca de senha, comentários (10 a cada 5 minutos por conta), relatos e denúncias (20 por hora por conta) |
 
 - **Imagens:** são validadas pelo conteúdo (assinatura e dimensões), não pela
   extensão ou pelo `Content-Type` enviado:
@@ -73,6 +73,9 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   **mais à direita** de `X-Forwarded-For`, a que o proxy confiável acrescentou.
   Entradas anteriores são controladas pelo cliente e não servem para driblar os
   limites (há teste para isso).
+- **Textos de leitores** (comentários e relatos): texto puro, nunca HTML, sem links
+  clicáveis e sem caracteres de controle ou de inversão de direção. Excluir um
+  comentário apaga o texto, que também não vai para a auditoria.
 - **SQL:** sempre parametrizado (SQLx). Os filtros dinâmicos usam `QueryBuilder` com
   *bind*.
 

@@ -1,4 +1,5 @@
 pub mod audit;
+pub mod comment;
 pub mod content;
 pub mod enums;
 pub mod library;

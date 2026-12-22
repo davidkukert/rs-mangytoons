@@ -24,7 +24,7 @@ function isActive(to: string) {
 
 // ----- what waits for someone -----------------------------------------------------------
 const pending = usePendingCounts()
-watch(() => route.path, () => void pending.refresh(), { immediate: true })
+watch(() => route.fullPath, () => void pending.refresh(), { immediate: true })
 function onVisible() {
   if (document.visibilityState === 'visible') void pending.refresh()
 }

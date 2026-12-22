@@ -25,6 +25,22 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   de aviso que pode ser fechada.
 - Permissão nova `showcase.manage`, dada aos cargos Administrador e Editor.
 
+### Comentários
+
+- Leitor: comentários por capítulo, abertos no fim do capítulo e nos ajustes de
+  leitura, com um nível de resposta, marca de spoiler, edição e exclusão do
+  próprio texto e denúncia. Só texto: links não ficam clicáveis. Até 10 envios
+  a cada 5 minutos por conta.
+- Painel, em "Relatos": fila com comentários denunciados ou com palavras
+  proibidas, que podem ser mantidos, marcados como spoiler, ocultos, restaurados
+  ou excluídos; suspensão de quem comenta; lista de palavras proibidas. Tudo vai
+  para a auditoria, sem o texto dos comentários.
+- Os comentários podem ser desligados em uma obra ou no site todo, sem apagar o
+  que foi escrito. **Eles vêm ligados**: para começar sem eles, desligue em
+  "Relatos", na aba "Regras".
+- Os termos de uso ganharam as regras de convivência.
+- Permissão nova `comments.moderate`, dada aos cargos Administrador e Moderador.
+
 ### Relatos de problemas
 
 - Leitor: "Relatar problema" no fim do capítulo e nos ajustes de leitura (página
@@ -40,7 +56,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - Migrações novas, compatíveis com a 0.3.1: tabela `ratings` e colunas de totais
   em `works`; tabelas `featured_works`, `collections`, `collection_works` e
-  `announcements`; tabela `reports`.
+  `announcements`; tabela `reports`;
+  tabelas `comments`, `comment_reports`, `banned_words`, `comment_suspensions` e
+  `comment_settings`, e a coluna `works.comments_enabled`.
 
 ## [0.3.1] - 2026-12-22
 

@@ -19,6 +19,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   globalTeardown: './teardown.ts',
   use: {
+    // a control that never appears fails here, not at the end of the test
+    actionTimeout: 20_000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     channel,

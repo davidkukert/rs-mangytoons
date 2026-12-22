@@ -148,3 +148,25 @@ export interface ReadingStats {
   lastReadAt: string | null
   library: { total: number, reading: number, planToRead: number, completed: number, onHold: number, dropped: number }
 }
+
+export interface ReaderComment {
+  id: string
+  state: 'VISIBLE' | 'HIDDEN' | 'DELETED'
+  /** null when hidden or deleted */
+  body: string | null
+  author: string | null
+  spoiler: boolean
+  createdAt: string
+  editedAt: string | null
+  replyCount: number
+  mine: boolean
+  /** by the viewer */
+  reported: boolean
+}
+
+/** The comments section of a chapter for the viewer. */
+export interface CommentSpace {
+  enabled: boolean
+  count: number
+  suspension: { until: string | null } | null
+}

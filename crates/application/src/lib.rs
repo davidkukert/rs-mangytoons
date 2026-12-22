@@ -10,6 +10,7 @@ pub mod auth;
 pub mod cache;
 pub mod catalog;
 pub mod catalog_admin;
+pub mod comments;
 pub mod content;
 pub mod dashboard;
 pub mod error;

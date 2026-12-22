@@ -254,6 +254,140 @@ input CollectionInput {
 	workIds: [ID!]!
 }
 
+type Comment {
+	id: ID!
+	state: CommentState!
+	"""
+	Plain text, never HTML. `null` when hidden or deleted.
+	"""
+	body: String
+	"""
+	Display name. `null` also when the account was removed.
+	"""
+	author: String
+	"""
+	The text should be covered until the reader asks for it.
+	"""
+	spoiler: Boolean!
+	createdAt: DateTime!
+	editedAt: DateTime
+	replyCount: Int!
+	"""
+	Written by the viewer.
+	"""
+	mine: Boolean!
+	"""
+	The viewer already reported it.
+	"""
+	reported: Boolean!
+}
+
+type CommentAuthor {
+	id: ID!
+	displayName: String!
+	username: String!
+	"""
+	Cannot comment now.
+	"""
+	suspended: Boolean!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type CommentConnection {
+	nodes: [Comment!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+input CommentInput {
+	chapterId: ID!
+	"""
+	The comment being answered; replies cannot be answered.
+	"""
+	parentId: ID
+	"""
+	Plain text, up to 1000 characters.
+	"""
+	body: String!
+	spoiler: Boolean! = false
+}
+
+enum CommentQueueStatus {
+	"""
+	Reported, or with banned words.
+	"""
+	PENDING
+	HIDDEN
+}
+
+enum CommentReason {
+	OFFENSIVE
+	"""
+	Gives the story away without the spoiler mark.
+	"""
+	SPOILER
+	SPAM
+	OTHER
+}
+
+type CommentReasonCount {
+	reason: CommentReason!
+	count: Int!
+}
+
+type CommentSettings {
+	"""
+	Comments in the whole site.
+	"""
+	enabled: Boolean!
+	bannedWords: [String!]!
+	"""
+	Who cannot comment now (the latest 200).
+	"""
+	suspensions: [CommentSuspension!]!
+}
+
+"""
+The comments section of a chapter for the current viewer.
+"""
+type CommentSpace {
+	"""
+	Off in the site or in the work: show nothing.
+	"""
+	enabled: Boolean!
+	"""
+	Visible comments, replies included.
+	"""
+	count: Int!
+	"""
+	Set while the viewer cannot comment.
+	"""
+	suspension: OwnSuspension
+}
+
+enum CommentState {
+	VISIBLE
+	"""
+	Hidden by a moderator; only its author still reads it.
+	"""
+	HIDDEN
+	DELETED
+}
+
+type CommentSuspension {
+	userId: ID!
+	displayName: String!
+	username: String!
+	"""
+	`null`: until someone lifts it.
+	"""
+	until: DateTime
+	reason: String!
+	createdAt: DateTime!
+}
+
 enum ContentRating {
 	SAFE
 	SUGGESTIVE
@@ -473,6 +607,72 @@ input LoginInput {
 	password: String!
 }
 
+"""
+A comment as moderators see it.
+"""
+type ModeratedComment {
+	id: ID!
+	"""
+	Send it back with the decision.
+	"""
+	version: Int!
+	body: String!
+	spoiler: Boolean!
+	hidden: Boolean!
+	isReply: Boolean!
+	createdAt: DateTime!
+	editedAt: DateTime
+	"""
+	Banned words found in the text, as written in the list.
+	"""
+	words: [String!]!
+	"""
+	Open reports, by reason.
+	"""
+	reports: [CommentReasonCount!]!
+	"""
+	`null` when the account was removed.
+	"""
+	author: CommentAuthor
+	chapterId: ID!
+	chapterDisplayNumber: String!
+	chapterTitle: String!
+	workId: ID!
+	workTitle: String!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ModeratedCommentConnection {
+	nodes: [ModeratedComment!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+"""
+Decision about a comment.
+"""
+enum ModerationAction {
+	"""
+	It is fine: leaves the queue.
+	"""
+	KEEP
+	"""
+	Fine, but covered as a spoiler.
+	"""
+	MARK_SPOILER
+	"""
+	Out of sight; can be restored.
+	"""
+	HIDE
+	RESTORE
+	"""
+	Erases the text for good.
+	"""
+	DELETE
+}
+
 type Mutation {
 	"""
 	Creates a reader account and signs in.
@@ -578,6 +778,52 @@ type Mutation {
 	updateCreator(id: ID!, input: CreatorInput!): Creator!
 	deleteCreator(id: ID!): Creator!
 	restoreCreator(id: ID!): Creator!
+	"""
+	Published at once. Fails with `CONFLICT` where comments are off and
+	`FORBIDDEN` while the viewer is suspended.
+	"""
+	addComment(input: CommentInput!): Comment!
+	"""
+	Only the author.
+	"""
+	editComment(id: ID!, body: String!, spoiler: Boolean!): Comment!
+	"""
+	Only the author. The text is erased; replies stay.
+	"""
+	deleteComment(id: ID!): Boolean!
+	"""
+	Asks the moderators to look at a comment of someone else.
+	"""
+	reportComment(id: ID!, reason: CommentReason!): Boolean!
+	"""
+	Decides about a comment; `CONFLICT` when its text changed since
+	`version`. Requires `comments.moderate`.
+	"""
+	moderateComment(id: ID!, version: Int!, action: ModerationAction!): Boolean!
+	"""
+	Turns comments on or off in a work or, without `workId`, in the whole
+	site. What was written comes back when they are on again. Requires
+	`comments.moderate`.
+	"""
+	setCommentsEnabled(workId: ID, enabled: Boolean!): Boolean!
+	"""
+	Comments with this word or expression enter the queue from now on.
+	Requires `comments.moderate`.
+	"""
+	addBannedWord(word: String!): CommentSettings!
+	"""
+	Requires `comments.moderate`.
+	"""
+	removeBannedWord(word: String!): CommentSettings!
+	"""
+	Stops a person from commenting for `days` or, without it, until
+	lifted. Requires `comments.moderate`; moderators cannot be suspended.
+	"""
+	suspendCommenter(userId: ID!, days: Int, reason: String! = ""): Boolean!
+	"""
+	Requires `comments.moderate`.
+	"""
+	unsuspendCommenter(userId: ID!): Boolean!
 	"""
 	Requires `chapters.manage`.
 	"""
@@ -760,6 +1006,13 @@ enum NotificationKind {
 	REPORT_RESOLVED
 }
 
+type OwnSuspension {
+	"""
+	`null`: until a moderator lifts it.
+	"""
+	until: DateTime
+}
+
 type Page {
 	id: ID!
 	"""
@@ -829,6 +1082,37 @@ type Query {
 	genres(includeDeleted: Boolean! = false): [Term!]!
 	categories(includeDeleted: Boolean! = false): [Term!]!
 	tags(includeDeleted: Boolean! = false): [Term!]!
+	"""
+	Whether the chapter takes comments, how many it has and whether the
+	viewer may write.
+	"""
+	commentSpace(chapterId: ID!): CommentSpace!
+	"""
+	Comments of a chapter, newest first. `totalCount` leaves replies out.
+	"""
+	comments(chapterId: ID!, first: Int, after: String): CommentConnection!
+	"""
+	Answers to a comment, oldest first.
+	"""
+	commentReplies(commentId: ID!, first: Int, after: String): CommentConnection!
+	"""
+	Comments waiting for a decision, the oldest first, or the hidden ones,
+	the latest first. Requires `comments.moderate`.
+	"""
+	commentQueue(status: CommentQueueStatus! = PENDING, first: Int, after: String): ModeratedCommentConnection!
+	"""
+	Requires `comments.moderate`.
+	"""
+	pendingCommentCount: Int!
+	"""
+	Requires `comments.moderate`.
+	"""
+	commentSettings: CommentSettings!
+	"""
+	Whether comments are on in a work (the site setting comes on top).
+	Requires `comments.moderate`.
+	"""
+	workCommentsEnabled(workId: ID!): Boolean!
 	"""
 	A chapter visible to the caller (published chapter of a public work, or
 	any chapter for `chapters.manage`).

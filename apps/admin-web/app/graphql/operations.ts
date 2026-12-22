@@ -52,7 +52,7 @@ export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
 
 // ----- reports from readers -----
-export const PENDING_REPORTS = 'query PendingReports { openReportCount }'
+export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!) { openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) }'
 export const REPORT_QUEUE = `query ReportQueue($s: ReportStatus!, $after: String) {
   reportQueue(status: $s, first: 20, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
@@ -60,6 +60,25 @@ export const REPORT_QUEUE = `query ReportQueue($s: ReportStatus!, $after: String
   }
 }`
 export const SET_REPORT_STATUS = 'mutation SetReportStatus($ids: [ID!]!, $s: ReportStatus!) { setReportStatus(ids: $ids, status: $s) }'
+
+// ----- comments -----
+export const COMMENT_QUEUE = `query CommentQueue($s: CommentQueueStatus!, $after: String) {
+  commentQueue(status: $s, first: 20, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes {
+      id version body spoiler hidden isReply createdAt editedAt words reports { reason count } author { id displayName username suspended }
+      chapterId chapterDisplayNumber chapterTitle workId workTitle
+    }
+  }
+}`
+export const MODERATE_COMMENT = 'mutation ModerateComment($id: ID!, $v: Int!, $a: ModerationAction!) { moderateComment(id: $id, version: $v, action: $a) }'
+export const COMMENT_SETTINGS = '{ commentSettings { enabled bannedWords suspensions { userId displayName username until reason createdAt } } }'
+export const ADD_BANNED_WORD = 'mutation AddBannedWord($w: String!) { addBannedWord(word: $w) { enabled } }'
+export const REMOVE_BANNED_WORD = 'mutation RemoveBannedWord($w: String!) { removeBannedWord(word: $w) { enabled } }'
+export const SUSPEND_COMMENTER = 'mutation SuspendCommenter($u: ID!, $d: Int, $r: String!) { suspendCommenter(userId: $u, days: $d, reason: $r) }'
+export const UNSUSPEND_COMMENTER = 'mutation UnsuspendCommenter($u: ID!) { unsuspendCommenter(userId: $u) }'
+export const WORK_COMMENTS = 'query WorkComments($w: ID!) { workCommentsEnabled(workId: $w) }'
+export const SET_COMMENTS_ENABLED = 'mutation SetCommentsEnabled($w: ID, $e: Boolean!) { setCommentsEnabled(workId: $w, enabled: $e) }'
 
 // ----- showcase (home page of the reader) -----
 const SHOWCASE_WORK = `id title type publicationStatus cover { ${IMAGE} }`

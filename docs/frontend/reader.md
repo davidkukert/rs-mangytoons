@@ -44,6 +44,9 @@ pela API.
   cima das páginas durante a leitura, com a tela rolada. Nos modos página a página,
   página dupla e horizontal, a barra inferior também tem espaço próprio. No modo vertical, a largura
   máxima da coluna vale para todos os ajustes (o zoom amplia a partir dela).
+- Comentários (`CommentsDrawer`, `CommentItem`, `CommentForm`) abrem numa gaveta, no fim do
+  capítulo e nos ajustes, para não revelar nada durante a leitura. Spoilers ficam cobertos
+  até a pessoa pedir; as respostas são carregadas sob demanda.
 - "Relatar problema" (`ReportDialog`) abre no fim do capítulo e nos ajustes de leitura, já
   na página atual; os atalhos de teclado ficam parados enquanto ele está aberto.
 - Tamanhos em `pageImageStyle`, a partir do espaço real (`--page-w`, `--page-h`), sem

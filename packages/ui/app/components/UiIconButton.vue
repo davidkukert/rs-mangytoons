@@ -6,6 +6,8 @@ import type { RouteLocationRaw } from 'vue-router'
  * Square button with only an icon. `label` is its accessible name and,
  * unless `tooltip` is false, also shown as a tooltip.
  */
+// listeners and attributes go to the button: the tooltip around it has no element
+defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
   icon: Component
   label: string
@@ -34,6 +36,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 16 : props.size === 'lg' 
   >
     <NuxtLink
       v-if="to && !disabled"
+      v-bind="$attrs"
       :to="to"
       :class="classes"
       :aria-label="label"
@@ -46,6 +49,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 16 : props.size === 'lg' 
     </NuxtLink>
     <button
       v-else
+      v-bind="$attrs"
       :type="type"
       :class="classes"
       :aria-label="label"

@@ -20,6 +20,7 @@
             "admin.access",
             "audit.read",
             "chapters.manage",
+            "comments.moderate",
             "content.purge",
             "dashboard.read",
             "media.upload",
@@ -724,9 +725,15 @@
         }
       }
     },
-    "230cbd600ff1f2e2e98b": {
+    "761ab82b408d13efd9cb": {
       "data": {
-        "openReportCount": 3
+        "openReportCount": 2,
+        "pendingCommentCount": 1
+      }
+    },
+    "72fbeb94a70f89833f15": {
+      "data": {
+        "workCommentsEnabled": true
       }
     }
   },

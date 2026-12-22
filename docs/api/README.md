@@ -264,6 +264,20 @@ Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(w
 
 As quatro últimas linhas exigem `showcase.manage`.
 
+### Comentários
+
+| Operação | Observação |
+|----------|------------|
+| `commentSpace(chapterId)` | se os comentários estão ligados, quantos há e se quem pede está suspenso |
+| `comments(chapterId)` / `commentReplies(commentId)` | mais novos primeiro / respostas em ordem; ocultos e excluídos só aparecem, sem texto, se tiverem respostas |
+| `addComment` / `editComment` / `deleteComment` | texto puro, até 1000 caracteres. `CONFLICT` onde estão desligados, `FORBIDDEN` para quem está suspenso. Até 10 envios a cada 5 minutos |
+| `reportComment(id, reason)` | uma denúncia por pessoa; o comentário entra na fila |
+| `commentQueue(status)` / `pendingCommentCount` | fila (`PENDING`) ou ocultos (`HIDDEN`), com denúncias e palavras encontradas (`comments.moderate`) |
+| `moderateComment(id, version, action)` | `KEEP`, `MARK_SPOILER`, `HIDE`, `RESTORE` ou `DELETE`; `CONFLICT` se o autor editou depois de `version` |
+| `commentSettings`, `addBannedWord`, `removeBannedWord` | palavras inteiras ou expressões, sem diferenciar maiúsculas e acentos; valem para textos novos e edições |
+| `suspendCommenter(userId, days, reason)` / `unsuspendCommenter` | sem `days`, até alguém liberar; moderadores não podem ser suspensos |
+| `setCommentsEnabled(workId, enabled)` | sem `workId`, vale para o site todo |
+
 ### Relatos de problemas
 
 | Operação | Observação |

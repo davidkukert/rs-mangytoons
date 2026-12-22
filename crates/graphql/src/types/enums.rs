@@ -137,3 +137,13 @@ pub enum NotificationKind {
     /// A problem the user reported in the chapter was resolved.
     ReportResolved,
 }
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::comment::CommentReason")]
+pub enum CommentReason {
+    Offensive,
+    /// Gives the story away without the spoiler mark.
+    Spoiler,
+    Spam,
+    Other,
+}
