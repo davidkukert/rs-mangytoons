@@ -5,6 +5,12 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.8.0] - 2026-12-23
+
+Leitura mais leve no celular e o aplicativo pronto para ser oferecido no site. Traz três
+migrações aditivas; veja `docs/operations/deploy.md`, inclusive como criar as cópias das páginas
+já enviadas.
+
 ### Páginas mais leves
 
 - As páginas dos capítulos ganham cópias menores, e o leitor usa a mais leve que ainda fica
@@ -713,7 +719,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.7.2...HEAD
+[Não publicado]: ../../compare/v0.8.0...HEAD
+[0.8.0]: ../../compare/v0.7.2...v0.8.0
 [0.7.2]: ../../compare/v0.7.1...v0.7.2
 [0.7.1]: ../../compare/v0.7.0...v0.7.1
 [0.7.0]: ../../compare/v0.6.0...v0.7.0

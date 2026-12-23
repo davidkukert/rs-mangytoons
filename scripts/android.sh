@@ -8,6 +8,8 @@ kind="${1:-debug}"
 case "$kind" in debug|release) ;; *) echo "usage: scripts/android.sh [debug|release]" >&2; exit 1 ;; esac
 [ -n "${ANDROID_HOME:-}" ] || { echo "ANDROID_HOME is not set (see docs/frontend/android.md)" >&2; exit 1; }
 [ -n "${JAVA_HOME:-}" ] || command -v java > /dev/null || { echo "Java 21 not found (see docs/frontend/android.md)" >&2; exit 1; }
+# apksigner looks for java only in the PATH
+[ -z "${JAVA_HOME:-}" ] || PATH="$JAVA_HOME/bin:$PATH"
 [ -x ../reader-web/node_modules/.bin/nuxt ] || (cd ../reader-web && npm ci)
 [ -x node_modules/.bin/cap ] || npm ci
 if [ "$kind" = release ]; then node build-web.mjs --release; else node build-web.mjs; fi

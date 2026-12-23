@@ -537,4 +537,3 @@ mudar de situação. Ligar exige `takesResponsibility: true` e fica na auditoria
 `setAppMinVersion(version)` (permissão `security.manage`) escolhe o aplicativo Android mais antigo que ainda
 funciona, no máximo a versão da própria API; vazio, todos. `appMinVersion` é pública: o
 aplicativo a consulta antes do login.
-
