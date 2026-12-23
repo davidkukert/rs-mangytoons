@@ -1,8 +1,6 @@
 //! Volumes, chapters, pages and media uploads.
 
-mod common;
-
-use common::{data, error_code, png, Session, TestApp};
+use crate::common::{data, error_code, png, Session, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 

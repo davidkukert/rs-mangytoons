@@ -1,10 +1,8 @@
 //! GraphQL foundation: schema contract, queries, pagination, errors and limits.
 
-mod common;
-
 use std::collections::HashSet;
 
-use common::{data, error_code, TestApp};
+use crate::common::{data, error_code, TestApp};
 use serde_json::json;
 use sqlx::PgPool;
 

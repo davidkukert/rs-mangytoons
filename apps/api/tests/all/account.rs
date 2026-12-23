@@ -1,8 +1,6 @@
 //! The person's data: a copy of it, and the end of the account.
 
-mod common;
-
-use common::{data, error_code, TestApp};
+use crate::common::{data, error_code, TestApp};
 use serde_json::json;
 use sqlx::PgPool;
 
@@ -46,7 +44,7 @@ async fn leaving(pool: PgPool) {
     let app = TestApp::seeded(pool.clone()).await;
     let ana = app.register("ana").await;
     let chief = app.user_with_role("chefe", "admin").await;
-    let password = common::PASSWORD;
+    let password = crate::common::PASSWORD;
     sqlx::query(
         "INSERT INTO comments (id, work_id, chapter_id, user_id, body) \
          SELECT gen_random_uuid(), work_id, id, $1::uuid, 'some' FROM chapters WHERE work_id = $2::uuid LIMIT 1",

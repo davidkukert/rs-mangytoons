@@ -1,9 +1,7 @@
 //! Scheduled publication of chapters.
 
-mod common;
-
+use crate::common::{data, error_code, png, Session, TestApp};
 use application::content::ScheduledRun;
-use common::{data, error_code, png, Session, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 

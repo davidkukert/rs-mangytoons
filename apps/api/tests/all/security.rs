@@ -1,13 +1,11 @@
 //! Security hardening: authorization of every administrative operation,
 //! global rate limiting, response headers, metrics access and caching.
 
-mod common;
-
+use crate::common::{data, error_code, test_config_with, TestApp};
 use axum::{
     body::Body,
     http::{header, Request, StatusCode},
 };
-use common::{data, error_code, test_config_with, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -154,7 +152,11 @@ async fn uploads_are_rejected_without_permission(pool: PgPool) {
             Some(&reader.access),
             q,
             json!({ "c": CHAPTER, "f": [null] }),
-            vec![("variables.f.0".into(), "a.png".into(), common::png(32, 32))],
+            vec![(
+                "variables.f.0".into(),
+                "a.png".into(),
+                crate::common::png(32, 32),
+            )],
         )
         .await;
     assert_eq!(status, 403);

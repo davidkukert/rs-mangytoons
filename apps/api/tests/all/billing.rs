@@ -1,9 +1,7 @@
 //! Paid access: buying, giving up, renewing and chapters for subscribers.
 
-mod common;
-
+use crate::common::{data, error_code, Session, TestApp};
 use axum::{body::Body, http::Request};
-use common::{data, error_code, Session, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use tower::ServiceExt;

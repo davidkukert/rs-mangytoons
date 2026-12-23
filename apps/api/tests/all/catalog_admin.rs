@@ -1,8 +1,6 @@
 //! Catalog management: CRUD, publication, soft delete, bulk actions, audit.
 
-mod common;
-
-use common::{data, error_code, TestApp};
+use crate::common::{data, error_code, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 

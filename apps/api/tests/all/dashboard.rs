@@ -1,8 +1,6 @@
 //! Administration dashboard indicators.
 
-mod common;
-
-use common::{data, error_code, TestApp};
+use crate::common::{data, error_code, TestApp};
 use serde_json::json;
 use sqlx::PgPool;
 

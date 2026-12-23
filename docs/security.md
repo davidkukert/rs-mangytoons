@@ -40,7 +40,7 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - Toda regra fica na camada de aplicação (`actor.require(Permission::…)`), antes de
   qualquer leitura ou validação, para não revelar se um registro existe nem expor
   detalhes de validação.
-- `apps/api/tests/security.rs` percorre **todas** as consultas e mutações
+- `apps/api/tests/all/security.rs` percorre **todas** as consultas e mutações
   administrativas como anônimo (espera `UNAUTHENTICATED`) e como leitor (espera
   `FORBIDDEN`), e confere que nada mudou. Ao criar uma operação administrativa,
   acrescente-a a `admin_operations()`.

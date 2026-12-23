@@ -1,8 +1,6 @@
 //! Authentication, sessions, password reset and authorization.
 
-mod common;
-
-use common::{data, error_code, session_from, TestApp, PASSWORD};
+use crate::common::{data, error_code, session_from, TestApp, PASSWORD};
 use serde_json::json;
 use sqlx::PgPool;
 

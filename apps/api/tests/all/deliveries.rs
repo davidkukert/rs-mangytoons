@@ -1,9 +1,7 @@
 //! Notices by push and in the daily e-mail.
 
-mod common;
-
+use crate::common::{data, error_code, session_from, Session, TestApp, PASSWORD};
 use chrono::{Duration, Utc};
-use common::{data, error_code, session_from, Session, TestApp, PASSWORD};
 use infrastructure::push::PushError;
 use serde_json::{json, Value};
 use sqlx::PgPool;

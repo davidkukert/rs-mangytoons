@@ -81,7 +81,9 @@ temporário (`#[sqlx::test]`), por isso `DATABASE_URL` precisa estar definido
 (`scripts/check.sh` carrega o `.env`).
 
 Verificações antes de fechar uma fase: `scripts/check.sh` (fmt, clippy,
-testes Rust, lint/typecheck/testes dos frontends, `git diff --check`).
+testes Rust, lint/typecheck/testes dos frontends, `git diff --check`). Ela avisa quando
+`target/` passa de 15 GB: `cargo clean --workspace` apaga o que se acumulou e mantém as
+bibliotecas externas compiladas.
 
 Qualidade:
 

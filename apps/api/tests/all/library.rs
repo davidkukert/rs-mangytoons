@@ -1,11 +1,9 @@
 //! Library, favorites, reading progress (sync/conflicts), history and stats.
 
-mod common;
-
 use std::sync::Arc;
 
+use crate::common::{data, error_code, session_from, Session, TestApp, PASSWORD};
 use chrono::{Duration, Utc};
-use common::{data, error_code, session_from, Session, TestApp, PASSWORD};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 

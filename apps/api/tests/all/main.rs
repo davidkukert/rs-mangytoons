@@ -1,0 +1,28 @@
+//! The integration tests of the API, in one program: 22 of them took long to
+//! link and some 100 MB each. One file per subject; run one with
+//! `cargo test -p api --test all <file>::`.
+
+mod common;
+
+mod account;
+mod auth;
+mod billing;
+mod catalog_admin;
+mod comments;
+mod content;
+mod dashboard;
+mod deliveries;
+mod downloads;
+mod graphql_foundation;
+mod health;
+mod library;
+mod migrations;
+mod notifications;
+mod profiles;
+mod ratings;
+mod reading_lists;
+mod reports;
+mod scheduling;
+mod security;
+mod shared_lists;
+mod showcase;

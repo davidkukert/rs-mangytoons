@@ -1,8 +1,6 @@
 //! Ratings of works and the reading performance shown in the panel.
 
-mod common;
-
-use common::{data, error_code, Session, TestApp};
+use crate::common::{data, error_code, Session, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 

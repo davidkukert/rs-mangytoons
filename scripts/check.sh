@@ -23,3 +23,8 @@ else
   echo "==> visual regression: skipped (needs Docker and both apps generated with NUXT_UI_GALLERY=1)"
 fi
 git diff --check
+# Cargo never deletes the output of older code
+size="$(du -sm target 2> /dev/null | cut -f1)"
+if [ "${size:-0}" -gt 15000 ]; then
+  echo "target/ has $((size / 1000)) GB. To free most of it: cargo clean --workspace"
+fi

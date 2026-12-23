@@ -1,8 +1,6 @@
 //! Lists edited by a group, and comments on public lists.
 
-mod common;
-
-use common::{data, error_code, Session, TestApp};
+use crate::common::{data, error_code, Session, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 

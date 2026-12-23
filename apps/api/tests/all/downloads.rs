@@ -1,9 +1,7 @@
 //! Offline reading: only for subscribers, only where the work allows it.
 
-mod common;
-
+use crate::common::{data, error_code, Session, TestApp};
 use axum::{body::Body, http::Request};
-use common::{data, error_code, Session, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -60,7 +58,11 @@ async fn only_subscribers_and_only_where_allowed(pool: PgPool) {
     .unwrap();
 
     let q = "mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { id } }";
-    let file = ("variables.f.0".into(), "1.png".into(), common::png(40, 60));
+    let file = (
+        "variables.f.0".into(),
+        "1.png".into(),
+        crate::common::png(40, 60),
+    );
     let vars = json!({ "c": chapter, "f": [null] });
     let (_, res) = app.upload(Some(&editor.access), q, vars, vec![file]).await;
     data(res);
@@ -80,7 +82,7 @@ async fn only_subscribers_and_only_where_allowed(pool: PgPool) {
         .unwrap();
     assert!(can(&app, &ana).await);
     let (status, size) = page(&app, Some(&ana), &chapter, 1).await;
-    assert!(status == 200 && size == common::png(40, 60).len());
+    assert!(status == 200 && size == crate::common::png(40, 60).len());
     assert_eq!(page(&app, Some(&ana), &chapter, 999).await.0, 404);
     let nobody = "0193f000-0000-7000-8000-00000000dead";
     let c = check(&app, &ana, &[&chapter, nobody]).await;
