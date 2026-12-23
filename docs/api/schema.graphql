@@ -451,6 +451,21 @@ type ChapterReadState {
 	lastReadAt: DateTime!
 }
 
+type ChapterStats {
+	id: ID!
+	workId: ID!
+	workTitle: String!
+	displayNumber: String!
+	title: String!
+	reads: Int!
+	finishes: Int!
+	"""
+	People with an account who have this as their last chapter for more
+	than 14 days, with more to read. `null` when not for one work.
+	"""
+	stopped: Int
+}
+
 enum ChapterStatus {
 	DRAFT
 	PUBLISHED
@@ -1713,6 +1728,12 @@ type Mutation {
 	Requires `works.manage`.
 	"""
 	unlinkWorkSource(workId: ID!, source: WorkSource!): Boolean!
+	"""
+	A visitor opened (or finished) a chapter: adds one to the sums of the
+	day. Public. Does nothing when signed in, as that is counted with the
+	reading progress. The browser sends each only once a day.
+	"""
+	countReading(chapterId: ID!, finished: Boolean! = false): Boolean!
 }
 
 """
@@ -2339,6 +2360,10 @@ type Query {
 	"""
 	sourceCover(source: WorkSource!, externalId: String!): SourceCoverImage
 	"""
+	What is read, only in sums. Requires `stats.view`.
+	"""
+	siteStats(days: Int! = 30, workId: ID): SiteStats!
+	"""
 	Requires `users.read`.
 	"""
 	users(filter: UserFilterInput, first: Int, after: String): UserConnection!
@@ -2772,6 +2797,21 @@ type Session {
 	current: Boolean!
 }
 
+type SiteStats {
+	"""
+	Oldest first, with the days without reading.
+	"""
+	days: [StatsDay!]!
+	"""
+	The most read. Empty for one work.
+	"""
+	works: [WorkStats!]!
+	"""
+	The most read, or all of one work, in order.
+	"""
+	chapters: [ChapterStats!]!
+}
+
 type SourceCoverImage {
 	contentType: String!
 	base64: String!
@@ -2860,6 +2900,45 @@ type SourceWork {
 type SourceWorkResult {
 	work: SourceWork
 	problem: SourceProblem
+}
+
+"""
+One day of Brasília.
+"""
+type StatsDay {
+	"""
+	`YYYY-MM-DD`.
+	"""
+	day: String!
+	"""
+	A person counts once a day for each chapter.
+	"""
+	reads: Int!
+	finishes: Int!
+	"""
+	Part of `reads`: without an account.
+	"""
+	visitorReads: Int!
+	"""
+	`null` for one work.
+	"""
+	newAccounts: Int
+	"""
+	`null` for one work, or without `billing.manage`.
+	"""
+	subscriptions: SubscriptionStats
+}
+
+type SubscriptionStats {
+	"""
+	Paid, new or renewed.
+	"""
+	sold: Int!
+	"""
+	The access that was bought ended, and the person didn't go on.
+	"""
+	ended: Int!
+	refunded: Int!
 }
 
 enum TaxonomyKind {
@@ -3221,6 +3300,13 @@ type WorkSourceLink {
 type WorkSourceSetting {
 	source: WorkSource!
 	enabled: Boolean!
+}
+
+type WorkStats {
+	id: ID!
+	title: String!
+	reads: Int!
+	finishes: Int!
 }
 
 enum WorkStatus {

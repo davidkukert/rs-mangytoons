@@ -24,6 +24,7 @@ pub mod sessions;
 pub mod share;
 pub mod showcase;
 pub mod sources;
+pub mod stats;
 pub mod terms;
 pub mod users;
 pub mod works;

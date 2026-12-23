@@ -32,6 +32,7 @@ mod seed_art;
 pub mod share;
 pub mod showcase;
 pub mod sources;
+pub mod stats;
 pub mod system;
 pub mod users;
 

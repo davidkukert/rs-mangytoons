@@ -3,7 +3,7 @@ import { UsersRound } from 'lucide-vue-next'
 import { longDay, niceMax, shortDay } from '~/utils/dashboard'
 
 /**
- * Active readers per day: one series, so one color and no legend. Columns
+ * Something counted per day (or week): one series, so one color and no legend. Columns
  * grow from a single baseline (≤ 24px, rounded top); the axis has three
  * recessive gridlines. Hover or keyboard (arrows inside the chart) shows the
  * day's value; the table below the chart has every number without hovering.
@@ -12,6 +12,8 @@ const props = defineProps<{
   points: { day: string, value: number }[]
   /** what is counted, for the accessible name and tooltip ("leitores") */
   unit: string
+  /** each point is a week, named by its first day */
+  byWeek?: boolean
   /** dims the chart while new data loads (the frame stays) */
   stale?: boolean
 }>()
@@ -48,9 +50,11 @@ function onKey(e: KeyboardEvent) {
   active.value = Math.min(n - 1, Math.max(0, next))
 }
 
+const nameOf = (day: string) => (props.byWeek ? `semana de ${longDay(day)}` : longDay(day))
+
 const summary = computed(() => {
   if (empty.value) return `Sem ${props.unit} no período`
-  return `${props.unit} por dia: ${total.value.toLocaleString('pt-BR')} no período, pico de ${peak.value!.value} em ${longDay(peak.value!.day)}. Use as setas para ver cada dia.`
+  return `${props.unit} por ${props.byWeek ? 'semana' : 'dia'}: ${total.value.toLocaleString('pt-BR')} no período, pico de ${peak.value!.value} em ${nameOf(peak.value!.day)}. Use as setas para ver cada ${props.byWeek ? 'semana' : 'dia'}.`
 })
 </script>
 
@@ -113,7 +117,7 @@ const summary = computed(() => {
           aria-live="polite"
         >
           <span><strong>{{ hovered.value.toLocaleString('pt-BR') }}</strong> {{ unit }}</span>
-          <span class="tip-day">{{ longDay(hovered.day) }}</span>
+          <span class="tip-day">{{ nameOf(hovered.day) }}</span>
         </div>
         <div
           v-if="empty"

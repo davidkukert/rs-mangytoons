@@ -29,3 +29,4 @@ mod share;
 mod shared_lists;
 mod showcase;
 mod sources;
+mod stats;

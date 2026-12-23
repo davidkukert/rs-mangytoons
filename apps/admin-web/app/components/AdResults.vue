@@ -2,6 +2,7 @@
 import { Download } from 'lucide-vue-next'
 import { AD_DAYS } from '~/graphql/operations'
 import { AD_POSITIONS, adDaysCsv, byDay, byPosition, clickRate, sumOf, type AdDay, type AdRow } from '~/utils/ads'
+import { downloadCsv } from '~/utils/csv'
 
 /** How many times an ad was seen and clicked, by day and by place. */
 const props = defineProps<{ ad: AdRow | null }>()
@@ -24,11 +25,7 @@ const TABLES = computed(() => [
 ])
 const number = (n: number) => n.toLocaleString('pt-BR')
 
-function download() {
-  const url = URL.createObjectURL(new Blob([adDaysCsv(data.value ?? [])], { type: 'text/csv;charset=utf-8' }))
-  Object.assign(document.createElement('a'), { href: url, download: `anuncio-${days.value}-dias.csv` }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
+const download = () => downloadCsv(`anuncio-${days.value}-dias`, adDaysCsv(data.value ?? []))
 </script>
 
 <template>

@@ -87,26 +87,10 @@ const TOP_COLUMNS: UiColumn[] = [
   <div class="dashboard">
     <div class="head">
       <h1>Painel</h1>
-      <div
-        class="periods"
-        role="radiogroup"
-        aria-label="Período"
-      >
-        <button
-          v-for="p in PERIODS"
-          :key="p"
-          type="button"
-          role="radio"
-          class="period"
-          :aria-checked="days === p"
-          :tabindex="days === p ? 0 : -1"
-          @click="days = p"
-          @keydown.right.prevent="days = PERIODS[(PERIODS.indexOf(days) + 1) % PERIODS.length]!"
-          @keydown.left.prevent="days = PERIODS[(PERIODS.indexOf(days) + PERIODS.length - 1) % PERIODS.length]!"
-        >
-          {{ p }} dias
-        </button>
-      </div>
+      <PeriodPicker
+        v-model="days"
+        :periods="PERIODS"
+      />
     </div>
 
     <StateBlock
@@ -292,6 +276,7 @@ const TOP_COLUMNS: UiColumn[] = [
 <style scoped>
 .dashboard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
@@ -305,32 +290,6 @@ const TOP_COLUMNS: UiColumn[] = [
 
 .head h1 {
   margin: 0;
-}
-
-.periods {
-  display: inline-flex;
-  gap: var(--space-0-5);
-  padding: var(--space-0-5);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-}
-
-.period {
-  padding: var(--space-1) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-
-.period[aria-checked='true'] {
-  background: var(--surface);
-  color: var(--fg);
-  box-shadow: var(--shadow-sm);
 }
 
 /* 3 × 2 on wide screens, 2 × 3, then one column: never an orphan card */

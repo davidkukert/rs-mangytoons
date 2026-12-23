@@ -489,6 +489,15 @@ e desligar, `sources.manage`. Consultar não salva nada: quem cria a obra é `cr
 Quando a fonte não responde, limita ou recusa, a resposta traz `problem` em vez de um erro. As
 respostas ficam guardadas por até 1 hora, e o total de perguntas por minuto é limitado para todos.
 
+## Estatísticas de leitura
+
+`siteStats(days: Int = 30, workId: ID)` (permissão `stats.view`, `days` entre 1 e 366): leituras por dia de Brasília, as 100 obras e os 100 capítulos mais lidos. Com `workId`, todos os capítulos publicados da obra, em ordem, e quantos pararam em cada um.
+
+- **Leitura:** uma pessoa conta uma vez por dia em cada capítulo. **Terminada:** na primeira vez que chega à última página.
+- Quem tem conta é contado por `updateReadingProgress`. Visitantes, por `countReading(chapterId, finished)`, pública: conta só capítulo aberto a todos, não faz nada com sessão iniciada e, depois de 300 por hora do mesmo IP, para de contar sem dar erro. Quem garante "uma vez por dia" para visitantes é o navegador, então esse número é aproximado.
+- `subscriptions` (pagas, encerradas sem continuação e devolvidas) só vem para quem também tem `billing.manage`.
+- Obras na lixeira saem das listas, mas continuam no total por dia.
+
 ## Painel (dashboard)
 
 `adminDashboard(days: Int = 14)` (permissão `dashboard.read`, `days` entre 1 e 180; `topWorks` traz `cover`)

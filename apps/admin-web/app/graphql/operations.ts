@@ -42,6 +42,13 @@ export const WORK_INSIGHTS = `query WorkInsights($w: ID!) {
     chapters { id displayNumber title readers finished stopped }
   }
 }`
+export const SITE_STATS = `query SiteStats($d: Int!, $w: ID) {
+  siteStats(days: $d, workId: $w) {
+    days { day reads finishes visitorReads newAccounts subscriptions { sold ended refunded } }
+    works { id title reads finishes }
+    chapters { id workId workTitle displayNumber title reads finishes stopped }
+  }
+}`
 export const CREATE_WORK = `mutation CreateWork($i: CreateWorkInput!) { createWork(input: $i) { id } }`
 export const UPDATE_WORK = `mutation UpdateWork($id: ID!, $i: UpdateWorkInput!) { updateWork(id: $id, input: $i) { ${WORK_FULL} } }`
 export const WORK_ACTION = (name: 'publishWork' | 'unpublishWork' | 'archiveWork' | 'deleteWork' | 'restoreWork') =>

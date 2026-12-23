@@ -1,5 +1,6 @@
 /** Ads sold by the site itself. */
 import { fromLocalInput, toLocalInput } from './schedule'
+import { toCsv } from './csv'
 
 export type AdPosition = 'HOME' | 'CATALOG' | 'WORK' | 'CHAPTER_END'
 export const AD_POSITIONS: Record<AdPosition, string> = {
@@ -123,11 +124,8 @@ export function clickRate(s: Sums): string {
   return s.views ? (s.clicks / s.views).toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: 2 }) : '—'
 }
 
-/** For spreadsheets in Portuguese: `;` between columns, and the mark that keeps the accents. */
-export function adDaysCsv(list: AdDay[]): string {
-  const rows = list.map(d => [d.day, AD_POSITIONS[d.position], d.views, d.clicks].join(';'))
-  return `\uFEFF${['Dia;Lugar;Exibições;Cliques', ...rows].join('\r\n')}\r\n`
-}
+export const adDaysCsv = (list: AdDay[]) =>
+  toCsv(['Dia', 'Lugar', 'Exibições', 'Cliques'], list.map(d => [d.day, AD_POSITIONS[d.position], d.views, d.clicks]))
 
 export const AD_SOURCES = { OWN: 'Só próprios', OWN_FIRST: 'Próprios primeiro, e a rede quando não houver', NETWORK: 'Só a rede' }
 export interface AdNetwork {

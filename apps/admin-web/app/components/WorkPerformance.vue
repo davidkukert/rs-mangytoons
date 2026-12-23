@@ -55,27 +55,7 @@ const COLUMNS: UiColumn[] = [
       v-if="insights"
       class="performance"
     >
-      <ul
-        class="tiles"
-        aria-label="Resumo"
-      >
-        <li
-          v-for="t in tiles"
-          :key="t.label"
-          class="tile"
-        >
-          <span class="tile-label">
-            <component
-              :is="t.icon"
-              :size="16"
-              aria-hidden="true"
-            />
-            {{ t.label }}
-          </span>
-          <strong class="tile-value">{{ t.value }}</strong>
-          <span class="tile-note">{{ t.note }}</span>
-        </li>
-      </ul>
+      <StatTiles :tiles="tiles" />
 
       <section aria-labelledby="h-leitura">
         <h2 id="h-leitura">
@@ -86,6 +66,12 @@ const COLUMNS: UiColumn[] = [
             Onde mais gente parou: <strong>{{ worst.map(c => `Cap. ${c.displayNumber} (${n(c.stopped)})`).join(', ') }}</strong>.
           </template>
           “Pararam aqui” conta quem não lê a obra há mais de 14 dias e ainda tinha o que ler.
+          <NuxtLink
+            v-if="can('stats.view')"
+            :to="{ path: '/estatisticas', query: { obra: workId } }"
+          >
+            Ver leituras por dia
+          </NuxtLink>
         </p>
         <UiDataTable
           :columns="COLUMNS"
@@ -180,44 +166,6 @@ const COLUMNS: UiColumn[] = [
   margin: 0 0 var(--space-2);
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tile {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  border: var(--border-width) solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.tile-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-.tile-value {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  line-height: var(--leading-tight);
-}
-
-.tile-note {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 .lead {
   margin: 0 0 var(--space-4);
   max-width: 75ch;
@@ -273,21 +221,5 @@ const COLUMNS: UiColumn[] = [
   color: var(--muted);
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-@media (width < 1200px) {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (width < 640px) {
-  .tiles {
-    gap: var(--space-3);
-  }
-
-  .tile {
-    padding: var(--space-3);
-  }
 }
 </style>

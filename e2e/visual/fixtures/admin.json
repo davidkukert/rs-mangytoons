@@ -6,7 +6,8 @@
   "pages": {
     "dashboard": "/",
     "works": "/obras",
-    "work": "/obras/0193f000-0000-7000-8000-000000000505"
+    "work": "/obras/0193f000-0000-7000-8000-000000000505",
+    "stats": "/estatisticas"
   },
   "responses": {
     "20d3481046a6975d7fc5": {
@@ -19,6 +20,7 @@
           "permissions": [
             "admin.access",
             "audit.read",
+            "billing.manage",
             "chapters.manage",
             "comments.moderate",
             "content.purge",
@@ -27,6 +29,7 @@
             "reports.manage",
             "roles.manage",
             "showcase.manage",
+            "stats.view",
             "taxonomy.manage",
             "users.manage",
             "users.read",
@@ -763,6 +766,522 @@
           "sources": [],
           "shareTitle": "",
           "shareDescription": ""
+        }
+      }
+    },
+    "2096fc1fd30fdb353e36": {
+      "data": {
+        "siteStats": {
+          "days": [
+            {
+              "day": "2026-11-22",
+              "reads": 240,
+              "finishes": 173,
+              "visitorReads": 96,
+              "newAccounts": 3,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 1,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-23",
+              "reads": 283,
+              "finishes": 204,
+              "visitorReads": 113,
+              "newAccounts": 8,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-24",
+              "reads": 326,
+              "finishes": 235,
+              "visitorReads": 130,
+              "newAccounts": 4,
+              "subscriptions": {
+                "sold": 2,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-25",
+              "reads": 279,
+              "finishes": 201,
+              "visitorReads": 112,
+              "newAccounts": 9,
+              "subscriptions": {
+                "sold": 3,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-26",
+              "reads": 322,
+              "finishes": 232,
+              "visitorReads": 129,
+              "newAccounts": 5,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-27",
+              "reads": 395,
+              "finishes": 284,
+              "visitorReads": 158,
+              "newAccounts": 10,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-28",
+              "reads": 438,
+              "finishes": 315,
+              "visitorReads": 175,
+              "newAccounts": 6,
+              "subscriptions": {
+                "sold": 2,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-29",
+              "reads": 361,
+              "finishes": 260,
+              "visitorReads": 144,
+              "newAccounts": 11,
+              "subscriptions": {
+                "sold": 3,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-11-30",
+              "reads": 314,
+              "finishes": 226,
+              "visitorReads": 126,
+              "newAccounts": 7,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-01",
+              "reads": 357,
+              "finishes": 257,
+              "visitorReads": 143,
+              "newAccounts": 3,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 1,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-02",
+              "reads": 310,
+              "finishes": 223,
+              "visitorReads": 124,
+              "newAccounts": 8,
+              "subscriptions": {
+                "sold": 2,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-03",
+              "reads": 353,
+              "finishes": 254,
+              "visitorReads": 141,
+              "newAccounts": 4,
+              "subscriptions": {
+                "sold": 3,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-04",
+              "reads": 516,
+              "finishes": 372,
+              "visitorReads": 206,
+              "newAccounts": 9,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 0,
+                "refunded": 1
+              }
+            },
+            {
+              "day": "2026-12-05",
+              "reads": 469,
+              "finishes": 338,
+              "visitorReads": 188,
+              "newAccounts": 5,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-06",
+              "reads": 392,
+              "finishes": 282,
+              "visitorReads": 157,
+              "newAccounts": 10,
+              "subscriptions": {
+                "sold": 2,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-07",
+              "reads": 345,
+              "finishes": 248,
+              "visitorReads": 138,
+              "newAccounts": 6,
+              "subscriptions": {
+                "sold": 3,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-08",
+              "reads": 388,
+              "finishes": 279,
+              "visitorReads": 155,
+              "newAccounts": 11,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-09",
+              "reads": 431,
+              "finishes": 310,
+              "visitorReads": 172,
+              "newAccounts": 7,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-10",
+              "reads": 384,
+              "finishes": 276,
+              "visitorReads": 154,
+              "newAccounts": 3,
+              "subscriptions": {
+                "sold": 2,
+                "ended": 1,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-11",
+              "reads": 547,
+              "finishes": 394,
+              "visitorReads": 219,
+              "newAccounts": 8,
+              "subscriptions": {
+                "sold": 3,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-12",
+              "reads": 500,
+              "finishes": 360,
+              "visitorReads": 200,
+              "newAccounts": 4,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-13",
+              "reads": 423,
+              "finishes": 305,
+              "visitorReads": 169,
+              "newAccounts": 9,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-14",
+              "reads": 376,
+              "finishes": 271,
+              "visitorReads": 150,
+              "newAccounts": 5,
+              "subscriptions": {
+                "sold": 2,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-15",
+              "reads": 419,
+              "finishes": 302,
+              "visitorReads": 168,
+              "newAccounts": 10,
+              "subscriptions": {
+                "sold": 3,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-16",
+              "reads": 462,
+              "finishes": 333,
+              "visitorReads": 185,
+              "newAccounts": 6,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-17",
+              "reads": 415,
+              "finishes": 299,
+              "visitorReads": 166,
+              "newAccounts": 11,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-18",
+              "reads": 578,
+              "finishes": 416,
+              "visitorReads": 231,
+              "newAccounts": 7,
+              "subscriptions": {
+                "sold": 2,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-19",
+              "reads": 531,
+              "finishes": 382,
+              "visitorReads": 212,
+              "newAccounts": 3,
+              "subscriptions": {
+                "sold": 3,
+                "ended": 1,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-20",
+              "reads": 454,
+              "finishes": 327,
+              "visitorReads": 182,
+              "newAccounts": 8,
+              "subscriptions": {
+                "sold": 0,
+                "ended": 0,
+                "refunded": 0
+              }
+            },
+            {
+              "day": "2026-12-21",
+              "reads": 497,
+              "finishes": 358,
+              "visitorReads": 199,
+              "newAccounts": 4,
+              "subscriptions": {
+                "sold": 1,
+                "ended": 0,
+                "refunded": 0
+              }
+            }
+          ],
+          "works": [
+            {
+              "id": "0193f000-0000-7000-8000-000000000501",
+              "title": "Jardim de Neon",
+              "reads": 5200,
+              "finishes": 3900
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000502",
+              "title": "Café na Lua",
+              "reads": 4070,
+              "finishes": 2940
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000503",
+              "title": "O Último Farol",
+              "reads": 2940,
+              "finishes": 1980
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000504",
+              "title": "Cidade Submersa",
+              "reads": 1810,
+              "finishes": 1020
+            }
+          ],
+          "chapters": [
+            {
+              "id": "0193f000-0000-7000-8000-000000000610",
+              "workId": "0193f000-0000-7000-8000-000000000501",
+              "workTitle": "Jardim de Neon",
+              "displayNumber": "1",
+              "title": "O começo",
+              "reads": 1400,
+              "finishes": 1100,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000611",
+              "workId": "0193f000-0000-7000-8000-000000000502",
+              "workTitle": "Café na Lua",
+              "displayNumber": "1",
+              "title": "",
+              "reads": 1317,
+              "finishes": 1029,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000612",
+              "workId": "0193f000-0000-7000-8000-000000000503",
+              "workTitle": "O Último Farol",
+              "displayNumber": "1",
+              "title": "",
+              "reads": 1234,
+              "finishes": 958,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000613",
+              "workId": "0193f000-0000-7000-8000-000000000501",
+              "workTitle": "Jardim de Neon",
+              "displayNumber": "2",
+              "title": "",
+              "reads": 1151,
+              "finishes": 887,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000614",
+              "workId": "0193f000-0000-7000-8000-000000000502",
+              "workTitle": "Café na Lua",
+              "displayNumber": "2",
+              "title": "O começo",
+              "reads": 1068,
+              "finishes": 816,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000615",
+              "workId": "0193f000-0000-7000-8000-000000000503",
+              "workTitle": "O Último Farol",
+              "displayNumber": "2",
+              "title": "",
+              "reads": 985,
+              "finishes": 745,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000616",
+              "workId": "0193f000-0000-7000-8000-000000000501",
+              "workTitle": "Jardim de Neon",
+              "displayNumber": "3",
+              "title": "",
+              "reads": 902,
+              "finishes": 674,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000617",
+              "workId": "0193f000-0000-7000-8000-000000000502",
+              "workTitle": "Café na Lua",
+              "displayNumber": "3",
+              "title": "",
+              "reads": 819,
+              "finishes": 603,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000618",
+              "workId": "0193f000-0000-7000-8000-000000000503",
+              "workTitle": "O Último Farol",
+              "displayNumber": "3",
+              "title": "O começo",
+              "reads": 736,
+              "finishes": 532,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000619",
+              "workId": "0193f000-0000-7000-8000-000000000501",
+              "workTitle": "Jardim de Neon",
+              "displayNumber": "4",
+              "title": "",
+              "reads": 653,
+              "finishes": 461,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000620",
+              "workId": "0193f000-0000-7000-8000-000000000502",
+              "workTitle": "Café na Lua",
+              "displayNumber": "4",
+              "title": "",
+              "reads": 570,
+              "finishes": 390,
+              "stopped": null
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000621",
+              "workId": "0193f000-0000-7000-8000-000000000503",
+              "workTitle": "O Último Farol",
+              "displayNumber": "4",
+              "title": "",
+              "reads": 487,
+              "finishes": 319,
+              "stopped": null
+            }
+          ]
         }
       }
     }

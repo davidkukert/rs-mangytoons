@@ -49,6 +49,8 @@ pub mod policy {
     /// Beyond these, an address stops counting in the results of the ads.
     pub const AD_VIEWS_PER_IP: Limit = Limit::per(600, 3600);
     pub const AD_CLICKS_PER_IP: Limit = Limit::per(30, 3600);
+    /// Beyond this, an address stops counting in the reading statistics.
+    pub const READINGS_PER_IP: Limit = Limit::per(300, 3600);
     pub const REPORTS_PER_USER: Limit = Limit::per(20, 3600);
     pub const PASSWORD_CHANGE_PER_USER: Limit = Limit::per(10, 3600);
 }

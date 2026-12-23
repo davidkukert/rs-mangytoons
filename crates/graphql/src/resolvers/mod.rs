@@ -20,6 +20,7 @@ mod reading_lists;
 mod reports;
 mod showcase;
 mod sources;
+mod stats;
 mod system;
 
 use async_graphql::MergedObject;
@@ -42,6 +43,7 @@ pub struct QueryRoot(
     reports::ReportQuery,
     showcase::ShowcaseQuery,
     sources::SourceQuery,
+    stats::StatsQuery,
     admin::AdminQuery,
     billing::BillingQuery,
     dashboard::DashboardQuery,
@@ -69,4 +71,5 @@ pub struct MutationRoot(
     reports::ReportMutation,
     showcase::ShowcaseMutation,
     sources::SourceMutation,
+    stats::StatsMutation,
 );

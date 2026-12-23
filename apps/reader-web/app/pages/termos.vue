@@ -131,6 +131,11 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Segurança</strong> (endereço IP, navegador e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.</li>
     </ul>
     <p>
+      Também somamos quantas vezes cada capítulo é lido por dia, com ou sem
+      conta. São só somas, que não dizem quem leu; para não contar duas vezes,
+      o seu navegador lembra, até o dia seguinte, o que já contou.
+    </p>
+    <p>
       Não vendemos seus dados e, sem você aceitar, não usamos cookies nem
       rastreadores de outras empresas (veja <a href="#anuncios">Anúncios</a>). No seu navegador ou aplicativo ficam só a sessão, suas
       preferências, a leitura ainda não enviada e os capítulos que você baixar.

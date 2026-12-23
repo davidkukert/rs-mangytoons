@@ -235,7 +235,7 @@ impl App {
         } else {
             None
         };
-        let first_read = repos::library::record_history(
+        let recorded = repos::library::record_history(
             &mut tx,
             user,
             chapter.work_id,
@@ -245,8 +245,18 @@ impl App {
             written.is_some() || duplicate,
         )
         .await?;
-        if first_read {
+        if recorded.first {
             repos::library::increment_views(&mut tx, chapter.work_id).await?;
+        }
+        if recorded.first_today || recorded.finished {
+            repos::stats::count_reading(
+                &mut *tx,
+                chapter.id,
+                false,
+                recorded.first_today,
+                recorded.finished,
+            )
+            .await?;
         }
         repos::notifications::mark_chapter_read(&mut *tx, user, chapter.id).await?;
         let outcome = match (written, stored) {

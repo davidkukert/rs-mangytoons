@@ -122,5 +122,7 @@ test('record the admin screens', async ({ page, request }) => {
   expect(work).toBeTruthy()
   await page.goto(`${ADMIN_URL}${work}`)
   await settle(page)
-  await rec.save('admin', { dashboard: '/', works: '/obras', work: work! }, { [SESSION_KEYS.admin]: session }, request)
+  await page.goto(`${ADMIN_URL}/estatisticas`)
+  await settle(page)
+  await rec.save('admin', { dashboard: '/', works: '/obras', work: work!, stats: '/estatisticas' }, { [SESSION_KEYS.admin]: session }, request)
 })

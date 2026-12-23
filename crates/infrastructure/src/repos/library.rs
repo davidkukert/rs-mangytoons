@@ -336,9 +336,20 @@ pub async fn delete_progress<'e>(
 
 // ----- history -----------------------------------------------------------------
 
+/// What changed with a read, for the counters.
+#[derive(Debug, Clone, Copy, sqlx::FromRow)]
+pub struct Recorded {
+    /// The first time this person reads the chapter.
+    pub first: bool,
+    /// The first time today.
+    pub first_today: bool,
+    /// It wasn't finished before.
+    pub finished: bool,
+}
+
 /// Records a read of a chapter. `completed` is sticky. With `current = false`
 /// (a stale update that lost the progress conflict) an existing entry keeps
-/// its page and timestamp. Returns true on the user's first read of the chapter.
+/// its page and timestamp.
 pub async fn record_history(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -347,15 +358,23 @@ pub async fn record_history(
     page_number: i32,
     completed: bool,
     current: bool,
-) -> sqlx::Result<bool> {
-    sqlx::query_scalar(
-        "INSERT INTO reading_history AS h (user_id, chapter_id, work_id, page_number, completed) \
-         VALUES ($1, $2, $3, $4, $5) \
-         ON CONFLICT (user_id, chapter_id) DO UPDATE SET \
-           page_number = CASE WHEN $6 THEN EXCLUDED.page_number ELSE h.page_number END, \
-           completed = h.completed OR EXCLUDED.completed, \
-           last_read_at = CASE WHEN $6 THEN now() ELSE h.last_read_at END \
-         RETURNING (xmax = 0)",
+) -> sqlx::Result<Recorded> {
+    // `old` is read before the write, as part of the same statement
+    sqlx::query_as(
+        "WITH old AS (SELECT completed, last_read_at FROM reading_history \
+                      WHERE user_id = $1 AND chapter_id = $2), \
+         new AS (INSERT INTO reading_history AS h (user_id, chapter_id, work_id, page_number, completed) \
+           VALUES ($1, $2, $3, $4, $5) \
+           ON CONFLICT (user_id, chapter_id) DO UPDATE SET \
+             page_number = CASE WHEN $6 THEN EXCLUDED.page_number ELSE h.page_number END, \
+             completed = h.completed OR EXCLUDED.completed, \
+             last_read_at = CASE WHEN $6 THEN now() ELSE h.last_read_at END \
+           RETURNING (xmax = 0) AS first) \
+         SELECT new.first, \
+           new.first OR ($6 AND (old.last_read_at AT TIME ZONE 'America/Sao_Paulo')::date \
+             < (now() AT TIME ZONE 'America/Sao_Paulo')::date) IS TRUE AS first_today, \
+           $5 AND (new.first OR NOT old.completed) IS TRUE AS finished \
+         FROM new LEFT JOIN old ON true",
     )
     .bind(user_id)
     .bind(chapter_id)

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ArrowLeft, ChevronLeft, ChevronRight, Flag, Keyboard, Maximize, MessageCircle, Minimize, Settings2 } from 'lucide-vue-next'
-import { COMMENT_SPACE, READER_CHAPTER } from '~/graphql/operations'
+import { COMMENT_SPACE, COUNT_READING, READER_CHAPTER } from '~/graphql/operations'
 import type { CommentSpace, ReaderChapter } from '~/graphql/types'
 import type { PlaceAds } from '~/utils/ads'
 import { ApiError } from '#web-core/graphql'
 import { AutoHide } from '~/utils/auto-hide'
+import { firstToday } from '~/utils/counted'
 import {
   clampPage, effectiveLayout, keyToAction, pageImageStyle, pagesToPreload, SHORTCUTS, spreadIndex, spreads, tapToAction,
   ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, type NavAction,
@@ -113,9 +114,19 @@ const saveLabel = computed(() => ({
   error: 'Não foi possível salvar o progresso',
 }[saveStatus.value]))
 
+/** Keeps where the person is; a visitor only adds one to the sums of the site. */
+function reached(id: string, p: number) {
+  const end = p >= total.value
+  if (signedIn.value) return saver.push(id, p, end)
+  if (!navigator.onLine) return
+  for (const finished of end ? [false, true] : [false]) {
+    if (firstToday(`${id}:${finished}`, localStorage)) void api.request(COUNT_READING, { c: id, f: finished }).catch(() => undefined)
+  }
+}
+
 watch(lastShown, (p) => {
   if (!chapter.value || !total.value) return
-  if (signedIn.value) saver.push(chapter.value.id, p, p >= total.value)
+  reached(chapter.value.id, p)
   preload(p)
 })
 
@@ -347,7 +358,7 @@ watch(chapter, async (c) => {
     : c.readState && !c.readState.completed ? c.readState.pageNumber : 1
   current.value = clampPage(start, c.pages.length)
   if (mode.value === 'double') current.value = spreadList.value[spreadIndex(current.value, total.value)]?.[0] ?? 1
-  if (c.pages.length && signedIn.value) saver.push(c.id, lastShown.value, lastShown.value >= c.pages.length)
+  if (c.pages.length) reached(c.id, lastShown.value)
   preload(current.value)
   hint.value = paginated.value && !localStorage.getItem(HINT_KEY)
   await nextTick()

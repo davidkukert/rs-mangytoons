@@ -71,6 +71,7 @@ test.describe('accessibility (axe, WCAG 2.1 AA) and responsiveness', () => {
     await expect(page).not.toHaveURL(/\/entrar/)
     for (const [path, ready] of [
       ['/', 'Obras mais lidas'],
+      ['/estatisticas', 'Obras mais lidas'],
       ['/obras', 'Obras'],
       ['/obras/0193f000-0000-7000-8000-000000000502', 'Jardim de Neon'],
       ['/taxonomias', 'Gêneros, categorias e tags'],

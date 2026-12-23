@@ -1,12 +1,12 @@
 import type { Component } from 'vue'
-import { BadgeCheck, BookOpen, DatabaseZap, Flag, GalleryHorizontalEnd, LayoutDashboard, Megaphone, PenTool, ScrollText, Send, ShieldCheck, Tags, Users } from 'lucide-vue-next'
+import { BadgeCheck, BookOpen, ChartColumn, DatabaseZap, Flag, GalleryHorizontalEnd, LayoutDashboard, Megaphone, PenTool, ScrollText, Send, ShieldCheck, Tags, Users } from 'lucide-vue-next'
 
 /** Sections of the panel and the permission each one requires. */
 export interface NavItem {
   to: string
   label: string
   icon: Component
-  /** sidebar group (the dashboard has none: it sits on top) */
+  /** sidebar group (those without one sit on top) */
   group?: NavGroup
   /** Any of these permissions grants access. */
   anyOf: string[]
@@ -17,6 +17,7 @@ export const NAV_GROUPS: NavGroup[] = ['Conteúdo', 'Pessoas', 'Sistema']
 
 export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Painel', icon: LayoutDashboard, anyOf: ['dashboard.read'] },
+  { to: '/estatisticas', label: 'Estatísticas', icon: ChartColumn, anyOf: ['stats.view'] },
   { to: '/obras', label: 'Obras', icon: BookOpen, group: 'Conteúdo', anyOf: ['works.manage', 'chapters.manage'] },
   { to: '/criadores', label: 'Autores e artistas', icon: PenTool, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/taxonomias', label: 'Gêneros, categorias e tags', icon: Tags, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },

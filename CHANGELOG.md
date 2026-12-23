@@ -14,6 +14,20 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Na obra, no painel, a nova seção "Link" mostra a prévia e permite escrever título e
   descrição próprios.
 
+### Estatísticas de leitura
+
+- Nova página "Estatísticas" no painel: leituras por dia, obras e capítulos mais lidos,
+  quantas leituras vão até o fim e, em cada obra, em qual capítulo as pessoas param. Também
+  contas novas e assinaturas pagas, encerradas e devolvidas. Tudo com CSV.
+- As leituras de visitantes, sem conta, agora também são contadas.
+- São só somas por dia: nada diz quem leu. Os termos de uso explicam a contagem.
+- Nova permissão `stats.view`, só do administrador no início.
+
+### Corrigido
+
+- No "Painel", abrir a tabela do gráfico em tela pequena deixava a página mais larga que a
+  tela.
+
 ## [0.6.0] - 2026-12-23
 
 Cadastro de obras com dados do AniList e do MangaUpdates, e anúncios próprios e de rede.
