@@ -133,6 +133,26 @@ os termos prometem avisar antes de uma mudança importante. Para usar a rede do 
 6. **Smoke test:** veja abaixo.
 7. **Observabilidade:** opcional, com `docker compose --profile observability up -d`.
 
+### Servidor que já tem um proxy nas portas 80 e 443
+
+Deixe o `proxy` desta stack desligado e ligue os serviços a uma rede em comum com o proxy
+existente (`docker network create mangytoons-edge`), com um `deploy/compose.override.yaml`:
+
+```yaml
+services:
+  proxy: { profiles: [own-proxy] }
+  api: { networks: { default: {}, edge: { aliases: [mangytoons-api] } } }
+  reader: { networks: { default: {}, edge: { aliases: [mangytoons-reader] } } }
+  admin: { networks: { default: {}, edge: { aliases: [mangytoons-admin] } } }
+  storage: { networks: { default: {}, edge: { aliases: [mangytoons-storage] } } }
+networks:
+  edge: { name: mangytoons-edge, external: true }
+```
+
+No outro proxy, repita as regras do `deploy/Caddyfile` (`/metrics` bloqueado, imagens só com
+GET e HEAD, `Host` sem alteração). Ele precisa acrescentar o endereço de quem acessa no fim de
+`X-Forwarded-For`; atrás de uma CDN, sem isso, o limite de tentativas vale para todos juntos.
+
 ## Migrações no deploy
 
 - As migrações são **sempre** executadas pelo job `migrate`, com a imagem da nova

@@ -36,5 +36,6 @@ Thumbs.db
 /deploy/.env
 /deploy/*.env
 /deploy/backups/
+/deploy/compose.override.yaml
 /deploy/app/*
 !/deploy/app/.gitkeep
