@@ -58,6 +58,7 @@ hash fictício quando a conta não existe (evita enumeração por tempo de respo
 | `deliveries.manage` | ✔ | | | |
 | `billing.manage` | ✔ | | | |
 | `sources.manage` | ✔ | | | |
+| `ads.manage` | ✔ | | | |
 | `chapters.manage` / `media.upload` | ✔ | ✔ | | |
 | `users.read` / `users.manage` | ✔ | | ✔ | |
 | `roles.manage` | ✔ | | | |

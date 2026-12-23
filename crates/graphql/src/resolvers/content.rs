@@ -67,7 +67,7 @@ impl ChapterInputGql {
 
 /// Collects uploaded files (already buffered by the multipart parser, which
 /// enforces the per-file and per-request size limits).
-fn read_uploads(ctx: &Context<'_>, files: Vec<Upload>) -> GqlResult<Vec<UploadFile>> {
+pub(super) fn read_uploads(ctx: &Context<'_>, files: Vec<Upload>) -> GqlResult<Vec<UploadFile>> {
     files
         .into_iter()
         .map(|f| {

@@ -1,3 +1,4 @@
+pub mod ads;
 pub mod audit;
 pub mod billing;
 pub mod comment;

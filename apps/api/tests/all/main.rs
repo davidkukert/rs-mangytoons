@@ -2,6 +2,7 @@
 //! link and some 100 MB each. One file per subject; run one with
 //! `cargo test -p api --test all <file>::`.
 
+mod ads;
 mod common;
 
 mod account;

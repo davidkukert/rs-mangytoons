@@ -4,6 +4,7 @@
 #[macro_use]
 mod macros;
 
+pub mod ads;
 pub mod audit;
 pub mod billing;
 pub mod catalog;

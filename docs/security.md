@@ -101,6 +101,9 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   própria fonte, só aceita o servidor de imagens dela, por HTTPS e sem seguir
   redirecionamentos, e limita tamanho e tempo. A imagem só é guardada se for enviada com a
   obra, com as mesmas verificações de qualquer envio.
+- Anúncios próprios: o link só pode ser do site ou `https://`, e a imagem passa pelas
+  verificações de qualquer envio, sem animação. O sistema não analisa o que ela mostra: a
+  confirmação de quem cadastra fica na auditoria.
 - Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
   O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
   quem altera o próprio navegador. Não há DRM.

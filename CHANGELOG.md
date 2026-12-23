@@ -19,6 +19,13 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Nova página "Fontes de dados" no painel. **As fontes começam desligadas**: cada uma tem
   regras próprias sobre uso comercial. Nova permissão `sources.manage`.
 
+### Anúncios próprios
+
+- Nova página "Anúncios" no painel: anunciante, imagem para computador e celular com
+  prévia, link, período, lugares, gêneros e peso. Dá para pausar um ou desligar todos de uma
+  vez. Quem cadastra confirma que o anúncio não é de apostas, bebidas, cigarro ou conteúdo
+  adulto. Nova permissão `ads.manage`. **Começam desligados, e ainda não aparecem no leitor.**
+
 ### Corrigido
 
 - Desligar o push logo depois de abrir o aplicativo podia não valer: a confirmação do

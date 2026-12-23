@@ -2,6 +2,7 @@
 //! the pool or inside a transaction.
 
 pub mod accounts;
+pub mod ads;
 pub mod audit;
 pub mod billing;
 pub mod comments;

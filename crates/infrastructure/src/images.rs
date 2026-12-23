@@ -67,6 +67,19 @@ pub fn inspect(bytes: &[u8], max_bytes: usize) -> Result<ImageInfo, ImageError> 
     })
 }
 
+/// Whether it moves: an animated GIF, PNG or WebP. Both formats say so near
+/// the start; any GIF counts, since telling them apart takes decoding.
+pub fn is_animated(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(4096)];
+    let has = |mark: &[u8]| head.windows(mark.len()).any(|w| w == mark);
+    match sniff(bytes) {
+        Some(("image/gif", _)) => true,
+        Some(("image/png", _)) => has(b"acTL"),
+        Some(("image/webp", _)) => has(b"ANIM"),
+        _ => false,
+    }
+}
+
 /// Widths of the resized copies of a cover: list thumbnails, cards and the
 /// work page (2x for dense screens is covered by the next width up).
 pub const COVER_WIDTHS: [u32; 3] = [160, 320, 640];

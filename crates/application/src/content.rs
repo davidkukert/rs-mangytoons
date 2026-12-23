@@ -66,10 +66,10 @@ pub struct SignedVariant {
     pub url: String,
 }
 
-struct Prepared {
-    media_id: Uuid,
-    key: String,
-    info: images::ImageInfo,
+pub(crate) struct Prepared {
+    pub(crate) media_id: Uuid,
+    pub(crate) key: String,
+    pub(crate) info: images::ImageInfo,
     size: i64,
     checksum: String,
     filename: Option<String>,
@@ -820,7 +820,7 @@ impl App {
     }
 
     /// Validates every file before storing any of them (all-or-nothing).
-    fn prepare_uploads(
+    pub(crate) fn prepare_uploads(
         &self,
         files: Vec<UploadFile>,
         key_prefix: &str,
@@ -854,7 +854,7 @@ impl App {
         Ok(out)
     }
 
-    async fn store_all(&self, prepared: &mut [(Prepared, Vec<u8>)]) -> AppResult<()> {
+    pub(crate) async fn store_all(&self, prepared: &mut [(Prepared, Vec<u8>)]) -> AppResult<()> {
         let mut stored: Vec<String> = Vec::new();
         for (p, bytes) in prepared.iter_mut() {
             if let Err(e) = self
@@ -870,7 +870,7 @@ impl App {
         Ok(())
     }
 
-    async fn delete_objects(&self, keys: &[String]) {
+    pub(crate) async fn delete_objects(&self, keys: &[String]) {
         for k in keys {
             if let Err(e) = self.storage.delete(k).await {
                 tracing::warn!(error = %e, key = %k, "failed to delete stored object");
@@ -878,7 +878,12 @@ impl App {
         }
     }
 
-    fn new_media<'a>(&self, actor: &Actor, kind: MediaKind, p: &'a Prepared) -> NewMedia<'a> {
+    pub(crate) fn new_media<'a>(
+        &self,
+        actor: &Actor,
+        kind: MediaKind,
+        p: &'a Prepared,
+    ) -> NewMedia<'a> {
         NewMedia {
             id: p.media_id,
             kind,

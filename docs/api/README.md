@@ -438,6 +438,22 @@ mutation($i: ReadingProgressInput!) {
   incrementa a popularidade da obra.
 - `pageNumber` precisa estar entre 1 e `pageCount` do capítulo.
 
+### Anúncios
+
+Anúncios próprios do site. Tudo exige `ads.manage` e vai para a auditoria.
+
+| Operação | O que faz |
+|---|---|
+| `ads` | todos os anúncios, dos mais novos aos mais antigos |
+| `saveAd(id, input)` | cria ou muda um anúncio; com imagens, vai em multipart (`input.image`, `input.mobileImage`). `confirmsAllowed` precisa ser `true`: quem salva declara que não é de apostas, bebidas, cigarro ou conteúdo adulto |
+| `setAdPaused(id, paused)` / `deleteAd(id)` | pausar guarda o cadastro; excluir leva as imagens junto |
+| `adsEnabled` / `setAdsEnabled(enabled)` | liga ou desliga todos de uma vez; começam desligados |
+
+- Posições: `HOME`, `CATALOG`, `WORK` e `CHAPTER_END`. Não existe posição entre as páginas.
+- Imagens: JPEG, PNG ou WebP sem animação, até 500 KB. Computador: 600 px de largura ou
+  mais, de 2 a 10 vezes mais larga que alta. Celular: 300 px ou mais, de quadrada a 10 vezes.
+- `genreIds` só vale nas páginas de uma obra; vazio, qualquer obra.
+
 ### Dados de fontes públicas
 
 Preenchem uma obra nova a partir do AniList ou do MangaUpdates. Exigem `works.manage`; ligar

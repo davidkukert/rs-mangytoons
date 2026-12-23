@@ -127,6 +127,13 @@ export const ANNOUNCEMENTS = 'query Announcements { announcements(all: true) { i
 export const SAVE_ANNOUNCEMENT = 'mutation SaveAnnouncement($id: ID, $i: AnnouncementInput!) { saveAnnouncement(id: $id, input: $i) { id } }'
 export const DELETE_ANNOUNCEMENT = 'mutation DeleteAnnouncement($id: ID!) { deleteAnnouncement(id: $id) }'
 
+const AD = 'id advertiser category altText linkUrl positions genreIds weight isPaused startsAt endsAt image { url width height } mobileImage { url width height }'
+export const ADS = `query Ads { adsEnabled ads { ${AD} } }`
+export const AD_GENRES = 'query AdGenres { genres { id name } }'
+export const SAVE_AD = 'mutation SaveAd($id: ID, $i: AdInput!) { saveAd(id: $id, input: $i) { id } }'
+export const SET_AD_PAUSED = 'mutation SetAdPaused($id: ID!, $p: Boolean!) { setAdPaused(id: $id, paused: $p) { id } }'
+export const SET_ADS_ENABLED = 'mutation SetAdsEnabled($e: Boolean!) { setAdsEnabled(enabled: $e) }'
+export const DELETE_AD = 'mutation DeleteAd($id: ID!) { deleteAd(id: $id) }'
 export const TERMS = `query Terms($deleted: Boolean!) {
   genres(includeDeleted: $deleted) { ${TERM} }
   categories(includeDeleted: $deleted) { ${TERM} }

@@ -7,7 +7,7 @@ useHead({ title: 'Auditoria — Mangytoons Admin' })
 const api = useApi()
 const route = useRoute()
 
-const ENTITY_TYPES = ['work', 'chapter', 'volume', 'genre', 'category', 'tag', 'creator', 'collection', 'announcement', 'showcase', 'user', 'role', 'delivery', 'billing', 'plan', 'order']
+const ENTITY_TYPES = ['work', 'chapter', 'volume', 'genre', 'category', 'tag', 'creator', 'collection', 'announcement', 'showcase', 'ad', 'user', 'role', 'delivery', 'billing', 'plan', 'order']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const entityType = ref(typeof route.query.entidade === 'string' ? route.query.entidade : '')
 const action = ref('')

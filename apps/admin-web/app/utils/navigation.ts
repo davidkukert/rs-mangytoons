@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { BadgeCheck, BookOpen, DatabaseZap, Flag, GalleryHorizontalEnd, LayoutDashboard, PenTool, ScrollText, Send, ShieldCheck, Tags, Users } from 'lucide-vue-next'
+import { BadgeCheck, BookOpen, DatabaseZap, Flag, GalleryHorizontalEnd, LayoutDashboard, Megaphone, PenTool, ScrollText, Send, ShieldCheck, Tags, Users } from 'lucide-vue-next'
 
 /** Sections of the panel and the permission each one requires. */
 export interface NavItem {
@@ -21,6 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/criadores', label: 'Autores e artistas', icon: PenTool, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/taxonomias', label: 'Gêneros, categorias e tags', icon: Tags, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/vitrine', label: 'Vitrine', icon: GalleryHorizontalEnd, group: 'Conteúdo', anyOf: ['showcase.manage'] },
+  { to: '/anuncios', label: 'Anúncios', icon: Megaphone, group: 'Conteúdo', anyOf: ['ads.manage'] },
   { to: '/relatos', label: 'Relatos', icon: Flag, group: 'Conteúdo', anyOf: ['reports.manage', 'comments.moderate'] },
   { to: '/usuarios', label: 'Usuários', icon: Users, group: 'Pessoas', anyOf: ['users.read'] },
   { to: '/assinaturas', label: 'Assinaturas', icon: BadgeCheck, group: 'Pessoas', anyOf: ['billing.manage'] },

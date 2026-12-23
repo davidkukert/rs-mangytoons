@@ -1,0 +1,135 @@
+use async_graphql::{ComplexObject, Context, Enum, InputObject, SimpleObject, Upload, ID};
+use uuid::Uuid;
+
+use super::content::ImageNode;
+use crate::{
+    context::CtxExt,
+    error::GqlResult,
+    loaders::{load_err, MediaKey},
+    scalars::{id_of, DateTime},
+};
+
+/// Where an ad may be. Never between the pages of a chapter.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::ads::AdPosition")]
+pub enum AdPosition {
+    Home,
+    Catalog,
+    Work,
+    ChapterEnd,
+}
+
+/// What is advertised. Betting, alcohol, tobacco and adult content are
+/// forbidden, so they aren't here.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::ads::AdCategory")]
+pub enum AdCategory {
+    Books,
+    Games,
+    Events,
+    Education,
+    Technology,
+    Fashion,
+    Food,
+    Services,
+    Causes,
+    Other,
+}
+
+/// An ad sold by the site itself, as the panel sees it.
+#[derive(SimpleObject)]
+#[graphql(complex, name = "Ad")]
+pub struct AdNode {
+    pub id: ID,
+    pub advertiser: String,
+    pub category: AdCategory,
+    pub alt_text: String,
+    pub link_url: String,
+    pub positions: Vec<AdPosition>,
+    /// On pages of a work, only in works of these genres; empty: any.
+    pub genre_ids: Vec<ID>,
+    /// How often it comes up next to the others, 1 to 10.
+    pub weight: i32,
+    pub is_paused: bool,
+    pub starts_at: DateTime,
+    pub ends_at: Option<DateTime>,
+    #[graphql(skip)]
+    pub image_id: Uuid,
+    #[graphql(skip)]
+    pub mobile_image_id: Option<Uuid>,
+}
+
+async fn image(ctx: &Context<'_>, id: Uuid) -> GqlResult<Option<ImageNode>> {
+    let media = ctx
+        .loaders()
+        .catalog
+        .load_one(MediaKey(id))
+        .await
+        .map_err(load_err)?;
+    Ok(media.map(|m| ImageNode::signed(ctx.app(), &m)))
+}
+
+#[ComplexObject]
+impl AdNode {
+    async fn image(&self, ctx: &Context<'_>) -> GqlResult<Option<ImageNode>> {
+        image(ctx, self.image_id).await
+    }
+
+    /// For phones; without it, they get the other one.
+    async fn mobile_image(&self, ctx: &Context<'_>) -> GqlResult<Option<ImageNode>> {
+        match self.mobile_image_id {
+            Some(id) => image(ctx, id).await,
+            None => Ok(None),
+        }
+    }
+}
+
+impl From<domain::ads::Ad> for AdNode {
+    fn from(a: domain::ads::Ad) -> Self {
+        Self {
+            id: id_of(a.id),
+            advertiser: a.advertiser,
+            category: a.category.into(),
+            alt_text: a.alt_text,
+            link_url: a.link_url,
+            positions: a.positions.into_iter().map(Into::into).collect(),
+            genre_ids: a.genre_ids.into_iter().map(id_of).collect(),
+            weight: a.weight,
+            is_paused: a.is_paused,
+            starts_at: a.starts_at,
+            ends_at: a.ends_at,
+            image_id: a.image_id,
+            mobile_image_id: a.mobile_image_id,
+        }
+    }
+}
+
+#[derive(InputObject)]
+pub struct AdInput {
+    #[graphql(validator(max_length = 80))]
+    pub advertiser: String,
+    pub category: AdCategory,
+    /// That it isn't betting, alcohol, tobacco or adult content. Must be true.
+    pub confirms_allowed: bool,
+    /// What the image says, for who can't see it.
+    #[graphql(validator(max_length = 200))]
+    pub alt_text: String,
+    #[graphql(validator(max_length = 500))]
+    pub link_url: String,
+    #[graphql(validator(max_items = 10))]
+    pub positions: Vec<AdPosition>,
+    #[graphql(default, validator(max_items = 20))]
+    pub genre_ids: Vec<ID>,
+    pub weight: i32,
+    /// Without it: now, or as it was.
+    pub starts_at: Option<DateTime>,
+    /// Without it: until paused.
+    pub ends_at: Option<DateTime>,
+    /// JPEG, PNG or WebP that doesn't move, up to 500 KB, 600 px wide or more
+    /// and 2 to 10 times wider than tall. Required in a new ad.
+    pub image: Option<Upload>,
+    /// For phones: 300 px wide or more, from square to 10 times wider.
+    pub mobile_image: Option<Upload>,
+    #[graphql(default)]
+    pub remove_mobile_image: bool,
+}

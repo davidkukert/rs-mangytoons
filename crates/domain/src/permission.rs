@@ -19,6 +19,7 @@ text_enum! {
         DeliveriesManage => "deliveries.manage",
         BillingManage => "billing.manage",
         SourcesManage => "sources.manage",
+        AdsManage => "ads.manage",
     }
 }
 

@@ -1,3 +1,93 @@
+"""
+An ad sold by the site itself, as the panel sees it.
+"""
+type Ad {
+	id: ID!
+	advertiser: String!
+	category: AdCategory!
+	altText: String!
+	linkUrl: String!
+	positions: [AdPosition!]!
+	"""
+	On pages of a work, only in works of these genres; empty: any.
+	"""
+	genreIds: [ID!]!
+	"""
+	How often it comes up next to the others, 1 to 10.
+	"""
+	weight: Int!
+	isPaused: Boolean!
+	startsAt: DateTime!
+	endsAt: DateTime
+	image: Image
+	"""
+	For phones; without it, they get the other one.
+	"""
+	mobileImage: Image
+}
+
+"""
+What is advertised. Betting, alcohol, tobacco and adult content are
+forbidden, so they aren't here.
+"""
+enum AdCategory {
+	BOOKS
+	GAMES
+	EVENTS
+	EDUCATION
+	TECHNOLOGY
+	FASHION
+	FOOD
+	SERVICES
+	CAUSES
+	OTHER
+}
+
+input AdInput {
+	advertiser: String!
+	category: AdCategory!
+	"""
+	That it isn't betting, alcohol, tobacco or adult content. Must be true.
+	"""
+	confirmsAllowed: Boolean!
+	"""
+	What the image says, for who can't see it.
+	"""
+	altText: String!
+	linkUrl: String!
+	positions: [AdPosition!]!
+	genreIds: [ID!]! = []
+	weight: Int!
+	"""
+	Without it: now, or as it was.
+	"""
+	startsAt: DateTime
+	"""
+	Without it: until paused.
+	"""
+	endsAt: DateTime
+	"""
+	JPEG, PNG or WebP that doesn't move, up to 500 KB, 600 px wide or more
+	and 2 to 10 times wider than tall. Required in a new ad.
+	"""
+	image: Upload
+	"""
+	For phones: 300 px wide or more, from square to 10 times wider.
+	"""
+	mobileImage: Upload
+	removeMobileImage: Boolean! = false
+}
+
+"""
+Where an ad may be. Never between the pages of a chapter.
+"""
+enum AdPosition {
+	HOME
+	CATALOG
+	WORK
+	CHAPTER_END
+}
+
 type AdminDashboard {
 	totals: DashboardTotals!
 	activity: [DailyActivity!]!
@@ -1022,6 +1112,19 @@ enum ModerationAction {
 
 type Mutation {
 	"""
+	Creates an ad, or changes one (multipart when it has images).
+	"""
+	saveAd(id: ID, input: AdInput!): Ad!
+	setAdPaused(id: ID!, paused: Boolean!): Ad!
+	"""
+	Turns every ad on or off at once.
+	"""
+	setAdsEnabled(enabled: Boolean!): Boolean!
+	"""
+	Its images go too. To keep it for later, pause it.
+	"""
+	deleteAd(id: ID!): Boolean!
+	"""
 	Creates a reader account and signs in.
 	"""
 	register(input: RegisterInputGql!): AuthPayload!
@@ -1854,6 +1957,14 @@ type Query {
 	Service status. Public.
 	"""
 	health: Health!
+	"""
+	Every ad, newest first. Requires `ads.manage`, like all of these.
+	"""
+	ads: [Ad!]!
+	"""
+	Whether ads show at all. Off until someone turns them on.
+	"""
+	adsEnabled: Boolean!
 	"""
 	The authenticated user, or `null` for anonymous requests.
 	"""
