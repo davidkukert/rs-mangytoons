@@ -63,6 +63,7 @@ test.describe('accessibility (axe, WCAG 2.1 AA) and responsiveness', () => {
   test('admin pages', async ({ page }) => {
     test.skip(!ADMIN_PASSWORD, 'admin credentials not provided')
     await page.goto(`${ADMIN_URL}/entrar`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expectAccessible(page, 'admin sign-in')
     await page.getByLabel('E-mail ou usuário').fill(ADMIN_LOGIN)
     await page.getByLabel('Senha').fill(ADMIN_PASSWORD)

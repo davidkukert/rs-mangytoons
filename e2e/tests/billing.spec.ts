@@ -152,6 +152,7 @@ test('own data: downloading it and deleting the account', async ({ page }) => {
   await expect(gql('mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }', { l: reader.login, p: reader.password })).rejects.toThrow()
 
   await page.goto(`${READER_URL}/termos#privacidade`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expectAccessible(page, 'terms')
   expect(await width(page)).toBe(PHONE.width)
   expect(errors).toEqual([])

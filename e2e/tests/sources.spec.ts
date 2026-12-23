@@ -45,6 +45,7 @@ test('sources are off until someone turns them on', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Buscar dados' })).toHaveCount(0)
 
   await page.goto(`${ADMIN_URL}/fontes`)
+  await expect(page.getByRole('button', { name: 'Ligar AniList' })).toBeVisible()
   await expectAccessible(page, 'admin data sources')
   for (const name of ['AniList', 'MangaUpdates']) {
     await page.getByRole('button', { name: `Ligar ${name}`, exact: true }).click()

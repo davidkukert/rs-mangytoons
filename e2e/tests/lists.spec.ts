@@ -44,6 +44,7 @@ test('lists: create from a work, organize, edit and delete', async ({ page, brow
 
   // the library shows it
   await page.goto(`${READER_URL}/biblioteca?aba=listas`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expectAccessible(page, 'library lists')
   expect(await width(page)).toBeLessThanOrEqual(320)
   await page.getByRole('list', { name: 'Suas listas' }).getByRole('link', { name: /Para as férias/ }).click()

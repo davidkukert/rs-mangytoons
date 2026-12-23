@@ -122,6 +122,7 @@ test('public profile: opening, following, moderation and blocking', async ({ pag
   await expectAccessible(other, 'page not found')
 
   await page.goto(`${READER_URL}/perfil`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expectAccessible(page, 'people blocked')
   expect(await width(page)).toBeLessThanOrEqual(320)
   await page.getByRole('button', { name: 'Desbloquear Leitora E2E' }).click()
