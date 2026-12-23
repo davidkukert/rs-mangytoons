@@ -106,6 +106,8 @@ test('a list edited by a group, and its comments', async ({ page, browser }) => 
   await signIn(panel, ADMIN_URL, ADMIN_LOGIN, ADMIN_PASSWORD)
   await panel.goto(`${ADMIN_URL}/relatos?aba=comentarios`)
   const card = panel.getByRole('list', { name: 'Comentários para moderar' }).locator(':scope > li').filter({ hasText: `Lista “${name}”` })
+  // an empty page has no such button either
+  await expect(card).toBeVisible()
   await expect(card.getByRole('button', { name: /comentários da obra/ })).toHaveCount(0)
   await expectAccessible(panel, 'comment of a list in the queue')
   await fits(panel)
