@@ -6,7 +6,7 @@ use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
     scalars::{parse_id, parse_ids},
-    types::ads::{AdInput, AdNode},
+    types::ads::{AdDay, AdEvent, AdInput, AdNode, AdPosition, ServedAd},
 };
 
 fn read(ctx: &Context<'_>, file: Option<Upload>) -> GqlResult<Option<UploadFile>> {
@@ -18,7 +18,49 @@ pub struct AdQuery;
 
 #[Object]
 impl AdQuery {
-    /// Every ad, newest first. Requires `ads.manage`, like all of these.
+    /// An ad for a place, or `null`: there is none, ads are off or the person is
+    /// a subscriber. Public. The choice looks at the place and, on the pages of
+    /// a work, at its genres; never at who is reading.
+    #[graphql(complexity = "5 + child_complexity")]
+    async fn ad(
+        &self,
+        ctx: &Context<'_>,
+        position: AdPosition,
+        #[graphql(validator(max_length = 120))] work_slug: Option<String>,
+    ) -> GqlResult<Option<ServedAd>> {
+        let ad = ctx
+            .app()
+            .ad_for(ctx.actor(), position.into(), work_slug.as_deref())
+            .await
+            .gql()?;
+        Ok(ad.map(ServedAd))
+    }
+
+    /// Results of the last days, oldest first; days without any are left out.
+    /// Requires `ads.manage`, like the next ones.
+    async fn ad_days(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        #[graphql(default = 30, validator(minimum = 1, maximum = 366))] days: i32,
+    ) -> GqlResult<Vec<AdDay>> {
+        let list = ctx
+            .app()
+            .ad_days(ctx.actor(), parse_id(&id, "id")?, days)
+            .await
+            .gql()?;
+        Ok(list
+            .into_iter()
+            .map(|d| AdDay {
+                day: d.day.to_string(),
+                position: d.position.into(),
+                views: d.views,
+                clicks: d.clicks,
+            })
+            .collect())
+    }
+
+    /// Every ad, newest first.
     #[graphql(complexity = "20 * child_complexity")]
     async fn ads(&self, ctx: &Context<'_>) -> GqlResult<Vec<AdNode>> {
         let list = ctx.app().ads(ctx.actor()).await.gql()?;
@@ -36,7 +78,28 @@ pub struct AdMutation;
 
 #[Object]
 impl AdMutation {
-    /// Creates an ad, or changes one (multipart when it has images).
+    /// Adds one to the sums of the ad. Public; nothing about who did it is kept.
+    async fn count_ad(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        position: AdPosition,
+        event: AdEvent,
+    ) -> GqlResult<bool> {
+        ctx.app()
+            .count_ad(
+                ctx.actor(),
+                parse_id(&id, "id")?,
+                position.into(),
+                event == AdEvent::Click,
+            )
+            .await
+            .gql()?;
+        Ok(true)
+    }
+
+    /// Creates an ad, or changes one (multipart when it has images). Requires
+    /// `ads.manage`, like the next ones.
     async fn save_ad(
         &self,
         ctx: &Context<'_>,

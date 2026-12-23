@@ -104,6 +104,9 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - Anúncios próprios: o link só pode ser do site ou `https://`, e a imagem passa pelas
   verificações de qualquer envio, sem animação. O sistema não analisa o que ela mostra: a
   confirmação de quem cadastra fica na auditoria.
+- A escolha do anúncio não usa nada sobre a pessoa, só o lugar e o gênero da obra (ECA
+  Digital, Lei 15.211/2025). A assinatura só decide se há anúncio. Os resultados são somas;
+  o IP serve para limitar repetições, só na memória, e não é gravado com elas.
 - Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
   O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
   quem altera o próprio navegador. Não há DRM.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight, Flag, MessageCircle } from 'lucide-vue-next'
 import type { ReaderChapter } from '~/graphql/types'
+import type { ServedAd } from '~/utils/ads'
 
 /**
  * End of a chapter: the next one (with the work's cover), the way back to the
@@ -14,6 +15,7 @@ const props = defineProps<{
   autoAdvance: boolean
   /** how many comments; null where they are off */
   comments: number | null
+  promo: ServedAd | null
 }>()
 const emit = defineEmits<{ next: [], report: [], comments: [] }>()
 
@@ -125,6 +127,10 @@ onBeforeUnmount(stop)
     >
       Relatar problema
     </UiButton>
+    <AdSlot
+      :ad="promo"
+      position="CHAPTER_END"
+    />
   </section>
 </template>
 

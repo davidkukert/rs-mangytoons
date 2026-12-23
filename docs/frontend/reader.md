@@ -80,6 +80,13 @@ pela API.
 Ao abrir um capítulo, a leitura continua da página salva; capítulos concluídos abrem
 do início e "Continuar" passa a apontar para o próximo capítulo.
 
+## Anúncios
+
+`useAds().adFor(lugar, obra)` é pedido junto com os dados da página, então o anúncio
+(`AdSlot`) já entra no lugar certo e reserva o espaço da imagem. Se demorar mais de 1,5 s ou
+falhar, a página segue sem ele. No visualizador, só no cartão do fim do capítulo, e nunca na
+leitura offline. A exibição conta quando metade do anúncio fica um segundo na tela.
+
 ## Acessibilidade
 
 Link "pular para o conteúdo", landmarks, rótulos em todos os campos, foco visível,

@@ -24,7 +24,15 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Nova página "Anúncios" no painel: anunciante, imagem para computador e celular com
   prévia, link, período, lugares, gêneros e peso. Dá para pausar um ou desligar todos de uma
   vez. Quem cadastra confirma que o anúncio não é de apostas, bebidas, cigarro ou conteúdo
-  adulto. Nova permissão `ads.manage`. **Começam desligados, e ainda não aparecem no leitor.**
+  adulto. Nova permissão `ads.manage`.
+- No leitor, também no aplicativo: início, catálogo, página da obra e fim do capítulo.
+  Sempre com a etiqueta "Publicidade", nunca entre as páginas nem na leitura offline, e sem
+  empurrar o conteúdo ao carregar.
+- Assinantes não veem anúncios, nem quem tem acesso de cortesia.
+- A escolha usa só o lugar e o gênero da obra, nunca o perfil de quem lê.
+- Exibições e cliques por dia, só em somas, com CSV para o anunciante.
+- **Os anúncios começam desligados.** Os termos mudaram, porque diziam que não havia
+  anúncios. Antes de ligar, peça a aprovação de um advogado e publique um aviso na Vitrine.
 
 ### Corrigido
 

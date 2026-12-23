@@ -78,6 +78,10 @@ leia as regras em "Fontes de dados", no painel, antes de ligar.
 **Antes da primeira cobrança real**, um advogado precisa aprovar os termos
 (`apps/reader-web/app/pages/termos.vue`), e um contador, os impostos.
 
+**Antes de ligar os anúncios** (painel, "Anúncios"), o advogado precisa aprovar também a
+parte deles nos termos, e os leitores precisam de um aviso (painel, Vitrine, "Avisos"):
+os termos prometem avisar antes de uma mudança importante.
+
 ## Primeira implantação
 
 1. **Host:** Linux com Docker Engine e o plugin Compose. Portas 80 e 443 abertas.

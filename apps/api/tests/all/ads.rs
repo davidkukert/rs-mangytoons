@@ -213,3 +213,148 @@ async fn only_who_manages_ads_sees_or_changes_them(pool: PgPool) {
     let r = save(&app, &editor, None, input(), &[("image", png(728, 90))]).await;
     assert_eq!(error_code(&r), "FORBIDDEN");
 }
+
+const AD: &str =
+    "query($p: AdPosition!, $w: String) { ad(position: $p, workSlug: $w) { id altText linkUrl image { url width height } mobileImage { width } } }";
+const COUNT: &str =
+    "mutation($i: ID!, $p: AdPosition!, $e: AdEvent!) { countAd(id: $i, position: $p, event: $e) }";
+
+async fn shown(app: &TestApp, who: Option<&Session>, position: &str, work: Option<&str>) -> Value {
+    let r = app
+        .gql_with(
+            AD,
+            json!({ "p": position, "w": work }),
+            who.map(|s| s.access.as_str()),
+        )
+        .await;
+    data(r)["ad"]["altText"].clone()
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn readers_get_ads_by_place_and_genre_and_subscribers_none(pool: PgPool) {
+    let app = TestApp::seeded(pool.clone()).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let reader = app.register("leitora").await;
+    let (slug, genre): (String, uuid::Uuid) = sqlx::query_as(
+        "SELECT w.slug, g.genre_id FROM works w JOIN work_genres g ON g.work_id = w.id \
+         WHERE w.publication_status = 'published' ORDER BY w.slug LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let other: String = sqlx::query_scalar(
+        "SELECT slug FROM works w WHERE publication_status = 'published' AND NOT EXISTS \
+         (SELECT 1 FROM work_genres g WHERE g.work_id = w.id AND g.genre_id = $1) LIMIT 1",
+    )
+    .bind(genre)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let mut i = input();
+    i["genreIds"] = json!([genre]);
+    let r = data(save(&app, &admin, None, i, &[("image", png(728, 90))]).await);
+    let id = r["saveAd"]["id"].as_str().unwrap().to_owned();
+
+    assert_eq!(
+        shown(&app, None, "HOME", None).await,
+        Value::Null,
+        "ads start off"
+    );
+    data(
+        app.as_user(
+            &admin,
+            "mutation { setAdsEnabled(enabled: true) }",
+            json!({}),
+        )
+        .await,
+    );
+    let ad = json!("Quadrinhos com desconto");
+    assert_eq!(shown(&app, None, "HOME", None).await, ad);
+    assert_eq!(shown(&app, Some(&reader), "WORK", Some(&slug)).await, ad);
+    assert_eq!(shown(&app, None, "WORK", Some(&other)).await, Value::Null);
+    assert_eq!(shown(&app, None, "WORK", None).await, Value::Null);
+    assert_eq!(
+        shown(&app, None, "CATALOG", None).await,
+        Value::Null,
+        "not one of its places"
+    );
+
+    // paused, over or not started yet
+    for sql in [
+        "UPDATE ads SET is_paused = true",
+        "UPDATE ads SET is_paused = false, starts_at = now() - interval '2 days', ends_at = now() - interval '1 day'",
+        "UPDATE ads SET starts_at = now() + interval '1 day', ends_at = NULL",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+        assert_eq!(shown(&app, None, "HOME", None).await, Value::Null, "{sql}");
+    }
+    sqlx::query("UPDATE ads SET starts_at = now() - interval '1 day'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // access given by the team counts as a subscription
+    let give = "mutation { grantCourtesy(username: \"leitora\", days: 30, note: \"\") }";
+    data(app.as_user(&admin, give, json!({})).await);
+    assert_eq!(shown(&app, Some(&reader), "HOME", None).await, Value::Null);
+    assert_eq!(shown(&app, None, "HOME", None).await, ad);
+
+    // sums by day and place, without who
+    for (p, e, n) in [
+        ("HOME", "VIEW", 3),
+        ("WORK", "VIEW", 1),
+        ("HOME", "CLICK", 1),
+        ("CATALOG", "VIEW", 1),
+    ] {
+        for _ in 0..n {
+            data(app.gql(COUNT, json!({ "i": id, "p": p, "e": e })).await);
+        }
+    }
+    let days =
+        "query($i: ID!) { ads { views clicks } adDays(id: $i, days: 7) { position views clicks } }";
+    let r = data(app.as_user(&admin, days, json!({ "i": id })).await);
+    assert_eq!(r["ads"][0], json!({ "views": 4, "clicks": 1 }));
+    assert_eq!(
+        r["adDays"],
+        json!([{ "position": "HOME", "views": 3, "clicks": 1 }, { "position": "WORK", "views": 1, "clicks": 0 }])
+    );
+    assert_eq!(
+        error_code(&app.as_user(&reader, days, json!({ "i": id })).await),
+        "FORBIDDEN"
+    );
+    // someone clicking without stopping doesn't count forever
+    for _ in 0..40 {
+        data(
+            app.gql(COUNT, json!({ "i": id, "p": "HOME", "e": "CLICK" }))
+                .await,
+        );
+    }
+    let r = data(app.as_user(&admin, days, json!({ "i": id })).await);
+    assert_eq!(r["ads"][0]["clicks"], 30);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_heavier_ad_comes_up_more_often(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    data(
+        app.as_user(
+            &admin,
+            "mutation { setAdsEnabled(enabled: true) }",
+            json!({}),
+        )
+        .await,
+    );
+    for (alt, weight) in [("leve", 1), ("pesado", 9)] {
+        let mut i = input();
+        i["altText"] = json!(alt);
+        i["weight"] = json!(weight);
+        data(save(&app, &admin, None, i, &[("image", png(728, 90))]).await);
+    }
+    let mut heavy = 0;
+    for _ in 0..200 {
+        heavy += i32::from(shown(&app, None, "HOME", None).await == "pesado");
+    }
+    // 180 expected; out of this range once in millions of runs
+    assert!((155..200).contains(&heavy), "{heavy} of 200");
+}

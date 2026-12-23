@@ -1,12 +1,16 @@
 use domain::{
-    ads::{Ad, AdCategory},
+    ads::{Ad, AdCategory, AdPosition},
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
 use uuid::Uuid;
 
+use super::showcase::PUBLIC_WORK;
+
 const COLUMNS: &str = "id, advertiser, category, alt_text, link_url, image_id, mobile_image_id, \
-     positions, genre_ids, weight, is_paused, starts_at, ends_at";
+     positions, genre_ids, weight, is_paused, starts_at, ends_at, \
+     (SELECT coalesce(sum(d.views), 0)::bigint FROM ad_days d WHERE d.ad_id = ads.id) AS views, \
+     (SELECT coalesce(sum(d.clicks), 0)::bigint FROM ad_days d WHERE d.ad_id = ads.id) AS clicks";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -23,6 +27,8 @@ struct Row {
     is_paused: bool,
     starts_at: Timestamp,
     ends_at: Option<Timestamp>,
+    views: i64,
+    clicks: i64,
 }
 
 impl From<Row> for Ad {
@@ -42,6 +48,8 @@ impl From<Row> for Ad {
             is_paused: r.is_paused,
             starts_at: r.starts_at,
             ends_at: r.ends_at,
+            views: r.views,
+            clicks: r.clicks,
         }
     }
 }
@@ -141,4 +149,72 @@ pub async fn count_genres<'e>(db: impl PgExecutor<'e>, ids: &[Uuid]) -> sqlx::Re
         .bind(ids)
         .fetch_one(db)
         .await
+}
+
+/// One of the ads for a place, the heavier the more often. Nothing about who
+/// is looking goes in: only the place and the genres of the work.
+pub async fn pick<'e>(
+    db: impl PgExecutor<'e>,
+    position: AdPosition,
+    work_slug: Option<&str>,
+) -> sqlx::Result<Option<Ad>> {
+    let row = sqlx::query_as::<_, Row>(AssertSqlSafe(format!(
+        "SELECT {COLUMNS} FROM ads WHERE (SELECT is_enabled FROM ad_settings) AND NOT is_paused \
+           AND starts_at <= now() AND (ends_at IS NULL OR ends_at > now()) \
+           AND $1 = ANY(positions) \
+           AND (genre_ids = '{{}}' OR $1 NOT IN ('work', 'chapter_end') OR EXISTS ( \
+             SELECT 1 FROM works w JOIN work_genres g ON g.work_id = w.id \
+             WHERE w.slug = $2 AND {PUBLIC_WORK} AND g.genre_id = ANY(ads.genre_ids))) \
+         ORDER BY -ln(1 - random()) / weight LIMIT 1"
+    )))
+    .bind(position)
+    .bind(work_slug)
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(Into::into))
+}
+
+/// Adds to the sums of today. An ad that isn't there, or not in that place, is
+/// ignored.
+pub async fn count_event<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    position: AdPosition,
+    click: bool,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO ad_days (ad_id, day, position, views, clicks) \
+         SELECT id, (now() AT TIME ZONE 'America/Sao_Paulo')::date, $2, \
+           CASE WHEN $3 THEN 0 ELSE 1 END, CASE WHEN $3 THEN 1 ELSE 0 END \
+         FROM ads WHERE id = $1 AND $2 = ANY(positions) \
+         ON CONFLICT (ad_id, day, position) DO UPDATE SET \
+           views = ad_days.views + EXCLUDED.views, clicks = ad_days.clicks + EXCLUDED.clicks",
+    )
+    .bind(id)
+    .bind(position)
+    .bind(click)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct AdDay {
+    pub day: chrono::NaiveDate,
+    pub position: AdPosition,
+    pub views: i64,
+    pub clicks: i64,
+}
+
+/// The last `days` days, oldest first; days without anything are left out.
+pub async fn days<'e>(db: impl PgExecutor<'e>, id: Uuid, days: i32) -> sqlx::Result<Vec<AdDay>> {
+    sqlx::query_as(
+        "SELECT day, position, views, clicks FROM ad_days \
+         WHERE ad_id = $1 AND day > (now() AT TIME ZONE 'America/Sao_Paulo')::date - $2 \
+         ORDER BY day, position",
+    )
+    .bind(id)
+    .bind(days)
+    .fetch_all(db)
+    .await
 }

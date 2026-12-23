@@ -58,6 +58,11 @@ pub struct Ad {
     pub starts_at: Timestamp,
     /// Without an end, it stays until someone pauses it.
     pub ends_at: Option<Timestamp>,
+    /// Since it was created.
+    #[serde(skip)]
+    pub views: i64,
+    #[serde(skip)]
+    pub clicks: i64,
 }
 
 impl Ad {

@@ -26,6 +26,9 @@ export interface AdRow {
   endsAt: string | null
   image: AdImage | null
   mobileImage: AdImage | null
+  /** since it was created */
+  views: number
+  clicks: number
 }
 
 export type AdState = 'active' | 'paused' | 'scheduled' | 'ended'
@@ -102,4 +105,26 @@ export function adImageProblem(mobile: boolean, f: { type: string, size: number 
   const ok = mobile ? w >= 300 && w >= h : w >= 600 && w >= h * 2
   if (ok && w <= h * 10) return null
   return `A imagem tem ${w} × ${h} px. ${mobile ? 'Use ao menos 300 px de largura, de quadrada a 10 vezes mais larga que alta.' : 'Use ao menos 600 px de largura, de 2 a 10 vezes mais larga que alta.'}`
+}
+
+/** Sums of a place in a day of Brasília. */
+export interface AdDay { day: string, position: AdPosition, views: number, clicks: number }
+type Sums = Pick<AdDay, 'views' | 'clicks'>
+
+export function sumOf(list: Sums[]): Sums {
+  return list.reduce((a, d) => ({ views: a.views + d.views, clicks: a.clicks + d.clicks }), { views: 0, clicks: 0 })
+}
+export const byDay = (list: AdDay[]) => [...new Set(list.map(d => d.day))].map(day => ({ day, ...sumOf(list.filter(d => d.day === day)) }))
+export const byPosition = (list: AdDay[]) => (Object.keys(AD_POSITIONS) as AdPosition[])
+  .map(position => ({ position, ...sumOf(list.filter(d => d.position === position)) }))
+  .filter(r => r.views || r.clicks)
+
+export function clickRate(s: Sums): string {
+  return s.views ? (s.clicks / s.views).toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: 2 }) : '—'
+}
+
+/** For spreadsheets in Portuguese: `;` between columns, and the mark that keeps the accents. */
+export function adDaysCsv(list: AdDay[]): string {
+  const rows = list.map(d => [d.day, AD_POSITIONS[d.position], d.views, d.clicks].join(';'))
+  return `\uFEFF${['Dia;Lugar;Exibições;Cliques', ...rows].join('\r\n')}\r\n`
 }

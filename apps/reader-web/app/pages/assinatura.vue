@@ -119,7 +119,7 @@ async function regret() {
       v-if="!inApp"
       class="lead"
     >
-      Leia antes de todo mundo os capítulos novos das obras com acesso antecipado. Depois de alguns dias, eles ficam grátis para todos. Baixe capítulos para ler sem internet, nas obras que permitem.
+      Leia antes de todo mundo os capítulos novos das obras com acesso antecipado. Depois de alguns dias, eles ficam grátis para todos. Baixe capítulos para ler sem internet, nas obras que permitem. E navegue sem anúncios.
     </p>
 
     <div

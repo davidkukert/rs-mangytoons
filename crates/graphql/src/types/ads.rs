@@ -1,4 +1,4 @@
-use async_graphql::{ComplexObject, Context, Enum, InputObject, SimpleObject, Upload, ID};
+use async_graphql::{ComplexObject, Context, Enum, InputObject, Object, SimpleObject, Upload, ID};
 use uuid::Uuid;
 
 use super::content::ImageNode;
@@ -53,6 +53,9 @@ pub struct AdNode {
     pub is_paused: bool,
     pub starts_at: DateTime,
     pub ends_at: Option<DateTime>,
+    /// Times seen and clicked since it was created.
+    pub views: i64,
+    pub clicks: i64,
     #[graphql(skip)]
     pub image_id: Uuid,
     #[graphql(skip)]
@@ -98,10 +101,61 @@ impl From<domain::ads::Ad> for AdNode {
             is_paused: a.is_paused,
             starts_at: a.starts_at,
             ends_at: a.ends_at,
+            views: a.views,
+            clicks: a.clicks,
             image_id: a.image_id,
             mobile_image_id: a.mobile_image_id,
         }
     }
+}
+
+/// An ad as readers get it.
+pub struct ServedAd(pub domain::ads::Ad);
+
+#[Object]
+impl ServedAd {
+    async fn id(&self) -> ID {
+        id_of(self.0.id)
+    }
+
+    /// What the image says.
+    async fn alt_text(&self) -> &str {
+        &self.0.alt_text
+    }
+
+    /// A path of the site or an https address.
+    async fn link_url(&self) -> &str {
+        &self.0.link_url
+    }
+
+    async fn image(&self, ctx: &Context<'_>) -> GqlResult<Option<ImageNode>> {
+        image(ctx, self.0.image_id).await
+    }
+
+    /// For phones; without it, they get the other one.
+    async fn mobile_image(&self, ctx: &Context<'_>) -> GqlResult<Option<ImageNode>> {
+        match self.0.mobile_image_id {
+            Some(id) => image(ctx, id).await,
+            None => Ok(None),
+        }
+    }
+}
+
+/// What happened in a place in a day of Brasília. Only sums are kept.
+#[derive(SimpleObject)]
+pub struct AdDay {
+    /// `YYYY-MM-DD`.
+    pub day: String,
+    pub position: AdPosition,
+    pub views: i64,
+    pub clicks: i64,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum AdEvent {
+    /// At least half of it was on the screen for a second.
+    View,
+    Click,
 }
 
 #[derive(InputObject)]

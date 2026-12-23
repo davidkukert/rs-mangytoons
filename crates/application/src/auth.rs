@@ -65,7 +65,7 @@ pub enum TokenProblem {
     Expired,
 }
 
-fn ip_key(actor: &Actor) -> &str {
+pub(crate) fn ip_key(actor: &Actor) -> &str {
     actor.ip.as_deref().unwrap_or("unknown")
 }
 

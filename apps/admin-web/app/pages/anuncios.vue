@@ -15,11 +15,18 @@ const COLUMNS: UiColumn[] = [
   { key: 'state', label: 'Situação' },
   { key: 'positions', label: 'Onde aparece' },
   { key: 'period', label: 'Período' },
-  { key: 'weight', label: 'Peso', align: 'end' },
+  { key: 'views', label: 'Exibições', align: 'end' },
+  { key: 'clicks', label: 'Cliques', align: 'end' },
   { key: 'actions', label: 'Ações', hideLabel: true, align: 'end' },
 ]
 
 const open = ref(false)
+const resultsOpen = ref(false)
+const resultsOf = ref<AdRow | null>(null)
+function showResults(a: AdRow) {
+  resultsOf.value = a
+  resultsOpen.value = true
+}
 const editing = ref<AdRow | null>(null)
 function edit(a: AdRow | null) {
   editing.value = a
@@ -39,7 +46,7 @@ async function pause(a: AdRow) {
   if (await withFeedback(() => api.request(SET_AD_PAUSED, { id: a.id, p: !a.isPaused }), a.isPaused ? 'Anúncio de volta.' : 'Anúncio pausado.')) await refresh()
 }
 async function remove(a: AdRow) {
-  if (!await confirm({ title: 'Excluir o anúncio?', message: `O anúncio de “${a.advertiser}” sai do site e desta lista, com as imagens. Para guardar, pause.`, confirmLabel: 'Excluir', danger: true })) return
+  if (!await confirm({ title: 'Excluir o anúncio?', message: `O anúncio de “${a.advertiser}” sai do site e desta lista, com as imagens e os resultados. Para guardar, pause.`, confirmLabel: 'Excluir', danger: true })) return
   if (await withFeedback(() => api.request(DELETE_AD, { id: a.id }), 'Anúncio excluído.')) await refresh()
 }
 </script>
@@ -114,15 +121,26 @@ async function remove(a: AdRow) {
         </template>
         <template #cell-positions="{ row }">
           {{ row.positions.map(p => AD_POSITIONS[p]).join(', ') }}
+          <span class="muted">· peso {{ row.weight }}</span>
         </template>
         <template #cell-period="{ row }">
           {{ formatDateTime(row.startsAt) }} – {{ row.endsAt ? formatDateTime(row.endsAt) : 'sem fim' }}
         </template>
-        <template #cell-weight="{ row }">
-          {{ row.weight }}
+        <template #cell-views="{ row }">
+          {{ row.views.toLocaleString('pt-BR') }}
+        </template>
+        <template #cell-clicks="{ row }">
+          {{ row.clicks.toLocaleString('pt-BR') }}
         </template>
         <template #cell-actions="{ row }">
           <span class="row-actions">
+            <UiButton
+              size="sm"
+              variant="ghost"
+              @click="showResults(row)"
+            >
+              Resultados<span class="sr-only">: {{ row.advertiser }}</span>
+            </UiButton>
             <UiButton
               v-if="adState(row) !== 'ended'"
               size="sm"
@@ -149,6 +167,10 @@ async function remove(a: AdRow) {
         </template>
       </UiDataTable>
     </StateBlock>
+    <AdResults
+      v-model:open="resultsOpen"
+      :ad="resultsOf"
+    />
     <AdDialog
       v-model:open="open"
       :ad="editing"
@@ -163,6 +185,7 @@ async function remove(a: AdRow) {
 }
 
 .ad {
+  min-width: 11rem;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);

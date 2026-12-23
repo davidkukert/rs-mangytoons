@@ -2,14 +2,19 @@
 
 use chrono::Utc;
 use domain::{ads::*, audit::diff, content::MediaKind, Permission, Timestamp};
-use infrastructure::{images, repos};
+use infrastructure::{
+    images,
+    repos::{self, ads::AdDay},
+};
 use serde_json::json;
 use uuid::Uuid;
 
 use crate::{
     audit,
+    auth::ip_key,
     catalog_admin::dedup,
     content::{Prepared, UploadFile},
+    rate_limit::policy,
     Actor, App, AppError, AppResult,
 };
 
@@ -56,6 +61,50 @@ impl App {
         }
         tx.commit().await?;
         Ok(())
+    }
+
+    /// An ad for a place, if there is one. Who has access as a subscriber, bought
+    /// or given, sees none. Nothing else about the person counts.
+    pub async fn ad_for(
+        &self,
+        actor: &Actor,
+        position: AdPosition,
+        work_slug: Option<&str>,
+    ) -> AppResult<Option<Ad>> {
+        if let Some(user) = actor.user_id {
+            if repos::billing::access_until(&self.db, user)
+                .await?
+                .is_some()
+            {
+                return Ok(None);
+            }
+        }
+        Ok(repos::ads::pick(&self.db, position, work_slug).await?)
+    }
+
+    /// Adds one to the sums. Too many from the same address don't count.
+    pub async fn count_ad(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        position: AdPosition,
+        click: bool,
+    ) -> AppResult<()> {
+        let key = format!("ads:{click}:{}", ip_key(actor));
+        let limit = if click {
+            policy::AD_CLICKS_PER_IP
+        } else {
+            policy::AD_VIEWS_PER_IP
+        };
+        if self.rate_limiter.hit(&key, limit).is_ok() {
+            repos::ads::count_event(&self.db, id, position, click).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn ad_days(&self, actor: &Actor, id: Uuid, days: i32) -> AppResult<Vec<AdDay>> {
+        actor.require(Permission::AdsManage)?;
+        Ok(repos::ads::days(&self.db, id, days.clamp(1, 366)).await?)
     }
 
     fn prepare_ad_image(&self, file: UploadFile, mobile: bool) -> AppResult<(Prepared, Vec<u8>)> {
@@ -137,6 +186,8 @@ impl App {
                 .or(before.as_ref().map(|a| a.starts_at))
                 .unwrap_or_else(Utc::now),
             ends_at: input.ends_at,
+            views: before.as_ref().map_or(0, |a| a.views),
+            clicks: before.as_ref().map_or(0, |a| a.clicks),
         };
         ad.validate()?;
         if repos::ads::count_genres(&mut *tx, &ad.genre_ids).await? != ad.genre_ids.len() as i64 {

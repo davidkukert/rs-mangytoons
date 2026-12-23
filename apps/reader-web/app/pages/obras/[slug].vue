@@ -8,7 +8,11 @@ const route = useRoute()
 const { signedIn } = useSession()
 const slug = computed(() => String(route.params.slug))
 
-const detail = useAsync(() => api.request<{ work: WorkDetail | null }>(WORK_DETAIL, { slug: slug.value }), { watch: [slug, signedIn] })
+const { adFor } = useAds()
+const detail = useAsync(async () => {
+  const [d, promo] = await Promise.all([api.request<{ work: WorkDetail | null }>(WORK_DETAIL, { slug: slug.value }), adFor('WORK', slug.value)])
+  return { ...d, promo }
+}, { watch: [slug, signedIn] })
 const work = computed(() => detail.data.value?.work ?? null)
 useHead(() => ({ title: work.value ? `${work.value.title} — Mangytoons` : 'Obra — Mangytoons' }))
 
@@ -480,6 +484,11 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
         </div>
       </div>
 
+      <AdSlot
+        class="similar"
+        :ad="detail.data.value?.promo ?? null"
+        position="WORK"
+      />
       <AppearsIn
         :work-id="work.id"
         class="similar"

@@ -20,7 +20,7 @@ text_enum! {
 /// Defesa do Consumidor, art. 49).
 pub const REGRET_DAYS: i64 = 7;
 /// Version of the page of terms the buyer accepts; change it with the text.
-pub const TERMS_VERSION: &str = "2026-12-22";
+pub const TERMS_VERSION: &str = "2026-12-23";
 
 /// Who sells. Buyers must be able to see it (Decreto 7.962/2013, art. 2).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]

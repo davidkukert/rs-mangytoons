@@ -1,6 +1,7 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, E2E_PREFIX } from '../env'
-import { apiToken, confirmDialog, expectAccessible, gql, trackErrors, uniqueName } from '../helpers'
+import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, API_URL, E2E_PREFIX, READER_URL } from '../env'
+import { apiToken, confirmDialog, expectAccessible, gql, png, publishChapter, registerReader, trackErrors, uniqueName } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required for admin tests')
 
@@ -12,19 +13,7 @@ async function signIn(page: Page, path: string) {
   await expect(page).toHaveURL(new RegExp(`${path}$`))
 }
 
-/** A still image of any size, drawn by the browser. */
-async function png(page: Page, w: number, h: number) {
-  const b64 = await page.evaluate(([w, h]) => {
-    const c = document.createElement('canvas')
-    c.width = w!
-    c.height = h!
-    const g = c.getContext('2d')!
-    g.fillStyle = '#145a9e'
-    g.fillRect(0, 0, w!, h!)
-    return c.toDataURL('image/png').split(',')[1]!
-  }, [w, h])
-  return { name: `${w}x${h}.png`, mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') }
-}
+const file = (w: number, h: number) => ({ name: `${w}x${h}.png`, mimeType: 'image/png', buffer: png(w, h, [20, 90, 158]) })
 
 let wasOn = false
 test.beforeAll(async () => {
@@ -56,10 +45,10 @@ test('an ad is created, previewed, paused and turned off with all the others', a
   await dialog.getByLabel('Anunciante').fill(name)
   await dialog.getByLabel('Categoria').selectOption({ label: 'Livros e quadrinhos' })
   const desktop = dialog.getByLabel('Escolher a imagem para computador')
-  await desktop.setInputFiles(await png(page, 300, 300))
+  await desktop.setInputFiles(file(300, 300))
   await expect(dialog.getByText(/A imagem tem 300 × 300 px/)).toBeVisible()
-  await desktop.setInputFiles(await png(page, 970, 250))
-  await dialog.getByLabel('Escolher a imagem para celular').setInputFiles(await png(page, 320, 100))
+  await desktop.setInputFiles(file(970, 250))
+  await dialog.getByLabel('Escolher a imagem para celular').setInputFiles(file(320, 100))
   await dialog.getByLabel('Texto alternativo').fill('Quadrinhos com desconto')
   await dialog.getByLabel('Link', { exact: false }).fill('https://example.com/')
   await expect(dialog.getByRole('img', { name: 'Quadrinhos com desconto' })).toHaveCount(2)
@@ -102,5 +91,114 @@ test('an ad is created, previewed, paused and turned off with all the others', a
   await row.getByRole('button', { name: 'Excluir' }).click()
   await confirmDialog(page, 'Excluir')
   await expect(row).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+/** An ad in every place, saved as the panel does (multipart). */
+async function createAd(page: Page, token: string, input: Record<string, unknown>) {
+  const [wide, phone] = [file(970, 250), file(320, 100)]
+  const operations = {
+    query: 'mutation($i: AdInput!) { saveAd(input: $i) { id } }',
+    variables: { i: { category: 'BOOKS', confirmsAllowed: true, weight: 10, positions: ['HOME', 'CATALOG', 'WORK', 'CHAPTER_END'], ...input, image: null, mobileImage: null } },
+  }
+  const r = await page.request.post(API_URL, {
+    headers: { authorization: `Bearer ${token}` },
+    multipart: { operations: JSON.stringify(operations), map: JSON.stringify({ 0: ['variables.i.image'], 1: ['variables.i.mobileImage'] }), 0: wide, 1: phone },
+  })
+  const body = await r.json() as { data: { saveAd: { id: string } } | null }
+  expect(body.data, JSON.stringify(body)).toBeTruthy()
+  return body.data!.saveAd.id
+}
+
+test('readers see ads where they are allowed, without the page moving, and subscribers none', async ({ page }) => {
+  const errors = trackErrors(page)
+  const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
+  const { createWork: work } = await gql<{ createWork: { id: string, slug: string } }>(
+    'mutation($t: String!) { createWork(input: { title: $t, type: MANGA }) { id slug } }', { t: uniqueName(`${E2E_PREFIX} `) }, t)
+  const chapter = await publishChapter(t, work.id, 1)
+  await gql('mutation($id: ID!) { publishWork(id: $id) { id } }', { id: work.id }, t)
+  // others would take turns with it
+  const { ads } = await gql<{ ads: { id: string, isPaused: boolean }[] }>('{ ads { id isPaused } }', {}, t)
+  const pause = (id: string, p: boolean) => gql('mutation($id: ID!, $p: Boolean!) { setAdPaused(id: $id, paused: $p) { id } }', { id, p }, t)
+  const others = ads.filter(a => !a.isPaused)
+  for (const a of others) await pause(a.id, true)
+  const alt = 'Livros da semana'
+  const id = await createAd(page, t, { advertiser: uniqueName(`${E2E_PREFIX} leitor `), altText: alt, linkUrl: '/colecoes' })
+
+  const ad = page.getByRole('complementary', { name: 'Publicidade' })
+  try {
+    for (const [path, name] of [['/', 'home'], ['/catalogo', 'catalog'], [`/obras/${work.slug}`, 'work']] as const) {
+      await page.goto(`${READER_URL}${path}`)
+      await expect(ad.getByRole('img', { name: alt }), name).toBeVisible()
+      await expect(ad).toContainText('Publicidade')
+      await ad.scrollIntoViewIfNeeded()
+      await expectAccessible(page, `${name} with an ad`)
+    }
+
+    // the room is there before the image
+    await page.route(/\/ads\//, async (r) => {
+      await new Promise(done => setTimeout(done, 800))
+      await r.continue()
+    })
+    await page.goto(`${READER_URL}/catalogo`)
+    await expect(ad).toBeVisible()
+    const before = await ad.boundingBox()
+    const image = ad.getByRole('img', { name: alt })
+    await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(970)
+    expect(await ad.boundingBox()).toEqual(before)
+    await page.unrouteAll({ behavior: 'wait' })
+
+    // phones get their own image, and nothing overflows
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(`${READER_URL}/`)
+    await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(320)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+
+    // only after the chapter ends, never between the pages
+    await page.goto(`${READER_URL}/ler/${chapter}`)
+    await expect(page.locator('[data-page="1"] img')).toBeVisible()
+    const end = page.getByRole('region', { name: /^Fim de/ })
+    await expect(ad).toHaveCount(0)
+    // read from right to left
+    await page.keyboard.press('ArrowLeft')
+    await expect(end.getByRole('img', { name: alt })).toBeVisible()
+    await expect(ad).toHaveCount(1)
+    await expectAccessible(page, 'chapter end with an ad')
+
+    // seen and clicked: only sums
+    const sums = async () => (await gql<{ adDays: { position: string, views: number, clicks: number }[] }>('query($id: ID!) { adDays(id: $id) { position views clicks } }', { id }, t)).adDays
+    await expect.poll(async () => (await sums()).find(d => d.position === 'CHAPTER_END')?.views).toBe(1)
+    await end.getByRole('link', { name: alt }).click()
+    await expect(page).toHaveURL(`${READER_URL}/colecoes`)
+    await expect.poll(async () => (await sums()).find(d => d.position === 'CHAPTER_END')?.clicks).toBe(1)
+
+    // with a subscription, given by the team too, there are none
+    const reader = await registerReader()
+    await gql('mutation($u: String!) { grantCourtesy(username: $u, days: 30, note: "") }', { u: reader.login }, t)
+    await page.goto(`${READER_URL}/entrar`)
+    await page.getByLabel('E-mail ou usuário').fill(reader.login)
+    await page.getByLabel('Senha', { exact: true }).fill(reader.password)
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await page.waitForURL(u => !u.pathname.startsWith('/entrar'))
+    await page.goto(`${READER_URL}/catalogo`)
+    await expect(page.getByText(/obras? encontradas?/)).toBeVisible()
+    await expect(ad).toHaveCount(0)
+  }
+  finally {
+    for (const a of others) await pause(a.id, false)
+    await gql('mutation($id: ID!) { deleteWork(id: $id) { id } }', { id: work.id }, t)
+  }
+
+  // what the advertiser gets
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await signIn(page, '/anuncios')
+  await page.getByRole('row').filter({ hasText: 'leitor' }).getByRole('button', { name: 'Resultados' }).click()
+  const results = page.getByRole('dialog', { name: /^Resultados/ })
+  await expect(results.getByRole('row', { name: /^Fim do capítulo/ })).toHaveText(/1\s*1$/)
+  await expectAccessible(page, 'ad results')
+  const [saved] = await Promise.all([page.waitForEvent('download'), results.getByRole('button', { name: 'Baixar CSV' }).click()])
+  const csv = await readFile(await saved.path(), 'utf8')
+  expect(csv).toContain('Dia;Lugar;Exibições;Cliques')
+  expect(csv).toMatch(/;Fim do capítulo;1;1\r\n/)
   expect(errors).toEqual([])
 })

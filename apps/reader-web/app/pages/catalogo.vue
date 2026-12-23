@@ -2,6 +2,7 @@
 import { LayoutGrid, List, SearchX, SlidersHorizontal } from 'lucide-vue-next'
 import { CATALOG, CREATOR_NAME, TAXONOMIES } from '~/graphql/operations'
 import type { Connection, Term, WorkCard } from '~/graphql/types'
+import type { ServedAd } from '~/utils/ads'
 
 useHead({ title: 'Catálogo — Mangytoons' })
 const api = useApi()
@@ -65,8 +66,14 @@ const filter = computed(() => ({
   creatorId: creator.value,
 }))
 
+// the same one while the person filters
+const { adFor } = useAds()
+const promo = shallowRef<ServedAd | null>(null)
+const promoReady = adFor('CATALOG')
+
 const first = useAsync(async () => {
-  const d = await api.request<{ works: Connection<WorkCard> }>(CATALOG, { filter: filter.value, sort: sort.value })
+  const [d, ad] = await Promise.all([api.request<{ works: Connection<WorkCard> }>(CATALOG, { filter: filter.value, sort: sort.value }), promoReady])
+  promo.value = ad
   works.value = d.works.nodes
   total.value = d.works.totalCount
   cursor.value = d.works.pageInfo.endCursor
@@ -297,6 +304,11 @@ function onFiltersButton() {
             </UiButton>
           </UiEmptyState>
           <template v-else>
+            <AdSlot
+              class="promo"
+              :ad="promo"
+              position="CATALOG"
+            />
             <WorkGrid
               :works="works"
               :view="view"
@@ -357,6 +369,10 @@ function onFiltersButton() {
 </template>
 
 <style scoped>
+.promo {
+  margin-bottom: var(--space-6);
+}
+
 .layout {
   display: grid;
   gap: var(--space-8);

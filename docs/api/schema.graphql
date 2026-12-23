@@ -19,6 +19,11 @@ type Ad {
 	isPaused: Boolean!
 	startsAt: DateTime!
 	endsAt: DateTime
+	"""
+	Times seen and clicked since it was created.
+	"""
+	views: Int!
+	clicks: Int!
 	image: Image
 	"""
 	For phones; without it, they get the other one.
@@ -41,6 +46,27 @@ enum AdCategory {
 	SERVICES
 	CAUSES
 	OTHER
+}
+
+"""
+What happened in a place in a day of Brasília. Only sums are kept.
+"""
+type AdDay {
+	"""
+	`YYYY-MM-DD`.
+	"""
+	day: String!
+	position: AdPosition!
+	views: Int!
+	clicks: Int!
+}
+
+enum AdEvent {
+	"""
+	At least half of it was on the screen for a second.
+	"""
+	VIEW
+	CLICK
 }
 
 input AdInput {
@@ -1112,7 +1138,12 @@ enum ModerationAction {
 
 type Mutation {
 	"""
-	Creates an ad, or changes one (multipart when it has images).
+	Adds one to the sums of the ad. Public; nothing about who did it is kept.
+	"""
+	countAd(id: ID!, position: AdPosition!, event: AdEvent!): Boolean!
+	"""
+	Creates an ad, or changes one (multipart when it has images). Requires
+	`ads.manage`, like the next ones.
 	"""
 	saveAd(id: ID, input: AdInput!): Ad!
 	setAdPaused(id: ID!, paused: Boolean!): Ad!
@@ -1958,7 +1989,18 @@ type Query {
 	"""
 	health: Health!
 	"""
-	Every ad, newest first. Requires `ads.manage`, like all of these.
+	An ad for a place, or `null`: there is none, ads are off or the person is
+	a subscriber. Public. The choice looks at the place and, on the pages of
+	a work, at its genres; never at who is reading.
+	"""
+	ad(position: AdPosition!, workSlug: String): ServedAd
+	"""
+	Results of the last days, oldest first; days without any are left out.
+	Requires `ads.manage`, like the next ones.
+	"""
+	adDays(id: ID!, days: Int! = 30): [AdDay!]!
+	"""
+	Every ad, newest first.
 	"""
 	ads: [Ad!]!
 	"""
@@ -2601,6 +2643,23 @@ type Seller {
 	document: String!
 	address: String!
 	email: String!
+}
+
+type ServedAd {
+	id: ID!
+	"""
+	What the image says.
+	"""
+	altText: String!
+	"""
+	A path of the site or an https address.
+	"""
+	linkUrl: String!
+	image: Image
+	"""
+	For phones; without it, they get the other one.
+	"""
+	mobileImage: Image
 }
 
 type Session {

@@ -440,10 +440,13 @@ mutation($i: ReadingProgressInput!) {
 
 ### Anúncios
 
-Anúncios próprios do site. Tudo exige `ads.manage` e vai para a auditoria.
+Anúncios próprios do site. Menos `ad` e `countAd`, tudo exige `ads.manage`, e as mudanças vão para a auditoria.
 
 | Operação | O que faz |
 |---|---|
+| `ad(position, workSlug)` | pública: um anúncio para o lugar, ou `null` (não há, estão desligados ou a pessoa é assinante, também de cortesia). A escolha usa só o lugar, o gênero da obra e o peso |
+| `countAd(id, position, event)` | pública: soma uma exibição (`VIEW`) ou um clique (`CLICK`). Acima de 600 exibições ou 30 cliques por hora, o mesmo IP deixa de contar |
+| `adDays(id, days)` | somas por dia de Brasília e por lugar |
 | `ads` | todos os anúncios, dos mais novos aos mais antigos |
 | `saveAd(id, input)` | cria ou muda um anúncio; com imagens, vai em multipart (`input.image`, `input.mobileImage`). `confirmsAllowed` precisa ser `true`: quem salva declara que não é de apostas, bebidas, cigarro ou conteúdo adulto |
 | `setAdPaused(id, paused)` / `deleteAd(id)` | pausar guarda o cadastro; excluir leva as imagens junto |

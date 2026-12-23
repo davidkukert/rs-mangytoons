@@ -127,8 +127,9 @@ export const ANNOUNCEMENTS = 'query Announcements { announcements(all: true) { i
 export const SAVE_ANNOUNCEMENT = 'mutation SaveAnnouncement($id: ID, $i: AnnouncementInput!) { saveAnnouncement(id: $id, input: $i) { id } }'
 export const DELETE_ANNOUNCEMENT = 'mutation DeleteAnnouncement($id: ID!) { deleteAnnouncement(id: $id) }'
 
-const AD = 'id advertiser category altText linkUrl positions genreIds weight isPaused startsAt endsAt image { url width height } mobileImage { url width height }'
+const AD = 'id advertiser category altText linkUrl positions genreIds weight isPaused startsAt endsAt views clicks image { url width height } mobileImage { url width height }'
 export const ADS = `query Ads { adsEnabled ads { ${AD} } }`
+export const AD_DAYS = 'query AdDays($id: ID!, $d: Int!) { adDays(id: $id, days: $d) { day position views clicks } }'
 export const AD_GENRES = 'query AdGenres { genres { id name } }'
 export const SAVE_AD = 'mutation SaveAd($id: ID, $i: AdInput!) { saveAd(id: $id, input: $i) { id } }'
 export const SET_AD_PAUSED = 'mutation SetAdPaused($id: ID!, $p: Boolean!) { setAdPaused(id: $id, paused: $p) { id } }'

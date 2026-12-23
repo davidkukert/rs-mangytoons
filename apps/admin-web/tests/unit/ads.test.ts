@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adErrors, adImageProblem, adState, formFromAd } from '../../app/utils/ads'
+import { adDaysCsv, adErrors, adImageProblem, adState, byDay, byPosition, clickRate, formFromAd, sumOf, type AdDay } from '../../app/utils/ads'
 
 describe('ads', () => {
   it('says whether an ad is showing', () => {
@@ -17,6 +17,19 @@ describe('ads', () => {
     expect(adErrors(ok, true)).toEqual({})
     for (const linkUrl of ['http://example.com', '//example.com', 'javascript:alert(1)', 'https:///x']) expect(adErrors({ ...ok, linkUrl }, true).linkUrl).toBeTruthy()
     expect(adErrors({ ...ok, startsAt: '2027-01-02T10:00', endsAt: '2027-01-02T09:00' }, true).endsAt).toBeTruthy()
+  })
+
+  it('adds up the results', () => {
+    const list: AdDay[] = [
+      { day: '2027-01-01', position: 'HOME', views: 90, clicks: 1 },
+      { day: '2027-01-01', position: 'WORK', views: 10, clicks: 0 },
+      { day: '2027-01-02', position: 'HOME', views: 100, clicks: 2 },
+    ]
+    expect(byDay(list)).toEqual([{ day: '2027-01-01', views: 100, clicks: 1 }, { day: '2027-01-02', views: 100, clicks: 2 }])
+    expect(byPosition(list)).toEqual([{ position: 'HOME', views: 190, clicks: 3 }, { position: 'WORK', views: 10, clicks: 0 }])
+    expect(clickRate(sumOf(list))).toBe('1,5%')
+    expect(clickRate(sumOf([]))).toBe('—')
+    expect(adDaysCsv(list).split('\r\n')[1]).toBe('2027-01-01;Início;90;1')
   })
 
   it('checks the images', () => {

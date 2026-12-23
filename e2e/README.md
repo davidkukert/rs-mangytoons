@@ -18,7 +18,7 @@ com o seed de desenvolvimento aplicado.
 | `tests/showcase.spec.ts` | destaques, coleção e aviso criados no painel a 320 px e vistos no início do leitor; fechar o aviso; axe |
 | `tests/comments.spec.ts` | comentar, responder, denunciar, palavra proibida, moderar, suspender e desligar; 320 px e axe |
 | `tests/reports.spec.ts` | relatar um problema no leitor a 320 px, resolver no painel e receber o aviso no sino; axe |
-| `tests/ads.spec.ts` | anúncios próprios no painel: erros do formulário, imagens fora da medida, prévia, pausar, mudar e desligar todos; 320 px e axe |
+| `tests/ads.spec.ts` | anúncios próprios no painel: erros do formulário, imagens fora da medida, prévia, pausar, mudar e desligar todos; no leitor, cada lugar, sem mover a página, fim do capítulo, somas, assinante sem anúncios, CSV; 320 px e axe |
 | `tests/sources.spec.ts` | fontes públicas de dados (exige `WORK_SOURCES=pretend` na API): ligar, buscar por nome e link, fonte fora do ar, preencher uma obra nova com a capa, comparar e atualizar uma existente, crédito no leitor; 320 px e axe |
 | `tests/pwa.spec.ts` | leitor instalável: manifesto, service worker no controle, só arquivos estáticos da própria origem no cache (sem API nem mídia assinada) e casca do app sem rede. Os outros testes rodam com `serviceWorkers: 'block'` |
 | `tests/viewer.spec.ts` | visualizador: escuro por padrão mesmo com o site claro (e o tema do site volta ao sair), dica das zonas de toque, barras que somem com o relógio simulado e voltam com Tab e `M`, ajuda `?`, "Página inteira" cabendo em 1366×768 e 390×844, página dupla (ordem RTL) e volta para página única no celular, fim do capítulo, avanço automático com contagem e "Tentar novamente" numa página que falhou; axe em cada estado |

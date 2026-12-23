@@ -9,7 +9,7 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
     </p>
     <h1>Termos de uso e privacidade</h1>
     <p class="muted">
-      Versão de 22 de dezembro de 2026. Se algo importante mudar, avisamos no site antes de valer.
+      Versão de 23 de dezembro de 2026. Se algo importante mudar, avisamos no site antes de valer.
     </p>
     <h2 id="contato">
       Quem responde pelo site
@@ -131,9 +131,27 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Segurança</strong> (endereço IP, navegador e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.</li>
     </ul>
     <p>
-      Não vendemos seus dados, não mostramos anúncios e não usamos rastreadores
-      de outras empresas. No seu navegador ou aplicativo ficam só a sessão, suas
+      Não vendemos seus dados e não usamos rastreadores de outras empresas. No seu navegador ou aplicativo ficam só a sessão, suas
       preferências, a leitura ainda não enviada e os capítulos que você baixar.
+    </p>
+    <h2 id="anuncios">
+      Anúncios
+    </h2>
+    <p>
+      O site pode mostrar anúncios no início, no catálogo, na página da obra e
+      no fim do capítulo, sempre com a etiqueta “Publicidade” e nunca entre as
+      páginas da leitura. Quem é assinante não vê anúncios.
+    </p>
+    <p>
+      O anúncio é escolhido só pelo lugar em que aparece e pelo gênero da obra.
+      Não usamos sua idade, seu histórico nem nenhum outro dado seu para isso.
+      Contamos quantas vezes cada anúncio foi visto e clicado, sem guardar por
+      quem. Ao abrir um anúncio, você sai do site, e valem as regras do
+      anunciante.
+    </p>
+    <p>
+      Não aceitamos anúncios de apostas, bebidas alcoólicas, cigarro ou conteúdo
+      adulto. Se vir algum, avise pelo contato no início desta página.
     </p>
     <h2>Seus direitos sobre os dados</h2>
     <p>

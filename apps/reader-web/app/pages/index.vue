@@ -5,6 +5,7 @@ import { resumeTarget, type ChapterRef, type CollectionRail, type FeaturedWork, 
 useHead({ title: 'Mangytoons — mangás, manhwas e manhuas' })
 const api = useApi()
 const { signedIn } = useSession()
+const { adFor } = useAds()
 
 interface HomeData {
   featured: FeaturedWork[]
@@ -16,7 +17,10 @@ interface HomeData {
 }
 
 const { data, error, pending, refresh } = useAsync(
-  () => api.request<HomeData>(HOME, { signedIn: signedIn.value }),
+  async () => {
+    const [home, promo] = await Promise.all([api.request<HomeData>(HOME, { signedIn: signedIn.value }), adFor('HOME')])
+    return { ...home, promo }
+  },
   { watch: [signedIn] },
 )
 
@@ -126,6 +130,12 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
         </template>
       </WorkRail>
 
+      <AdSlot
+        class="promo"
+        :ad="data?.promo ?? null"
+        position="HOME"
+      />
+
       <WorkRail
         v-for="c in collections.data.value?.collections ?? []"
         :key="c.id"
@@ -197,6 +207,10 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
 </template>
 
 <style scoped>
+.promo {
+  margin-bottom: var(--space-10);
+}
+
 .rail-skeleton {
   display: grid;
   gap: var(--space-3);
