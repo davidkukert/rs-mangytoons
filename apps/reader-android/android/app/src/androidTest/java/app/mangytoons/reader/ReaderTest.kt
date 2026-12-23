@@ -1,5 +1,6 @@
 package app.mangytoons.reader
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
@@ -84,7 +85,10 @@ class ReaderTest {
         assertEquals("the notice is only followed once", "{}", app.native("openedAt"))
 
         // what was seen in the pages leaves the phone
-        val left = { notices.activeNotifications.map { it.tag }.toSet() }
+        // Android groups several by itself, with a summary of its own
+        val left = {
+            notices.activeNotifications.filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }.map { it.tag }.toSet()
+        }
         fun leaves(tags: Set<String>) {
             repeat(20) { if (left() != tags) Thread.sleep(250) }
             assertEquals(tags, left())
