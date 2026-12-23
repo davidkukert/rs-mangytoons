@@ -13,8 +13,8 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 
 > **Observação:** a 0.7.1 foi instalada e usada num celular de verdade (Samsung SM-A107M,
 > Android 11), com a API de um computador: entrar, ler, baixar um capítulo e abri-lo em modo
-> avião. Ainda falta receber um push num aparelho; não publique antes disso. Os testes
-> automáticos abrem o aplicativo num emulador, sem API.
+> avião. O push, com o aplicativo aberto e fechado, só funciona depois da 0.7.1: antes faltava
+> uma permissão. Os testes automáticos abrem o aplicativo num emulador, sem API.
 
 ## O que muda dentro do aplicativo
 
@@ -23,6 +23,7 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 - Push pelos serviços do Google, sem projeto no Firebase: o aplicativo pede um endereço
   de Web Push com a chave do site ([UnifiedPush](https://unifiedpush.org)), e a API envia
   como envia aos navegadores, cifrado. Aparelhos sem os serviços do Google não recebem.
+  Com a economia de energia ligada, o Android pode segurar os avisos até a tela acender.
 - Sem service worker. Os downloads ficam no IndexedDB, como no site.
 - Links compartilhados usam `SITE_URL`.
 - Nada do aplicativo entra nas cópias de segurança do Android.

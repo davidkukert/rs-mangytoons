@@ -59,8 +59,8 @@ Copie esta lista para a issue ou o PR da versão e marque cada item.
 
 ## Aplicativo Android
 
-> A 0.7.1 foi usada num celular de verdade, com leitura em modo avião, mas sem conferir o push.
-> Não publique antes dos itens abaixo.
+> Usado num celular de verdade, com leitura em modo avião e push. O push não funciona na 0.7.1
+> nem antes: publique só uma versão posterior.
 
 - [ ] Num aparelho: entrar, ler, compartilhar, baixar um capítulo e abri-lo em modo avião.
 - [ ] Push recebido com o aplicativo fechado; tocar nele abre a página certa.

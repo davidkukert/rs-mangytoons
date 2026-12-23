@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- without it Google takes the push messages and the device drops them -->
+    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
 
     <!-- the session and the downloads stay in this device: no copies -->
     <application

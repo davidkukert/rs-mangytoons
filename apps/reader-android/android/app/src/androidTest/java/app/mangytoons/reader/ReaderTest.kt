@@ -1,6 +1,7 @@
 package app.mangytoons.reader
 
 import android.app.NotificationManager
+import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
 import android.webkit.WebView
 import androidx.lifecycle.Lifecycle
@@ -92,6 +93,14 @@ class ReaderTest {
         while (app.state != Lifecycle.State.CREATED && System.currentTimeMillis() < end) Thread.sleep(250)
         assertEquals("left open behind", Lifecycle.State.CREATED, app.state)
         app.close()
+    }
+
+    /** Without it everything seems to work, and no push message ever arrives. */
+    @Test
+    fun googleMayDeliverPushMessages() {
+        val asked = context.packageManager
+            .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
+        assertTrue("com.google.android.c2dm.permission.RECEIVE" in asked)
     }
 
     @Test
