@@ -15,7 +15,8 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 > API de um computador: atualizar por cima da 0.7.1 sem perder a conta nem os downloads, baixar
 > vários capítulos fechando no meio, ler em modo avião e receber um aviso com o aplicativo
 > fechado. A versão assinada foi instalada e atualizada por cima da 0.7.2, mas ainda não foi usada
-> com uma API pública. Os testes automáticos abrem o aplicativo num emulador, sem API.
+> com uma API pública. A 0.8.1 foi instalada por cima da 0.8.0 no mesmo celular e se recuperou
+> sozinha com o servidor travado e fora do ar. Os testes automáticos abrem o aplicativo num emulador, sem API.
 >
 > Para testar avisos, não force a parada do aplicativo: o Android só volta a entregá-los depois
 > que alguém o abre.
