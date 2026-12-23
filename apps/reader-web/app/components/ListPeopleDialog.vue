@@ -13,6 +13,7 @@ const emit = defineEmits<{ left: [] }>()
 
 const api = useApi()
 const toast = useUiToast()
+const siteUrl = useSiteUrl()
 /** only known right after it is created */
 const link = ref('')
 watch(() => props.id, () => {
@@ -37,7 +38,7 @@ async function run(what: string, fn: () => Promise<void>) {
 const create = () => run('create', async () => {
   const { createListInvite: d } = await api.request<{ createListInvite: { token: string, expiresAt: string } }>(CREATE_LIST_INVITE, { id: props.id })
   // after "#": the address the server sees never has it
-  link.value = `${window.location.origin}/convite#${d.token}`
+  link.value = siteUrl(`/convite#${d.token}`)
   expires.value = d.expiresAt
   await nextTick()
   document.querySelector<HTMLInputElement>('.invite-link input')?.select()
@@ -50,7 +51,7 @@ const cancel = () => run('cancel', async () => {
 })
 async function copy() {
   try {
-    await navigator.clipboard.writeText(link.value)
+    await copyText(link.value)
     toast.push({ title: 'Link copiado', description: 'Envie só para quem vai editar a lista com você.', tone: 'ok' })
   }
   catch {

@@ -52,12 +52,17 @@ export default defineNuxtConfig({
     public: {
       // Overridden by NUXT_PUBLIC_API_URL
       apiUrl: 'http://localhost:8787/graphql',
+      // NUXT_PUBLIC_SITE_URL: only in the Android app, for the links people share
+      siteUrl: '',
     },
   },
+  // the Android app has a build of its own (apps/reader-android/build-web.mjs)
+  buildDir: process.env.NUXT_BUILD_DIR,
   // shared GraphQL client, session handling and formatting (packages/web-core)
   alias: { '#web-core': webCore },
   devServer: { port: 3000 },
   compatibilityDate: '2026-12-01',
+  nitro: process.env.NITRO_OUTPUT_DIR ? { output: { dir: process.env.NITRO_OUTPUT_DIR } } : undefined,
   vite: { server: { fs: { allow: [webCore] } } },
   typescript: { strict: true },
   eslint: {

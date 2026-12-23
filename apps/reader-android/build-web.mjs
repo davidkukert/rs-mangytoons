@@ -1,0 +1,48 @@
+/**
+ * The files of the reader for the app: `www/`, from a build of its own.
+ *
+ *   API_URL       GraphQL endpoint (default: the API of this computer)
+ *   MEDIA_ORIGIN  where the images come from
+ *   SITE_URL      the site, for the links people share
+ */
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+const here = fileURLToPath(new URL('.', import.meta.url))
+const release = process.argv.includes('--release')
+const need = (name, fallback) => {
+  const value = process.env[name] || (release ? '' : fallback)
+  if (!value) throw new Error(`${name} is required for a release`)
+  if (release && !value.startsWith('https://')) throw new Error(`${name} must use https for a release`)
+  if (/["'<>\s;]/.test(value)) throw new Error(`${name} has invalid characters`)
+  return value.replace(/\/$/, '')
+}
+const api = need('API_URL', 'http://localhost:8787/graphql')
+const media = need('MEDIA_ORIGIN', 'http://127.0.0.1:59000')
+const site = need('SITE_URL', 'http://localhost:3000')
+
+execFileSync('npx', ['nuxt', 'generate'], {
+  cwd: `${here}../reader-web`,
+  stdio: 'inherit',
+  // apart from the build of the site and from a development server running
+  env: { ...process.env, NUXT_BUILD_DIR: `${here}.nuxt`, NITRO_OUTPUT_DIR: `${here}.output`, NUXT_PUBLIC_API_URL: api, NUXT_PUBLIC_SITE_URL: site },
+})
+const www = `${here}www`
+rmSync(www, { recursive: true, force: true })
+// a link Nuxt leaves behind
+rmSync(`${here}../reader-web/dist`, { force: true })
+cpSync(`${here}.output/public`, www, { recursive: true })
+// only for browsers; the app serves index.html for every page
+for (const f of ['200.html', '404.html', 'sw.js', 'manifest.webmanifest']) rmSync(`${www}/${f}`, { force: true })
+
+// the same policy the web image sends as a header (deploy/web/entrypoint.sh)
+let html = readFileSync(`${www}/index.html`, 'utf8').replace(/<link rel="manifest"[^>]*>/, '').replace(/<link rel="preconnect" href="__MANGYTOONS[^>]*>/, '')
+const hashes = [...html.matchAll(/<script(?![^>]*(?:\ssrc=|application\/json))[^>]*>([^<]+)<\/script>/g)]
+  .map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
+const policy = `default-src 'self'; script-src 'self' ${[...new Set(hashes)].join(' ')}; style-src 'self'; img-src 'self' data: blob: ${media}; connect-src 'self' ${new URL(api).origin}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`
+html = html.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${policy}">`)
+if (!html.includes(policy)) throw new Error('could not write the policy')
+writeFileSync(`${www}/index.html`, html)
+console.log(`app files: API ${api}, images ${media}, site ${site}`)

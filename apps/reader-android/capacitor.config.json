@@ -1,0 +1,10 @@
+{
+  "appId": "app.mangytoons.reader",
+  "appName": "Mangytoons",
+  "webDir": "www",
+  "backgroundColor": "#111113",
+  "loggingBehavior": "debug",
+  "plugins": {
+    "SystemBars": { "initialViewportFitValueHint": "cover", "style": "DARK" }
+  }
+}

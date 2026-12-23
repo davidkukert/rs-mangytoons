@@ -9,6 +9,8 @@ const api = useApi()
 const route = useRoute()
 const toast = useUiToast()
 const { signedIn } = useSession()
+/** The rules of the store: the app sells nothing and doesn't say where to buy. */
+const inApp = isApp()
 
 const offer = useAsync(async () => (await api.request<{ offer: Offer }>(OFFER)).offer)
 const mine = useAsync(async () => (signedIn.value ? (await api.request<{ mySubscription: ReaderSubscription }>(MY_SUBSCRIPTION)).mySubscription : null), { watch: [signedIn] })
@@ -113,7 +115,10 @@ async function regret() {
 <template>
   <div class="page">
     <h1>Assinatura</h1>
-    <p class="lead">
+    <p
+      v-if="!inApp"
+      class="lead"
+    >
       Leia antes de todo mundo os capítulos novos das obras com acesso antecipado. Depois de alguns dias, eles ficam grátis para todos. Baixe capítulos para ler sem internet, nas obras que permitem.
     </p>
 
@@ -164,11 +169,11 @@ async function regret() {
         <p v-if="sub.accessUntil">
           Seu acesso vai até <strong>{{ longDate(sub.accessUntil) }}</strong>. Nada é cobrado automaticamente.
         </p>
-        <p v-if="next">
+        <p v-if="next && !inApp">
           A próxima cobrança está pronta: {{ next.planName }}, {{ money(next.priceCents) }}. Os dias se somam aos que você já tem.
         </p>
         <UiButton
-          v-if="next?.checkoutUrl"
+          v-if="next?.checkoutUrl && !inApp"
           variant="primary"
           :icon="QrCode"
           :href="next.checkoutUrl"
@@ -187,7 +192,7 @@ async function regret() {
             Desligar renovação
           </UiButton>
         </template>
-        <template v-else-if="usual">
+        <template v-else-if="usual && !inApp">
           <p>Quer continuar depois? Com a renovação ligada, preparamos o próximo Pix ({{ usual.name }}) e avisamos você antes do fim.</p>
           <UiButton
             size="sm"
@@ -200,7 +205,7 @@ async function regret() {
       </section>
 
       <form
-        v-if="offer.data.value?.open"
+        v-if="offer.data.value?.open && !inApp"
         class="card"
         aria-labelledby="h-planos"
         @submit.prevent="buy"
@@ -296,8 +301,14 @@ async function regret() {
           Entrar para assinar
         </UiButton>
       </form>
+      <p
+        v-else-if="inApp && !sub?.accessUntil"
+        class="note"
+      >
+        O aplicativo não vende assinaturas. Quem já é assinante tem o acesso normal aqui, com a mesma conta.
+      </p>
       <UiEmptyState
-        v-else
+        v-else-if="!inApp"
         title="Nenhuma assinatura à venda agora"
         description="Todos os capítulos ficam grátis depois de alguns dias."
       />
@@ -329,7 +340,7 @@ async function regret() {
               Desistir da compra
             </UiButton>
             <UiButton
-              v-else-if="o.checkoutUrl"
+              v-else-if="o.checkoutUrl && !inApp"
               size="sm"
               :href="o.checkoutUrl"
               :aria-label="`Pagar o pedido de ${longDate(o.createdAt)}`"
@@ -341,7 +352,7 @@ async function regret() {
       </section>
 
       <section
-        v-if="offer.data.value?.seller"
+        v-if="offer.data.value?.seller && (!inApp || sub?.orders.length)"
         class="seller"
         aria-labelledby="h-vendedor"
       >

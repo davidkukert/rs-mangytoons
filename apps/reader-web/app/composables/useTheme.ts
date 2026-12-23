@@ -41,6 +41,9 @@ export function useTheme() {
     else root.dataset.theme = p
     // the resolved background (tokens use light-dark(), so --bg itself is not a plain color)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).backgroundColor)
+    // the clock and the buttons of the phone, readable over the page
+    const shown = p === 'system' ? systemTheme() : p
+    if (isApp()) systemBars('setStyle', { style: shown === 'dark' ? 'DARK' : 'LIGHT' })
   }
 
   function set(p: ThemePreference) {

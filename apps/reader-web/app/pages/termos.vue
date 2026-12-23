@@ -127,12 +127,12 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Leitura</strong> (biblioteca, favoritos, notas, listas, progresso e histórico): para o site funcionar como você pediu e sugerir obras. Você pode limpar o histórico quando quiser.</li>
       <li><strong>O que você publica</strong> (comentários, listas públicas e perfil público): para mostrar às outras pessoas. Relatos e denúncias só a equipe vê.</li>
       <li><strong>Compras</strong> (plano, valor, data, situação e número do pagamento): para entregar o acesso e cumprir a lei. O Mercado Pago recebe o número do pedido, o plano e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.</li>
-      <li><strong>Avisos</strong>: se você ligar o push, o endereço que o navegador cria para recebê-lo, até você desligar ou sair da conta. A mensagem passa cifrada pelo serviço do navegador. O resumo por e-mail só é enviado se você pedir e confirmar o endereço, e todo resumo tem um link para parar.</li>
+      <li><strong>Avisos</strong>: se você ligar o push, o endereço que o navegador ou o aplicativo cria para recebê-lo, até você desligar ou sair da conta. A mensagem passa cifrada pelo serviço do navegador (no aplicativo, o do Google). O resumo por e-mail só é enviado se você pedir e confirmar o endereço, e todo resumo tem um link para parar.</li>
       <li><strong>Segurança</strong> (endereço IP, navegador e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.</li>
     </ul>
     <p>
       Não vendemos seus dados, não mostramos anúncios e não usamos rastreadores
-      de outras empresas. No seu navegador ficam só a sessão, suas
+      de outras empresas. No seu navegador ou aplicativo ficam só a sessão, suas
       preferências, a leitura ainda não enviada e os capítulos que você baixar.
     </p>
     <h2>Seus direitos sobre os dados</h2>

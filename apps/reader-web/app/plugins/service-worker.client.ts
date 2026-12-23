@@ -4,7 +4,8 @@
  * unhashed modules.
  */
 export default defineNuxtPlugin(() => {
-  if (!('serviceWorker' in navigator)) return
+  // the app has its files inside, and gets push by itself
+  if (!('serviceWorker' in navigator) || isApp()) return
   const register = () => {
     navigator.serviceWorker.register(import.meta.dev ? '/sw.js?dev' : '/sw.js').catch((e: unknown) => {
       console.warn('service worker registration failed', e)

@@ -13,10 +13,7 @@ async function download() {
   downloading.value = true
   try {
     const { myData } = await api.request<{ myData: unknown }>(MY_DATA)
-    const url = URL.createObjectURL(new Blob([JSON.stringify(myData, null, 2)], { type: 'application/json' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'mangytoons-meus-dados.json' })
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    await saveFile('mangytoons-meus-dados.json', 'application/json', JSON.stringify(myData, null, 2))
   }
   catch (e) {
     toast.push({ title: 'Não foi possível baixar seus dados', description: errorMessage(e), tone: 'danger' })

@@ -1,0 +1,19 @@
+{
+  "name": "reader-android",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "web": "node build-web.mjs",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  },
+  "overrides": {
+    "plist": "^5.0.1"
+  }
+}

@@ -1,0 +1,98 @@
+package app.mangytoons.reader
+
+import android.app.NotificationManager
+import android.os.ParcelFileDescriptor
+import android.webkit.WebView
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** The app opens in a real device, without the API: what depends on Android. */
+@RunWith(AndroidJUnit4::class)
+class ReaderTest {
+    private val tools = InstrumentationRegistry.getInstrumentation()
+    private val context = tools.targetContext
+
+    private fun ActivityScenario<MainActivity>.js(code: String): String {
+        var result = ""
+        val done = CountDownLatch(1)
+        onActivity { a ->
+            a.bridge.webView.evaluateJavascript(code) {
+                result = it
+                done.countDown()
+            }
+        }
+        assertTrue("no answer to $code", done.await(20, TimeUnit.SECONDS))
+        return result
+    }
+
+    private fun ActivityScenario<MainActivity>.waitFor(code: String) {
+        val end = System.currentTimeMillis() + 90_000
+        while (js(code) != "true") {
+            assertTrue("never true: $code\n${js("document.body.innerText.slice(0, 500)")}", System.currentTimeMillis() < end)
+            Thread.sleep(500)
+        }
+    }
+
+    /** Runs a method of the plugin and gives its answer as JSON. */
+    private fun ActivityScenario<MainActivity>.native(method: String, options: String = "{}"): String {
+        js("window.answer = null; Capacitor.nativePromise('Mangytoons', '$method', $options)" +
+            ".then(r => { window.answer = JSON.stringify(r ?? {}) }, e => { window.answer = 'no: ' + e.message }); 0")
+        waitFor("window.answer !== null")
+        return js("window.answer").replace("\\\"", "\"").trim('"')
+    }
+
+    private fun shell(command: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(tools.uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+    }
+
+    @Test
+    fun opensOfflineAndFollowsNotices() {
+        shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        val app = ActivityScenario.launch(MainActivity::class.java)
+        app.waitFor("!!document.querySelector('header .brand')")
+        assertEquals("\"https://localhost\"", app.js("location.origin"))
+        // what the reader keeps for offline reading works here
+        app.waitFor("!!window.indexedDB && !!crypto.randomUUID && window.isSecureContext")
+        assertEquals("{\"allowed\":true}", app.native("pushAllowed"))
+        // below the status bar, whoever makes the room for it
+        app.waitFor("document.querySelector('header .brand').getBoundingClientRect().top >= 0")
+
+        // a notice, as it comes by push
+        NoticeService.show(context, """{"title":"Obra","body":"Capítulo 2 disponível","url":"/termos?a=1"}""")
+        NoticeService.show(context, "not json")
+        val notices = context.getSystemService(NotificationManager::class.java)
+        var shown = notices.activeNotifications
+        repeat(20) {
+            if (shown.isEmpty()) Thread.sleep(250)
+            shown = notices.activeNotifications
+        }
+        assertEquals(1, shown.size)
+        assertEquals("/termos?a=1", shown[0].tag)
+
+        // touching it opens the page
+        shown[0].notification.contentIntent.send()
+        app.waitFor("location.pathname === '/termos'")
+        assertEquals("the notice is only followed once", "{}", app.native("openedAt"))
+
+        // back goes to the page before, then out of the app
+        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        app.waitFor("location.pathname === '/'")
+        assertEquals(Lifecycle.State.RESUMED, app.state)
+        app.close()
+    }
+
+    @Test
+    fun nothingIsCopiedOutOfTheDevice() {
+        val flags = context.applicationInfo.flags
+        assertEquals(0, flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
+        assertTrue(WebView.getCurrentWebViewPackage() != null)
+    }
+}

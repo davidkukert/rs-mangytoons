@@ -1,0 +1,72 @@
+# Aplicativo Android
+
+`apps/reader-android` é o leitor (`apps/reader-web`) dentro de um aplicativo, com
+[Capacitor](https://capacitorjs.com). As telas são as mesmas: os arquivos do leitor vão
+dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet.
+
+| Parte | Onde |
+|-------|------|
+| Arquivos do leitor para o aplicativo, com a CSP | `build-web.mjs` |
+| Ponte: push, compartilhar, copiar, salvar arquivo, abrir pelo aviso | `MangytoonsPlugin.kt` |
+| Avisos com o aplicativo fechado | `NoticeService.kt` |
+| Lado das páginas | `app/utils/native.ts` do leitor: `isApp()`, `native()` |
+
+## O que muda dentro do aplicativo
+
+- **Não vende assinaturas** nem diz onde comprar, por causa das regras da Play Store.
+  Quem já é assinante tem o acesso normal.
+- Push pelos serviços do Google, sem projeto no Firebase: o aplicativo pede um endereço
+  de Web Push com a chave do site ([UnifiedPush](https://unifiedpush.org)), e a API envia
+  como envia aos navegadores, cifrado. Aparelhos sem os serviços do Google não recebem.
+- Sem service worker. Os downloads ficam no IndexedDB, como no site.
+- Links compartilhados usam `SITE_URL`.
+- Nada do aplicativo entra nas cópias de segurança do Android.
+
+## Gerar
+
+Precisa de Node 24, Java 21 e o SDK do Android (`platform-tools`, `platforms;android-37.0`,
+`build-tools;37.0.0`), com `JAVA_HOME` e `ANDROID_HOME`.
+
+```bash
+scripts/android.sh debug     # para testar; usa a API deste computador
+```
+
+Para o aparelho enxergar a API deste computador, ligue-o por USB, com a depuração USB
+ativada, e rode:
+
+```bash
+adb reverse tcp:8787 tcp:8787     # API
+adb reverse tcp:59000 tcp:59000   # imagens
+adb install -r apps/reader-android/android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+A API precisa aceitar a origem do aplicativo: `https://localhost` em
+`CORS_ALLOWED_ORIGINS`. Essa origem só existe dentro de aplicativos e no próprio
+computador de quem acessa, e a API não usa cookies.
+
+## Publicar
+
+```bash
+export API_URL=https://api.example.com/graphql
+export MEDIA_ORIGIN=https://media.example.com
+export SITE_URL=https://leitor.example.com
+export ANDROID_KEYSTORE=/caminho/mangytoons.jks ANDROID_KEY_ALIAS=mangytoons
+export ANDROID_KEYSTORE_PASSWORD=...
+scripts/android.sh release        # .apk e .aab assinados
+```
+
+- A chave é criada uma vez, com `keytool -genkeypair -v -keystore mangytoons.jks
+  -alias mangytoons -keyalg RSA -keysize 4096 -validity 10000`. **Guarde cópias fora do
+  repositório.**
+- O identificador `app.mangytoons.reader` não pode mudar depois da primeira publicação.
+- A versão vem do `Cargo.toml`.
+- A Play Store pede conta de desenvolvedor, a política de privacidade (`/termos#privacidade`),
+  a classificação indicativa, o formulário de segurança dos dados e um jeito de excluir a
+  conta (perfil, "Seus dados").
+
+## Testes
+
+- `e2e/tests/app.spec.ts`: as páginas com a ponte simulada.
+- `ReaderTest.kt`: o aplicativo num emulador, no job `android` do CI. Abre sem API, mostra
+  um aviso, abre a página dele e volta.
+- O push de verdade depende dos serviços do Google e não entra nos testes automáticos.

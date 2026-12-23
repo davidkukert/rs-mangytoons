@@ -7,6 +7,7 @@ similares. O repositório é um monorepo com aplicações independentes:
 |-----------|---------|------------|-------|
 | API | `apps/api` | Rust, Axum, async-graphql, SQLx | Única porta de entrada para dados e mídia |
 | Leitor | `apps/reader-web` | Nuxt + TypeScript | Descoberta, biblioteca e leitura |
+| Aplicativo Android | `apps/reader-android` | Capacitor + Kotlin | O leitor no celular, com push e leitura offline |
 | Painel | `apps/admin-web` | Nuxt + TypeScript | Operação do catálogo, usuários e auditoria |
 
 Bibliotecas internas do backend ficam em `crates/` (`domain`, `application`,
@@ -66,7 +67,8 @@ Endpoints da API:
 | `GET /metrics` | métricas Prometheus (`METRICS_TOKEN`; ver [API](docs/api/README.md#métricas)) |
 
 Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md). Painel:
-[`docs/frontend/admin.md`](docs/frontend/admin.md).
+[`docs/frontend/admin.md`](docs/frontend/admin.md). Aplicativo Android:
+[`docs/frontend/android.md`](docs/frontend/android.md).
 
 Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
 produção), `seed` (fora de produção), `media-gc [dias]` (remove do storage mídias
@@ -98,7 +100,7 @@ Qualidade:
 ## Estrutura
 
 ```text
-apps/          aplicações executáveis (api, reader-web, admin-web)
+apps/          aplicações executáveis (api, reader-web, reader-android, admin-web)
 packages/      código compartilhado pelos frontends: web-core (TypeScript) e ui (design system)
 e2e/           testes end-to-end e de acessibilidade (Playwright)
 crates/        bibliotecas Rust internas do backend

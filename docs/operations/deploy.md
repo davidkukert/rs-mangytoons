@@ -87,7 +87,7 @@ para mim", em "Envios" no painel. Configure SPF, DKIM e DMARC no domínio do rem
    chmod 600 .env api.env
    # preencha todos os valores
    ```
-   `CORS_ALLOWED_ORIGINS` deve listar exatamente as origens do leitor e do painel.
+   `CORS_ALLOWED_ORIGINS` deve listar exatamente as origens do leitor e do painel, mais `https://localhost` se houver o aplicativo Android.
    `S3_PUBLIC_ENDPOINT` deve ser `https://<MEDIA_DOMAIN>`.
 3. **Banco e storage.** Escolha uma das duas opções:
    - **Gerenciados (recomendado):** aponte `DATABASE_URL` (com `sslmode=require`) e

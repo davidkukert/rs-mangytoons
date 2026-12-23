@@ -167,6 +167,7 @@ async function signOut() {
   position: sticky;
   top: 0;
   height: var(--header-h);
+  padding-top: env(safe-area-inset-top, 0px);
   z-index: var(--z-header);
   border-bottom: var(--border-width) solid var(--border);
   background: color-mix(in srgb, var(--bg) 88%, transparent);

@@ -9,6 +9,7 @@ const toast = useUiToast()
 const works = computed(() => byWork(items.value))
 const open = computed(() => accessOn(accessUntil.value))
 
+const inApp = isApp()
 const confirming = ref(false)
 async function erase(ids: string[], done: string) {
   try {
@@ -51,7 +52,10 @@ async function erase(ids: string[], done: string) {
       description="Assinantes podem baixar capítulos na página da obra e ler sem internet."
       :icon="DownloadIcon"
     >
-      <UiButton to="/assinatura">
+      <UiButton
+        v-if="!inApp"
+        to="/assinatura"
+      >
         Ver a assinatura
       </UiButton>
     </UiEmptyState>

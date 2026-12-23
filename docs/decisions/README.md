@@ -9,6 +9,7 @@
 | [0005](0005-frontends-nuxt.md) | Frontends Nuxt (SPA) separados | Aceita |
 | [0006](0006-camadas-do-backend.md) | Camadas do backend e dependências | Aceita |
 | [0007](0007-exclusao-logica-e-auditoria.md) | Exclusão lógica e auditoria | Aceita |
+| [0008](0008-aplicativo-android.md) | Aplicativo Android a partir do leitor | Aceita |
 
 Novas decisões: copie o formato (Contexto, Decisão, Consequências) e numere
 sequencialmente. Decisões substituídas são marcadas como "Substituída por N".

@@ -305,6 +305,11 @@ const sliderValue = computed(() => dragging.value ?? lastShown.value)
 
 // ----- fullscreen --------------------------------------------------------------------------
 function toggleFullscreen() {
+  if (isApp()) {
+    fullscreen.value = !fullscreen.value
+    systemBars(fullscreen.value ? 'hide' : 'show')
+    return
+  }
   if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {})
   else void document.exitFullscreen?.()
 }
@@ -372,6 +377,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onHide)
   window.removeEventListener('pagehide', onHide)
   document.removeEventListener('fullscreenchange', onFullscreen)
+  if (isApp() && fullscreen.value) systemBars('show')
   observer?.disconnect()
   hider.dispose()
   overrideTheme(null)

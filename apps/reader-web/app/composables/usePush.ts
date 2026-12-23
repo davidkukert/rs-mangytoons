@@ -24,16 +24,31 @@ const chosen = {
 /** Push messages in this browser. The topics are account preferences. */
 export function usePush() {
   const api = useApi()
-  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+  const supported = isApp() || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)
 
   async function save(sub: PushSubscription) {
     const { endpoint, keys } = sub.toJSON()
     await api.request(SAVE_PUSH_BROWSER, { i: { endpoint, p256dh: keys?.p256dh, auth: keys?.auth } })
   }
 
+  async function enableApp(key: string): Promise<string | null> {
+    let i: Awaited<ReturnType<typeof native<'pushOn'>>>
+    try {
+      i = await native('pushOn', { key })
+    }
+    catch (e) {
+      const reason = (e as Error).message
+      return PUSH_HELP_APP[reason as keyof typeof PUSH_HELP_APP] ?? PUSH_HELP_APP.failed
+    }
+    await api.request(SAVE_PUSH_BROWSER, { i })
+    chosen.set(true)
+    return null
+  }
+
   /** Asks the person, if needed. Returns what to tell them when it can't be. */
   async function enable(key: string): Promise<string | null> {
     if (!supported) return PUSH_HELP.unsupported
+    if (isApp()) return enableApp(key)
     if (await Notification.requestPermission() !== 'granted') return PUSH_HELP.denied
     const worker = await navigator.serviceWorker.getRegistration()
     if (!worker) return PUSH_HELP.reload
@@ -57,15 +72,18 @@ export function usePush() {
   async function disable() {
     chosen.set(false)
     await api.request(REMOVE_PUSH_BROWSER)
+    if (isApp()) return native('pushOff')
     const worker = supported ? await navigator.serviceWorker.getRegistration() : undefined
     await (await worker?.pushManager.getSubscription())?.unsubscribe()
   }
 
   /** After signing in again, this browser goes on getting messages. */
   async function resume() {
-    if (!supported || !chosen.get() || Notification.permission !== 'granted') return
+    if (!supported || !chosen.get()) return
+    if (isApp() ? !(await native('pushAllowed')).allowed : Notification.permission !== 'granted') return
     const { deliveryOptions: o } = await api.request<{ deliveryOptions: DeliveryOptions }>(DELIVERY_OPTIONS)
-    if (o.pushPublicKey && !o.pushHere) await enable(o.pushPublicKey)
+    // the address of the app may have changed since the last time
+    if (o.pushPublicKey && (isApp() || !o.pushHere)) await enable(o.pushPublicKey)
   }
 
   return { supported, enable, disable, resume }

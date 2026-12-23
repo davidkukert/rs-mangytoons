@@ -5,6 +5,8 @@ import type { ReaderChapter } from '~/graphql/types'
 /** In place of the pages while the chapter is only for subscribers. */
 const props = defineProps<{ chapter: ReaderChapter }>()
 const { signedIn } = useSession()
+/** The rules of the store: the app sells nothing and doesn't say where to buy. */
+const inApp = isApp()
 const when = computed(() => props.chapter.freeAt && new Date(props.chapter.freeAt).toLocaleString('pt-BR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))
 </script>
 
@@ -23,6 +25,7 @@ const when = computed(() => props.chapter.freeAt && new Date(props.chapter.freeA
     </p>
     <div class="actions">
       <UiButton
+        v-if="!inApp"
         variant="primary"
         to="/assinatura"
       >

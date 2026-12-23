@@ -4,13 +4,14 @@
  */
 
 :root {
-  --header-h: 4rem;
+  /* phones with the page under the status bar (the app, installed site) */
+  --header-h: calc(4rem + env(safe-area-inset-top, 0px));
   --bottom-nav-h: 3.5rem;
 }
 
 @media (width < 768px) {
   :root {
-    --header-h: 3.5rem;
+    --header-h: calc(3.5rem + env(safe-area-inset-top, 0px));
   }
 }
 
@@ -28,6 +29,7 @@
   align-items: center;
   gap: var(--space-2);
   height: var(--header-h);
+  padding-top: env(safe-area-inset-top, 0px);
   color: var(--fg);
   font-family: var(--font-display);
   font-size: 1.24rem;

@@ -19,3 +19,8 @@ export const PUSH_HELP = {
   failed: 'O navegador não conseguiu ligar os avisos. Tente de novo mais tarde.',
   reload: 'Recarregue a página e tente de novo.',
 }
+export const PUSH_HELP_APP = {
+  unsupported: 'Os avisos precisam dos serviços do Google, que este aparelho não tem.',
+  denied: 'Os avisos estão bloqueados. Libere as notificações do Mangytoons nas configurações do aparelho.',
+  failed: 'Não foi possível ligar os avisos. Confira a internet e tente de novo.',
+}

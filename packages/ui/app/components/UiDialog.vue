@@ -126,7 +126,7 @@ withDefaults(defineProps<{
 }
 
 .ui-dialog.place-top {
-  top: var(--space-4);
+  top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
   transform: translateX(-50%);
   animation-name: ui-dialog-in-top;
 }

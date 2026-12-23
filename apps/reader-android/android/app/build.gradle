@@ -1,0 +1,65 @@
+apply plugin: 'com.android.application'
+
+// one version for the whole repository
+def version = (file('../../../../Cargo.toml').text =~ /(?m)^version = "(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?"/)
+if (!version.find()) throw new GradleException('no version in Cargo.toml')
+def (major, minor, patch) = (1..3).collect { version.group(it) as int }
+// a release comes after its candidates; the store only takes growing numbers
+def build = version.group(4) ? version.group(4) as int : 99
+def env = System.getenv()
+
+android {
+    namespace = 'app.mangytoons.reader'
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId 'app.mangytoons.reader'
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode major * 1000000 + minor * 10000 + patch * 100 + build
+        versionName "${major}.${minor}.${patch}" + (version.group(4) ? "-rc.${build}" : '')
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    androidResources {
+        // without this, folders that start with "_" (the code of the reader) stay out
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+    }
+    signingConfigs {
+        release {
+            if (env.ANDROID_KEYSTORE) {
+                storeFile file(env.ANDROID_KEYSTORE)
+                storePassword env.ANDROID_KEYSTORE_PASSWORD
+                keyAlias env.ANDROID_KEY_ALIAS
+                keyPassword env.ANDROID_KEY_PASSWORD ?: env.ANDROID_KEYSTORE_PASSWORD
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            // installs beside the one of the store
+            applicationIdSuffix '.debug'
+        }
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (env.ANDROID_KEYSTORE) signingConfig signingConfigs.release
+        }
+    }
+    lint {
+        abortOnError = true
+        // new versions of libraries are not a problem of the code
+        disable 'GradleDependency', 'NewerVersionAvailable', 'AndroidGradlePluginVersion'
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    // Web Push for apps: the API sends as it does to browsers. The second one
+    // asks the Google services for the address, without a Firebase project.
+    implementation 'org.unifiedpush.android:connector:3.3.6'
+    implementation 'org.unifiedpush.android:embedded-fcm-distributor:3.1.0'
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+}
+
+apply from: 'capacitor.build.gradle'

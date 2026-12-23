@@ -5,6 +5,17 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Aplicativo Android
+
+- O leitor como aplicativo, com push, leitura offline e as mesmas telas. Abre sem
+  internet. Não vende assinaturas; quem já assina tem o acesso normal.
+- Ainda não está na Play Store. Como gerar e instalar: `docs/frontend/android.md`.
+
+### Atualização
+
+- Para usar o aplicativo, acrescente `https://localhost` a `CORS_ALLOWED_ORIGINS`.
+- Nenhuma migração nem variável nova.
+
 ## [0.5.0-rc.3] - 2026-12-22
 
 Versão de teste, com avisos por push e e-mail, assinaturas com Pix e leitura offline.
