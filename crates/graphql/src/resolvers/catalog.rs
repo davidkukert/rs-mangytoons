@@ -17,7 +17,8 @@ use crate::{
 /// Combinable work filters. All provided criteria must match.
 #[derive(InputObject, Default)]
 pub struct WorkFilterInput {
-    /// Matches title, alternative titles, author and artist names.
+    /// Matches title, alternative titles, author and artist names, whatever the
+    /// accents. When nothing matches, forgives small typos.
     #[graphql(validator(max_length = 200))]
     pub search: Option<String>,
     #[graphql(validator(max_items = 10))]
@@ -27,6 +28,9 @@ pub struct WorkFilterInput {
     /// Works must have every listed genre.
     #[graphql(validator(max_items = 20))]
     pub genre_ids: Option<Vec<ID>>,
+    /// Works must have none of these genres.
+    #[graphql(validator(max_items = 20))]
+    pub without_genre_ids: Option<Vec<ID>>,
     #[graphql(validator(max_items = 20))]
     pub category_ids: Option<Vec<ID>>,
     #[graphql(validator(max_items = 20))]
@@ -62,6 +66,7 @@ impl WorkFilterInput {
                 .map(Into::into)
                 .collect(),
             genre_ids: parse_ids(self.genre_ids.as_deref(), "genreIds")?,
+            without_genre_ids: parse_ids(self.without_genre_ids.as_deref(), "withoutGenreIds")?,
             category_ids: parse_ids(self.category_ids.as_deref(), "categoryIds")?,
             tag_ids: parse_ids(self.tag_ids.as_deref(), "tagIds")?,
             creator_id: self

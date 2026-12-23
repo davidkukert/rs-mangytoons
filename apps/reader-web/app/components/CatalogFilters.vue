@@ -2,18 +2,23 @@
 import type { Term } from '~/graphql/types'
 
 /**
- * Catalog filter groups (title search, type, status, genres). Rendered in the
+ * Catalog filter groups (title search, type, status, genres, tags). Rendered in the
  * desktop sidebar or the mobile drawer: only one of them at a time, so the
  * field ids stay unique.
  */
 const search = defineModel<string>('search', { required: true })
-defineProps<{
+/** genres to leave out */
+const without = defineModel<string[]>('without', { required: true })
+const tags = defineModel<string[]>('tags', { required: true })
+const props = defineProps<{
   types: string[]
   statuses: string[]
   genres: string[]
   genreOptions: Term[]
+  tagOptions: Term[]
 }>()
 const emit = defineEmits<{ toggle: [key: 'tipo' | 'status' | 'genero', value: string] }>()
+const otherGenres = computed(() => props.genreOptions.filter(g => !props.genres.includes(g.id)))
 </script>
 
 <template>
@@ -71,6 +76,24 @@ const emit = defineEmits<{ toggle: [key: 'tipo' | 'status' | 'genero', value: st
         </UiChip>
       </div>
     </fieldset>
+    <UiMultiCombobox
+      v-if="genreOptions.length"
+      id="sem-generos"
+      v-model="without"
+      label="Sem estes gêneros"
+      :options="otherGenres"
+      placeholder="Escolher gêneros…"
+      noun="gênero"
+    />
+    <UiMultiCombobox
+      v-if="tagOptions.length"
+      id="tags"
+      v-model="tags"
+      label="Tags"
+      :options="tagOptions"
+      placeholder="Escolher tags…"
+      noun="tag"
+    />
   </div>
 </template>
 

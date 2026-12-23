@@ -13,6 +13,12 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   medidas. Vale também para os downloads.
 - Para as páginas já enviadas, rode `api media-variants` uma vez (veja `docs/operations/deploy.md`).
 
+### Busca e catálogo
+
+- A busca ignora acentos e pontuação: "ceu" encontra "Céu". Se nada bater, aceita pequenos
+  erros de digitação e as palavras em outra ordem. Vale no leitor e, para obras, no painel.
+- No catálogo, novos filtros: "Sem estes gêneros" e "Tags".
+
 ## [0.7.2] - 2026-12-23
 
 Primeira versão conferida num celular de verdade. Não há migração nem configuração nova desde a

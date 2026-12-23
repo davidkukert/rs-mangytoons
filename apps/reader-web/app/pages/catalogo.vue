@@ -19,7 +19,8 @@ const statuses = computed(() => asList(route.query.status))
 // ids only: a malformed value from an old or edited link would fail the whole query
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const genres = computed(() => asList(route.query.genero).filter(id => UUID.test(id)))
-// from the work page: a tag or an author/artist
+const without = computed(() => asList(route.query.sem).filter(id => UUID.test(id) && !genres.value.includes(id)))
+// an author/artist comes from the work page
 const tags = computed(() => asList(route.query.tag).filter(id => UUID.test(id)))
 const creator = computed(() => (typeof route.query.autor === 'string' && UUID.test(route.query.autor) ? route.query.autor : undefined))
 
@@ -32,7 +33,11 @@ function setQuery(patch: Record<string, string | string[] | undefined>) {
 }
 
 function toggle(key: 'tipo' | 'status' | 'genero', current: string[], value: string) {
-  setQuery({ [key]: current.includes(value) ? current.filter(v => v !== value) : [...current, value] })
+  setQuery({
+    [key]: current.includes(value) ? current.filter(v => v !== value) : [...current, value],
+    // a genre is either wanted or not
+    ...(key === 'genero' ? { sem: without.value.filter(v => v !== value) } : {}),
+  })
 }
 
 let debounce: ReturnType<typeof setTimeout> | undefined
@@ -62,6 +67,7 @@ const filter = computed(() => ({
   types: types.value.length ? types.value : undefined,
   statuses: statuses.value.length ? statuses.value : undefined,
   genreIds: genres.value.length ? genres.value : undefined,
+  withoutGenreIds: without.value.length ? without.value : undefined,
   tagIds: tags.value.length ? tags.value : undefined,
   creatorId: creator.value,
 }))
@@ -99,8 +105,8 @@ async function loadMore() {
   }
 }
 
-const hasFilters = computed(() => !!(filter.value.search || types.value.length || statuses.value.length || genres.value.length || tags.value.length || creator.value))
-const filterCount = computed(() => types.value.length + statuses.value.length + genres.value.length + tags.value.length + (creator.value ? 1 : 0) + (filter.value.search ? 1 : 0))
+const hasFilters = computed(() => !!(filter.value.search || types.value.length || statuses.value.length || genres.value.length || without.value.length || tags.value.length || creator.value))
+const filterCount = computed(() => types.value.length + statuses.value.length + genres.value.length + without.value.length + tags.value.length + (creator.value ? 1 : 0) + (filter.value.search ? 1 : 0))
 
 function clearSearch() {
   search.value = ''
@@ -109,10 +115,11 @@ function clearSearch() {
 
 function clearAll() {
   search.value = ''
-  setQuery({ q: undefined, tipo: undefined, status: undefined, genero: undefined, tag: undefined, autor: undefined })
+  setQuery({ q: undefined, tipo: undefined, status: undefined, genero: undefined, sem: undefined, tag: undefined, autor: undefined })
 }
 
 const genreOptions = computed(() => taxonomies.data.value?.genres ?? [])
+const tagOptions = computed(() => taxonomies.data.value?.tags ?? [])
 const genreName = (id: string) => genreOptions.value.find(g => g.id === id)?.name ?? 'Gênero'
 
 /** Active filters as removable chips above the results. */
@@ -121,7 +128,8 @@ const activeChips = computed(() => [
   ...types.value.map(t => ({ key: `t-${t}`, label: WORK_TYPE_LABEL[t] ?? t, remove: () => toggle('tipo', types.value, t) })),
   ...statuses.value.map(st => ({ key: `s-${st}`, label: WORK_STATUS_LABEL[st] ?? st, remove: () => toggle('status', statuses.value, st) })),
   ...genres.value.map(g => ({ key: `g-${g}`, label: genreName(g), remove: () => toggle('genero', genres.value, g) })),
-  ...tags.value.map(t => ({ key: `tag-${t}`, label: `#${taxonomies.data.value?.tags.find(x => x.id === t)?.name ?? 'tag'}`, remove: () => setQuery({ tag: tags.value.filter(x => x !== t) }) })),
+  ...without.value.map(g => ({ key: `sem-${g}`, label: `Sem ${genreName(g)}`, remove: () => setQuery({ sem: without.value.filter(x => x !== g) }) })),
+  ...tags.value.map(t => ({ key: `tag-${t}`, label: `#${tagOptions.value.find(x => x.id === t)?.name ?? 'tag'}`, remove: () => setQuery({ tag: tags.value.filter(x => x !== t) }) })),
   ...(creator.value ? [{ key: 'autor', label: `Por ${creatorInfo.data.value?.creator?.name ?? 'autor(a)'}`, remove: () => setQuery({ autor: undefined }) }] : []),
 ])
 
@@ -176,7 +184,12 @@ function onFiltersButton() {
           :types="types"
           :statuses="statuses"
           :genres="genres"
+          :without="without"
+          :tags="tags"
           :genre-options="genreOptions"
+          :tag-options="tagOptions"
+          @update:without="v => setQuery({ sem: v })"
+          @update:tags="v => setQuery({ tag: v })"
           @toggle="(k, v) => toggle(k, k === 'tipo' ? types : k === 'status' ? statuses : genres, v)"
         />
       </aside>
@@ -346,7 +359,12 @@ function onFiltersButton() {
         :types="types"
         :statuses="statuses"
         :genres="genres"
+        :without="without"
+        :tags="tags"
         :genre-options="genreOptions"
+        :tag-options="tagOptions"
+        @update:without="v => setQuery({ sem: v })"
+        @update:tags="v => setQuery({ tag: v })"
         @toggle="(k, v) => toggle(k, k === 'tipo' ? types : k === 'status' ? statuses : genres, v)"
       />
       <template #footer>

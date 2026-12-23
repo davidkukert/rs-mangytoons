@@ -3376,7 +3376,8 @@ Combinable work filters. All provided criteria must match.
 """
 input WorkFilterInput {
 	"""
-	Matches title, alternative titles, author and artist names.
+	Matches title, alternative titles, author and artist names, whatever the
+	accents. When nothing matches, forgives small typos.
 	"""
 	search: String
 	types: [WorkType!]
@@ -3385,6 +3386,10 @@ input WorkFilterInput {
 	Works must have every listed genre.
 	"""
 	genreIds: [ID!]
+	"""
+	Works must have none of these genres.
+	"""
+	withoutGenreIds: [ID!]
 	categoryIds: [ID!]
 	tagIds: [ID!]
 	"""

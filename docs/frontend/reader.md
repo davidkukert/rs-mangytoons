@@ -9,7 +9,7 @@ pela API.
 | Rota | Conteúdo |
 |------|----------|
 | `/` | continuar lendo, novos capítulos com link para o calendário, "Para você" com o motivo de cada sugestão (com login), populares |
-| `/catalogo` | busca e filtros (tipo, situação, gêneros, ordenação) sincronizados com a URL |
+| `/catalogo` | busca e filtros (tipo, situação, gêneros, gêneros a deixar de fora em `sem`, tags, ordenação) sincronizados com a URL |
 | `/calendario` | capítulos agendados dos próximos 7 dias, por dia e no fuso do aparelho, das obras que divulgam a data |
 | `/colecoes` | coleções da equipe e listas públicas dos leitores, com busca (`q`) e ordem (`ordem=curtidas`) |
 | `/colecoes/:slug` | coleção escolhida pela equipe |

@@ -24,11 +24,9 @@ fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &CreatorQuery) {
         qb.push(" AND c.deleted_at IS NULL");
     }
     if let Some(s) = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        let pattern = format!(
-            "%{}%",
-            s.to_lowercase().replace('%', "\\%").replace('_', "\\_")
-        );
-        qb.push(" AND lower(c.name) LIKE ").push_bind(pattern);
+        qb.push(" AND search_fold(c.name) LIKE '%' || search_fold(")
+            .push_bind(s.to_string())
+            .push(") || '%'");
     }
 }
 

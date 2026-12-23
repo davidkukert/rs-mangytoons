@@ -27,6 +27,7 @@ pub struct WorkFilter {
     pub types: Vec<WorkType>,
     pub statuses: Vec<WorkStatus>,
     pub genre_ids: Vec<Uuid>,
+    pub without_genre_ids: Vec<Uuid>,
     pub category_ids: Vec<Uuid>,
     pub tag_ids: Vec<Uuid>,
     pub creator_id: Option<Uuid>,
@@ -91,11 +92,13 @@ impl App {
             Some(c) => Some((c.v, c.id)),
             None => None,
         };
-        let query = WorkQuery {
+        let mut query = WorkQuery {
             search: filter.search,
+            forgiving: false,
             types: filter.types,
             statuses: filter.statuses,
             genre_ids: filter.genre_ids,
+            without_genre_ids: filter.without_genre_ids,
             category_ids: filter.category_ids,
             tag_ids: filter.tag_ids,
             creator_id: filter.creator_id,
@@ -114,10 +117,19 @@ impl App {
         // the page and the total are independent: one round trip of latency
         let mut count_q = query.clone();
         count_q.after = None;
-        let (rows, total) = tokio::try_join!(
+        let (mut rows, mut total) = tokio::try_join!(
             repos::works::search(&self.db, &query),
             repos::works::count(&self.db, &count_q),
         )?;
+        // nothing has it as typed: maybe it was mistyped
+        if total == 0 && query.search.is_some() {
+            query.forgiving = true;
+            count_q.forgiving = true;
+            (rows, total) = tokio::try_join!(
+                repos::works::search(&self.db, &query),
+                repos::works::count(&self.db, &count_q),
+            )?;
+        }
         let tag = sort_tag(sort);
         Ok(Page::from_rows(
             rows,

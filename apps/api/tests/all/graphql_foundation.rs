@@ -164,6 +164,69 @@ async fn filters_combine(pool: PgPool) {
         d["works"]["totalCount"], 1,
         "genre filter requires all genres"
     );
+    let f = json!({ "f": { "genreIds": [fantasy], "withoutGenreIds": [action] } });
+    let d = data(app.gql(q, f).await);
+    assert_eq!(d["works"]["totalCount"], 1);
+    assert_eq!(d["works"]["nodes"][0]["slug"], "o-ultimo-dragao-de-jade");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn search_forgives_accents_and_typos(pool: PgPool) {
+    let app = TestApp::seeded(pool.clone()).await;
+    sqlx::query("UPDATE works SET title = 'Céu: Até-Lá %', search_text = 'céu: até-lá % 하늘 そら' WHERE slug = 'jardim-de-neon'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let q = "query($s: String, $a: String) { works(filter: { search: $s }, first: 1, after: $a) { totalCount pageInfo { endCursor } nodes { slug } } }";
+    let (sky, blade, dragon, cafe) = (
+        "jardim-de-neon",
+        "a-lamina-do-crepusculo",
+        "o-ultimo-dragao-de-jade",
+        "cafe-na-lua",
+    );
+    for (typed, slug) in [
+        ("ceu", sky),
+        ("CÉU", sky),
+        // the accent as a character of its own
+        ("ce\u{0301}u ate la", sky),
+        ("하늘", sky),
+        ("そら", sky),
+        ("LAMINA", blade),
+        ("ultimo dragao", dragon),
+        // slips, unfinished words and another order
+        ("lamnia do crepusclo", blade),
+        ("crepsu", blade),
+        ("jade dragoa", dragon),
+        ("wei lin", dragon),
+        ("cafe da lua", cafe),
+        ("xi da", ""),
+        ("lua cafe", cafe),
+        // too short to guess
+        ("lue", ""),
+        ("%", ""),
+        ("_", ""),
+        ("!?", ""),
+        ("nada parecido", ""),
+        (&"x".repeat(200), ""),
+        (&"é".repeat(100), ""),
+    ] {
+        let d = data(app.gql(q, json!({ "s": typed })).await);
+        let found = d["works"]["nodes"][0]["slug"].as_str().unwrap_or("");
+        assert_eq!(found, slug, "{typed}");
+        assert_eq!(
+            d["works"]["totalCount"],
+            i32::from(!slug.is_empty()),
+            "{typed}"
+        );
+    }
+    // the next pages follow the same rule
+    let d = data(app.gql(q, json!({ "s": "dragoa" })).await);
+    let end = d["works"]["pageInfo"]["endCursor"].clone();
+    let d = data(app.gql(q, json!({ "s": "dragoa", "a": end })).await);
+    assert_eq!(d["works"]["nodes"], json!([]));
+    // the exact one comes alone
+    let d = data(app.gql(q, json!({ "s": "jade" })).await);
+    assert_eq!(d["works"]["totalCount"], 1);
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]

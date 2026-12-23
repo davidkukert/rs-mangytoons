@@ -56,10 +56,14 @@ pub struct Visibility {
 #[derive(Debug, Clone, Default)]
 pub struct WorkQuery {
     pub search: Option<String>,
+    /// Accept small typos, and the words in any order.
+    pub forgiving: bool,
     pub types: Vec<WorkType>,
     pub statuses: Vec<WorkStatus>,
     /// Works must have *all* listed genres.
     pub genre_ids: Vec<Uuid>,
+    /// Works must have *none* of these.
+    pub without_genre_ids: Vec<Uuid>,
     pub category_ids: Vec<Uuid>,
     pub tag_ids: Vec<Uuid>,
     pub creator_id: Option<Uuid>,
@@ -68,12 +72,6 @@ pub struct WorkQuery {
     pub sort: WorkSort,
     pub after: Option<(String, Uuid)>,
     pub limit: i64,
-}
-
-fn escape_like(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_")
 }
 
 fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &WorkQuery) {
@@ -97,12 +95,31 @@ fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &WorkQuery) {
         .push(")");
 
     if let Some(search) = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        let pattern = format!("%{}%", escape_like(&search.to_lowercase()));
-        qb.push(" AND (w.search_text LIKE ")
-            .push_bind(pattern.clone())
-            .push(" OR EXISTS (SELECT 1 FROM work_creators wc JOIN creators c ON c.id = wc.creator_id WHERE wc.work_id = w.id AND c.deleted_at IS NULL AND lower(c.name) LIKE ")
-            .push_bind(pattern)
-            .push("))");
+        if q.forgiving {
+            // every word typed is close to one of the titles or of the people;
+            // the tiny ones ("de", "of") only matter when alone. The first 8.
+            qb.push(" AND NOT EXISTS (SELECT 1 FROM unnest((string_to_array(search_fold(")
+                .push_bind(search.to_string())
+                .push(
+                    "), ' '))[1:8]) q(word) WHERE (length(q.word) > 2 OR search_fold(",
+                )
+                .push_bind(search.to_string())
+                .push(
+                    ") !~ '[^ ]{3}') AND NOT EXISTS (SELECT 1 FROM unnest(string_to_array(w.search_folded || ' ' || COALESCE(( \
+                       SELECT string_agg(search_fold(c.name), ' ') FROM work_creators wc JOIN creators c ON c.id = wc.creator_id \
+                       WHERE wc.work_id = w.id AND c.deleted_at IS NULL), ''), ' ')) t(word) WHERE search_close(q.word, t.word)))",
+                );
+        } else {
+            qb.push(" AND (w.search_folded LIKE '%' || search_fold(")
+                .push_bind(search.to_string())
+                .push(") || '%' OR EXISTS (SELECT 1 FROM work_creators wc JOIN creators c ON c.id = wc.creator_id WHERE wc.work_id = w.id AND c.deleted_at IS NULL AND search_fold(c.name) LIKE '%' || search_fold(")
+                .push_bind(search.to_string())
+                .push(") || '%'))");
+        }
+        // only punctuation: nothing to look for
+        qb.push(" AND search_fold(")
+            .push_bind(search.to_string())
+            .push(") <> ''");
     }
     if !q.types.is_empty() {
         let v: Vec<&str> = q.types.iter().map(|t| t.as_str()).collect();
@@ -124,6 +141,11 @@ fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &WorkQuery) {
             .push_bind(ids.clone())
             .push(format!(")) = {}", ids.len()));
         }
+    }
+    if !q.without_genre_ids.is_empty() {
+        qb.push(" AND NOT EXISTS (SELECT 1 FROM work_genres x WHERE x.work_id = w.id AND x.genre_id = ANY(")
+            .push_bind(q.without_genre_ids.clone())
+            .push("))");
     }
     if let Some(creator) = q.creator_id {
         qb.push(" AND EXISTS (SELECT 1 FROM work_creators wc WHERE wc.work_id = w.id AND wc.creator_id = ")
