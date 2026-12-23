@@ -7,6 +7,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - `deploy/scripts/backup.sh` e `restore.sh` voltam a funcionar: o `rclone` recusava duas opções
   juntas, e as imagens não eram copiadas nem restauradas.
+- Novo `deploy/scripts/offsite.sh`: mantém uma cópia dos backups fora do servidor, num bucket
+  compatível com S3, como o Cloudflare R2.
 
 ## [0.8.1] - 2026-12-23
 
