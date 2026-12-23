@@ -9,9 +9,10 @@ use domain::{
     validation::slugify,
     Permission,
 };
+pub use infrastructure::sources::SourceCover;
 use infrastructure::{
     repos::{self, sources::Lookalike},
-    sources::{Found, SourceCover, SourceError},
+    sources::{Found, SourceError},
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -60,6 +61,9 @@ pub struct SourceProposal {
     pub artists: Vec<Matched>,
     pub lookalikes: Vec<Lookalike>,
 }
+
+/// Bigger than this isn't a small cover.
+const MAX_THUMB: usize = 1024 * 1024;
 
 /// Less than what each one allows: AniList takes 30 a minute.
 fn limit_of(source: WorkSource) -> Limit {
@@ -156,6 +160,7 @@ impl App {
                             work_type: w.work_type,
                             release_year: w.release_year,
                             status: w.status,
+                            thumb_url: w.cover_url.clone(),
                         }],
                         problem: None,
                     },
@@ -359,6 +364,28 @@ impl App {
             ));
         }
         Ok(())
+    }
+
+    /// The small cover of a search result. It comes from where the pictures
+    /// are, which doesn't count as a question; without it the result stands.
+    pub async fn source_thumbnail(
+        &self,
+        actor: &Actor,
+        source: WorkSource,
+        url: &str,
+    ) -> AppResult<Arc<Option<SourceCover>>> {
+        actor.require(Permission::WorksManage)?;
+        if let Some(t) = self.source_thumbs.get(url.to_string()) {
+            return Ok(t);
+        }
+        let thumb = match self.sources.cover(source, url).await {
+            Ok(c) => Some(c).filter(|c| c.bytes.len() <= MAX_THUMB),
+            Err(e) => {
+                problem(source, e);
+                None
+            }
+        };
+        Ok(self.source_thumbs.put(url.to_string(), thumb))
     }
 
     /// The cover, for the person to look at. It is only kept if they send it

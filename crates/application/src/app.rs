@@ -1,8 +1,13 @@
 use std::{sync::Arc, time::Duration};
 
 use infrastructure::{
-    mailer::Mailer, payments::Payments, push::PushSender, sources::WorkSources,
-    storage::ObjectStorage, two_factor::TwoFactorKey, Db,
+    mailer::Mailer,
+    payments::Payments,
+    push::PushSender,
+    sources::{SourceCover, WorkSources},
+    storage::ObjectStorage,
+    two_factor::TwoFactorKey,
+    Db,
 };
 
 use domain::{
@@ -60,6 +65,7 @@ pub struct App {
     pub sources: Arc<dyn WorkSources>,
     pub source_searches: Arc<TtlCache<(WorkSource, String), Vec<SourceHit>>>,
     pub source_works: Arc<TtlCache<(WorkSource, String), SourceWork>>,
+    pub source_thumbs: Arc<TtlCache<String, Option<SourceCover>>>,
 }
 
 impl App {
@@ -84,6 +90,7 @@ impl App {
             sources,
             source_searches: Arc::new(TtlCache::new(Duration::from_secs(600))),
             source_works: Arc::new(TtlCache::new(Duration::from_secs(3600))),
+            source_thumbs: Arc::new(TtlCache::new(Duration::from_secs(600))),
         }
     }
 }

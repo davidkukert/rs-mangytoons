@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeft, ExternalLink, Search } from 'lucide-vue-next'
-import { SEARCH_WORK_SOURCE, SOURCE_COVER, SOURCE_WORK } from '~/graphql/operations'
+import { SEARCH_WORK_SOURCE, SOURCE_COVER, SOURCE_THUMBNAILS, SOURCE_WORK } from '~/graphql/operations'
 import {
   differences, fileFromBase64, missingNames, SOURCE_INFO, SOURCE_LISTS, sourceProblem,
   type DifferenceKey, type SourceChoice, type SourceHit, type SourceKey, type SourceLink, type SourceList, type SourceProblem, type SourceWork,
@@ -83,8 +83,23 @@ async function search() {
       await nextTick()
     }
     hits.value = r.problem ? null : r.hits
+    if (r.hits.length) void loadThumbs(text.value)
     return r.problem
   })
+}
+
+// the pictures come after the names, and the results stand without them
+interface Picture { contentType: string, base64: string }
+const thumbs = shallowRef<Record<string, string>>({})
+async function loadThumbs(asked: string) {
+  const shown = hits.value
+  thumbs.value = {}
+  try {
+    const r = (await api.request<{ searchWorkSource: { hits: { externalId: string, thumbnail: Picture | null }[] } }>(SOURCE_THUMBNAILS, { s: source.value, t: asked })).searchWorkSource
+    if (hits.value !== shown) return
+    thumbs.value = Object.fromEntries(r.hits.flatMap(h => h.thumbnail ? [[h.externalId, `data:${h.thumbnail.contentType};base64,${h.thumbnail.base64}`]] : []))
+  }
+  catch { /* only names, then */ }
 }
 
 const create = reactive<Record<SourceList, string[]>>({ genres: [], categories: [], tags: [], authors: [], artists: [] })
@@ -99,7 +114,7 @@ async function choose(externalId: string) {
     if (!r.work) return r.problem ?? 'NOT_FOUND'
     work.value = r.work
     withCover.value = false
-    cover.value = null
+    void loadCover(r.work)
     fields.value = []
     for (const l of SOURCE_LISTS) create[l.key] = []
     // tags are many and seldom all useful: the person picks them
@@ -134,21 +149,21 @@ watch(cover, (f, _, onCleanup) => {
   const url = preview.value
   if (url) onCleanup(() => URL.revokeObjectURL(url))
 })
-watch(withCover, async (on) => {
-  if (!on || cover.value || !work.value) return
-  const id = work.value.externalId
-  await run('cover', async () => {
-    const c = (await api.request<{ sourceCover: { contentType: string, base64: string } | null }>(SOURCE_COVER, { s: source.value, i: id })).sourceCover
-    if (work.value?.externalId !== id) return null
-    if (c) cover.value = fileFromBase64(c.base64, c.contentType)
-    else {
-      withCover.value = false
-      problem.value = 'Não foi possível trazer a capa. Os outros dados continuam prontos.'
-    }
-    return null
-  })
-  if (!cover.value) withCover.value = false
-})
+// it is shown right away; importing it is a choice of the person
+const coverState = ref<'loading' | 'ready' | 'failed'>('loading')
+async function loadCover(of: SourceWork) {
+  cover.value = null
+  if (!of.hasCover || !props.canCover) return
+  coverState.value = 'loading'
+  let c: Picture | null = null
+  try {
+    c = (await api.request<{ sourceCover: Picture | null }>(SOURCE_COVER, { s: source.value, i: of.externalId })).sourceCover
+  }
+  catch { /* said beside the choice */ }
+  if (toRaw(work.value) !== toRaw(of)) return
+  if (c) cover.value = fileFromBase64(c.base64, c.contentType)
+  coverState.value = c ? 'ready' : 'failed'
+}
 
 async function use() {
   if (!work.value) return
@@ -230,6 +245,13 @@ async function use() {
           v-for="h in hits"
           :key="h.externalId"
         >
+          <span class="thumb">
+            <img
+              v-if="thumbs[h.externalId]"
+              :src="thumbs[h.externalId]"
+              alt=""
+            >
+          </span>
           <div>
             <strong>{{ h.title }}</strong>
             <p class="muted">
@@ -374,7 +396,7 @@ async function use() {
             <input
               v-model="withCover"
               type="checkbox"
-              :disabled="busy === 'cover'"
+              :disabled="coverState !== 'ready'"
               :aria-describedby="`${uid}-cover`"
             >
             Importar a capa
@@ -387,14 +409,29 @@ async function use() {
           </p>
         </div>
         <UiSpinner
-          v-if="busy === 'cover'"
+          v-if="coverState === 'loading'"
           label="Trazendo a capa"
         />
         <img
-          v-else-if="withCover && preview"
+          v-else-if="preview"
           :src="preview"
-          alt="Capa que será importada"
+          alt="Capa na fonte"
         >
+        <div
+          v-else
+          class="cover-failed"
+          role="status"
+        >
+          <p class="muted">
+            Não foi possível trazer a capa. Os outros dados continuam prontos.
+          </p>
+          <UiButton
+            size="sm"
+            @click="loadCover(work)"
+          >
+            Tentar de novo
+          </UiButton>
+        </div>
       </div>
     </div>
 
@@ -453,11 +490,26 @@ async function use() {
 
 .hits li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-2) 0;
   overflow-wrap: anywhere;
+}
+
+.thumb {
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .hits li + li {
@@ -579,6 +631,13 @@ legend {
 .cover img {
   width: 6rem;
   border-radius: var(--radius-md);
+}
+
+.cover-failed {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  max-width: 14rem;
 }
 
 .replaces {

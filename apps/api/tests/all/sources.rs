@@ -128,6 +128,25 @@ async fn finds_by_name_and_by_link(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn results_show_a_small_cover(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    turn_on(&app, &admin, "ANILIST").await;
+    let q = "query($t: String!) { searchWorkSource(source: ANILIST, text: $t) { hits { externalId thumbnail { contentType base64 } } } }";
+    // by name, by link, and of a work without a cover
+    for (text, has) in [
+        ("lighthouse", true),
+        ("https://anilist.co/manga/101", true),
+        ("night", false),
+    ] {
+        let r = data(call(&app, &admin, q, json!({ "t": text })).await);
+        let t = &r["searchWorkSource"]["hits"][0]["thumbnail"];
+        assert_eq!(t["contentType"] == "image/png", has, "{text}");
+        assert_eq!(t.is_null(), !has, "{text}");
+    }
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
 async fn a_source_is_not_asked_too_much(pool: PgPool) {
     let app = TestApp::seeded(pool).await;
     let admin = app.user_with_role("chefe", "admin").await;

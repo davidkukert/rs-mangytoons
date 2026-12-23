@@ -62,6 +62,7 @@ export const SET_TWO_FACTOR_FOR_STAFF = `mutation TwoFactorForStaff($e: Boolean!
 export const WORK_SOURCES = 'query WorkSources { workSources { source enabled } }'
 export const SET_WORK_SOURCE = 'mutation SetWorkSource($s: WorkSource!, $e: Boolean!) { setWorkSource(source: $s, enabled: $e) }'
 export const SEARCH_WORK_SOURCE = 'query SearchWorkSource($s: WorkSource!, $t: String!) { searchWorkSource(source: $s, text: $t) { source problem hits { externalId title type releaseYear status } } }'
+export const SOURCE_THUMBNAILS = 'query SourceThumbnails($s: WorkSource!, $t: String!) { searchWorkSource(source: $s, text: $t) { hits { externalId thumbnail { contentType base64 } } } }'
 export const SOURCE_WORK = `query SourceWork($s: WorkSource!, $i: String!) { sourceWork(source: $s, externalId: $i) { problem work {
   externalId url title altTitles synopsis type status originalLanguage originCountry releaseYear contentRating readingDirection hasCover
   genres { name id } categories { name id } tags { name id } authors { name id } artists { name id } lookalikes { id title isSame isDeleted }

@@ -2933,6 +2933,11 @@ type SourceHit {
 	type: WorkType!
 	releaseYear: Int
 	status: WorkStatus
+	"""
+	Small cover, only to recognize the work. Ask for it in a second
+	search: it is slower, and the text is already remembered.
+	"""
+	thumbnail: SourceCoverImage
 }
 
 """

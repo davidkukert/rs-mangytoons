@@ -81,6 +81,8 @@ pub struct SourceHit {
     pub work_type: WorkType,
     pub release_year: Option<i32>,
     pub status: Option<WorkStatus>,
+    /// Small cover, in the source.
+    pub thumb_url: Option<String>,
 }
 
 /// What a source says about a work, already in the words of this catalog.

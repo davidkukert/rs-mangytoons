@@ -1,9 +1,14 @@
-use application::sources::{Matched, SourceProposal};
-use async_graphql::{Enum, InputObject, SimpleObject, ID};
+use application::sources::{Matched, SourceCover, SourceProposal};
+use async_graphql::{ComplexObject, Context, Enum, InputObject, SimpleObject, ID};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use domain::source::SourceHit;
 
 use super::enums::{ContentRating, ReadingDirection, WorkStatus, WorkType};
-use crate::scalars::id_of;
+use crate::{
+    context::CtxExt,
+    error::{GqlResult, ResultExt},
+    scalars::id_of,
+};
 
 /// A public catalog the data of a work can come from.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -59,7 +64,7 @@ impl From<(domain::source::WorkSource, String)> for WorkSourceLink {
 }
 
 #[derive(SimpleObject)]
-#[graphql(name = "SourceHit")]
+#[graphql(name = "SourceHit", complex)]
 pub struct SourceHitNode {
     pub external_id: String,
     pub title: String,
@@ -67,16 +72,40 @@ pub struct SourceHitNode {
     pub work_type: WorkType,
     pub release_year: Option<i32>,
     pub status: Option<WorkStatus>,
+    #[graphql(skip)]
+    pub source: domain::source::WorkSource,
+    #[graphql(skip)]
+    pub thumb_url: Option<String>,
 }
 
-impl From<SourceHit> for SourceHitNode {
-    fn from(h: SourceHit) -> Self {
+#[ComplexObject]
+impl SourceHitNode {
+    /// Small cover, only to recognize the work. Ask for it in a second
+    /// search: it is slower, and the text is already remembered.
+    #[graphql(complexity = "5 + child_complexity")]
+    async fn thumbnail(&self, ctx: &Context<'_>) -> GqlResult<Option<SourceCoverImage>> {
+        let Some(url) = &self.thumb_url else {
+            return Ok(None);
+        };
+        let t = ctx
+            .app()
+            .source_thumbnail(ctx.actor(), self.source, url)
+            .await
+            .gql()?;
+        Ok(t.as_ref().as_ref().map(Into::into))
+    }
+}
+
+impl SourceHitNode {
+    pub fn new(source: domain::source::WorkSource, h: SourceHit) -> Self {
         Self {
             external_id: h.external_id,
             title: h.title,
             work_type: h.work_type.into(),
             release_year: h.release_year,
             status: h.status.map(Into::into),
+            source,
+            thumb_url: h.thumb_url,
         }
     }
 }
@@ -188,4 +217,13 @@ pub struct SourceWorkResult {
 pub struct SourceCoverImage {
     pub content_type: String,
     pub base64: String,
+}
+
+impl From<&SourceCover> for SourceCoverImage {
+    fn from(c: &SourceCover) -> Self {
+        Self {
+            content_type: c.content_type.into(),
+            base64: STANDARD.encode(&c.bytes),
+        }
+    }
 }

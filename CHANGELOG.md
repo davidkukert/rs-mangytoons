@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Corrigido
+
+- "Buscar dados" mostra a capa de cada obra encontrada e a da obra escolhida. Antes, ela só
+  aparecia depois de marcar "Importar a capa". Importar continua sendo uma escolha.
+
 ## [0.7.0] - 2026-12-23
 
 O site aparece no Google e nos links compartilhados, mostra o que é lido, avisa dos próximos

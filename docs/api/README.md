@@ -486,7 +486,7 @@ e desligar, `sources.manage`. Consultar não salva nada: quem cria a obra é `cr
 | Operação | O que faz |
 |---|---|
 | `workSources` / `setWorkSource(source, enabled)` | fontes e quais estão ligadas (todas começam desligadas) |
-| `searchWorkSource(source, text)` | até 10 obras por nome; um link de qualquer fonte ligada decide a fonte |
+| `searchWorkSource(source, text)` | até 10 obras por nome; um link de qualquer fonte ligada decide a fonte. `hits.thumbnail` traz a capa pequena em base64; peça em uma segunda busca igual, porque demora mais |
 | `sourceWork(source, externalId)` | os dados já nas palavras daqui: cada nome vem com `id` quando existe no catálogo; `lookalikes` são as obras que podem ser a mesma |
 | `sourceCover(source, externalId)` | a capa em base64, para conferir e enviar com `setWorkCover`; exige também `media.upload` |
 | `createWork(input: { source, synopsisUntranslated, … })` | guarda de onde veio e se falta traduzir a sinopse; escrever outra sinopse limpa a marca |

@@ -44,7 +44,7 @@ pub enum Found {
 pub trait WorkSources: Send + Sync {
     async fn search(&self, source: WorkSource, text: &str) -> Result<Vec<SourceHit>, SourceError>;
     async fn find(&self, source: WorkSource, id: &str) -> Result<Found, SourceError>;
-    /// `url` is the one of [`SourceWork::cover_url`].
+    /// `url` is [`SourceWork::cover_url`] or [`SourceHit::thumb_url`].
     async fn cover(&self, source: WorkSource, url: &str) -> Result<SourceCover, SourceError>;
 }
 
@@ -125,7 +125,7 @@ fn cover_url(source: WorkSource, url: &str) -> Option<Url> {
     ours.then_some(url)
 }
 
-const HIT: &str = "id title{romaji english native} format status(version:2) countryOfOrigin startDate{year} isAdult tags{name rank isGeneralSpoiler isMediaSpoiler}";
+const HIT: &str = "id title{romaji english native} format status(version:2) countryOfOrigin startDate{year} isAdult coverImage{medium} tags{name rank isGeneralSpoiler isMediaSpoiler}";
 const FULL: &str = "synonyms genres description(asHtml:false) coverImage{extraLarge large} staff(perPage:15,sort:RELEVANCE){edges{role node{name{full}}}}";
 
 #[async_trait::async_trait]
@@ -252,6 +252,7 @@ struct AlTag {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AlCover {
+    medium: Option<String>,
     extra_large: Option<String>,
     large: Option<String>,
 }
@@ -344,6 +345,7 @@ impl AlMedia {
             work_type: self.kind(),
             release_year: self.start_date.as_ref().and_then(|d| d.year),
             status: self.state(),
+            thumb_url: self.cover_image.as_ref().and_then(|c| c.medium.clone()),
         })
     }
 
@@ -467,6 +469,7 @@ struct MuImage {
 #[derive(Deserialize)]
 struct MuImageUrl {
     original: Option<String>,
+    thumb: Option<String>,
 }
 /// Lists come as `null` when they are empty.
 #[derive(Deserialize)]
@@ -535,6 +538,11 @@ impl MuSeries {
             // "2005" or "2005-2007"
             release_year: year.get(..4).and_then(|y| y.parse().ok()),
             status: self.state(),
+            thumb_url: self
+                .image
+                .as_ref()
+                .and_then(|i| i.url.as_ref())
+                .and_then(|u| u.thumb.clone()),
         })
     }
 
@@ -851,6 +859,7 @@ impl WorkSources for PretendSources {
                 work_type: w.work_type,
                 release_year: w.release_year,
                 status: w.status,
+                thumb_url: w.cover_url,
             })
             .collect())
     }
@@ -900,7 +909,7 @@ mod tests {
                 { "name": "Samurai", "rank": 20, "isGeneralSpoiler": false, "isMediaSpoiler": false }
             ],
             "description": "First &amp; <i>best</i>.<br><br>\n~!The end!~Second line",
-            "coverImage": { "extraLarge": "https://s4.anilist.co/x.jpg", "large": null },
+            "coverImage": { "medium": "https://s4.anilist.co/s.jpg", "extraLarge": "https://s4.anilist.co/x.jpg", "large": null },
             "staff": { "edges": [
                 { "role": "Story", "node": { "name": { "full": "Ana One" } } },
                 { "role": "Art (vol 1)", "node": { "name": { "full": "Bia Two" } } },
@@ -912,7 +921,13 @@ mod tests {
     #[test]
     fn reads_anilist() {
         let a: AlAnswer = serde_json::from_value(anilist()).unwrap();
-        let w = work(a.data.media.unwrap().work());
+        let m = a.data.media.unwrap();
+        assert_eq!(
+            m.hit().unwrap().thumb_url.as_deref(),
+            Some("https://s4.anilist.co/s.jpg")
+        );
+        let w = work(m.work());
+        assert_eq!(w.cover_url.as_deref(), Some("https://s4.anilist.co/x.jpg"));
         assert_eq!(w.title, "Made-up Sea");
         assert_eq!(w.alt_titles, ["Kasou no Umi", "架空の海", "Sea & Sky"]);
         assert_eq!(w.synopsis, "First & best.\n\nSecond line");
@@ -969,7 +984,7 @@ mod tests {
         json!({
             "series_id": 51239621230_u64, "title": "Someone&#039;s Sea", "type": "Manga", "year": "1989-1991",
             "description": "From **Nobody**:  \nSee [here](https://example.com/a) for *more*.",
-            "image": { "url": { "original": "https://cdn.mangaupdates.com/image/x.png" } },
+            "image": { "url": { "original": "https://cdn.mangaupdates.com/image/x.png", "thumb": "https://cdn.mangaupdates.com/image/thumb/x.png" } },
             "genres": [{ "genre": "Sci-fi" }, { "genre": "Mature" }, { "genre": "Seinen" }],
             "categories": [{ "category": "Male Protagonist/s", "votes": 9 }, { "category": "Magic", "votes": 12 }, { "category": "Wrong", "votes": 0 }],
             "status": "5 Volumes (Complete)\n\n*Ongoing in English*", "completed": true,
@@ -981,6 +996,10 @@ mod tests {
     #[test]
     fn reads_mangaupdates() {
         let s: MuSeries = serde_json::from_value(mangaupdates()).unwrap();
+        assert_eq!(
+            s.hit().unwrap().thumb_url.as_deref(),
+            Some("https://cdn.mangaupdates.com/image/thumb/x.png")
+        );
         let w = work(s.work());
         assert_eq!(w.title, "Someone's Sea");
         assert_eq!(w.synopsis, "From Nobody:\nSee here for more.");
@@ -1048,6 +1067,8 @@ mod tests {
         for source in WorkSource::ALL {
             let hits = s.search(*source, "Berserk").await.unwrap();
             let hit = hits.iter().find(|h| h.title == "Berserk").unwrap();
+            let thumb = s.cover(*source, hit.thumb_url.as_ref().unwrap());
+            assert!(thumb.await.unwrap().bytes.len() > 500);
             let w = work(s.find(*source, &hit.external_id).await.unwrap());
             println!("{w:#?}");
             assert_eq!(w.content_rating, ContentRating::Mature, "{source}");

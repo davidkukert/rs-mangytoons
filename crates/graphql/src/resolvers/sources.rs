@@ -1,13 +1,12 @@
 use async_graphql::{Context, Object, ID};
-use base64::{engine::general_purpose::STANDARD, Engine};
 
 use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
     scalars::parse_id,
     types::source::{
-        SourceCoverImage, SourceProblem, SourceSearchResult, SourceWorkResult, WorkSource,
-        WorkSourceInput, WorkSourceSetting,
+        SourceCoverImage, SourceHitNode, SourceProblem, SourceSearchResult, SourceWorkResult,
+        WorkSource, WorkSourceInput, WorkSourceSetting,
     },
 };
 
@@ -45,7 +44,11 @@ impl SourceQuery {
             .gql()?;
         Ok(SourceSearchResult {
             source: source.into(),
-            hits: r.hits.into_iter().map(Into::into).collect(),
+            hits: r
+                .hits
+                .into_iter()
+                .map(|h| SourceHitNode::new(source, h))
+                .collect(),
             problem: r.problem.map(Into::into),
         })
     }
@@ -89,10 +92,7 @@ impl SourceQuery {
             .source_cover(ctx.actor(), source.into(), &external_id)
             .await
             .gql()?;
-        Ok(c.map(|c| SourceCoverImage {
-            content_type: c.content_type.into(),
-            base64: STANDARD.encode(c.bytes),
-        }))
+        Ok(c.as_ref().map(Into::into))
     }
 }
 
