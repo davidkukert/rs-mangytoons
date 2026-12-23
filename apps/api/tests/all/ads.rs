@@ -195,6 +195,8 @@ async fn only_who_manages_ads_sees_or_changes_them(pool: PgPool) {
     for q in [
         "{ ads { id } }".to_string(),
         "{ adsEnabled }".into(),
+        "{ adNetwork { enabled } }".into(),
+        "mutation { saveAdNetwork(input: { enabled: false, places: [] }) { enabled } }".into(),
         format!("mutation {{ setAdPaused(id: \"{id}\", paused: true) {{ id }} }}"),
         "mutation { setAdsEnabled(enabled: false) }".into(),
         format!("mutation {{ deleteAd(id: \"{id}\") }}"),
@@ -215,7 +217,7 @@ async fn only_who_manages_ads_sees_or_changes_them(pool: PgPool) {
 }
 
 const AD: &str =
-    "query($p: AdPosition!, $w: String) { ad(position: $p, workSlug: $w) { id altText linkUrl image { url width height } mobileImage { width } } }";
+    "query($p: AdPosition!, $w: String) { adPlace(position: $p, workSlug: $w) { ad { id altText linkUrl image { url width height } mobileImage { width } } network { client slot } } }";
 const COUNT: &str =
     "mutation($i: ID!, $p: AdPosition!, $e: AdEvent!) { countAd(id: $i, position: $p, event: $e) }";
 
@@ -227,7 +229,7 @@ async fn shown(app: &TestApp, who: Option<&Session>, position: &str, work: Optio
             who.map(|s| s.access.as_str()),
         )
         .await;
-    data(r)["ad"]["altText"].clone()
+    data(r)["adPlace"]["ad"]["altText"].clone()
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]
@@ -357,4 +359,117 @@ async fn a_heavier_ad_comes_up_more_often(pool: PgPool) {
     }
     // 180 expected; out of this range once in millions of runs
     assert!((155..200).contains(&heavy), "{heavy} of 200");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn the_network_goes_only_where_it_may(pool: PgPool) {
+    let app = TestApp::seeded(pool.clone()).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let set = "mutation($i: AdNetworkInput!) { saveAdNetwork(input: $i) { enabled client places { position source slot } } }";
+    let client = "ca-pub-1234567890123456";
+    let place = |p: &str, s: &str, slot: Value| json!({ "position": p, "source": s, "slot": slot });
+    let home = place("HOME", "NETWORK", json!("1234567890"));
+
+    for (input, wrong) in [
+        (json!({ "enabled": true, "places": [] }), "client"),
+        (
+            json!({ "enabled": false, "client": "ca-pub-1", "places": [] }),
+            "client",
+        ),
+        (
+            json!({ "enabled": true, "client": client, "places": [place("HOME", "NETWORK", Value::Null)] }),
+            "slot",
+        ),
+        (
+            json!({ "enabled": true, "client": client, "places": [place("HOME", "NETWORK", json!("\"><script>"))] }),
+            "slot",
+        ),
+        (
+            json!({ "enabled": true, "client": client, "places": [place("CHAPTER_END", "OWN_FIRST", json!("1234567890"))] }),
+            "places",
+        ),
+        (
+            json!({ "enabled": true, "client": client, "places": [home, home] }),
+            "places",
+        ),
+    ] {
+        let r = app.as_user(&admin, set, json!({ "i": input })).await;
+        assert_eq!(field(&r), wrong, "{input}");
+    }
+
+    let good = json!({ "enabled": true, "client": client, "places": [
+        home, place("CATALOG", "OWN_FIRST", json!("2234567890")), place("WORK", "NETWORK", json!("3234567890")),
+    ] });
+    let mut r = Value::Null;
+    for _ in 0..2 {
+        r = data(app.as_user(&admin, set, json!({ "i": good })).await)["saveAdNetwork"].clone();
+    }
+    assert_eq!(r["places"][3], place("CHAPTER_END", "OWN", Value::Null));
+    let logged: i64 = count(
+        &pool,
+        "SELECT count(*) FROM audit_logs WHERE action = 'ads.network_updated'",
+    )
+    .await;
+    assert_eq!(logged, 1);
+
+    let slug: String =
+        sqlx::query_scalar("SELECT slug FROM works WHERE publication_status = 'published' LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    // (own ad, ad unit of the network)
+    let at = async |who: Option<&Session>, p: &str| {
+        let r = app
+            .gql_with(
+                AD,
+                json!({ "p": p, "w": slug }),
+                who.map(|s| s.access.as_str()),
+            )
+            .await;
+        let r = data(r)["adPlace"].clone();
+        (
+            !r["ad"].is_null(),
+            r["network"]["slot"].as_str().map(str::to_owned),
+        )
+    };
+    assert_eq!(at(None, "HOME").await, (false, None), "ads are off");
+    data(
+        app.as_user(
+            &admin,
+            "mutation { setAdsEnabled(enabled: true) }",
+            json!({}),
+        )
+        .await,
+    );
+    sqlx::query("UPDATE works SET content_rating = 'safe'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (p, slot) in [
+        ("HOME", Some("1234567890")),
+        ("CATALOG", Some("2234567890")),
+        ("WORK", Some("3234567890")),
+        ("CHAPTER_END", None),
+    ] {
+        assert_eq!(at(None, p).await, (false, slot.map(str::to_owned)), "{p}");
+    }
+    for rating in [
+        "UPDATE works SET content_rating = 'suggestive'",
+        "UPDATE works SET content_rating = 'mature'",
+    ] {
+        sqlx::query(rating).execute(&pool).await.unwrap();
+        assert_eq!(at(None, "WORK").await, (false, None), "{rating}");
+    }
+
+    // an own ad takes the place in "own first", and stands by in "network"
+    let mut i = input();
+    i["positions"] = json!(["HOME", "CATALOG"]);
+    data(save(&app, &admin, None, i, &[("image", png(728, 90))]).await);
+    assert_eq!(at(None, "CATALOG").await, (true, None));
+    assert_eq!(at(None, "HOME").await, (true, Some("1234567890".into())));
+
+    let reader = app.register("leitora").await;
+    let give = "mutation { grantCourtesy(username: \"leitora\", days: 30, note: \"\") }";
+    data(app.as_user(&admin, give, json!({})).await);
+    assert_eq!(at(Some(&reader), "HOME").await, (false, None));
 }

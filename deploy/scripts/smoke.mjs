@@ -75,7 +75,8 @@ for (const [name, url] of [['reader', opt.reader], ['admin', opt.admin]]) {
     assert(html.includes('<div id="__nuxt"'), 'not the SPA shell')
     assert(!html.includes('__MANGYTOONS_API_URL__'), 'API_URL placeholder was not replaced')
     const csp = res.headers.get('content-security-policy') ?? ''
-    assert(csp.includes("script-src 'self'"), 'missing CSP')
+    // the reader's home has a nonce when ADSENSE_CLIENT is set
+    assert(/script-src '(self|nonce-[0-9a-f]{32})'/.test(csp), 'missing CSP')
     const asset = html.match(/src="(\/_nuxt\/[^"]+\.js)"/)?.[1]
     assert(asset, 'no script asset')
     const js = await fetch(new URL(asset, url))

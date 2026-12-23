@@ -1,7 +1,7 @@
 import { AD, COUNT_AD } from '~/graphql/operations'
-import type { AdPosition, ServedAd } from '~/utils/ads'
+import type { AdPosition, PlaceAds } from '~/utils/ads'
 
-/** Ads of the site: which one goes in a place, and how many times it was seen. */
+/** Which ad goes in a place, and how many times it was seen. */
 export function useAds() {
   const api = useApi()
 
@@ -9,9 +9,9 @@ export function useAds() {
    * Asked together with the data of the page, so the ad is there from the
    * start and pushes nothing. Late or with an error: the page goes without it.
    */
-  function adFor(position: AdPosition, workSlug?: string): Promise<ServedAd | null> {
+  function adFor(position: AdPosition, workSlug?: string): Promise<PlaceAds | null> {
     const late = new Promise<null>(resolve => setTimeout(() => resolve(null), 1500))
-    const ad = api.request<{ ad: ServedAd | null }>(AD, { p: position, w: workSlug }).then(d => d.ad, () => null)
+    const ad = api.request<{ adPlace: PlaceAds }>(AD, { p: position, w: workSlug }).then(d => d.adPlace, () => null)
     return Promise.race([ad, late])
   }
 

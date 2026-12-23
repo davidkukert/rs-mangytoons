@@ -21,10 +21,14 @@ test.beforeAll(async () => {
   wasOn = (await gql<{ adsEnabled: boolean }>('{ adsEnabled }', {}, t)).adsEnabled
   await gql('mutation { setAdsEnabled(enabled: true) }', {}, t)
 })
-test.afterAll(async () => {
+async function forgetAds() {
   const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
   const { ads } = await gql<{ ads: { id: string, advertiser: string }[] }>('{ ads { id advertiser } }', {}, t)
   for (const a of ads.filter(a => a.advertiser.startsWith(E2E_PREFIX))) await gql('mutation($id: ID!) { deleteAd(id: $id) }', { id: a.id }, t)
+}
+test.afterEach(forgetAds)
+test.afterAll(async () => {
+  const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
   await gql('mutation($e: Boolean!) { setAdsEnabled(enabled: $e) }', { e: wasOn }, t)
 })
 
@@ -200,5 +204,100 @@ test('readers see ads where they are allowed, without the page moving, and subsc
   const csv = await readFile(await saved.path(), 'utf8')
   expect(csv).toContain('Dia;Lugar;Exibições;Cliques')
   expect(csv).toMatch(/;Fim do capítulo;1;1\r\n/)
+  expect(errors).toEqual([])
+})
+
+test('the network loads only for who accepts, and never on the other pages', async ({ page }) => {
+  const errors = trackErrors(page)
+  const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
+  type Network = { enabled: boolean, client: string | null, places: { position: string, source: string, slot: string | null }[] }
+  const before = (await gql<{ adNetwork: Network }>('{ adNetwork { enabled client places { position source slot } } }', {}, t)).adNetwork
+  const save = (i: Network) => gql('mutation($i: AdNetworkInput!) { saveAdNetwork(input: $i) { enabled } }', { i }, t)
+  // a made-up network: it fills the first ad, and has nothing for the next ones
+  const asked: string[] = []
+  await page.route('https://pagead2.googlesyndication.com/**', async (r) => {
+    asked.push(r.request().url())
+    await r.fulfill({
+      contentType: 'text/javascript',
+      headers: { 'access-control-allow-origin': '*' },
+      body: `(() => {
+        const queue = window.adsbygoogle; window.personal = queue.requestNonPersonalizedAds; let n = 0
+        const fill = () => { const i = document.querySelector('ins.adsbygoogle:not([data-ad-status])'); if (!i) return
+          if (n++) return i.setAttribute('data-ad-status', 'unfilled')
+          i.textContent = 'anúncio da rede ' + i.dataset.adSlot; i.setAttribute('data-ad-status', 'filled') }
+        queue.forEach(fill); window.adsbygoogle = { push: fill } })()`,
+    })
+  })
+  const ad = page.getByRole('complementary', { name: 'Publicidade' })
+  const ask = page.getByRole('region', { name: 'Anúncios do Google' })
+  const code = () => page.evaluate(() => 'personal' in window)
+  try {
+    await createAd(page, t, { advertiser: uniqueName(`${E2E_PREFIX} `), altText: 'No lugar da rede', linkUrl: '/colecoes', positions: ['CATALOG'] })
+    // set up in the panel
+    await save({ enabled: false, client: null, places: [] })
+    await signIn(page, '/anuncios')
+    const panel = page.getByRole('region', { name: /^Rede do Google/ })
+    await panel.getByLabel('Usar a rede do Google').check()
+    await panel.getByRole('button', { name: 'Salvar rede' }).click()
+    await expect(panel.getByText('Use ca-pub- e 16 números')).toBeVisible()
+    await panel.getByLabel('Código da conta').fill('ca-pub-1234567890123456')
+    for (const [name, unit] of [['Início', '1111111111'], ['Catálogo', '2222222222']] as const) {
+      const place = panel.getByRole('group', { name })
+      await place.getByLabel('O que aparece').selectOption('NETWORK')
+      await place.getByLabel('Bloco de anúncios').fill(unit)
+    }
+    await expectAccessible(page, 'ad network')
+    await panel.getByRole('button', { name: 'Salvar rede' }).click()
+    await confirmDialog(page, 'Ligar')
+    await expect(panel.getByText('Ligada', { exact: true })).toBeVisible()
+
+    // nothing before the answer, nor after a no
+    await page.goto(`${READER_URL}/`)
+    await expect(ask).toBeVisible()
+    await expectAccessible(page, 'ad consent')
+    await page.setViewportSize({ width: 320, height: 640 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await ask.getByRole('button', { name: 'Recusar' }).click()
+    await expect(ask).toHaveCount(0)
+    await page.goto(`${READER_URL}/catalogo`)
+    await expect(page.getByText(/obras? encontradas?/)).toBeVisible()
+    await expect(ask).toHaveCount(0)
+    expect(asked).toEqual([])
+
+    // changing one's mind, from the footer
+    await page.goto(`${READER_URL}/`)
+    await page.getByRole('button', { name: 'Preferências de anúncios' }).click()
+    await expect(ask).toBeFocused()
+    await ask.getByRole('button', { name: 'Aceitar' }).click()
+    await expect(ad).toContainText('anúncio da rede 1111111111')
+    expect(await page.evaluate(() => (window as unknown as { personal: number }).personal)).toBe(1)
+    expect(await ad.locator('ins').getAttribute('data-tag-for-age-treatment')).toBe('2')
+
+    // with nothing to show: the own ad, or its room stays empty
+    await page.getByRole('banner').getByRole('link', { name: 'Catálogo' }).click()
+    await expect(ad.getByRole('img', { name: 'No lugar da rede' })).toBeVisible()
+    await page.getByRole('banner').getByRole('link', { name: 'Início', exact: true }).click()
+    await expect(page.locator('ins[data-ad-status="unfilled"]')).toHaveCount(1)
+    await expect(ad).toHaveCount(0)
+    expect(asked).toHaveLength(1)
+
+    // signing in opens anew, without its code
+    expect(await code()).toBe(true)
+    await page.getByRole('banner').getByRole('link', { name: 'Entrar' }).click()
+    await expect(page.getByLabel('E-mail ou usuário')).toBeVisible()
+    expect(await code()).toBe(false)
+
+    // taking it back removes the code at once
+    await page.goto(`${READER_URL}/`)
+    await expect(ad).toContainText('anúncio da rede')
+    await page.getByRole('button', { name: 'Preferências de anúncios' }).click()
+    await Promise.all([page.waitForEvent('load'), ask.getByRole('button', { name: 'Recusar' }).click()])
+    await expect(page.getByRole('heading', { name: 'Novos capítulos' })).toBeVisible()
+    expect(await code()).toBe(false)
+  }
+  finally {
+    await save(before)
+  }
   expect(errors).toEqual([])
 })

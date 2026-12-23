@@ -440,17 +440,18 @@ mutation($i: ReadingProgressInput!) {
 
 ### Anúncios
 
-Anúncios próprios do site. Menos `ad` e `countAd`, tudo exige `ads.manage`, e as mudanças vão para a auditoria.
+Anúncios próprios do site e, se ligada, a rede do Google. Menos `adPlace` e `countAd`, tudo exige `ads.manage`, e as mudanças vão para a auditoria.
 
 | Operação | O que faz |
 |---|---|
-| `ad(position, workSlug)` | pública: um anúncio para o lugar, ou `null` (não há, estão desligados ou a pessoa é assinante, também de cortesia). A escolha usa só o lugar, o gênero da obra e o peso |
+| `adPlace(position, workSlug)` | pública: o que vai no lugar. `ad` é um anúncio próprio e `network`, um bloco da rede; os dois são `null` se não há, se estão desligados ou se a pessoa é assinante, também de cortesia. A escolha usa só o lugar, o gênero e a classificação da obra e o peso. Com os dois, a rede vem antes, só para quem aceitou |
 | `countAd(id, position, event)` | pública: soma uma exibição (`VIEW`) ou um clique (`CLICK`). Acima de 600 exibições ou 30 cliques por hora, o mesmo IP deixa de contar |
 | `adDays(id, days)` | somas por dia de Brasília e por lugar |
 | `ads` | todos os anúncios, dos mais novos aos mais antigos |
 | `saveAd(id, input)` | cria ou muda um anúncio; com imagens, vai em multipart (`input.image`, `input.mobileImage`). `confirmsAllowed` precisa ser `true`: quem salva declara que não é de apostas, bebidas, cigarro ou conteúdo adulto |
 | `setAdPaused(id, paused)` / `deleteAd(id)` | pausar guarda o cadastro; excluir leva as imagens junto |
 | `adsEnabled` / `setAdsEnabled(enabled)` | liga ou desliga todos de uma vez; começam desligados |
+| `adNetwork` / `saveAdNetwork(input)` | conta do AdSense e, por lugar, `OWN`, `NETWORK` ou `OWN_FIRST` (a rede quando não há próprio). `CHAPTER_END` só aceita `OWN`; na obra, a rede só vai nas de classificação `SAFE` |
 
 - Posições: `HOME`, `CATALOG`, `WORK` e `CHAPTER_END`. Não existe posição entre as páginas.
 - Imagens: JPEG, PNG ou WebP sem animação, até 500 KB. Computador: 600 px de largura ou

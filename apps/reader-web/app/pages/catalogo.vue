@@ -2,7 +2,7 @@
 import { LayoutGrid, List, SearchX, SlidersHorizontal } from 'lucide-vue-next'
 import { CATALOG, CREATOR_NAME, TAXONOMIES } from '~/graphql/operations'
 import type { Connection, Term, WorkCard } from '~/graphql/types'
-import type { ServedAd } from '~/utils/ads'
+import type { PlaceAds } from '~/utils/ads'
 
 useHead({ title: 'Catálogo — Mangytoons' })
 const api = useApi()
@@ -68,7 +68,7 @@ const filter = computed(() => ({
 
 // the same one while the person filters
 const { adFor } = useAds()
-const promo = shallowRef<ServedAd | null>(null)
+const promo = shallowRef<PlaceAds | null>(null)
 const promoReady = adFor('CATALOG')
 
 const first = useAsync(async () => {
@@ -306,7 +306,7 @@ function onFiltersButton() {
           <template v-else>
             <AdSlot
               class="promo"
-              :ad="promo"
+              :ads="promo"
               position="CATALOG"
             />
             <WorkGrid

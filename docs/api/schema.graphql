@@ -105,6 +105,54 @@ input AdInput {
 }
 
 """
+Google AdSense. Off until someone turns it on.
+"""
+type AdNetwork {
+	enabled: Boolean!
+	"""
+	Code of the account, `ca-pub-` and 16 digits.
+	"""
+	client: String
+	places: [AdPlace!]!
+}
+
+"""
+Google AdSense. Off until someone turns it on.
+"""
+input AdNetworkInput {
+	enabled: Boolean!
+	"""
+	Code of the account, `ca-pub-` and 16 digits.
+	"""
+	client: String
+	places: [AdPlaceInput!]!
+}
+
+type AdPlace {
+	position: AdPosition!
+	"""
+	`CHAPTER_END` only takes `OWN`.
+	"""
+	source: AdSource!
+	"""
+	Number of the ad unit in the network.
+	"""
+	slot: String
+}
+
+input AdPlaceInput {
+	position: AdPosition!
+	"""
+	`CHAPTER_END` only takes `OWN`.
+	"""
+	source: AdSource!
+	"""
+	Number of the ad unit in the network.
+	"""
+	slot: String
+}
+
+"""
 Where an ad may be. Never between the pages of a chapter.
 """
 enum AdPosition {
@@ -112,6 +160,18 @@ enum AdPosition {
 	CATALOG
 	WORK
 	CHAPTER_END
+}
+
+"""
+Which ads a place has.
+"""
+enum AdSource {
+	OWN
+	NETWORK
+	"""
+	The network only when there is no own ad.
+	"""
+	OWN_FIRST
 }
 
 type AdminDashboard {
@@ -1152,6 +1212,11 @@ type Mutation {
 	"""
 	setAdsEnabled(enabled: Boolean!): Boolean!
 	"""
+	Places left out only have own ads. The site must also be allowed to load
+	the network (`ADSENSE_CLIENT` in the reader).
+	"""
+	saveAdNetwork(input: AdNetworkInput!): AdNetwork!
+	"""
 	Its images go too. To keep it for later, pause it.
 	"""
 	deleteAd(id: ID!): Boolean!
@@ -1659,6 +1724,14 @@ type MyProfile {
 }
 
 """
+An ad unit of the network (Google AdSense).
+"""
+type NetworkUnit {
+	client: String!
+	slot: String!
+}
+
+"""
 A notice about a chapter or a list.
 """
 type Notification {
@@ -1878,6 +1951,17 @@ input PersonInput @oneOf {
 }
 
 """
+What goes in a place for who is reading.
+"""
+type PlaceAds {
+	ad: ServedAd
+	"""
+	It goes before `ad`, but only in a browser and after the person accepts.
+	"""
+	network: NetworkUnit
+}
+
+"""
 A period of access for a price.
 """
 type Plan {
@@ -1989,11 +2073,16 @@ type Query {
 	"""
 	health: Health!
 	"""
-	An ad for a place, or `null`: there is none, ads are off or the person is
-	a subscriber. Public. The choice looks at the place and, on the pages of
-	a work, at its genres; never at who is reading.
+	What goes in a place: an own ad, one of the network or neither, as when
+	ads are off or the person is a subscriber. Public. The choice looks at
+	the place and, on the pages of a work, at the work; never at who is
+	reading.
 	"""
-	ad(position: AdPosition!, workSlug: String): ServedAd
+	adPlace(position: AdPosition!, workSlug: String): PlaceAds!
+	"""
+	Requires `ads.manage`.
+	"""
+	adNetwork: AdNetwork!
 	"""
 	Results of the last days, oldest first; days without any are left out.
 	Requires `ads.manage`, like the next ones.

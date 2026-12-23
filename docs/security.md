@@ -30,7 +30,7 @@ de terceiros não consegue enviar, então CSRF não se aplica (ADR 0005). O cust
 escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitigações:
 
 - os frontends não usam `v-html` nem HTML vindo do usuário;
-- CSP restritiva nos frontends, sem `unsafe-inline` (ver "Cabeçalhos e CORS"); as
+- CSP restritiva nos frontends, sem `unsafe-inline` (menos onde a rede de anúncios entra) (ver "Cabeçalhos e CORS"); as
   fontes são servidas pelo próprio app (`font-src 'self'`, sem CDN) e a galeria do
   design system (`/_ui`) não existe nas imagens de produção;
 - *access token* de vida curta.
@@ -107,6 +107,14 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - A escolha do anúncio não usa nada sobre a pessoa, só o lugar e o gênero da obra (ECA
   Digital, Lei 15.211/2025). A assinatura só decide se há anúncio. Os resultados são somas;
   o IP serve para limitar repetições, só na memória, e não é gravado com elas.
+- Rede de anúncios (Google AdSense), desligada até alguém ligar no painel **e** definir
+  `ADSENSE_CLIENT` no leitor. O Google só aceita uma CSP com nonce, não uma lista de
+  endereços; por isso, no início, no catálogo e nas páginas de obras, ela passa a permitir o
+  código do Google e o que ele carregar. As outras páginas continuam com a CSP fechada, e
+  o leitor não leva o código para elas. **Risco que fica:** nessas três páginas, o código de
+  terceiros alcança o que o site guarda no navegador, inclusive a sessão de quem entrou.
+  Só carrega para quem aceitou, nunca para assinantes. Detalhes em
+  [`operations/ads.md`](operations/ads.md).
 - Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
   O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
   quem altera o próprio navegador. Não há DRM.

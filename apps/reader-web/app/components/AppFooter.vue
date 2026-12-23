@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Site footer: brand, useful links and the content notice. */
 const { signedIn } = useSession()
+const { choice, offered, asking } = useAdNetwork()
 const year = new Date().getFullYear()
 </script>
 
@@ -53,6 +54,14 @@ const year = new Date().getFullYear()
         <NuxtLink to="/termos">Termos de uso</NuxtLink>
         <NuxtLink to="/termos#privacidade">Privacidade</NuxtLink>
         <NuxtLink to="/termos#contato">Contato e denúncias</NuxtLink>
+        <button
+          v-if="choice || offered"
+          type="button"
+          class="btn btn-link"
+          @click="asking = true"
+        >
+          Preferências de anúncios
+        </button>
       </nav>
     </div>
     <div class="container notice">

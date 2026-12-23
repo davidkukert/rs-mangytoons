@@ -36,6 +36,20 @@ pub struct AdInput {
     pub remove_mobile_image: bool,
 }
 
+/// An ad unit of the network.
+pub struct NetworkUnit {
+    pub client: String,
+    pub slot: String,
+}
+
+/// With both, the network goes first: the own ad is for who doesn't accept it
+/// and for the app.
+#[derive(Default)]
+pub struct PlaceAds {
+    pub own: Option<Ad>,
+    pub network: Option<NetworkUnit>,
+}
+
 impl App {
     pub async fn ads(&self, actor: &Actor) -> AppResult<Vec<Ad>> {
         actor.require(Permission::AdsManage)?;
@@ -63,23 +77,63 @@ impl App {
         Ok(())
     }
 
-    /// An ad for a place, if there is one. Who has access as a subscriber, bought
-    /// or given, sees none. Nothing else about the person counts.
-    pub async fn ad_for(
+    /// What goes in a place. Who has access as a subscriber, bought or given,
+    /// sees nothing. Nothing else about the person counts.
+    pub async fn ad_place(
         &self,
         actor: &Actor,
         position: AdPosition,
         work_slug: Option<&str>,
-    ) -> AppResult<Option<Ad>> {
+    ) -> AppResult<PlaceAds> {
         if let Some(user) = actor.user_id {
             if repos::billing::access_until(&self.db, user)
                 .await?
                 .is_some()
             {
-                return Ok(None);
+                return Ok(PlaceAds::default());
             }
         }
-        Ok(repos::ads::pick(&self.db, position, work_slug).await?)
+        let own = repos::ads::pick(&self.db, position, work_slug).await?;
+        let network = if position.takes_network() {
+            repos::ads::network_unit(&self.db, position, work_slug).await?
+        } else {
+            None
+        };
+        Ok(PlaceAds {
+            network: network
+                .filter(|(source, ..)| *source == AdSource::Network || own.is_none())
+                .map(|(_, client, slot)| NetworkUnit { client, slot }),
+            own,
+        })
+    }
+
+    pub async fn ad_network(&self, actor: &Actor) -> AppResult<AdNetwork> {
+        actor.require(Permission::AdsManage)?;
+        Ok(repos::ads::network(&mut *self.db.acquire().await?).await?)
+    }
+
+    pub async fn save_ad_network(&self, actor: &Actor, input: AdNetwork) -> AppResult<AdNetwork> {
+        actor.require(Permission::AdsManage)?;
+        input.validate()?;
+        let mut tx = self.db.begin().await?;
+        repos::ads::lock(&mut tx).await?;
+        let before = repos::ads::network(&mut tx).await?;
+        repos::ads::set_network(&mut tx, &input).await?;
+        let after = repos::ads::network(&mut tx).await?;
+        let (b, a) = (json!(before), json!(after));
+        if a != b {
+            audit::record(
+                &mut *tx,
+                actor,
+                "ads.network_updated",
+                "ad",
+                None,
+                diff(&b, &a),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(after)
     }
 
     /// Adds one to the sums. Too many from the same address don't count.

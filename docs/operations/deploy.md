@@ -22,7 +22,7 @@ partir de [`deploy/`](../../deploy). O ambiente de desenvolvimento continua no
 | Imagem | Origem | Observações |
 |--------|--------|-------------|
 | `mangytoons-api` | `apps/api/Dockerfile` | distroless, usuário sem privilégios, `api healthcheck` embutido; também executa `migrate`, `bootstrap-admin`, `media-gc` e `media-variants` |
-| `mangytoons-reader` | `deploy/web/Dockerfile` (`APP=reader-web`) | nginx sem root; `API_URL` injetada na inicialização; CSP calculada a partir do HTML gerado; `MEDIA_ORIGIN` (se definida) entra na CSP e vira `preconnect` para as capas |
+| `mangytoons-reader` | `deploy/web/Dockerfile` (`APP=reader-web`) | nginx sem root; `API_URL` injetada na inicialização; CSP calculada a partir do HTML gerado; `MEDIA_ORIGIN` (se definida) entra na CSP e vira `preconnect` para as capas; `ADSENSE_CLIENT` (opcional) abre a CSP para o AdSense em três páginas e cria o `/ads.txt` |
 | `mangytoons-admin` | `deploy/web/Dockerfile` (`APP=admin-web`) | igual ao leitor |
 
 A **mesma imagem** roda em staging e produção. O que muda é só a configuração
@@ -80,7 +80,8 @@ leia as regras em "Fontes de dados", no painel, antes de ligar.
 
 **Antes de ligar os anúncios** (painel, "Anúncios"), o advogado precisa aprovar também a
 parte deles nos termos, e os leitores precisam de um aviso (painel, Vitrine, "Avisos"):
-os termos prometem avisar antes de uma mudança importante.
+os termos prometem avisar antes de uma mudança importante. Para usar a rede do Google, siga
+[`ads.md`](ads.md).
 
 ## Primeira implantação
 

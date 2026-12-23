@@ -76,6 +76,7 @@ services:
     environment:
       API_URL: https://${API_DOMAIN}${PUBLIC_PORT_SUFFIX:-}/graphql
       MEDIA_ORIGIN: https://${MEDIA_DOMAIN}${PUBLIC_PORT_SUFFIX:-}
+      ADSENSE_CLIENT: ${ADSENSE_CLIENT:-}
 
   admin:
     image: ${ADMIN_IMAGE:-mangytoons-admin:latest}

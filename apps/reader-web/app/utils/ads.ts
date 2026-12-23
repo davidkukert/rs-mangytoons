@@ -16,3 +16,17 @@ export function adBox(i: AdImage): { width: string, ratio: string } {
   const width = Math.round(Math.min(MAX_WIDTH, (MAX_HEIGHT * i.width) / i.height))
   return { width: `${width}px`, ratio: `${i.width} / ${i.height}` }
 }
+
+/** What goes in a place. With both, the network's goes first, for who accepts it. */
+export interface PlaceAds { ad: ServedAd | null, network: { client: string, slot: string } | null }
+
+/**
+ * Pages that may load the ad network, and so run its code: never signing in,
+ * the account, buying or reading. The same list as deploy/web/entrypoint.sh.
+ */
+export const isNetworkPage = (path: string) => /^\/(?:catalogo|obras\/[^/]+)?\/?$/.test(path)
+
+/** A size that fits, known before the ad comes. */
+export function networkSize(room: number): { width: number, height: number } {
+  return room >= 728 ? { width: 728, height: 90 } : { width: Math.min(room, 320), height: 100 }
+}

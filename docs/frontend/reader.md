@@ -87,6 +87,13 @@ do início e "Continuar" passa a apontar para o próximo capítulo.
 falhar, a página segue sem ele. No visualizador, só no cartão do fim do capítulo, e nunca na
 leitura offline. A exibição conta quando metade do anúncio fica um segundo na tela.
 
+A rede do Google (`useAdNetwork`, `AdNetworkUnit`) só carrega no navegador, depois que a
+pessoa aceita em `AdConsent`, e nas páginas de `isNetworkPage`: início, catálogo e obra
+de classificação livre. A escolha fica em `localStorage` (`mt.anuncios`) e muda no rodapé ou no
+perfil. O código dela só sai da memória recarregando a página; por isso, depois de
+carregado, ir para outra página (login, conta, assinatura, leitura) faz uma navegação
+completa. Se a rede não tiver anúncio, entra o próprio; sem ele, o espaço fica vazio.
+
 ## Acessibilidade
 
 Link "pular para o conteúdo", landmarks, rótulos em todos os campos, foco visível,

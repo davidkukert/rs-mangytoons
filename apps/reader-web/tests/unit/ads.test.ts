@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adBox } from '../../app/utils/ads'
+import { adBox, isNetworkPage, networkSize } from '../../app/utils/ads'
 
 describe('ads', () => {
   it('keeps the room of the image, within the limits', () => {
@@ -8,5 +8,16 @@ describe('ads', () => {
     expect(box(970, 250)).toEqual({ width: '970px', ratio: '970 / 250' })
     expect(box(600, 300)).toEqual({ width: '500px', ratio: '600 / 300' })
     expect(box(640, 640)).toEqual({ width: '250px', ratio: '640 / 640' })
+  })
+
+  it('lets the network only where it may be', () => {
+    for (const p of ['/', '/catalogo', '/catalogo/', '/obras/cafe-na-lua']) expect(isNetworkPage(p), p).toBe(true)
+    for (const p of ['/entrar', '/perfil', '/assinatura', '/ler/1', '/obras', '/obras/a/b', '/cadastro', '/downloads']) expect(isNetworkPage(p), p).toBe(false)
+  })
+
+  it('fits the network in the room', () => {
+    expect(networkSize(970)).toEqual({ width: 728, height: 90 })
+    expect(networkSize(600)).toEqual({ width: 320, height: 100 })
+    expect(networkSize(288)).toEqual({ width: 288, height: 100 })
   })
 })

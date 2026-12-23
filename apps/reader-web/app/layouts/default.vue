@@ -15,6 +15,7 @@
     </main>
     <AppFooter />
     <AppBottomNav />
+    <AdConsent />
   </div>
 </template>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adDaysCsv, adErrors, adImageProblem, adState, byDay, byPosition, clickRate, formFromAd, sumOf, type AdDay } from '../../app/utils/ads'
+import { adDaysCsv, adErrors, adImageProblem, adState, byDay, byPosition, clickRate, formFromAd, networkErrors, sumOf, type AdDay } from '../../app/utils/ads'
 
 describe('ads', () => {
   it('says whether an ad is showing', () => {
@@ -17,6 +17,15 @@ describe('ads', () => {
     expect(adErrors(ok, true)).toEqual({})
     for (const linkUrl of ['http://example.com', '//example.com', 'javascript:alert(1)', 'https:///x']) expect(adErrors({ ...ok, linkUrl }, true).linkUrl).toBeTruthy()
     expect(adErrors({ ...ok, startsAt: '2027-01-02T10:00', endsAt: '2027-01-02T09:00' }, true).endsAt).toBeTruthy()
+  })
+
+  it('checks the network', () => {
+    const place = (source: 'OWN' | 'NETWORK', slot: string) => ({ position: 'HOME' as const, source, slot })
+    expect(networkErrors({ enabled: false, client: '', places: [place('OWN', '')] })).toEqual({ places: {} })
+    expect(networkErrors({ enabled: true, client: '', places: [] }).client).toBeTruthy()
+    expect(networkErrors({ enabled: true, client: 'pub-1234567890123456', places: [] }).client).toBeTruthy()
+    expect(networkErrors({ enabled: true, client: 'ca-pub-1234567890123456', places: [place('NETWORK', '')] }).places.HOME).toBeTruthy()
+    expect(networkErrors({ enabled: true, client: 'ca-pub-1234567890123456', places: [place('NETWORK', '1234567890')] })).toEqual({ places: {} })
   })
 
   it('adds up the results', () => {

@@ -19,6 +19,11 @@ MEDIA_ORIGIN="${MEDIA_ORIGIN:-}"
 case "$MEDIA_ORIGIN" in
   *[\"\'\#\ \<\>\\\;]*) echo "MEDIA_ORIGIN contains invalid characters" >&2; exit 1 ;;
 esac
+# Google AdSense (reader only, optional): opens the policy for it on a few pages
+ADSENSE_CLIENT="${ADSENSE_CLIENT:-}"
+if [ -n "$ADSENSE_CLIENT" ] && ! printf '%s' "$ADSENSE_CLIENT" | grep -Eq '^ca-pub-[0-9]{16}$'; then
+  echo "ADSENSE_CLIENT must be ca-pub- and 16 digits" >&2; exit 1
+fi
 
 # The image is read-only at run time: work on a copy in /tmp (tmpfs).
 html=/tmp/site
@@ -50,12 +55,37 @@ done
 csp="default-src 'self'; script-src 'self'${hashes}; style-src 'self'; img-src 'self' data: blob:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 mkdir -p /tmp/nginx
+: > /tmp/nginx/html.inc
+if [ -n "$ADSENSE_CLIENT" ]; then
+  # Google only supports a nonce, new on every visit, and no list of addresses.
+  # Only where ads of the network go (isNetworkPage in the reader): signing in,
+  # the account, buying and reading keep the closed policy.
+  find "$html" -name '*.html' -exec sed -i -E 's#<script#<script nonce="__MANGYTOONS_NONCE__"#g; s#<link rel="modulepreload"#<link nonce="__MANGYTOONS_NONCE__" rel="modulepreload"#g' {} +
+  open="default-src 'self'; script-src 'nonce-\$request_id' 'strict-dynamic' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin} https:; frame-src https:; font-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  pages='"~^/(catalogo|obras/[^/?]+)?/?(\?|$)"'
+  cat > /tmp/nginx/policy.inc <<CONF
+map \$request_uri \$mt_csp { default "${csp}"; ${pages} "${open}"; }
+map \$request_uri \$mt_nonce { default ""; ${pages} \$request_id; }
+CONF
+  # a page kept by the browser would have the nonce of another visit
+  cat > /tmp/nginx/html.inc <<CONF
+sub_filter "__MANGYTOONS_NONCE__" \$mt_nonce;
+sub_filter_once off;
+etag off;
+if_modified_since off;
+CONF
+  echo "google.com, ${ADSENSE_CLIENT#ca-}, DIRECT, f08c47fec0942fa0" > "$html/ads.txt"
+else
+  # an empty nonce tells the reader not to offer the network
+  find "$html" -name '*.html' -exec sed -i 's#<script#<script nonce=""#g' {} +
+  echo "map \$request_uri \$mt_csp { default \"${csp}\"; }" > /tmp/nginx/policy.inc
+fi
 cat > /tmp/nginx/security-headers.inc <<CONF
-add_header Content-Security-Policy "${csp}" always;
+add_header Content-Security-Policy \$mt_csp always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header X-Frame-Options "DENY" always;
 add_header Referrer-Policy "no-referrer" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 CONF
-echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} inline-script-hashes=$(echo "$hashes" | wc -w)"
+echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"

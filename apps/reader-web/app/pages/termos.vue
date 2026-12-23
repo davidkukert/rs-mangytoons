@@ -131,7 +131,8 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Segurança</strong> (endereço IP, navegador e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.</li>
     </ul>
     <p>
-      Não vendemos seus dados e não usamos rastreadores de outras empresas. No seu navegador ou aplicativo ficam só a sessão, suas
+      Não vendemos seus dados e, sem você aceitar, não usamos cookies nem
+      rastreadores de outras empresas (veja <a href="#anuncios">Anúncios</a>). No seu navegador ou aplicativo ficam só a sessão, suas
       preferências, a leitura ainda não enviada e os capítulos que você baixar.
     </p>
     <h2 id="anuncios">
@@ -148,6 +149,21 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       Contamos quantas vezes cada anúncio foi visto e clicado, sem guardar por
       quem. Ao abrir um anúncio, você sai do site, e valem as regras do
       anunciante.
+    </p>
+    <p>
+      <strong>Anúncios do Google.</strong> O início, o catálogo e a página da
+      obra também podem ter anúncios da rede do Google. Nada dela é carregado
+      antes de você aceitar. Se aceitar, o Google recebe dados como o endereço
+      IP, o navegador e a página, e usa cookies para limitar repetições e contar
+      resultados, conforme
+      <a
+        href="https://policies.google.com/technologies/partner-sites?hl=pt-BR"
+        target="_blank"
+        rel="noopener noreferrer"
+      >as regras dele<span class="sr-only"> (abre em outra aba)</span></a>.
+      Pedimos sempre anúncios não personalizados. Para mudar de ideia, use
+      “Preferências de anúncios”, no rodapé ou no perfil. O aplicativo não usa
+      essa rede.
     </p>
     <p>
       Não aceitamos anúncios de apostas, bebidas alcoólicas, cigarro ou conteúdo

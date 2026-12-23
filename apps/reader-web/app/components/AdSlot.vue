@@ -1,9 +1,19 @@
 <script setup lang="ts">
-import { adBox, type AdPosition, type ServedAd } from '~/utils/ads'
+import { adBox, type AdPosition, type PlaceAds } from '~/utils/ads'
 
 /** An ad, always said to be one. Counted when half of it stays a second on screen. */
-const props = defineProps<{ ad: ServedAd | null, position: AdPosition }>()
+const props = defineProps<{ ads: PlaceAds | null, position: AdPosition }>()
+const ad = computed(() => props.ads?.ad ?? null)
 const { count } = useAds()
+const { choice, offered, possible } = useAdNetwork()
+
+// the network, for who accepted it; otherwise, or when it has nothing, the own ad
+const network = computed(() => (possible() ? props.ads?.network ?? null : null))
+const empty = ref(false)
+watchEffect(() => {
+  if (network.value) offered.value = true
+})
+const showNetwork = computed(() => !!network.value && choice.value === 'yes' && !(empty.value && ad.value))
 
 const box = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | undefined
@@ -12,7 +22,7 @@ function stop() {
   clearTimeout(timer)
   observer?.disconnect()
 }
-watch([box, () => props.ad?.id], ([el, id]) => {
+watch([box, () => ad.value?.id], ([el, id]) => {
   stop()
   if (!el || !id) return
   observer = new IntersectionObserver((entries) => {
@@ -28,21 +38,36 @@ watch([box, () => props.ad?.id], ([el, id]) => {
 onBeforeUnmount(stop)
 
 const style = computed(() => {
-  if (!props.ad?.image) return undefined
-  const wide = adBox(props.ad.image)
-  const phone = adBox(props.ad.mobileImage ?? props.ad.image)
+  if (!ad.value?.image) return undefined
+  const wide = adBox(ad.value.image)
+  const phone = adBox(ad.value.mobileImage ?? ad.value.image)
   return { '--w': wide.width, '--r': wide.ratio, '--phone-w': phone.width, '--phone-r': phone.ratio }
 })
-const outside = computed(() => props.ad?.linkUrl.startsWith('https://'))
+const outside = computed(() => ad.value?.linkUrl.startsWith('https://'))
 /** Also with the middle button, which opens another tab. */
 function onClick(e: MouseEvent) {
-  if (props.ad && e.button < 2) count(props.ad.id, props.position, 'CLICK')
+  if (ad.value && e.button < 2) count(ad.value.id, props.position, 'CLICK')
 }
 </script>
 
 <template>
   <aside
-    v-if="ad?.image"
+    v-if="network && showNetwork"
+    class="promo network"
+    :class="{ empty }"
+    aria-label="Publicidade"
+  >
+    <p aria-hidden="true">
+      Publicidade
+    </p>
+    <AdNetworkUnit
+      :client="network.client"
+      :unit="network.slot"
+      @empty="empty = true"
+    />
+  </aside>
+  <aside
+    v-else-if="ad?.image"
     class="promo"
     aria-label="Publicidade"
     :style="style"
@@ -83,6 +108,15 @@ function onClick(e: MouseEvent) {
   margin-inline: auto;
 }
 
+.network {
+  width: min(100%, 728px);
+}
+
+/* nothing came: the room stays, so the page doesn't move */
+.empty {
+  visibility: hidden;
+}
+
 p {
   margin: 0 0 var(--space-1);
   color: var(--muted);
@@ -110,7 +144,7 @@ img {
 }
 
 @media (width < 640px) {
-  .promo {
+  .promo:not(.network) {
     width: min(100%, var(--phone-w));
   }
 

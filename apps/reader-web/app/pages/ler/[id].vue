@@ -2,7 +2,7 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Flag, Keyboard, Maximize, MessageCircle, Minimize, Settings2 } from 'lucide-vue-next'
 import { COMMENT_SPACE, READER_CHAPTER } from '~/graphql/operations'
 import type { CommentSpace, ReaderChapter } from '~/graphql/types'
-import type { ServedAd } from '~/utils/ads'
+import type { PlaceAds } from '~/utils/ads'
 import { ApiError } from '#web-core/graphql'
 import { AutoHide } from '~/utils/auto-hide'
 import {
@@ -47,7 +47,7 @@ const detail = useAsync(async () => {
 const chapter = computed(() => detail.data.value?.chapter ?? null)
 // at the end of the chapter only, and never when reading offline
 const { adFor } = useAds()
-const promo = shallowRef<ServedAd | null>(null)
+const promo = shallowRef<PlaceAds | null>(null)
 watch(() => chapter.value?.work?.slug, async (slug) => {
   if (slug && navigator.onLine) promo.value = await adFor('CHAPTER_END', slug)
 })

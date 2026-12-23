@@ -2,7 +2,7 @@
 
 **Objetivo:** cadastrar uma obra em segundos, a partir de bases públicas, e abrir uma segunda forma de receita com anúncios próprios e, se você quiser, de uma rede como o Google AdSense.
 
-> **Situação:** aprovado em 2026-12-22. Fases 1 a 4 concluídas em 2026-12-23.
+> **Situação:** aprovado em 2026-12-22. Fases 1 a 5 concluídas em 2026-12-23. Na Fase 5, a regra do site não é uma lista de endereços do Google, que ele não aceita, e sim um código novo a cada visita, só no início, no catálogo e nas obras.
 
 ## Fase 1: Importar os dados de uma obra
 - **Painel:** em "Nova obra", botão "Buscar dados": você **escolhe a fonte** (AniList ou MangaUpdates), procura pelo nome ou pelo link e vê os resultados com título, tipo, ano e situação.

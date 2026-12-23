@@ -141,6 +141,91 @@ impl ServedAd {
     }
 }
 
+/// What goes in a place for who is reading.
+#[derive(SimpleObject)]
+pub struct PlaceAds {
+    pub ad: Option<ServedAd>,
+    /// It goes before `ad`, but only in a browser and after the person accepts.
+    pub network: Option<NetworkUnit>,
+}
+
+/// An ad unit of the network (Google AdSense).
+#[derive(SimpleObject)]
+pub struct NetworkUnit {
+    pub client: String,
+    pub slot: String,
+}
+
+/// Which ads a place has.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::ads::AdSource")]
+pub enum AdSource {
+    Own,
+    Network,
+    /// The network only when there is no own ad.
+    OwnFirst,
+}
+
+#[derive(SimpleObject, InputObject)]
+#[graphql(input_name = "AdPlaceInput")]
+pub struct AdPlace {
+    pub position: AdPosition,
+    /// `CHAPTER_END` only takes `OWN`.
+    pub source: AdSource,
+    /// Number of the ad unit in the network.
+    #[graphql(validator(max_length = 20))]
+    pub slot: Option<String>,
+}
+
+/// Google AdSense. Off until someone turns it on.
+#[derive(SimpleObject, InputObject)]
+#[graphql(input_name = "AdNetworkInput")]
+pub struct AdNetwork {
+    pub enabled: bool,
+    /// Code of the account, `ca-pub-` and 16 digits.
+    #[graphql(validator(max_length = 30))]
+    pub client: Option<String>,
+    #[graphql(validator(max_items = 10))]
+    pub places: Vec<AdPlace>,
+}
+
+impl From<domain::ads::AdNetwork> for AdNetwork {
+    fn from(n: domain::ads::AdNetwork) -> Self {
+        Self {
+            enabled: n.enabled,
+            client: n.client,
+            places: n
+                .places
+                .into_iter()
+                .map(|p| AdPlace {
+                    position: p.position.into(),
+                    source: p.source.into(),
+                    slot: p.slot,
+                })
+                .collect(),
+        }
+    }
+}
+
+impl From<AdNetwork> for domain::ads::AdNetwork {
+    fn from(n: AdNetwork) -> Self {
+        let clean = |s: Option<String>| s.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+        Self {
+            enabled: n.enabled,
+            client: clean(n.client),
+            places: n
+                .places
+                .into_iter()
+                .map(|p| domain::ads::AdPlace {
+                    position: p.position.into(),
+                    source: p.source.into(),
+                    slot: clean(p.slot),
+                })
+                .collect(),
+        }
+    }
+}
+
 /// What happened in a place in a day of Brasília. Only sums are kept.
 #[derive(SimpleObject)]
 pub struct AdDay {

@@ -132,7 +132,7 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
 
       <AdSlot
         class="promo"
-        :ad="data?.promo ?? null"
+        :ads="data?.promo ?? null"
         position="HOME"
       />
 

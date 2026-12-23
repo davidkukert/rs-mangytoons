@@ -9,6 +9,7 @@ const { signedIn } = useSession()
 const slug = computed(() => String(route.params.slug))
 
 const { adFor } = useAds()
+const { loaded } = useAdNetwork()
 const detail = useAsync(async () => {
   const [d, promo] = await Promise.all([api.request<{ work: WorkDetail | null }>(WORK_DETAIL, { slug: slug.value }), adFor('WORK', slug.value)])
   return { ...d, promo }
@@ -19,6 +20,10 @@ useHead(() => ({ title: work.value ? `${work.value.title} — Mangytoons` : 'Obr
 // reading entry point: resume, or first chapter
 const startTarget = ref<string | null>(null)
 const resume = ref<ChapterRef | null>(null)
+// the code of the ad network doesn't stay on works that aren't for everyone
+watch(work, (w) => {
+  if (w && w.contentRating !== 'SAFE' && loaded()) location.reload()
+})
 watch(work, async (w) => {
   startTarget.value = null
   resume.value = null
@@ -486,7 +491,7 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
 
       <AdSlot
         class="similar"
-        :ad="detail.data.value?.promo ?? null"
+        :ads="detail.data.value?.promo ?? null"
         position="WORK"
       />
       <AppearsIn

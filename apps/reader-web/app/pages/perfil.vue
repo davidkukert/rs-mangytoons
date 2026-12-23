@@ -8,6 +8,7 @@ import type { ReaderAppearance, ReaderMode } from '~/utils/reader'
 
 definePageMeta({ middleware: 'auth' })
 useHead({ title: 'Perfil — Mangytoons' })
+const ads = useAdNetwork()
 const api = useApi()
 const toast = useUiToast()
 const { user, clear } = useSession()
@@ -384,6 +385,19 @@ async function logoutEverywhere() {
         Notificações
       </h2>
       <NoticeSettings />
+      <section
+        v-if="ads.choice.value || ads.offered.value"
+        class="card"
+        aria-labelledby="h-anuncios"
+      >
+        <h2 id="h-anuncios">
+          Anúncios do Google
+        </h2>
+        <p>{{ ads.choice.value === 'yes' ? 'Você aceitou neste navegador.' : ads.choice.value === 'no' ? 'Você recusou neste navegador.' : 'Você ainda não escolheu.' }}</p>
+        <UiButton @click="ads.asking.value = true">
+          Mudar a escolha
+        </UiButton>
+      </section>
     </section>
 
     <section

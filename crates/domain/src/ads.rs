@@ -39,6 +39,75 @@ text_enum! {
     }
 }
 
+text_enum! {
+    /// Which ads a place has.
+    pub enum AdSource {
+        Own => "own",
+        Network => "network",
+        /// The network only when there is no own ad.
+        OwnFirst => "own_first",
+    }
+}
+
+impl AdPosition {
+    /// Reading is free of code from others, up to the end of the chapter.
+    pub fn takes_network(self) -> bool {
+        self != Self::ChapterEnd
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AdPlace {
+    pub position: AdPosition,
+    pub source: AdSource,
+    /// The ad unit in the network.
+    pub slot: Option<String>,
+}
+
+/// Google AdSense: the only one so far.
+#[derive(Debug, Clone, Serialize)]
+pub struct AdNetwork {
+    pub enabled: bool,
+    /// Code of the account, `ca-pub-` and 16 digits.
+    pub client: Option<String>,
+    pub places: Vec<AdPlace>,
+}
+
+impl AdNetwork {
+    pub fn validate(&self) -> Result<(), DomainError> {
+        let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+        let mut v = Validator::new();
+        v.check(
+            self.client.as_deref().map_or(!self.enabled, |c| {
+                c.strip_prefix("ca-pub-")
+                    .is_some_and(|n| n.len() == 16 && digits(n))
+            }),
+            "client",
+            "must be ca-pub- and 16 digits",
+        );
+        for (i, p) in self.places.iter().enumerate() {
+            v.check(
+                p.source == AdSource::Own || p.position.takes_network(),
+                "places",
+                "the end of the chapter only has own ads",
+            );
+            v.check(
+                !self.places[..i].iter().any(|o| o.position == p.position),
+                "places",
+                "each place only once",
+            );
+            v.check(
+                p.slot.as_deref().map_or(p.source == AdSource::Own, |s| {
+                    (6..=20).contains(&s.len()) && digits(s)
+                }),
+                "slot",
+                "must be the number of the ad unit",
+            );
+        }
+        v.finish()
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Ad {
     pub id: Uuid,

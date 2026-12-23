@@ -6,7 +6,9 @@ use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
     scalars::{parse_id, parse_ids},
-    types::ads::{AdDay, AdEvent, AdInput, AdNode, AdPosition, ServedAd},
+    types::ads::{
+        AdDay, AdEvent, AdInput, AdNetwork, AdNode, AdPosition, NetworkUnit, PlaceAds, ServedAd,
+    },
 };
 
 fn read(ctx: &Context<'_>, file: Option<Upload>) -> GqlResult<Option<UploadFile>> {
@@ -18,22 +20,34 @@ pub struct AdQuery;
 
 #[Object]
 impl AdQuery {
-    /// An ad for a place, or `null`: there is none, ads are off or the person is
-    /// a subscriber. Public. The choice looks at the place and, on the pages of
-    /// a work, at its genres; never at who is reading.
+    /// What goes in a place: an own ad, one of the network or neither, as when
+    /// ads are off or the person is a subscriber. Public. The choice looks at
+    /// the place and, on the pages of a work, at the work; never at who is
+    /// reading.
     #[graphql(complexity = "5 + child_complexity")]
-    async fn ad(
+    async fn ad_place(
         &self,
         ctx: &Context<'_>,
         position: AdPosition,
         #[graphql(validator(max_length = 120))] work_slug: Option<String>,
-    ) -> GqlResult<Option<ServedAd>> {
-        let ad = ctx
+    ) -> GqlResult<PlaceAds> {
+        let p = ctx
             .app()
-            .ad_for(ctx.actor(), position.into(), work_slug.as_deref())
+            .ad_place(ctx.actor(), position.into(), work_slug.as_deref())
             .await
             .gql()?;
-        Ok(ad.map(ServedAd))
+        Ok(PlaceAds {
+            ad: p.own.map(ServedAd),
+            network: p.network.map(|n| NetworkUnit {
+                client: n.client,
+                slot: n.slot,
+            }),
+        })
+    }
+
+    /// Requires `ads.manage`.
+    async fn ad_network(&self, ctx: &Context<'_>) -> GqlResult<AdNetwork> {
+        Ok(ctx.app().ad_network(ctx.actor()).await.gql()?.into())
     }
 
     /// Results of the last days, oldest first; days without any are left out.
@@ -142,6 +156,13 @@ impl AdMutation {
             .await
             .gql()?;
         Ok(enabled)
+    }
+
+    /// Places left out only have own ads. The site must also be allowed to load
+    /// the network (`ADSENSE_CLIENT` in the reader).
+    async fn save_ad_network(&self, ctx: &Context<'_>, input: AdNetwork) -> GqlResult<AdNetwork> {
+        let n = ctx.app().save_ad_network(ctx.actor(), input.into()).await;
+        Ok(n.gql()?.into())
     }
 
     /// Its images go too. To keep it for later, pause it.

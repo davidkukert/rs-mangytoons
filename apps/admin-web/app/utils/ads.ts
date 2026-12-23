@@ -128,3 +128,20 @@ export function adDaysCsv(list: AdDay[]): string {
   const rows = list.map(d => [d.day, AD_POSITIONS[d.position], d.views, d.clicks].join(';'))
   return `\uFEFF${['Dia;Lugar;Exibições;Cliques', ...rows].join('\r\n')}\r\n`
 }
+
+export const AD_SOURCES = { OWN: 'Só próprios', OWN_FIRST: 'Próprios primeiro, e a rede quando não houver', NETWORK: 'Só a rede' }
+export interface AdNetwork {
+  enabled: boolean
+  client: string | null
+  places: { position: AdPosition, source: keyof typeof AD_SOURCES, slot: string | null }[]
+}
+export function networkErrors(n: AdNetwork): { client?: string, places: Partial<Record<AdPosition, string>> } {
+  const client = n.client?.trim() ?? ''
+  const out: ReturnType<typeof networkErrors> = { places: {} }
+  if (client ? !/^ca-pub-\d{16}$/.test(client) : n.enabled) out.client = 'Use ca-pub- e 16 números, como aparece no AdSense.'
+  for (const p of n.places) {
+    const slot = p.slot?.trim() ?? ''
+    if (slot ? !/^\d{6,20}$/.test(slot) : p.source !== 'OWN') out.places[p.position] = 'Informe o número do bloco, só com dígitos.'
+  }
+  return out
+}

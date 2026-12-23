@@ -1,5 +1,5 @@
 use domain::{
-    ads::{Ad, AdCategory, AdPosition},
+    ads::{Ad, AdCategory, AdNetwork, AdPlace, AdPosition, AdSource},
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
@@ -216,5 +216,75 @@ pub async fn days<'e>(db: impl PgExecutor<'e>, id: Uuid, days: i32) -> sqlx::Res
     .bind(id)
     .bind(days)
     .fetch_all(db)
+    .await
+}
+
+pub async fn network(conn: &mut PgConnection) -> sqlx::Result<AdNetwork> {
+    let (enabled, client) =
+        sqlx::query_as("SELECT network_enabled, network_client FROM ad_settings")
+            .fetch_one(&mut *conn)
+            .await?;
+    let rows: Vec<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT position, source, slot FROM ad_places")
+            .fetch_all(conn)
+            .await?;
+    let places = AdPosition::ALL
+        .iter()
+        .map(|p| {
+            let row = rows.iter().find(|(name, ..)| name == p.as_str());
+            AdPlace {
+                position: *p,
+                source: row
+                    .and_then(|(_, s, _)| s.parse().ok())
+                    .unwrap_or(AdSource::Own),
+                slot: row.and_then(|(.., slot)| slot.clone()),
+            }
+        })
+        .collect();
+    Ok(AdNetwork {
+        enabled,
+        client,
+        places,
+    })
+}
+
+pub async fn set_network(conn: &mut PgConnection, n: &AdNetwork) -> sqlx::Result<()> {
+    sqlx::query("UPDATE ad_settings SET network_enabled = $1, network_client = $2")
+        .bind(n.enabled)
+        .bind(&n.client)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("DELETE FROM ad_places")
+        .execute(&mut *conn)
+        .await?;
+    for p in &n.places {
+        sqlx::query("INSERT INTO ad_places (position, source, slot) VALUES ($1, $2, $3)")
+            .bind(p.position)
+            .bind(p.source)
+            .bind(&p.slot)
+            .execute(&mut *conn)
+            .await?;
+    }
+    Ok(())
+}
+
+/// The network's ad for a place: what it has, the account and the ad unit.
+/// Nothing with ads or the network off. On a page of a work, only when the
+/// work is for everyone.
+pub async fn network_unit<'e>(
+    db: impl PgExecutor<'e>,
+    position: AdPosition,
+    work_slug: Option<&str>,
+) -> sqlx::Result<Option<(AdSource, String, String)>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT p.source, s.network_client, p.slot FROM ad_places p, ad_settings s \
+         WHERE p.position = $1 AND p.source <> 'own' AND p.slot IS NOT NULL \
+           AND s.is_enabled AND s.network_enabled AND s.network_client IS NOT NULL \
+           AND ($1 <> 'work' OR EXISTS (SELECT 1 FROM works w \
+                WHERE w.slug = $2 AND {PUBLIC_WORK} AND w.content_rating = 'safe'))"
+    )))
+    .bind(position)
+    .bind(work_slug)
+    .fetch_optional(db)
     .await
 }
