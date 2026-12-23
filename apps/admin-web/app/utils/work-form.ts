@@ -9,6 +9,7 @@ export interface WorkFormState {
   synopsisUntranslated: boolean
   shareTitle: string
   shareDescription: string
+  showSchedule: boolean
   type: string
   status: string
   originalLanguage: string
@@ -32,6 +33,7 @@ export function formFromWork(w?: WorkFull | null): WorkFormState {
     synopsisUntranslated: w?.synopsisUntranslated ?? false,
     shareTitle: w?.shareTitle ?? '',
     shareDescription: w?.shareDescription ?? '',
+    showSchedule: w?.showSchedule ?? false,
     type: w?.type ?? 'MANGA',
     status: w?.status ?? 'ONGOING',
     originalLanguage: w?.originalLanguage ?? 'ja',
@@ -65,6 +67,7 @@ export function inputFromForm(f: WorkFormState): Record<string, unknown> {
     synopsisUntranslated: f.synopsisUntranslated && !!f.synopsis.trim(),
     shareTitle: f.shareTitle.trim(),
     shareDescription: f.shareDescription.trim(),
+    showSchedule: f.showSchedule,
     type: f.type,
     status: f.status,
     originalLanguage: f.originalLanguage.trim(),

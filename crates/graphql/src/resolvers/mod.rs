@@ -11,6 +11,7 @@ mod comments;
 mod content;
 mod dashboard;
 mod deliveries;
+pub(crate) mod discovery;
 mod downloads;
 mod library;
 mod notifications;
@@ -48,6 +49,7 @@ pub struct QueryRoot(
     billing::BillingQuery,
     dashboard::DashboardQuery,
     deliveries::DeliveryQuery,
+    discovery::DiscoveryQuery,
     downloads::DownloadsQuery,
 );
 
@@ -61,6 +63,7 @@ pub struct MutationRoot(
     comments::CommentMutation,
     content::ContentMutation,
     deliveries::DeliveryMutation,
+    discovery::DiscoveryMutation,
     downloads::DownloadsMutation,
     billing::BillingMutation,
     library::LibraryMutation,

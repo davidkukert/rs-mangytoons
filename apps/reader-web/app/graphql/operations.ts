@@ -11,7 +11,8 @@ export const HOME = `query Home($signedIn: Boolean!) {
   genres { id slug name }
   latest: works(sort: LATEST_CHAPTER, first: 12) { nodes { ${WORK_CARD} } }
   popular: works(sort: POPULAR, first: 12) { nodes { ${WORK_CARD} } }
-  recommendedWorks(limit: 12) @include(if: $signedIn) { ${WORK_CARD} }
+  soon: releaseCalendar(days: 7) { scheduledAt }
+  recommendations(limit: 12) @include(if: $signedIn) { wasRead because { title } work { ${WORK_CARD} } }
   continueReading(limit: 8) @include(if: $signedIn) {
     pageNumber completed
     chapter { ${CHAPTER_REF} pageCount next { ${CHAPTER_REF} } }
@@ -58,9 +59,12 @@ export const WORK_DETAIL = `query WorkDetail($slug: String!) {
     authors { id name } artists { id name }
     volumes { id number title }
     sources { source url }
+    nextRelease { displayNumber scheduledAt freeAt }
     viewer { inLibrary libraryStatus isFavorite notificationsMuted rating canRate progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
   }
 }`
+
+export const CALENDAR = `query Calendar { releaseCalendar(days: 7) { displayNumber scheduledAt freeAt work { ${WORK_CARD} } } }`
 
 export const WORK_CHAPTERS = `query WorkChapters($id: ID!, $after: String, $descending: Boolean!) {
   work(id: $id) {
@@ -180,6 +184,8 @@ export const LOGOUT_ALL = `mutation LogoutAll { logoutAll }`
 export const REQUEST_RESET = `mutation RequestReset($email: String!) { requestPasswordReset(email: $email) }`
 export const RESET_PASSWORD = `mutation ResetPassword($token: String!, $password: String!) { resetPassword(token: $token, newPassword: $password) }`
 export const CHANGE_PASSWORD = `mutation ChangePassword($current: String!, $next: String!) { changePassword(currentPassword: $current, newPassword: $next) }`
+export const SUGGESTIONS_ON = 'query SuggestionsOn { me { recommendationsEnabled } }'
+export const SET_SUGGESTIONS = 'mutation SetSuggestions($e: Boolean!) { setRecommendations(enabled: $e) }'
 export const UPDATE_PROFILE = `mutation UpdateProfile($name: String!) { updateProfile(input: { displayName: $name }) { ${USER} } }`
 
 export const SET_NOTIFICATION_PREFERENCE = 'mutation SetNotificationPreference($t: NotificationTopic!, $c: NotificationChannel!, $e: Boolean!) { setNotificationPreference(topic: $t, channel: $c, enabled: $e) }'

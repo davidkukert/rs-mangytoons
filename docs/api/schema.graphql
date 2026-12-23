@@ -703,6 +703,10 @@ input CreateWorkInput {
 	Empty: the start of the synopsis.
 	"""
 	shareDescription: String
+	"""
+	Readers see when its next chapters come out. Starts off.
+	"""
+	showSchedule: Boolean
 	status: WorkStatus
 	originalLanguage: String
 	originCountry: String
@@ -1486,6 +1490,10 @@ type Mutation {
 	"""
 	sendTestEmail: String
 	"""
+	Whether the caller gets suggestions. On until turned off.
+	"""
+	setRecommendations(enabled: Boolean!): Boolean!
+	"""
 	Whether subscribers may keep chapters of the work. Requires
 	`works.manage`.
 	"""
@@ -2209,7 +2217,7 @@ type Query {
 	myReadingStats: ReadingStats!
 	"""
 	Suggestions based on the genres/tags the user reads; popular works
-	for anonymous users.
+	for anonymous users. Kept for older apps: use `recommendations`.
 	"""
 	recommendedWorks(limit: Int! = 12): [Work!]!
 	"""
@@ -2425,6 +2433,16 @@ type Query {
 	"""
 	deliveryProblems(first: Int, after: String): DeliveryProblemConnection!
 	"""
+	Chapters coming out in the next days, today included (Brasília), of the
+	works that show it. Public.
+	"""
+	releaseCalendar(days: Int! = 7): [ScheduledChapter!]!
+	"""
+	Works like the ones the caller read, saved or favorited, with the
+	reason. Empty for visitors and for who turned it off.
+	"""
+	recommendations(limit: Int! = 12): [Recommendation!]!
+	"""
 	Whether the caller may keep chapters of the work: subscribers, unless
 	the work forbids it. The pages come from `GET /downloads/{chapter}/{page}`.
 	"""
@@ -2623,6 +2641,18 @@ type ReadingStats {
 	activeDaysLast30: Int!
 }
 
+type Recommendation {
+	work: Work!
+	"""
+	What the caller has that is most like it.
+	"""
+	because: Work!
+	"""
+	The caller read `because`; otherwise it is only in the library or a favorite.
+	"""
+	wasRead: Boolean!
+}
+
 input RegisterInputGql {
 	email: String!
 	username: String!
@@ -2743,6 +2773,16 @@ input SaveProfileInput {
 	bio: String!
 	showLists: Boolean!
 	showSince: Boolean!
+}
+
+type ScheduledChapter {
+	work: Work!
+	displayNumber: String!
+	scheduledAt: DateTime!
+	"""
+	When everyone can read it, if subscribers read it first.
+	"""
+	freeAt: DateTime
 }
 
 type SecurityEvent {
@@ -3019,6 +3059,10 @@ input UpdateWorkInput {
 	Empty: the start of the synopsis.
 	"""
 	shareDescription: String
+	"""
+	Readers see when its next chapters come out. Starts off.
+	"""
+	showSchedule: Boolean
 	status: WorkStatus
 	originalLanguage: String
 	originCountry: String
@@ -3053,6 +3097,10 @@ type User {
 	Effective permission keys, e.g. `works.manage`.
 	"""
 	permissions: [String!]!
+	"""
+	Gets suggestions made from what they read. On until turned off.
+	"""
+	recommendationsEnabled: Boolean!
 	createdAt: DateTime!
 	lastLoginAt: DateTime
 	"""
@@ -3129,6 +3177,10 @@ type Work {
 	Empty when it is made from the synopsis.
 	"""
 	shareDescription: String!
+	"""
+	Readers see when its next chapters come out.
+	"""
+	showSchedule: Boolean!
 	type: WorkType!
 	status: WorkStatus!
 	publicationStatus: PublicationStatus!
@@ -3181,6 +3233,10 @@ type Work {
 	Most recent published chapter in reading order.
 	"""
 	latestChapter: Chapter
+	"""
+	The next one to come out, when the work shows it.
+	"""
+	nextRelease: ScheduledChapter
 	volumes(includeDeleted: Boolean! = false): [Volume!]!
 	"""
 	Chapters in reading order (`descending` for newest first). Drafts and

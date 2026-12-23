@@ -2,7 +2,7 @@ const USER = 'id email username displayName permissions roles'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
 const IMAGE = 'url width height variants { url width }'
 const WORK_ROW = `id slug title type status publicationStatus updatedAt deletedAt chapterCount synopsisUntranslated cover { ${IMAGE} }`
-const WORK_FULL = `${WORK_ROW} altTitles synopsis shareTitle shareDescription originalLanguage originCountry releaseYear contentRating readingDirection
+const WORK_FULL = `${WORK_ROW} altTitles synopsis shareTitle shareDescription showSchedule originalLanguage originCountry releaseYear contentRating readingDirection
   genres { id name } categories { id name } tags { id name } authors { id name } artists { id name } sources { source externalId url }`
 const TERM = 'id slug name description deletedAt'
 const CREATOR = 'id slug name altNames bio deletedAt'

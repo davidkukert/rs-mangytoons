@@ -506,30 +506,50 @@ pub async fn stats<'e>(db: impl PgExecutor<'e>, user_id: Uuid) -> sqlx::Result<R
     .await
 }
 
-/// Visible works sharing genres/tags with the user's library, favorites and
-/// history, excluding works the user already has; ties broken by popularity.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct Recommended {
+    pub work_id: Uuid,
+    /// What the user has that shares the most with it.
+    pub because: Uuid,
+    pub was_read: bool,
+}
+
+/// Visible works sharing genres/tags with what the user read, saved or
+/// favorited, without the ones they have; ties broken by popularity. What was
+/// dropped says nothing good about its genres. Works for adults only come to
+/// who already has one.
 pub async fn recommendations<'e>(
     db: impl PgExecutor<'e>,
     user_id: Uuid,
     limit: i64,
-) -> sqlx::Result<Vec<Uuid>> {
-    sqlx::query_scalar(
-        "WITH seen AS ( \
-            SELECT work_id FROM library_entries WHERE user_id = $1 \
-            UNION SELECT work_id FROM favorites WHERE user_id = $1 \
-            UNION SELECT work_id FROM reading_history WHERE user_id = $1), \
-         taste AS ( \
-            SELECT genre_id AS term_id, count(*) * 2 AS weight FROM work_genres WHERE work_id IN (SELECT work_id FROM seen) GROUP BY genre_id \
-            UNION ALL SELECT tag_id, count(*) FROM work_tags WHERE work_id IN (SELECT work_id FROM seen) GROUP BY tag_id) \
-         SELECT w.id FROM works w \
-         LEFT JOIN ( \
-            SELECT x.work_id, sum(t.weight) AS score FROM ( \
-               SELECT work_id, genre_id AS term_id FROM work_genres UNION ALL SELECT work_id, tag_id FROM work_tags) x \
-            JOIN taste t ON t.term_id = x.term_id GROUP BY x.work_id) s ON s.work_id = w.id \
-         WHERE w.deleted_at IS NULL AND w.publication_status = 'published' \
-           AND w.id NOT IN (SELECT work_id FROM seen) \
-         ORDER BY COALESCE(s.score, 0) DESC, w.view_count DESC, w.id DESC LIMIT $2"
-    )
+) -> sqlx::Result<Vec<Recommended>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "WITH known AS ( \
+            SELECT work_id, false AS was_read FROM library_entries WHERE user_id = $1 \
+            UNION ALL SELECT work_id, false FROM favorites WHERE user_id = $1 \
+            UNION ALL SELECT work_id, true FROM reading_history WHERE user_id = $1), \
+         liked AS ( \
+            SELECT k.work_id, bool_or(k.was_read) AS was_read, bool_or(w.content_rating = 'mature') AS mature \
+            FROM known k JOIN works w ON w.id = k.work_id \
+            WHERE {VISIBLE_WORK} AND NOT EXISTS (SELECT 1 FROM library_entries l \
+              WHERE l.user_id = $1 AND l.work_id = k.work_id AND l.status = 'dropped') \
+            GROUP BY k.work_id), \
+         terms AS ( \
+            SELECT work_id, genre_id AS term, 2 AS weight FROM work_genres \
+            UNION ALL SELECT work_id, tag_id, 1 FROM work_tags), \
+         pairs AS ( \
+            SELECT o.work_id, l.work_id AS because, l.was_read, sum(o.weight) AS common \
+            FROM liked l JOIN terms m ON m.work_id = l.work_id JOIN terms o ON o.term = m.term \
+            GROUP BY o.work_id, l.work_id, l.was_read) \
+         SELECT w.id AS work_id, \
+           (array_agg(p.because ORDER BY p.common DESC, p.was_read DESC, p.because))[1] AS because, \
+           (array_agg(p.was_read ORDER BY p.common DESC, p.was_read DESC, p.because))[1] AS was_read \
+         FROM pairs p JOIN works w ON w.id = p.work_id \
+         WHERE {VISIBLE_WORK} AND w.id NOT IN (SELECT work_id FROM known) \
+           AND (w.content_rating <> 'mature' OR EXISTS (SELECT 1 FROM liked WHERE mature)) \
+           AND NOT EXISTS (SELECT 1 FROM users WHERE id = $1 AND preferences -> 'recommendations' = 'false') \
+         GROUP BY w.id ORDER BY sum(p.common) DESC, w.view_count DESC, w.id DESC LIMIT $2"
+    )))
     .bind(user_id)
     .bind(limit)
     .fetch_all(db)

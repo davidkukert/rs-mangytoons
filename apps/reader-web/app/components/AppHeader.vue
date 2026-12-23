@@ -63,8 +63,12 @@ async function signOut() {
         aria-label="Principal"
         class="nav desktop-only"
       >
-        <NuxtLink to="/">Início</NuxtLink>
+        <NuxtLink
+          to="/"
+          class="start"
+        >Início</NuxtLink>
         <NuxtLink to="/catalogo">Catálogo</NuxtLink>
+        <NuxtLink to="/calendario">Calendário</NuxtLink>
         <NuxtLink to="/colecoes">Coleções</NuxtLink>
         <NuxtLink to="/biblioteca">Biblioteca</NuxtLink>
       </nav>
@@ -274,7 +278,7 @@ async function signOut() {
   display: none;
 }
 
-@media (width < 1024px) {
+@media (width < 1200px) {
   .wide-only {
     display: none;
   }
@@ -296,6 +300,25 @@ async function signOut() {
   /* the hidden search field no longer pushes the actions to the right */
   .search + .actions {
     margin-left: auto;
+  }
+}
+
+@media (width < 1024px) {
+  .bar {
+    gap: var(--space-3);
+  }
+
+  .nav {
+    gap: 0;
+  }
+
+  .nav a {
+    padding-inline: var(--space-2);
+  }
+
+  /* the logo goes there too */
+  .nav .start {
+    display: none;
   }
 }
 

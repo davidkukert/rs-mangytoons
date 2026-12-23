@@ -85,6 +85,10 @@ impl UserNode {
         };
         Ok(perms.iter().map(|p| p.as_str()).collect())
     }
+    /// Gets suggestions made from what they read. On until turned off.
+    async fn recommendations_enabled(&self) -> bool {
+        self.user.recommendations_enabled()
+    }
     async fn created_at(&self) -> DateTime {
         self.user.created_at
     }

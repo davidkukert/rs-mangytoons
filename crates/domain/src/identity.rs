@@ -34,6 +34,13 @@ pub struct User {
     pub deleted_at: Option<Timestamp>,
 }
 
+impl User {
+    /// On until the person turns it off.
+    pub fn recommendations_enabled(&self) -> bool {
+        self.preferences["recommendations"] != serde_json::Value::Bool(false)
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
 pub struct Role {

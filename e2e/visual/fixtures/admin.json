@@ -723,52 +723,6 @@
         ]
       }
     },
-    "87b8694aa94761f587f9": {
-      "data": {
-        "work": {
-          "id": "0193f000-0000-7000-8000-000000000505",
-          "slug": "rascunho-sem-titulo",
-          "title": "Rascunho Sem Título",
-          "type": "COMIC",
-          "status": "UPCOMING",
-          "publicationStatus": "DRAFT",
-          "updatedAt": "2026-12-21T16:13:10.261035+00:00",
-          "deletedAt": null,
-          "altTitles": [],
-          "synopsis": "Obra em preparação (rascunho não publicado).",
-          "originalLanguage": "pt-BR",
-          "originCountry": "BR",
-          "releaseYear": null,
-          "contentRating": "SAFE",
-          "readingDirection": "LTR",
-          "cover": {
-            "url": "https://media.fixture/80d14e1701422cbb.png",
-            "width": 360,
-            "height": 540,
-            "variants": [
-              {
-                "url": "https://media.fixture/d98c3070a8c396ca.jpg",
-                "width": 160
-              },
-              {
-                "url": "https://media.fixture/597002341bdd2e10.jpg",
-                "width": 320
-              }
-            ]
-          },
-          "chapterCount": 0,
-          "authors": [],
-          "artists": [],
-          "genres": [],
-          "categories": [],
-          "tags": [],
-          "synopsisUntranslated": false,
-          "sources": [],
-          "shareTitle": "",
-          "shareDescription": ""
-        }
-      }
-    },
     "2096fc1fd30fdb353e36": {
       "data": {
         "siteStats": {
@@ -1282,6 +1236,53 @@
               "stopped": null
             }
           ]
+        }
+      }
+    },
+    "b73fa88c7e382ae0a327": {
+      "data": {
+        "work": {
+          "id": "0193f000-0000-7000-8000-000000000505",
+          "slug": "rascunho-sem-titulo",
+          "title": "Rascunho Sem Título",
+          "type": "COMIC",
+          "status": "UPCOMING",
+          "publicationStatus": "DRAFT",
+          "updatedAt": "2026-12-21T16:13:10.261035+00:00",
+          "deletedAt": null,
+          "altTitles": [],
+          "synopsis": "Obra em preparação (rascunho não publicado).",
+          "originalLanguage": "pt-BR",
+          "originCountry": "BR",
+          "releaseYear": null,
+          "contentRating": "SAFE",
+          "readingDirection": "LTR",
+          "cover": {
+            "url": "https://media.fixture/80d14e1701422cbb.png",
+            "width": 360,
+            "height": 540,
+            "variants": [
+              {
+                "url": "https://media.fixture/d98c3070a8c396ca.jpg",
+                "width": 160
+              },
+              {
+                "url": "https://media.fixture/597002341bdd2e10.jpg",
+                "width": 320
+              }
+            ]
+          },
+          "chapterCount": 0,
+          "authors": [],
+          "artists": [],
+          "genres": [],
+          "categories": [],
+          "tags": [],
+          "synopsisUntranslated": false,
+          "sources": [],
+          "shareTitle": "",
+          "shareDescription": "",
+          "showSchedule": false
         }
       }
     }

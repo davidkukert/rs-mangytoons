@@ -71,6 +71,11 @@ impl App {
                 "Catálogo — Mangytoons",
                 "Todas as obras do Mangytoons, por gênero, tipo e situação.",
             )),
+            ["calendario"] => Some(self.page(
+                "calendario",
+                "Calendário — Mangytoons",
+                "Os capítulos que saem nos próximos dias no Mangytoons.",
+            )),
             ["colecoes"] => Some(self.page(
                 "colecoes",
                 "Coleções — Mangytoons",

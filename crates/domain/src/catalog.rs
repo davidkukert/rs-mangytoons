@@ -103,6 +103,8 @@ pub struct Work {
     /// How its link looks elsewhere. Empty: see `shared_title`.
     pub share_title: String,
     pub share_description: String,
+    /// Readers see when its next chapters come out.
+    pub show_schedule: bool,
     pub work_type: WorkType,
     pub status: WorkStatus,
     pub publication_status: PublicationStatus,
@@ -219,6 +221,8 @@ pub struct WorkDraft {
     /// How its link looks elsewhere. Empty: see `shared_title`.
     pub share_title: String,
     pub share_description: String,
+    /// Readers see when its next chapters come out.
+    pub show_schedule: bool,
     pub work_type: WorkType,
     pub status: WorkStatus,
     pub original_language: String,
@@ -239,6 +243,7 @@ impl WorkDraft {
             synopsis_untranslated: w.synopsis_untranslated,
             share_title: w.share_title.clone(),
             share_description: w.share_description.clone(),
+            show_schedule: w.show_schedule,
             work_type: w.work_type,
             status: w.status,
             original_language: w.original_language.clone(),
@@ -349,6 +354,7 @@ mod tests {
             synopsis_untranslated: false,
             share_title: String::new(),
             share_description: String::new(),
+            show_schedule: false,
             work_type: WorkType::Manga,
             status: WorkStatus::Ongoing,
             original_language: "ja".into(),

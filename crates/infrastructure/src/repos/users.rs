@@ -221,3 +221,18 @@ pub async fn role_keys_for<'e>(
     }
     Ok(out)
 }
+
+pub async fn set_recommendations<'e>(
+    db: impl PgExecutor<'e>,
+    user: Uuid,
+    enabled: bool,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "UPDATE users SET preferences = preferences || jsonb_build_object('recommendations', $2::boolean) WHERE id = $1",
+    )
+    .bind(user)
+    .bind(enabled)
+    .execute(db)
+    .await
+    .map(|_| ())
+}

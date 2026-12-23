@@ -125,7 +125,17 @@ export interface PublicListCard {
   previews: { id: string, title: string, cover: Image | null }[]
 }
 
+/** A chapter that will come out. */
+export interface ScheduledChapter {
+  displayNumber: string
+  scheduledAt: string
+  /** when everyone can read it, if subscribers read it first */
+  freeAt: string | null
+  work: WorkCard
+}
+
 export interface WorkDetail extends WorkCard {
+  nextRelease: Omit<ScheduledChapter, 'work'> | null
   altTitles: string[]
   synopsis: string
   releaseYear: number | null

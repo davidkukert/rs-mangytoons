@@ -170,6 +170,27 @@ impl Loader<LatestChapterKey> for CatalogLoader {
     }
 }
 
+/// Next chapter to come out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct NextReleaseKey(pub Uuid);
+
+impl Loader<NextReleaseKey> for CatalogLoader {
+    type Value = application::discovery::ScheduledChapter;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[NextReleaseKey],
+    ) -> Result<HashMap<NextReleaseKey, Self::Value>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.next_releases(&ids).await.map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|r| (NextReleaseKey(r.work.id), r))
+            .collect())
+    }
+}
+
 /// Chapter by id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ChapterKey(pub Uuid);

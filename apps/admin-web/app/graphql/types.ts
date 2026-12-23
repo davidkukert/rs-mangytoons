@@ -45,6 +45,8 @@ export interface WorkFull extends WorkRow {
   /** written for its link; empty when made from the title and the synopsis */
   shareTitle: string
   shareDescription: string
+  /** readers see when the next chapters come out */
+  showSchedule: boolean
   originalLanguage: string
   originCountry: string | null
   releaseYear: number | null

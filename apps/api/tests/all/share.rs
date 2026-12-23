@@ -138,7 +138,14 @@ async fn only_public_pages_are_listed(pool: PgPool) {
                 .all(|d| !map.contains(&format!("/obras/{d}<")))
     );
 
-    for path in ["/", "/catalogo", "/colecoes/", "/sobre", "/termos"] {
+    for path in [
+        "/",
+        "/catalogo",
+        "/calendario",
+        "/colecoes/",
+        "/sobre",
+        "/termos",
+    ] {
         assert!(!head(&app, path).await.contains("noindex"), "{path}");
     }
     for path in [

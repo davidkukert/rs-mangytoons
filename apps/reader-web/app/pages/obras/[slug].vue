@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Bell, BellOff, BookmarkCheck, BookmarkPlus, Heart, ListPlus, Share2, Star } from 'lucide-vue-next'
+import { Bell, BellOff, BookmarkCheck, BookmarkPlus, CalendarDays, Heart, ListPlus, Share2, Star } from 'lucide-vue-next'
 import { ADD_FAVORITE, FIRST_CHAPTER, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, SET_MUTED, WORK_DETAIL } from '~/graphql/operations'
+import { releaseDate, releaseIn } from '~/utils/calendar'
 import { resumeTarget, type ChapterRef, type LibraryStatus, type WorkCard, type WorkDetail, type WorkRating } from '~/graphql/types'
 
 const api = useApi()
@@ -288,6 +289,20 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
             {{ work.chapterCount }} {{ work.chapterCount === 1 ? 'capítulo' : 'capítulos' }}<template v-if="work.favoriteCount > 0">
               · {{ work.favoriteCount }} {{ work.favoriteCount === 1 ? 'favorito' : 'favoritos' }}
             </template>
+          </p>
+          <p
+            v-if="work.nextRelease"
+            class="next"
+          >
+            <CalendarDays
+              :size="16"
+              aria-hidden="true"
+            />
+            <span>
+              Próximo capítulo ({{ work.nextRelease.displayNumber }}) <strong>{{ releaseIn(work.nextRelease.scheduledAt) }}</strong>:
+              {{ releaseDate(work.nextRelease.scheduledAt) }}<template v-if="work.nextRelease.freeAt"> para assinantes; para todos, {{ releaseDate(work.nextRelease.freeAt) }}</template>.
+              <NuxtLink to="/calendario">Calendário</NuxtLink>
+            </span>
           </p>
         </div>
         <div class="cta">
@@ -627,6 +642,18 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
   font-weight: var(--weight-semibold);
 }
 
+.next {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.next svg {
+  flex: none;
+  margin-top: 0.2em;
+}
+
 .stats {
   margin: var(--space-3) 0 0;
   color: var(--muted);
@@ -765,7 +792,8 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
   }
 
   .badges,
-  .credits {
+  .credits,
+  .next {
     grid-column: 1 / -1;
     margin: var(--space-4) 0 0;
   }

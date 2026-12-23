@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CalendarDays } from 'lucide-vue-next'
 import { GENRE_WORKS, HOME, HOME_COLLECTIONS } from '~/graphql/operations'
 import { resumeTarget, type ChapterRef, type CollectionRail, type FeaturedWork, type Term, type WorkCard } from '~/graphql/types'
 
@@ -12,7 +13,8 @@ interface HomeData {
   genres: Term[]
   latest: { nodes: WorkCard[] }
   popular: { nodes: WorkCard[] }
-  recommendedWorks?: WorkCard[]
+  soon: { scheduledAt: string }[]
+  recommendations?: { wasRead: boolean, because: { title: string }, work: WorkCard }[]
   continueReading?: { pageNumber: number, completed: boolean, chapter: (ChapterRef & { pageCount: number, next: ChapterRef | null }) | null, work: WorkCard | null }[]
 }
 
@@ -38,6 +40,9 @@ const continueItems = computed(() =>
     return [{ id: c.work.id, work: c.work, to: `/ler/${target.chapter.id}`, subtitle, progress }]
   }),
 )
+const suggestions = computed(() => (data.value?.recommendations ?? []).map(r => ({
+  id: r.work.id, work: r.work, why: `Porque você ${r.wasRead ? 'leu' : 'guardou'} ${r.because.title}`,
+})))
 const resume = computed(() => Object.fromEntries(continueItems.value.map(c => [c.id, c.to])))
 
 // extra rails: without them the home page is still complete, so a failure is not shown
@@ -130,6 +135,19 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
         </template>
       </WorkRail>
 
+      <p
+        v-if="data?.soon.length"
+        class="soon"
+      >
+        <NuxtLink to="/calendario">
+          <CalendarDays
+            :size="18"
+            aria-hidden="true"
+          />
+          {{ data.soon.length === 1 ? '1 capítulo sai' : `${data.soon.length} capítulos saem` }} nos próximos 7 dias: ver o calendário
+        </NuxtLink>
+      </p>
+
       <AdSlot
         class="promo"
         :ads="data?.promo ?? null"
@@ -150,13 +168,18 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
       </WorkRail>
 
       <WorkRail
-        v-if="data?.recommendedWorks?.length"
-        title="Recomendados para você"
-        heading-id="h-recomendados"
-        :items="data.recommendedWorks"
+        v-if="suggestions.length"
+        title="Para você"
+        heading-id="h-para-voce"
+        :items="suggestions"
+        more-to="/perfil#sugestoes"
+        more-label="Ajustar"
       >
         <template #item="{ item }">
-          <WorkCard :work="item" />
+          <WorkCard
+            :work="item.work"
+            :subtitle="item.why"
+          />
         </template>
       </WorkRail>
 
@@ -209,6 +232,17 @@ const spotlightWorks = computed(() => spotlight.data.value?.works.nodes ?? [])
 <style scoped>
 .promo {
   margin-bottom: var(--space-10);
+}
+
+.soon {
+  margin: 0 0 var(--space-8);
+}
+
+.soon a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
 }
 
 .rail-skeleton {

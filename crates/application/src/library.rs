@@ -398,7 +398,11 @@ impl App {
     ) -> AppResult<Vec<domain::catalog::Work>> {
         let limit = limit.clamp(1, 50) as i64;
         let ids = match actor.user_id {
-            Some(user) => repos::library::recommendations(&self.db, user, limit).await?,
+            Some(user) => repos::library::recommendations(&self.db, user, limit)
+                .await?
+                .into_iter()
+                .map(|r| r.work_id)
+                .collect(),
             None => repos::library::popular(&self.db, limit).await?,
         };
         let mut works = repos::works::find_many(&self.db, &ids).await?;

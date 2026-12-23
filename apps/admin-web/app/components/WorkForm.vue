@@ -536,6 +536,22 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             />
           </div>
         </StateBlock>
+        <div>
+          <label class="untranslated">
+            <input
+              v-model="form.showSchedule"
+              type="checkbox"
+              aria-describedby="agenda-dica"
+            >
+            Mostrar aos leitores a data dos próximos capítulos
+          </label>
+          <p
+            id="agenda-dica"
+            class="hint"
+          >
+            Os capítulos agendados aparecem na página da obra e no calendário, com número, dia e hora, sem o título.
+          </p>
+        </div>
       </section>
 
       <section

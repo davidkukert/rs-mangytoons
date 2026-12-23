@@ -95,7 +95,7 @@ impl LibraryQuery {
     }
 
     /// Suggestions based on the genres/tags the user reads; popular works
-    /// for anonymous users.
+    /// for anonymous users. Kept for older apps: use `recommendations`.
     #[graphql(complexity = "limit.clamp(1, 50) as usize * child_complexity")]
     async fn recommended_works(
         &self,

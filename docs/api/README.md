@@ -183,6 +183,11 @@ periódica da API publicá-lo (a cada 30 s; os atrasados saem quando a API volta
 Publicar à mão ou mandar para a lixeira cancela o agendamento. A última página de um
 capítulo agendado não pode ser removida (`CONFLICT`).
 
+Com `showSchedule` ligado na obra (começa desligado), os leitores veem as próximas datas:
+`releaseCalendar(days)` traz os capítulos dos próximos dias (1 a 31), e
+`Work.nextRelease`, o próximo da obra. Só saem o número e a data, nunca o título, as
+páginas ou o ID do rascunho. `freeAt` é a data para todos, quando assinantes leem antes.
+
 Listar rascunhos e excluídos: `chapters(includeHidden: true)` (exige `chapters.manage`).
 Número de capítulo é único por obra e idioma (`CONFLICT` em duplicidade) e pode ser
 fracionário (`10.5`).
@@ -278,13 +283,14 @@ Sem token: `UNAUTHENTICATED`. Obras/capítulos que deixam de ser públicos somem
 | `myReadingHistory(workId, first, after)` | capítulos lidos, por última leitura |
 | `continueReading(limit)` | obras em andamento com capítulo/página atuais |
 | `myReadingStats` | capítulos iniciados/concluídos, páginas, dias ativos (30 d), contagem por status |
-| `recommendedWorks(limit)` | por gêneros/tags lidos; populares para anônimos |
+| `recommendations(limit)` | "Para você": obras parecidas com as lidas, guardadas ou favoritas, cada uma com a obra que motivou (`because`, `wasRead`). Obras abandonadas não contam, e obras adultas só aparecem para quem já tem alguma. Vazia sem login ou com a opção desligada |
+| `recommendedWorks(limit)` | a versão antiga, sem o motivo, mantida para aplicativos anteriores à 0.7; populares para anônimos |
 | `work { viewer { inLibrary libraryStatus isFavorite progress { ... } } favoriteCount }` | estado do usuário na obra |
 | `chapter { readState { pageNumber completed lastReadAt } }` | estado do usuário no capítulo |
 
 Mutations idempotentes: `setLibraryStatus(workId, status)`, `removeFromLibrary(workId)`,
 `addFavorite(workId)`, `removeFavorite(workId)`, `resetReadingProgress(workId)`,
-`clearReadingHistory(workId?)`.
+`clearReadingHistory(workId?)`, `setRecommendations(enabled)` (vale para a conta; `me { recommendationsEnabled }`).
 
 ### Avaliações
 

@@ -15,9 +15,10 @@ use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
     loaders::{
-        load_err, ChapterCountKey, FavoriteCountKey, LatestChapterKey, MediaKey, ViewerWorkKey,
-        WorkCreatorsKey, WorkSourcesKey, WorkTermsKey,
+        load_err, ChapterCountKey, FavoriteCountKey, LatestChapterKey, MediaKey, NextReleaseKey,
+        ViewerWorkKey, WorkCreatorsKey, WorkSourcesKey, WorkTermsKey,
     },
+    resolvers::discovery::ScheduledChapterNode,
     scalars::{id_of, DateTime},
 };
 
@@ -76,6 +77,10 @@ impl WorkNode {
     /// Empty when it is made from the synopsis.
     async fn share_description(&self) -> &str {
         &self.0.share_description
+    }
+    /// Readers see when its next chapters come out.
+    async fn show_schedule(&self) -> bool {
+        self.0.show_schedule
     }
     #[graphql(name = "type")]
     async fn work_type(&self) -> WorkType {
@@ -210,6 +215,19 @@ impl WorkNode {
             .await
             .map_err(load_err)?
             .map(ChapterNode))
+    }
+    /// The next one to come out, when the work shows it.
+    async fn next_release(&self, ctx: &Context<'_>) -> GqlResult<Option<ScheduledChapterNode>> {
+        if !self.0.show_schedule {
+            return Ok(None);
+        }
+        Ok(ctx
+            .loaders()
+            .catalog
+            .load_one(NextReleaseKey(self.0.id))
+            .await
+            .map_err(load_err)?
+            .map(ScheduledChapterNode))
     }
     async fn volumes(
         &self,

@@ -23,6 +23,14 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - São só somas por dia: nada diz quem leu. Os termos de uso explicam a contagem.
 - Nova permissão `stats.view`, só do administrador no início.
 
+### Calendário e sugestões
+
+- Nova página "Calendário" com os capítulos dos próximos 7 dias e, na página da obra, a data
+  do próximo capítulo. **Começa desligado em cada obra**: ligue em "Classificação", no
+  cadastro dela. Aparecem o número e a data, sem o título.
+- O início mostra "Para você", com o motivo de cada sugestão ("Porque você leu…"). Dá para
+  desligar no perfil. Obras abandonadas não influenciam, e nada disso é usado em anúncios.
+
 ### Corrigido
 
 - No "Painel", abrir a tabela do gráfico em tela pequena deixava a página mais larga que a

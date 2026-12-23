@@ -13,6 +13,7 @@ mod comments;
 mod content;
 mod dashboard;
 mod deliveries;
+mod discovery;
 mod downloads;
 mod graphql_foundation;
 mod health;

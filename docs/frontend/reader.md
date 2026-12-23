@@ -8,18 +8,19 @@ pela API.
 
 | Rota | Conteúdo |
 |------|----------|
-| `/` | continuar lendo, recomendados, novos capítulos, populares |
+| `/` | continuar lendo, novos capítulos com link para o calendário, "Para você" com o motivo de cada sugestão (com login), populares |
 | `/catalogo` | busca e filtros (tipo, situação, gêneros, ordenação) sincronizados com a URL |
+| `/calendario` | capítulos agendados dos próximos 7 dias, por dia e no fuso do aparelho, das obras que divulgam a data |
 | `/colecoes` | coleções da equipe e listas públicas dos leitores, com busca (`q`) e ordem (`ordem=curtidas`) |
 | `/colecoes/:slug` | coleção escolhida pela equipe |
-| `/obras/:slug` | detalhes, biblioteca/favorito, nota do leitor (`RatingControl`), lista de capítulos com estado de leitura |
+| `/obras/:slug` | detalhes, biblioteca/favorito, nota do leitor (`RatingControl`), próximo capítulo agendado, se a obra divulga, e lista de capítulos com estado de leitura |
 | `/ler/:capitulo` | visualizador (`?pagina=N` abre numa página) |
 | `/biblioteca` | abas biblioteca (por status), favoritos, listas e histórico — exige login |
 | `/listas/:id` | lista feita pelo leitor: obras em ordem, organizar (cada mudança é salva na hora), editar, excluir e tornar pública; as públicas abrem para todos, com link para compartilhar e denúncia |
 | `/convite#código` | aceita o convite para editar uma lista; o código vem depois de `#` para não aparecer nos registros do servidor |
 | `/pessoas/:id` | perfil público: texto, listas, seguir, bloquear e denunciar. A pessoa liga e escolhe o que mostrar em `/perfil` |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra, respostas a comentários e decisões sobre listas — exige login. A resposta abre `/ler/:id?comentario=`, já na conversa. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
-| `/perfil` | estatísticas, nome, senha, notificações (`NoticeSettings`: sino, push e e-mail por assunto), sessões e "Seus dados" (baixar a cópia, excluir a conta) — exige login |
+| `/perfil` | estatísticas, nome, senha, sugestões (liga e desliga "Para você"), notificações (`NoticeSettings`: sino, push e e-mail por assunto), sessões e "Seus dados" (baixar a cópia, excluir a conta) — exige login |
 | `/downloads` | capítulos baixados neste navegador, espaço usado e apagar; funciona sem internet — exige login |
 | `/assinatura` | planos, compra com Pix, renovação, compras e desistência. O provedor devolve para `?pedido=`, que confere o pagamento por cerca de 80 s |
 | `/emails#confirmar=…`, `/emails#sair=…` | links dos e-mails: confirmar o endereço ou parar o resumo, sem login |

@@ -36,6 +36,8 @@ pub struct CreateWorkInput {
     /// Empty: the start of the synopsis.
     #[graphql(validator(max_length = 200))]
     pub share_description: Option<String>,
+    /// Readers see when its next chapters come out. Starts off.
+    pub show_schedule: Option<bool>,
     pub status: Option<WorkStatus>,
     #[graphql(validator(max_length = 16))]
     pub original_language: Option<String>,
@@ -82,6 +84,8 @@ pub struct UpdateWorkInput {
     /// Empty: the start of the synopsis.
     #[graphql(validator(max_length = 200))]
     pub share_description: Option<String>,
+    /// Readers see when its next chapters come out. Starts off.
+    pub show_schedule: Option<bool>,
     pub status: Option<WorkStatus>,
     #[graphql(validator(max_length = 16))]
     pub original_language: Option<String>,
@@ -124,6 +128,7 @@ impl CreateWorkInput {
             synopsis_untranslated: self.synopsis_untranslated,
             share_title: self.share_title,
             share_description: self.share_description,
+            show_schedule: self.show_schedule,
             work_type: Some(self.work_type.into()),
             status: self.status.map(Into::into),
             original_language: self.original_language,
@@ -152,6 +157,7 @@ impl UpdateWorkInput {
             synopsis_untranslated: self.synopsis_untranslated,
             share_title: self.share_title,
             share_description: self.share_description,
+            show_schedule: self.show_schedule,
             work_type: self.work_type.map(Into::into),
             status: self.status.map(Into::into),
             original_language: self.original_language,

@@ -378,6 +378,17 @@ async function logoutEverywhere() {
     </section>
 
     <section
+      id="sugestoes"
+      class="card"
+      aria-labelledby="h-sugestoes"
+    >
+      <h2 id="h-sugestoes">
+        Sugestões
+      </h2>
+      <SuggestionSettings />
+    </section>
+
+    <section
       class="card"
       aria-labelledby="h-avisos"
     >

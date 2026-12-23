@@ -37,6 +37,7 @@ pub struct WorkInput {
     pub synopsis_untranslated: Option<bool>,
     pub share_title: Option<String>,
     pub share_description: Option<String>,
+    pub show_schedule: Option<bool>,
     pub work_type: Option<WorkType>,
     pub status: Option<WorkStatus>,
     pub original_language: Option<String>,
@@ -188,6 +189,7 @@ impl App {
                 synopsis_untranslated: false,
                 share_title: String::new(),
                 share_description: String::new(),
+                show_schedule: false,
                 work_type: input
                     .work_type
                     .ok_or_else(|| AppError::validation("type", "required"))?,
@@ -224,6 +226,9 @@ impl App {
         }
         if let Some(v) = input.share_description.take() {
             draft.share_description = v;
+        }
+        if let Some(v) = input.show_schedule {
+            draft.show_schedule = v;
         }
         if let Some(v) = input.work_type {
             draft.work_type = v;
