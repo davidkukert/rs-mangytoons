@@ -33,6 +33,7 @@
     "vue-tsc": "^3.4.4"
   },
   "overrides": {
+    "domutils": "^4.1.2",
     "readdir-glob": {
       "minimatch": "^11.0.8"
     },

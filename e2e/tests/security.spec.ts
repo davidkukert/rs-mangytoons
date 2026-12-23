@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, E2E_PREFIX, READER_URL } from '../env'
-import { apiToken, authenticatorCode, confirmDialog, expectAccessible, gql, publishChapter, registerReader, trackErrors, uniqueName, useOwnAddress } from '../helpers'
+import { apiToken, authenticatorCode, confirmDialog, expectAccessible, gql, publishChapter, registerReader, steadyCode, trackErrors, uniqueName, useOwnAddress } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required for admin tests')
 
@@ -32,6 +32,7 @@ async function turnOn(page: Page, password: string) {
   await expectAccessible(page, 'second step: scanning')
   await expectFitsPhone(page)
   const key = await box.locator('.key code').innerText()
+  await steadyCode()
   // the code before the current one is still good, and leaves the current one unused
   await box.getByLabel(/Código de 6 dígitos/).fill(authenticatorCode(key, -1))
   await box.getByRole('button', { name: 'Ligar', exact: true }).click()
@@ -63,6 +64,7 @@ test('a reader signs in with two steps, and with a recovery code', async ({ page
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page.getByText('Código incorreto ou já usado.')).toBeVisible()
   await expectAccessible(page, 'sign-in: second step')
+  await steadyCode()
   await field.fill(authenticatorCode(key))
   await page.getByRole('button', { name: 'Confirmar' }).click()
   await expect(page).not.toHaveURL(/\/entrar/)

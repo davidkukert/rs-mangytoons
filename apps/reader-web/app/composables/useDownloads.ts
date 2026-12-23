@@ -109,7 +109,8 @@ export function useDownloads() {
     let done = here.size
     coming.value = { ...coming.value, [id]: done / chapter.pages.length }
     let failed = false
-    await Promise.all(Array.from({ length: PARALLEL }, async () => {
+    // the pages on their way still count when one fails
+    const ends = await Promise.allSettled(Array.from({ length: PARALLEL }, async () => {
       while (next < missing.length && wanted() && !failed) {
         const i = missing[next++]!
         try {
@@ -125,6 +126,8 @@ export function useDownloads() {
       }
     }))
     if (!wanted()) return dropPart()
+    const bad = ends.find(e => e.status === 'rejected')
+    if (bad) throw bad.reason
     const images = await downloadStore.images(id)
     if (images.length !== chapter.pages.length) return dropPart().then(() => Promise.reject(new Error('download: pages missing')))
     const d: Download = {

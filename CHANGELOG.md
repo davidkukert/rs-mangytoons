@@ -23,6 +23,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   volta para onde você estava. Antes, aparecia a tela de entrar, sem explicação.
 - **Painel:** a busca rápida avisa quando falha, em vez de dizer que nada foi encontrado.
 
+### Manutenção
+
+- Dependências atualizadas, sem alertas de segurança pendentes. O único que faltava era de uma
+  ferramenta de desenvolvimento, que não vai para o site.
+
 ## [0.8.0] - 2026-12-23
 
 Leitura mais leve no celular e o aplicativo pronto para ser oferecido no site. Traz três

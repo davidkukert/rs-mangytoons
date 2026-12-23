@@ -2,7 +2,7 @@
 
 **Objetivo:** o leitor e o aplicativo se recuperarem sozinhos quando a internet ou o servidor falham. Sem migração nem configuração nova.
 
-> **Situação:** aprovado em 2026-12-23; fases 1 a 3 prontas.
+> **Situação:** aprovado em 2026-12-23; fases 1 a 4 prontas.
 
 ## Fase 1: Nada fica travado esperando
 - **Problema:** nenhuma requisição do leitor nem do painel tem tempo limite. Se a conexão trava sem cair, como vi no seu celular, a tela carrega sem fim, a fila de downloads para e o progresso deixa de ser enviado.
