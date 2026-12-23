@@ -8,6 +8,7 @@ pub mod http;
 pub mod jobs;
 pub mod metrics;
 pub mod payments;
+pub mod share;
 pub mod state;
 pub mod telemetry;
 

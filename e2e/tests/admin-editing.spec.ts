@@ -31,7 +31,7 @@ test.describe('admin editing flows', () => {
     const title = uniqueName(`${E2E_PREFIX} `)
 
     // sections and live preview
-    await expect(page.getByRole('navigation', { name: 'Seções do formulário' }).getByRole('link')).toHaveText(['Informações', 'Classificação', 'Créditos', 'Capa'])
+    await expect(page.getByRole('navigation', { name: 'Seções do formulário' }).getByRole('link')).toHaveText(['Informações', 'Classificação', 'Créditos', 'Capa', 'Link'])
     await page.getByLabel('Título *').fill(title)
     await expect(page.getByRole('region', { name: 'Como o leitor verá' })).toContainText(title)
 
@@ -71,6 +71,17 @@ test.describe('admin editing flows', () => {
     await saveBar.getByRole('button', { name: 'Descartar' }).click()
     await expect(page.getByLabel('Sinopse')).toHaveValue('')
     await expect(saveBar).toBeHidden()
+
+    // how the link looks: made from the synopsis, or written
+    const link = page.getByRole('group', { name: 'Prévia do link' })
+    await expect(link).toContainText(`Leia ${title} no Mangytoons.`)
+    await page.getByLabel('Descrição do link').fill('Uma frase para o Google.')
+    await expect(link).toContainText('Uma frase para o Google.')
+    await saveBar.getByRole('button', { name: 'Salvar alterações' }).click()
+    await expect(page.getByText('Alterações salvas.')).toBeVisible()
+    await page.reload()
+    await expect(page.getByLabel('Descrição do link')).toHaveValue('Uma frase para o Google.')
+    await expect(page.getByText('Alterações salvas.')).toHaveCount(0)
 
     // leaving with changes asks first
     await page.getByLabel('Sinopse').fill('Texto ainda não salvo.')

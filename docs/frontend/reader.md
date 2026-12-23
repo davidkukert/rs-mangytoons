@@ -94,6 +94,24 @@ perfil. O código dela só sai da memória recarregando a página; por isso, dep
 carregado, ir para outra página (login, conta, assinatura, leitura) faz uma navegação
 completa. Se a rede não tiver anúncio, entra o próprio; sem ele, o espaço fica vazio.
 
+## Google e links compartilhados
+
+O site é uma SPA, e quem lê só o HTML (WhatsApp, Discord, X) não a executa. Por isso o
+nginx do leitor pede à API as tags de cada página (`/share/head`) e as põe no HTML antes de
+enviar: título, descrição, capa, endereço canônico, `noindex` e dados estruturados. As
+respostas ficam 1 minuto no cache dele. Se a API não responder em 2 s, vão as tags gerais.
+Na troca de página, `shared-page.client.ts` as remove.
+
+- Aparecem no Google: início, catálogo, obras, coleções da equipe, "Sobre" e termos.
+- Só têm prévia, com `noindex`: capítulos e listas públicas (levam o nome de uma pessoa).
+- Obras adultas: `noindex`, sem capa nem sinopse. Rascunhos e páginas de conta: tags gerais.
+- A capa vem de `/share/covers/<id>`, um endereço que não expira, só para obras públicas.
+- `/sitemap.xml` e `/robots.txt` também vêm da API. Fora de produção, o `robots.txt`
+  bloqueia tudo.
+
+No servidor de desenvolvimento nada disso aparece. `node deploy/web/test.mjs` testa a
+imagem de verdade.
+
 ## Acessibilidade
 
 Link "pular para o conteúdo", landmarks, rótulos em todos os campos, foco visível,

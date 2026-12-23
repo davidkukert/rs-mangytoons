@@ -438,6 +438,19 @@ mutation($i: ReadingProgressInput!) {
   incrementa a popularidade da obra.
 - `pageNumber` precisa estar entre 1 e `pageCount` do capítulo.
 
+### Google e links compartilhados
+
+Para o servidor do leitor, sem conta e sem dados de quem visita:
+
+| Endereço | O que devolve |
+|---|---|
+| `GET /share/head?path=/obras/…` | as tags da página: título, descrição, capa, endereço canônico, `noindex` e dados estruturados. Uma página que não existe ou não é pública recebe as gerais |
+| `GET /share/covers/{id}` | a capa (640 px) de uma obra pública que não seja adulta, num endereço que não expira |
+| `GET /share/sitemap.xml`, `GET /share/robots.txt` | o mapa do site e as regras para buscadores |
+
+`Work.shareTitle` e `Work.shareDescription` (até 100 e 200 caracteres) são o texto próprio do
+link; vazios, valem o título e a sinopse.
+
 ### Anúncios
 
 Anúncios próprios do site e, se ligada, a rede do Google. Menos `adPlace` e `countAd`, tudo exige `ads.manage`, e as mudanças vão para a auditoria.

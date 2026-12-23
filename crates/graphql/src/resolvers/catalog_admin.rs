@@ -30,6 +30,12 @@ pub struct CreateWorkInput {
     /// The synopsis is still in another language. When omitted, writing another
     /// one clears it.
     pub synopsis_untranslated: Option<bool>,
+    /// How its link looks in search engines and messages. Empty: the title.
+    #[graphql(validator(max_length = 100))]
+    pub share_title: Option<String>,
+    /// Empty: the start of the synopsis.
+    #[graphql(validator(max_length = 200))]
+    pub share_description: Option<String>,
     pub status: Option<WorkStatus>,
     #[graphql(validator(max_length = 16))]
     pub original_language: Option<String>,
@@ -70,6 +76,12 @@ pub struct UpdateWorkInput {
     /// The synopsis is still in another language. When omitted, writing another
     /// one clears it.
     pub synopsis_untranslated: Option<bool>,
+    /// How its link looks in search engines and messages. Empty: the title.
+    #[graphql(validator(max_length = 100))]
+    pub share_title: Option<String>,
+    /// Empty: the start of the synopsis.
+    #[graphql(validator(max_length = 200))]
+    pub share_description: Option<String>,
     pub status: Option<WorkStatus>,
     #[graphql(validator(max_length = 16))]
     pub original_language: Option<String>,
@@ -110,6 +122,8 @@ impl CreateWorkInput {
             alt_titles: self.alt_titles,
             synopsis: self.synopsis,
             synopsis_untranslated: self.synopsis_untranslated,
+            share_title: self.share_title,
+            share_description: self.share_description,
             work_type: Some(self.work_type.into()),
             status: self.status.map(Into::into),
             original_language: self.original_language,
@@ -136,6 +150,8 @@ impl UpdateWorkInput {
             alt_titles: self.alt_titles,
             synopsis: self.synopsis,
             synopsis_untranslated: self.synopsis_untranslated,
+            share_title: self.share_title,
+            share_description: self.share_description,
             work_type: self.work_type.map(Into::into),
             status: self.status.map(Into::into),
             original_language: self.original_language,

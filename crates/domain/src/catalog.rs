@@ -100,6 +100,9 @@ pub struct Work {
     pub synopsis: String,
     /// It came in another language and nobody has rewritten it yet.
     pub synopsis_untranslated: bool,
+    /// How its link looks elsewhere. Empty: see `shared_title`.
+    pub share_title: String,
+    pub share_description: String,
     pub work_type: WorkType,
     pub status: WorkStatus,
     pub publication_status: PublicationStatus,
@@ -129,6 +132,26 @@ impl Work {
     /// Whether anonymous readers may see this work.
     pub fn is_publicly_visible(&self) -> bool {
         self.deleted_at.is_none() && self.publication_status == PublicationStatus::Published
+    }
+
+    pub fn shared_title(&self) -> &str {
+        if self.share_title.is_empty() {
+            &self.title
+        } else {
+            &self.share_title
+        }
+    }
+
+    /// What was written for it, or the start of the synopsis. Empty when the
+    /// synopsis is still in another language.
+    pub fn shared_description(&self) -> String {
+        if !self.share_description.is_empty() {
+            self.share_description.clone()
+        } else if self.synopsis_untranslated {
+            String::new()
+        } else {
+            clip(&self.synopsis, MAX_SHARE_DESCRIPTION)
+        }
     }
 
     /// Text indexed for search: title plus alternative titles, lower-cased.
@@ -168,6 +191,23 @@ pub struct Term {
     pub deleted_at: Option<Timestamp>,
 }
 
+pub const MAX_SHARE_DESCRIPTION: usize = 200;
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// In one line, cut between words.
+pub fn clip(text: &str, max: usize) -> String {
+    let text = one_line(text);
+    if text.chars().count() <= max {
+        return text;
+    }
+    let cut: String = text.chars().take(max - 1).collect();
+    let end = cut.rfind(' ').filter(|i| *i > 0).unwrap_or(cut.len());
+    format!("{}…", cut[..end].trim_end_matches([',', ';', ':', ' ']))
+}
+
 /// Editable fields of a work, validated before persisting.
 #[derive(Debug, Clone, Serialize)]
 pub struct WorkDraft {
@@ -176,6 +216,9 @@ pub struct WorkDraft {
     pub alt_titles: Vec<String>,
     pub synopsis: String,
     pub synopsis_untranslated: bool,
+    /// How its link looks elsewhere. Empty: see `shared_title`.
+    pub share_title: String,
+    pub share_description: String,
     pub work_type: WorkType,
     pub status: WorkStatus,
     pub original_language: String,
@@ -194,6 +237,8 @@ impl WorkDraft {
             alt_titles: w.alt_titles.clone(),
             synopsis: w.synopsis.clone(),
             synopsis_untranslated: w.synopsis_untranslated,
+            share_title: w.share_title.clone(),
+            share_description: w.share_description.clone(),
             work_type: w.work_type,
             status: w.status,
             original_language: w.original_language.clone(),
@@ -211,6 +256,8 @@ impl WorkDraft {
         self.title = self.title.trim().to_string();
         self.synopsis = self.synopsis.trim().to_string();
         self.synopsis_untranslated &= !self.synopsis.is_empty();
+        self.share_title = one_line(&self.share_title);
+        self.share_description = one_line(&self.share_description);
         self.slug = if self.slug.trim().is_empty() {
             slugify(&self.title)
         } else {
@@ -227,6 +274,13 @@ impl WorkDraft {
         v.add(validate_len("title", &self.title, 1, 300))
             .add(validate_slug("slug", &self.slug))
             .add(validate_len("synopsis", &self.synopsis, 0, 10_000))
+            .add(validate_len("shareTitle", &self.share_title, 0, 100))
+            .add(validate_len(
+                "shareDescription",
+                &self.share_description,
+                0,
+                MAX_SHARE_DESCRIPTION,
+            ))
             .add(validate_language(
                 "originalLanguage",
                 &self.original_language,
@@ -279,6 +333,13 @@ pub fn normalize_named(
 mod tests {
     use super::*;
 
+    #[test]
+    fn long_text_is_cut_between_words() {
+        assert_eq!(clip("  Uma \n história ", 200), "Uma história");
+        assert_eq!(clip("Um café na lua, sozinho", 18), "Um café na lua…");
+        assert_eq!(clip(&"é".repeat(30), 10).chars().count(), 10);
+    }
+
     fn draft() -> WorkDraft {
         WorkDraft {
             slug: String::new(),
@@ -286,6 +347,8 @@ mod tests {
             alt_titles: vec!["Broken Sky".into(), "broken sky".into(), " ".into()],
             synopsis: String::new(),
             synopsis_untranslated: false,
+            share_title: String::new(),
+            share_description: String::new(),
             work_type: WorkType::Manga,
             status: WorkStatus::Ongoing,
             original_language: "ja".into(),

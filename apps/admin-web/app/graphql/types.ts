@@ -42,6 +42,9 @@ export interface WorkFull extends WorkRow {
   sources: SourceLink[]
   altTitles: string[]
   synopsis: string
+  /** written for its link; empty when made from the title and the synopsis */
+  shareTitle: string
+  shareDescription: string
   originalLanguage: string
   originCountry: string | null
   releaseYear: number | null

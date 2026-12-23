@@ -36,7 +36,7 @@ COPY --from=build --chown=101:101 /site /usr/share/nginx/html
 RUN sed -i 's/\r$//' /docker-entrypoint.d/40-mangytoons.sh /etc/nginx/conf.d/site.conf \
     && chmod 0755 /docker-entrypoint.d/40-mangytoons.sh
 USER 101
-ENV API_URL="" MEDIA_ORIGIN="" ADSENSE_CLIENT=""
+ENV API_URL="" MEDIA_ORIGIN="" ADSENSE_CLIENT="" API_INTERNAL_URL=""
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

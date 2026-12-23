@@ -4,7 +4,7 @@ import { ApiError } from '#web-core/graphql'
 import { CREATE_CREATOR, CREATE_TERM, CREATORS, LINK_WORK_SOURCE, TERMS, UNLINK_WORK_SOURCE, WORK_SOURCES } from '~/graphql/operations'
 import type { Connection, Creator, Named, Term, WorkFull } from '~/graphql/types'
 import { applyDifferences, formFromSource, SOURCE_INFO, SOURCE_LISTS, sourceProblem, type SourceChoice, type SourceLink, type SourceProblem, type SourceSetting } from '~/utils/sources'
-import { defaultsForType, formChanged, formFromWork, inputFromForm, WORK_SECTIONS } from '~/utils/work-form'
+import { defaultsForType, formChanged, formFromWork, inputFromForm, MAX_SHARE_DESCRIPTION, sharedLink, WORK_SECTIONS } from '~/utils/work-form'
 
 export interface WorkFormPayload {
   input: Record<string, unknown>
@@ -587,6 +587,49 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           :current="work?.cover ?? null"
           :title="form.title"
           :disabled="!coverEditable"
+        />
+      </section>
+
+      <section
+        id="link"
+        class="card section"
+        aria-labelledby="h-link"
+      >
+        <h2 id="h-link">
+          Link
+        </h2>
+        <p class="hint">
+          Como a obra aparece no Google e quando alguém envia o link dela. Vazios, os campos usam o título e a sinopse.
+        </p>
+        <UiField
+          label="Título do link"
+          :error="fieldError('shareTitle')"
+        >
+          <UiInput
+            v-model="form.shareTitle"
+            maxlength="100"
+            :placeholder="form.title"
+          />
+        </UiField>
+        <UiField
+          label="Descrição do link"
+          :hint="`${form.shareDescription.length} de ${MAX_SHARE_DESCRIPTION}. O Google costuma mostrar perto de 150.`"
+          :error="fieldError('shareDescription')"
+        >
+          <template #default="{ id, describedBy }">
+            <textarea
+              :id="id"
+              v-model="form.shareDescription"
+              class="input"
+              rows="3"
+              :maxlength="MAX_SHARE_DESCRIPTION"
+              :aria-describedby="describedBy"
+            />
+          </template>
+        </UiField>
+        <LinkPreview
+          :link="sharedLink(form)"
+          :cover="shownCover"
         />
       </section>
 

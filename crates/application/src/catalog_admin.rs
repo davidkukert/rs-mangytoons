@@ -35,6 +35,8 @@ pub struct WorkInput {
     pub synopsis: Option<String>,
     /// When omitted, writing another synopsis clears it.
     pub synopsis_untranslated: Option<bool>,
+    pub share_title: Option<String>,
+    pub share_description: Option<String>,
     pub work_type: Option<WorkType>,
     pub status: Option<WorkStatus>,
     pub original_language: Option<String>,
@@ -184,6 +186,8 @@ impl App {
                 alt_titles: vec![],
                 synopsis: String::new(),
                 synopsis_untranslated: false,
+                share_title: String::new(),
+                share_description: String::new(),
                 work_type: input
                     .work_type
                     .ok_or_else(|| AppError::validation("type", "required"))?,
@@ -214,6 +218,12 @@ impl App {
         }
         if let Some(v) = input.synopsis_untranslated {
             draft.synopsis_untranslated = v;
+        }
+        if let Some(v) = input.share_title.take() {
+            draft.share_title = v;
+        }
+        if let Some(v) = input.share_description.take() {
+            draft.share_description = v;
         }
         if let Some(v) = input.work_type {
             draft.work_type = v;

@@ -69,6 +69,14 @@ impl WorkNode {
     async fn synopsis_untranslated(&self) -> bool {
         self.0.synopsis_untranslated
     }
+    /// What was written for its link; empty when it is made from the title.
+    async fn share_title(&self) -> &str {
+        &self.0.share_title
+    }
+    /// Empty when it is made from the synopsis.
+    async fn share_description(&self) -> &str {
+        &self.0.share_description
+    }
     #[graphql(name = "type")]
     async fn work_type(&self) -> WorkType {
         self.0.work_type.into()

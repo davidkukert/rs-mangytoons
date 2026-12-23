@@ -24,6 +24,12 @@ ADSENSE_CLIENT="${ADSENSE_CLIENT:-}"
 if [ -n "$ADSENSE_CLIENT" ] && ! printf '%s' "$ADSENSE_CLIENT" | grep -Eq '^ca-pub-[0-9]{16}$'; then
   echo "ADSENSE_CLIENT must be ca-pub- and 16 digits" >&2; exit 1
 fi
+# Address of the API inside the network (reader only, optional): it gives the
+# tags of each page, for search engines and previews of links
+API_INTERNAL_URL="${API_INTERNAL_URL:-}"
+case "$API_INTERNAL_URL" in
+  *[!A-Za-z0-9.:/_-]*) echo "API_INTERNAL_URL contains invalid characters" >&2; exit 1 ;;
+esac
 
 # The image is read-only at run time: work on a copy in /tmp (tmpfs).
 html=/tmp/site
@@ -80,6 +86,48 @@ else
   find "$html" -name '*.html' -exec sed -i 's#<script#<script nonce=""#g' {} +
   echo "map \$request_uri \$mt_csp { default \"${csp}\"; }" > /tmp/nginx/policy.inc
 fi
+
+: > /tmp/nginx/share.inc
+if [ -n "$API_INTERNAL_URL" ]; then
+  # the tags take the place of the title and the description; without an
+  # answer from the API, those two stay
+  tags=$(grep -oE '<title>[^<]*</title>|<meta name="description"[^>]*>' "$html/200.html" | tr -d '\n')
+  printf '%s' "$tags" > /tmp/nginx/head.html
+  find "$html" -name '*.html' -exec sed -i -E 's#<meta name="description"[^>]*>##; s#<title>[^<]*</title>#<!--\# include virtual="/__head" -->#' {} +
+  echo "ssi on; ssi_silent_errors on;" >> /tmp/nginx/html.inc
+  dns=$(awk '/^nameserver/ { print ($2 ~ /:/) ? "[" $2 "]" : $2; exit }' /etc/resolv.conf)
+  mkdir -p /tmp/nginx/cache
+  cat >> /tmp/nginx/policy.inc <<CONF
+proxy_cache_path /tmp/nginx/cache keys_zone=share:1m max_size=20m inactive=1h use_temp_path=off;
+map \$request_uri \$mt_path { default "/"; "~^(?<mt_only>[^?&\#]*)" \$mt_only; }
+CONF
+  cat > /tmp/nginx/share.inc <<CONF
+resolver ${dns:-127.0.0.11} valid=30s;
+set \$mt_api ${API_INTERNAL_URL%/};
+proxy_connect_timeout 1s;
+proxy_read_timeout 2s;
+proxy_cache share;
+proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+proxy_cache_background_update on;
+proxy_cache_lock on;
+proxy_pass_request_headers off;
+location = /__head {
+    internal;
+    proxy_cache_key \$mt_path;
+    proxy_pass \$mt_api/share/head?path=\$mt_path;
+    proxy_intercept_errors on;
+    error_page 400 404 408 429 500 502 503 504 =200 /__head_plain;
+}
+location = /__head_plain { internal; default_type text/html; alias /tmp/nginx/head.html; }
+location = /sitemap.xml { proxy_cache_key sitemap; proxy_read_timeout 20s; proxy_pass \$mt_api/share/sitemap.xml; }
+location = /robots.txt { proxy_cache_key robots; proxy_pass \$mt_api/share/robots.txt; }
+location ~ "^/share/covers/(?<mt_cover>[0-9a-f-]{36})\$" {
+    proxy_cache_key \$mt_cover;
+    proxy_read_timeout 10s;
+    proxy_pass \$mt_api/share/covers/\$mt_cover;
+}
+CONF
+fi
 cat > /tmp/nginx/security-headers.inc <<CONF
 add_header Content-Security-Policy \$mt_csp always;
 add_header X-Content-Type-Options "nosniff" always;
@@ -88,4 +136,4 @@ add_header Referrer-Policy "no-referrer" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 CONF
-echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"
+echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} share=${API_INTERNAL_URL:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"

@@ -115,6 +115,15 @@ jobs:
           disable-animations: true
           script: apps/reader-android/test-emulator.sh
 
+  web-image:
+    name: Web image (headers, tags of the pages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -f deploy/web/Dockerfile --build-arg APP=reader-web -t mangytoons-reader:test .
+      - run: node deploy/web/test.mjs mangytoons-reader:test
+
   e2e:
     name: End-to-end and accessibility (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
@@ -164,9 +173,14 @@ jobs:
           NUXT_UI_GALLERY: '1'
         run: |
           for app in reader-web admin-web; do (cd apps/$app && npm ci && npm run generate); done
+          # once before the two start, which would download it at the same time
+          npx --yes serve@14 --version
           nohup npx --yes serve@14 -s -l 3000 apps/reader-web/.output/public > reader.log 2>&1 &
           nohup npx --yes serve@14 -s -l 3001 apps/admin-web/.output/public > admin.log 2>&1 &
-          for port in 3000 3001; do for i in $(seq 1 60); do curl -fs http://localhost:$port > /dev/null && break; sleep 1; done; done
+          for port in 3000 3001; do
+            for i in $(seq 1 90); do curl -fs http://localhost:$port > /dev/null && break; sleep 1; done
+            curl -fsS http://localhost:$port > /dev/null || { cat reader.log admin.log; exit 1; }
+          done
       - name: Run Playwright
         working-directory: e2e
         env:

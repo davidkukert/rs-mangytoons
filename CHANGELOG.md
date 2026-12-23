@@ -5,6 +5,15 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Google e links compartilhados
+
+- Links de obras, capítulos e listas públicas enviados no WhatsApp, Discord ou X mostram
+  capa, título e sinopse.
+- `sitemap.xml`, `robots.txt` e dados estruturados para o Google. Rascunhos, obras adultas,
+  capítulos, listas, perfis e páginas de conta ficam fora da busca.
+- Na obra, no painel, a nova seção "Link" mostra a prévia e permite escrever título e
+  descrição próprios.
+
 ## [0.6.0] - 2026-12-23
 
 Cadastro de obras com dados do AniList e do MangaUpdates, e anúncios próprios e de rede.

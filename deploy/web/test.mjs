@@ -1,0 +1,82 @@
+// Checks the reader's web image as it runs in production: the security
+// policy, the tags of each page and what happens without the API.
+//   node deploy/web/test.mjs mangytoons-reader:test
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+
+const image = process.argv[2] ?? 'mangytoons-reader:test'
+const id = `mt-web-test-${process.pid}`
+const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim()
+const started = []
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+function run(name, ...args) {
+  docker('run', '-d', '--rm', '--name', `${id}-${name}`, '--network', id, ...args)
+  started.push(name)
+}
+async function reader(name, env) {
+  run(name, '--read-only', '--tmpfs', '/tmp', '--tmpfs', '/var/cache/nginx', '-p', '127.0.0.1::8080',
+    ...Object.entries({ API_URL: 'https://api.example.com/graphql', MEDIA_ORIGIN: 'https://media.example.com', ...env }).flatMap(([k, v]) => ['-e', `${k}=${v}`]), image)
+  const at = `http://${docker('port', `${id}-${name}`, '8080')}`
+  for (let i = 0; i < 50; i++) {
+    if (await fetch(`${at}/healthz`).then(r => r.ok, () => false)) return at
+    await wait(200)
+  }
+  throw new Error(`${name} did not start: ${docker('logs', `${id}-${name}`)}`)
+}
+async function get(url) {
+  const res = await fetch(url)
+  return { status: res.status, csp: res.headers.get('content-security-policy') ?? '', type: res.headers.get('content-type'), text: await res.text() }
+}
+const title = html => html.match(/<title>(.*?)<\/title>/)?.[1]
+
+docker('network', 'create', id)
+try {
+  const plain = await reader('plain', {})
+  let page = await get(`${plain}/obras/x`)
+  assert.equal(title(page.text), 'Mangytoons')
+  assert.match(page.csp, /script-src 'self' 'sha256-/)
+  assert.doesNotMatch(page.text, /__MANGYTOONS|<!--#/)
+
+  run('api', '--network-alias', 'api', 'node:22-alpine', 'node', '--input-type=module', '-e', readFileSync(new URL('./fake-api.mjs', import.meta.url), 'utf8'))
+  await wait(1500)
+  const full = await reader('full', { API_INTERNAL_URL: 'http://api:8787', ADSENSE_CLIENT: 'ca-pub-1234567890123456' })
+  page = await get(`${full}/obras/x?a=1&b=2`)
+  assert.equal(title(page.text), 'page /obras/x')
+  assert.equal(page.text.match(/<title>/g).length, 1)
+  assert.equal(page.text.match(/name="description"/g).length, 1)
+  const nonce = page.csp.match(/'nonce-([0-9a-f]{32})'/)[1]
+  assert.ok(page.text.includes(`<script nonce="${nonce}"`))
+  assert.notEqual((await get(`${full}/obras/x`)).csp, page.csp, 'a new nonce every time')
+  // what the API sends is only text here
+  assert.equal(title((await get(`${full}/ssi`)).text), '<!--# echo var="request_id" -->')
+  assert.match((await get(`${full}/entrar`)).csp, /script-src 'self'/)
+  assert.equal(title((await get(`${full}/entrar`)).text), 'page /entrar')
+  for (const broken of ['error', 'slow', 'missing']) {
+    page = await get(`${full}/${broken}`)
+    assert.equal(page.status, 200)
+    assert.equal(title(page.text), 'Mangytoons', broken)
+    assert.match(page.text, /name="description"/)
+  }
+  assert.equal(title((await get(`${full}/__head?path=/x`)).text), 'Mangytoons', 'only from inside')
+  assert.match((await get(`${full}/robots.txt`)).text, /^User-agent/)
+  assert.match((await get(`${full}/sitemap.xml`)).type, /xml/)
+  assert.equal((await get(`${full}/ads.txt`)).text.trim(), 'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0')
+  assert.equal((await get(`${full}/share/covers/0193f000-0000-7000-8000-000000000501`)).text, 'cover 0193f000-0000-7000-8000-000000000501')
+
+  // the API goes away: known pages stay as they were, others have the site's tags
+  docker('stop', '-t', '0', `${id}-api`)
+  started.splice(started.indexOf('api'), 1)
+  const before = Date.now()
+  page = await get(`${full}/obras/other`)
+  assert.equal(title(page.text), 'Mangytoons')
+  assert.ok(Date.now() - before < 4000, 'does not wait long')
+  assert.equal(title((await get(`${full}/obras/x`)).text), 'page /obras/x')
+  console.log('web image ok')
+}
+finally {
+  // one that didn't start is already gone, and must not hide why
+  for (const name of started) spawnSync('docker', ['stop', '-t', '0', `${id}-${name}`])
+  spawnSync('docker', ['network', 'rm', id])
+}

@@ -7,6 +7,8 @@ export interface WorkFormState {
   altTitles: string
   synopsis: string
   synopsisUntranslated: boolean
+  shareTitle: string
+  shareDescription: string
   type: string
   status: string
   originalLanguage: string
@@ -28,6 +30,8 @@ export function formFromWork(w?: WorkFull | null): WorkFormState {
     altTitles: w?.altTitles.join('\n') ?? '',
     synopsis: w?.synopsis ?? '',
     synopsisUntranslated: w?.synopsisUntranslated ?? false,
+    shareTitle: w?.shareTitle ?? '',
+    shareDescription: w?.shareDescription ?? '',
     type: w?.type ?? 'MANGA',
     status: w?.status ?? 'ONGOING',
     originalLanguage: w?.originalLanguage ?? 'ja',
@@ -59,6 +63,8 @@ export function inputFromForm(f: WorkFormState): Record<string, unknown> {
     altTitles: f.altTitles.split('\n').map(s => s.trim()).filter(Boolean),
     synopsis: f.synopsis,
     synopsisUntranslated: f.synopsisUntranslated && !!f.synopsis.trim(),
+    shareTitle: f.shareTitle.trim(),
+    shareDescription: f.shareDescription.trim(),
     type: f.type,
     status: f.status,
     originalLanguage: f.originalLanguage.trim(),
@@ -85,6 +91,7 @@ export const WORK_SECTIONS = [
   { id: 'classificacao', label: 'Classificação' },
   { id: 'creditos', label: 'Créditos' },
   { id: 'capa', label: 'Capa' },
+  { id: 'link', label: 'Link' },
 ] as const
 
 /** Covers are shown at 2:3; tell the editor when an image will be cropped noticeably. */
@@ -93,4 +100,18 @@ export function coverCrop(width: number, height: number): 'ok' | 'wide' | 'tall'
   const ratio = width / height
   if (Math.abs(ratio - 2 / 3) <= 0.04) return 'ok'
   return ratio > 2 / 3 ? 'wide' : 'tall'
+}
+
+export const MAX_SHARE_DESCRIPTION = 200
+/** How the link of the work looks, by the same rules as the API (Work::shared_description). */
+export function sharedLink(f: Pick<WorkFormState, 'title' | 'synopsis' | 'synopsisUntranslated' | 'contentRating' | 'shareTitle' | 'shareDescription'>): { title: string, description: string, cover: boolean } {
+  const line = (t: string) => t.trim().replace(/\s+/g, ' ')
+  const title = line(f.title) || 'Título da obra'
+  if (f.contentRating === 'MATURE') return { title, description: 'Obra para maiores de 18 anos.', cover: false }
+  let text = line(f.shareDescription) || (f.synopsisUntranslated ? '' : line(f.synopsis))
+  if ([...text].length > MAX_SHARE_DESCRIPTION) {
+    const cut = [...text].slice(0, MAX_SHARE_DESCRIPTION - 1).join('')
+    text = `${cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : undefined).replace(/[,;: ]+$/, '')}…`
+  }
+  return { title: line(f.shareTitle) || title, description: text || `Leia ${title} no Mangytoons.`, cover: true }
 }

@@ -117,7 +117,7 @@ fn clean_error(error: &str, address: &str) -> String {
 }
 
 impl App {
-    pub(crate) fn reader_url(&self, path: &str) -> String {
+    pub fn reader_url(&self, path: &str) -> String {
         format!(
             "{}{path}",
             self.settings.reader_public_url.trim_end_matches('/')

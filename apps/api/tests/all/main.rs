@@ -25,6 +25,7 @@ mod reading_lists;
 mod reports;
 mod scheduling;
 mod security;
+mod share;
 mod shared_lists;
 mod showcase;
 mod sources;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverCrop, defaultsForType, formChanged, formFromWork, inputFromForm } from '../../app/utils/work-form'
+import { coverCrop, defaultsForType, formChanged, formFromWork, inputFromForm, sharedLink } from '../../app/utils/work-form'
 import { perFileProgress } from '../../app/utils/upload'
 import { publishChecks, reorderKey } from '../../app/utils/reorder'
 
@@ -52,5 +52,16 @@ describe('keyboard reordering and publish checks', () => {
     expect(checks.filter(c => c.blocking && !c.ok)).toEqual([])
     expect(checks.at(-1)).toMatchObject({ ok: false, blocking: false })
     expect(publishChecks({ ...ready, pages: 0 }).find(c => !c.ok)?.label).toBe('Envie as páginas do capítulo')
+  })
+
+  it('shows the link as the API makes it', () => {
+    const f = { ...formFromWork(), title: 'Mar  Azul', synopsis: 'Um\nmar.' }
+    expect(sharedLink(f)).toEqual({ title: 'Mar Azul', description: 'Um mar.', cover: true })
+    expect(sharedLink({ ...f, synopsisUntranslated: true }).description).toBe('Leia Mar Azul no Mangytoons.')
+    expect(sharedLink({ ...f, shareTitle: 'Leia Mar', shareDescription: 'Já!' })).toMatchObject({ title: 'Leia Mar', description: 'Já!' })
+    expect(sharedLink({ ...f, shareTitle: 'Leia Mar', contentRating: 'MATURE' })).toEqual({ title: 'Mar Azul', description: 'Obra para maiores de 18 anos.', cover: false })
+    const long = sharedLink({ ...f, synopsis: 'palavra, '.repeat(40) }).description
+    expect(long.length).toBeLessThanOrEqual(200)
+    expect(long.endsWith('palavra…')).toBe(true)
   })
 })

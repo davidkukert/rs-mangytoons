@@ -680,6 +680,14 @@ input CreateWorkInput {
 	one clears it.
 	"""
 	synopsisUntranslated: Boolean
+	"""
+	How its link looks in search engines and messages. Empty: the title.
+	"""
+	shareTitle: String
+	"""
+	Empty: the start of the synopsis.
+	"""
+	shareDescription: String
 	status: WorkStatus
 	originalLanguage: String
 	originCountry: String
@@ -2924,6 +2932,14 @@ input UpdateWorkInput {
 	one clears it.
 	"""
 	synopsisUntranslated: Boolean
+	"""
+	How its link looks in search engines and messages. Empty: the title.
+	"""
+	shareTitle: String
+	"""
+	Empty: the start of the synopsis.
+	"""
+	shareDescription: String
 	status: WorkStatus
 	originalLanguage: String
 	originCountry: String
@@ -3026,6 +3042,14 @@ type Work {
 	The synopsis came in another language and nobody has rewritten it yet.
 	"""
 	synopsisUntranslated: Boolean!
+	"""
+	What was written for its link; empty when it is made from the title.
+	"""
+	shareTitle: String!
+	"""
+	Empty when it is made from the synopsis.
+	"""
+	shareDescription: String!
 	type: WorkType!
 	status: WorkStatus!
 	publicationStatus: PublicationStatus!

@@ -29,6 +29,7 @@
 
 {$ADMIN_DOMAIN} {
 	import common
+	header X-Robots-Tag noindex
 	@blocked not remote_ip {$ADMIN_ALLOWED_IPS}
 	respond @blocked "Forbidden" 403
 	reverse_proxy admin:8080
@@ -36,6 +37,7 @@
 
 {$API_DOMAIN} {
 	import common
+	header X-Robots-Tag noindex
 	# metrics are scraped on the internal network only
 	respond /metrics 404
 	request_body {
@@ -51,6 +53,7 @@
 # signature (computed for this domain) stays valid.
 {$MEDIA_DOMAIN} {
 	import common
+	header X-Robots-Tag noindex
 	@write not method GET HEAD
 	respond @write "Method not allowed" 405
 	reverse_proxy {$MEDIA_UPSTREAM:storage:9000}

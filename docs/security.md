@@ -115,6 +115,9 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   terceiros alcança o que o site guarda no navegador, inclusive a sessão de quem entrou.
   Só carrega para quem aceitou, nunca para assinantes. Detalhes em
   [`operations/ads.md`](operations/ads.md).
+- Tags das páginas (`/share/*` na API): mostram só o que um visitante sem conta veria. Os
+  textos são escapados, e os dados estruturados não podem fechar a tag `<script>`. O nginx não
+  repassa cookies nem cabeçalhos do visitante, e não interpreta o que a API responde.
 - Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
   O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
   quem altera o próprio navegador. Não há DRM.
