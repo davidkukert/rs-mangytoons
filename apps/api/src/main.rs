@@ -1,3 +1,6 @@
+// the merged resolvers of the schema nest deeper than the default
+#![recursion_limit = "256"]
+
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 

@@ -1,5 +1,8 @@
 //! Manga platform API: configuration, HTTP server and bootstrap.
 
+// the merged resolvers of the schema nest deeper than the default
+#![recursion_limit = "256"]
+
 pub mod config;
 pub mod downloads;
 pub mod graphql_http;
