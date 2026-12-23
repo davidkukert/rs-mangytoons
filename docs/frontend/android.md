@@ -72,5 +72,6 @@ scripts/android.sh release        # .apk e .aab assinados
 
 - `e2e/tests/app.spec.ts`: as páginas com a ponte simulada.
 - `ReaderTest.kt`: o aplicativo num emulador, no job `android` do CI. Abre sem API, mostra
-  um aviso, abre a página dele e volta.
+  um aviso, abre a página dele e volta. Num aparelho ligado por USB: `./gradlew
+  assembleDebugAndroidTest` e depois `apps/reader-android/test-emulator.sh`.
 - O push de verdade depende dos serviços do Google e não entra nos testes automáticos.

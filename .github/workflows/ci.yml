@@ -113,11 +113,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          working-directory: apps/reader-android/android
-          script: ./gradlew connectedDebugAndroidTest || (adb logcat -d -t 400; exit 1)
-      - name: Show the tests that ran (none is a failure)
-        working-directory: apps/reader-android/android/app/build/outputs/androidTest-results
-        run: grep -rhoE '<testsuite [^>]*tests="[1-9][^>]*>' --include='*.xml' .
+          script: apps/reader-android/test-emulator.sh
 
   e2e:
     name: End-to-end and accessibility (${{ matrix.shard }}/3)
