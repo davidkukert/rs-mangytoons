@@ -41,7 +41,7 @@ não pode usar.
 |------|-----------|----------|
 | `/` | `dashboard.read` | indicadores com variação contra o período anterior (pede `2 × dias` à API) e link para a lista; gráfico de leitores ativos por dia (hover e setas mostram o valor do dia, tabela em "Ver tabela", estado "Sem leitores no período"); obras mais lidas com capa — query `adminDashboard`, períodos de 7 a 90 dias |
 | `/obras` | `works.manage` ou `chapters.manage` | busca, filtros por tipo e publicação, ordenação (seletor ou cabeçalho), lixeira (`?aba=lixeira`), paginação por cursor e ações em massa (`bulkWorkAction`) com confirmação e relatório por item |
-| `/obras/nova`, `/obras/:id` | idem | formulário em seções (Informações, Classificação, Créditos, Capa) com pré-visualização do leitor, seleção múltipla com busca e criação rápida (`taxonomy.manage`), barra de salvar e aviso ao sair sem salvar; capa enviada junto com "Salvar"; publicar/despublicar/arquivar/lixeira/restaurar, exclusão definitiva (`content.purge`, exige digitar o slug); abas de volumes e capítulos (criação, ordem de leitura, renomear volume em diálogo) e histórico de auditoria |
+| `/obras/nova`, `/obras/:id` | idem | formulário em seções (Informações, Classificação, Créditos, Capa) com pré-visualização do leitor, seleção múltipla com busca e criação rápida (`taxonomy.manage`), barra de salvar e aviso ao sair sem salvar; capa enviada junto com "Salvar"; em obras novas, "Buscar dados" preenche o formulário a partir de uma fonte ligada (`SourceDialog.vue`); publicar/despublicar/arquivar/lixeira/restaurar, exclusão definitiva (`content.purge`, exige digitar o slug); abas de volumes e capítulos (criação, ordem de leitura, renomear volume em diálogo) e histórico de auditoria |
 | `/obras/:id?aba=desempenho` | `dashboard.read` | leitores, favoritos, biblioteca, nota média, leitura por capítulo (quem abriu, terminou e parou) e distribuição das notas (`workInsights`) |
 | `/relatos` | `reports.manage` ou `comments.moderate` | abas com os problemas relatados por capítulo, a fila de comentários, a de listas públicas, a de perfis e as regras (palavras proibidas, suspensões, ligar e desligar); a contagem no menu vem de `usePendingCounts` |
 | `/vitrine` | `showcase.manage` | destaques do início, coleções e avisos (abas); listas ordenadas com `UiOrderedList` e escolha de obras com `WorkPicker` |
@@ -52,6 +52,7 @@ não pode usar.
 | `/usuarios`, `/usuarios/:id` | `users.read` | busca e filtros; detalhe com cargos (`roles.manage`), situação da conta com motivo e encerramento de sessões (`users.manage`), sessões e eventos de segurança |
 | `/cargos` | `roles.manage` | cargos e suas permissões; remover permissões ou excluir um cargo pede confirmação |
 | `/assinaturas` | `billing.manage` | vendas e devoluções, planos e preços, acesso de cortesia, dados de quem vende e o botão que liga as vendas. O acesso antecipado de cada obra fica na aba "Conteúdo" dela |
+| `/fontes` | `sources.manage` | ligar e desligar as fontes públicas de dados, com o resumo das regras de cada uma |
 | `/envios` | `deliveries.manage` | situação do push e do e-mail, totais de 7 dias, o que falhou (com novo envio) e e-mail de teste |
 | `/auditoria` | `audit.read` | registros filtráveis por entidade, ação e ID, com diferenças `antes → depois` |
 

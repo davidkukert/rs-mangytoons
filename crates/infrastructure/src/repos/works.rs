@@ -5,7 +5,7 @@ use domain::catalog::{CreatorRole, PublicationStatus, Work, WorkStatus, WorkType
 use sqlx::{PgExecutor, Postgres, QueryBuilder};
 use uuid::Uuid;
 
-pub const WORK_COLUMNS: &str = "w.id, w.slug, w.title, w.alt_titles, w.synopsis, w.work_type, \
+pub const WORK_COLUMNS: &str = "w.id, w.slug, w.title, w.alt_titles, w.synopsis, w.synopsis_untranslated, w.work_type, \
     w.status, w.publication_status, w.original_language, w.origin_country, w.release_year, \
     w.content_rating, w.reading_direction, w.cover_media_id, w.metadata, w.view_count, w.rating_count, w.rating_sum, \
     w.published_at, w.last_chapter_at, w.created_by, w.updated_by, w.created_at, w.updated_at, \
@@ -233,10 +233,11 @@ pub async fn upsert<'e>(
     sqlx::query_as::<_, Work>(AssertSqlSafe(format!(
         "INSERT INTO works AS w (id, slug, title, alt_titles, synopsis, work_type, status, \
            original_language, origin_country, release_year, content_rating, reading_direction, \
-           metadata, search_text, created_by, updated_by) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15) \
+           metadata, search_text, created_by, updated_by, synopsis_untranslated) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15,$16) \
          ON CONFLICT (id) DO UPDATE SET slug = EXCLUDED.slug, title = EXCLUDED.title, \
            alt_titles = EXCLUDED.alt_titles, synopsis = EXCLUDED.synopsis, \
+           synopsis_untranslated = EXCLUDED.synopsis_untranslated, \
            work_type = EXCLUDED.work_type, status = EXCLUDED.status, \
            original_language = EXCLUDED.original_language, origin_country = EXCLUDED.origin_country, \
            release_year = EXCLUDED.release_year, content_rating = EXCLUDED.content_rating, \
@@ -259,6 +260,7 @@ pub async fn upsert<'e>(
     .bind(&d.metadata)
     .bind(search_text)
     .bind(actor)
+    .bind(d.synopsis_untranslated)
     .fetch_one(db)
     .await
 }

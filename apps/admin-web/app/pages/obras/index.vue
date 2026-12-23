@@ -265,6 +265,12 @@ async function bulk(a: (typeof ACTIONS)[number]) {
           <div class="cell-sub">
             /{{ row.slug }}
           </div>
+          <UiBadge
+            v-if="row.synopsisUntranslated"
+            tone="warn"
+          >
+            Falta traduzir a sinopse
+          </UiBadge>
         </template>
         <template #cell-type="{ row }">
           {{ WORK_TYPE_LABEL[row.type] }}

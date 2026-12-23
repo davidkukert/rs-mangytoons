@@ -7,7 +7,8 @@ use axum::{
     Router,
 };
 use infrastructure::{
-    mailer::MemoryMailer, payments::PretendPayments, push::MemoryPush, storage::MemoryStorage,
+    mailer::MemoryMailer, payments::PretendPayments, push::MemoryPush, sources::PretendSources,
+    storage::MemoryStorage,
 };
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -67,6 +68,7 @@ impl TestApp {
             mailer.clone(),
             push.clone(),
             payments.clone(),
+            Arc::new(PretendSources),
             storage.clone(),
         )
         .await

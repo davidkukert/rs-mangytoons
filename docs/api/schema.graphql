@@ -499,6 +499,11 @@ input CreateWorkInput {
 	slug: String
 	altTitles: [String!]
 	synopsis: String
+	"""
+	The synopsis is still in another language. When omitted, writing another
+	one clears it.
+	"""
+	synopsisUntranslated: Boolean
 	status: WorkStatus
 	originalLanguage: String
 	originCountry: String
@@ -511,6 +516,10 @@ input CreateWorkInput {
 	tagIds: [ID!]
 	authorIds: [ID!]
 	artistIds: [ID!]
+	"""
+	Where the data came from, if imported.
+	"""
+	source: WorkSourceInput
 }
 
 type Creator {
@@ -1484,6 +1493,10 @@ type Mutation {
 	Requires `showcase.manage`.
 	"""
 	deleteAnnouncement(id: ID!): Boolean!
+	"""
+	Requires `sources.manage`.
+	"""
+	setWorkSource(source: WorkSource!, enabled: Boolean!): Boolean!
 }
 
 """
@@ -2048,6 +2061,25 @@ type Query {
 	"""
 	announcements(all: Boolean! = false): [Announcement!]!
 	"""
+	Public catalogs and whether they are on. Requires `works.manage` or
+	`sources.manage`.
+	"""
+	workSources: [WorkSourceSetting!]!
+	"""
+	Looks for a work by name, or by the link of its page in any source.
+	Requires `works.manage`, like the next two.
+	"""
+	searchWorkSource(source: WorkSource!, text: String!): SourceSearchResult!
+	"""
+	What the source says about a work. Nothing is saved.
+	"""
+	sourceWork(source: WorkSource!, externalId: String!): SourceWorkResult!
+	"""
+	The cover in the source, to be looked at and sent with the work. Also
+	requires `media.upload`. `null` when it can't be read.
+	"""
+	sourceCover(source: WorkSource!, externalId: String!): SourceCoverImage
+	"""
 	Requires `users.read`.
 	"""
 	users(filter: UserFilterInput, first: Int, after: String): UserConnection!
@@ -2464,6 +2496,96 @@ type Session {
 	current: Boolean!
 }
 
+type SourceCoverImage {
+	contentType: String!
+	base64: String!
+}
+
+type SourceHit {
+	externalId: String!
+	title: String!
+	type: WorkType!
+	releaseYear: Int
+	status: WorkStatus
+}
+
+"""
+A work of this catalog that may be the same.
+"""
+type SourceLookalike {
+	id: ID!
+	title: String!
+	"""
+	It was imported from this very page.
+	"""
+	isSame: Boolean!
+	isDeleted: Boolean!
+}
+
+"""
+A name of the source; `id` when it exists here.
+"""
+type SourceMatch {
+	name: String!
+	id: ID
+}
+
+enum SourceProblem {
+	"""
+	It doesn't answer now; another source may.
+	"""
+	UNAVAILABLE
+	"""
+	Too many questions in a minute.
+	"""
+	BUSY
+	NOT_FOUND
+	"""
+	Sexual content with minors is never imported.
+	"""
+	REFUSED
+	TURNED_OFF
+}
+
+type SourceSearchResult {
+	"""
+	The one asked, or the one of the link.
+	"""
+	source: WorkSource!
+	hits: [SourceHit!]!
+	problem: SourceProblem
+}
+
+type SourceWork {
+	externalId: String!
+	"""
+	Page of the work in the source.
+	"""
+	url: String!
+	title: String!
+	altTitles: [String!]!
+	synopsis: String!
+	type: WorkType!
+	status: WorkStatus
+	originalLanguage: String
+	originCountry: String
+	releaseYear: Int
+	contentRating: ContentRating!
+	readingDirection: ReadingDirection!
+	genres: [SourceMatch!]!
+	categories: [SourceMatch!]!
+	tags: [SourceMatch!]!
+	authors: [SourceMatch!]!
+	artists: [SourceMatch!]!
+	hasCover: Boolean!
+	lookalikes: [SourceLookalike!]!
+}
+
+type SourceWorkResult {
+	work: SourceWork
+	problem: SourceProblem
+}
+
 enum TaxonomyKind {
 	GENRE
 	CATEGORY
@@ -2529,6 +2651,11 @@ input UpdateWorkInput {
 	slug: String
 	altTitles: [String!]
 	synopsis: String
+	"""
+	The synopsis is still in another language. When omitted, writing another
+	one clears it.
+	"""
+	synopsisUntranslated: Boolean
 	status: WorkStatus
 	originalLanguage: String
 	originCountry: String
@@ -2627,6 +2754,10 @@ type Work {
 	title: String!
 	altTitles: [String!]!
 	synopsis: String!
+	"""
+	The synopsis came in another language and nobody has rewritten it yet.
+	"""
+	synopsisUntranslated: Boolean!
 	type: WorkType!
 	status: WorkStatus!
 	publicationStatus: PublicationStatus!
@@ -2764,6 +2895,27 @@ enum WorkSort {
 	Best rated first; works with few ratings come last.
 	"""
 	TOP_RATED
+}
+
+"""
+A public catalog the data of a work can come from.
+"""
+enum WorkSource {
+	ANILIST
+	MANGAUPDATES
+}
+
+"""
+Where the data of a work came from.
+"""
+input WorkSourceInput {
+	source: WorkSource!
+	externalId: String!
+}
+
+type WorkSourceSetting {
+	source: WorkSource!
+	enabled: Boolean!
 }
 
 enum WorkStatus {

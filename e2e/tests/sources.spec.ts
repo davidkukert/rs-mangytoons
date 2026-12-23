@@ -1,0 +1,128 @@
+// needs WORK_SOURCES=pretend in the API
+import { expect, test, type Page } from '@playwright/test'
+import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, E2E_PREFIX } from '../env'
+import { apiToken, expectAccessible, gql, trackErrors, uniqueName } from '../helpers'
+
+test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required for admin tests')
+test.describe.configure({ mode: 'serial' })
+
+const NEW_NAMES = ['Nao Fictional', 'Lighthouses']
+let before: { source: string, enabled: boolean }[] = []
+
+async function forget(t: string) {
+  const { creators, tags } = await gql<{ creators: { nodes: { id: string, name: string }[] }, tags: { id: string, name: string }[] }>(
+    '{ creators(first: 100, search: "Nao Fictional") { nodes { id name } } tags { id name } }', {}, t)
+  for (const c of creators.nodes.filter(x => NEW_NAMES.includes(x.name))) await gql('mutation($id: ID!) { deleteCreator(id: $id) { id } }', { id: c.id }, t)
+  for (const x of tags.filter(x => NEW_NAMES.includes(x.name))) await gql('mutation($id: ID!) { deleteTerm(kind: TAG, id: $id) { id } }', { id: x.id }, t)
+}
+const set = (t: string, s: string, e: boolean) => gql('mutation($s: WorkSource!, $e: Boolean!) { setWorkSource(source: $s, enabled: $e) }', { s, e }, t)
+
+test.beforeAll(async () => {
+  const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
+  before = (await gql<{ workSources: typeof before }>('{ workSources { source enabled } }', {}, t)).workSources
+  for (const s of before) await set(t, s.source, false)
+  await forget(t)
+})
+test.afterAll(async () => {
+  const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
+  for (const s of before) await set(t, s.source, s.enabled)
+  await forget(t)
+})
+
+async function signIn(page: Page, path: string) {
+  await page.goto(`${ADMIN_URL}${path}`)
+  await page.getByLabel('E-mail ou usuário').fill(ADMIN_LOGIN)
+  await page.getByLabel('Senha').fill(ADMIN_PASSWORD)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page).toHaveURL(new RegExp(`${path}$`))
+}
+const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+test('sources are off until someone turns them on', async ({ page }) => {
+  const errors = trackErrors(page)
+  await signIn(page, '/obras/nova')
+  await expect(page.getByLabel('Título *')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Buscar dados' })).toHaveCount(0)
+
+  await page.goto(`${ADMIN_URL}/fontes`)
+  await expectAccessible(page, 'admin data sources')
+  for (const name of ['AniList', 'MangaUpdates']) {
+    await page.getByRole('button', { name: `Ligar ${name}`, exact: true }).click()
+    await expect(page.getByRole('button', { name: `Desligar ${name}` })).toBeVisible()
+  }
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await fits(page)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('a new work is filled in from a source', async ({ page }) => {
+  const errors = trackErrors(page)
+  await signIn(page, '/obras/nova')
+  await page.getByRole('button', { name: 'Buscar dados' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Buscar dados da obra' })
+  const text = dialog.getByLabel('Nome ou link da obra')
+
+  // one out of the air, the other answers
+  await text.fill('fora do ar')
+  await text.press('Enter')
+  await expect(dialog.getByRole('alert')).toContainText('AniList não respondeu')
+  await dialog.getByLabel('Fonte').selectOption({ label: 'MangaUpdates' })
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  // a link decides the source
+  await text.fill('https://anilist.co/manga/101/x')
+  await text.press('Enter')
+  await expect(dialog.getByLabel('Fonte')).toHaveValue('ANILIST')
+  await expect(dialog.getByRole('list', { name: 'Obras encontradas' })).toContainText('Mangá · 2021 · Em andamento')
+  await expectAccessible(page, 'admin source search')
+
+  await dialog.getByRole('button', { name: 'Escolher The Lighthouse Courier' }).click()
+  await expect(dialog.getByRole('heading', { name: 'The Lighthouse Courier' })).toBeFocused()
+  await expect(dialog.getByLabel('Nao Fictional')).toBeChecked()
+  await expect(dialog.getByLabel('Lighthouses')).not.toBeChecked()
+  await dialog.getByLabel('Lighthouses').check()
+  await dialog.getByLabel('Importar a capa').check()
+  await expect(dialog.getByAltText('Capa que será importada')).toBeVisible()
+  await expectAccessible(page, 'admin source review')
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await fits(page)).toBe(true)
+  expect(await dialog.locator('.ui-dialog-body').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await dialog.getByRole('button', { name: 'Preencher o formulário' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await expect(page.getByLabel('Título *')).toHaveValue('The Lighthouse Courier')
+  await expect(page.getByLabel('Direção de leitura')).toHaveValue('RTL')
+  await expect(page.getByRole('list', { name: 'Gêneros selecionados' }).getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('list', { name: 'Tags selecionados' })).toContainText('Lighthouses')
+  await expect(page.getByRole('list', { name: 'Arte selecionados' })).toContainText('Nao Fictional')
+  await expect(page.getByRole('list', { name: 'Autoria selecionados' })).toContainText('Aiko Tanabe')
+  await expect(page.getByText('Nova capa: será enviada ao salvar.')).toBeVisible()
+  await expect(page.getByLabel('Falta traduzir a sinopse')).toBeChecked()
+
+  const title = uniqueName(`${E2E_PREFIX} `)
+  await page.getByLabel('Título *').fill(title)
+  await page.getByRole('button', { name: 'Criar rascunho' }).click()
+  await expect(page).toHaveURL(/\/obras\/[0-9a-f-]{36}$/)
+  await expect(page.getByAltText(`Capa de ${title}`)).toBeVisible()
+
+  // translating clears the notice
+  await page.goto(`${ADMIN_URL}/obras`)
+  const row = page.getByRole('row', { name: new RegExp(title) })
+  await expect(row).toContainText('Falta traduzir a sinopse')
+  await row.getByRole('link', { name: title }).click()
+  await page.getByLabel('Sinopse', { exact: true }).fill('Um jovem leva cartas entre faróis.')
+  await page.getByLabel('Slug').focus()
+  await expect(page.getByLabel('Falta traduzir a sinopse')).not.toBeChecked()
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.getByRole('region', { name: 'Salvar' })).toHaveCount(0)
+
+  // the same work again
+  await page.goto(`${ADMIN_URL}/obras/nova`)
+  await page.getByRole('button', { name: 'Buscar dados' }).click()
+  await text.fill('lighthouse')
+  await text.press('Enter')
+  await dialog.getByRole('button', { name: 'Escolher The Lighthouse Courier' }).click()
+  await expect(dialog.getByText('Esta obra já foi importada.')).toBeVisible()
+  await expect(dialog.getByRole('link', { name: title })).toBeVisible()
+  expect(errors).toEqual([])
+})

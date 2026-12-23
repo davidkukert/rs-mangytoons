@@ -11,6 +11,7 @@ pub mod profile;
 pub mod reading_list;
 pub mod report;
 pub mod showcase;
+pub mod source;
 pub mod system;
 pub mod term;
 pub mod user;

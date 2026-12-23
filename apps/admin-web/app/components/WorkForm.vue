@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { DownloadCloud } from 'lucide-vue-next'
 import { ApiError } from '#web-core/graphql'
-import { CREATE_CREATOR, CREATE_TERM, CREATORS, TERMS } from '~/graphql/operations'
+import { CREATE_CREATOR, CREATE_TERM, CREATORS, TERMS, WORK_SOURCES } from '~/graphql/operations'
 import type { Connection, Creator, Named, Term, WorkFull } from '~/graphql/types'
+import { formFromSource, SOURCE_INFO, SOURCE_LISTS, type SourceChoice, type SourceKey, type SourceSetting } from '~/utils/sources'
 import { defaultsForType, formChanged, formFromWork, inputFromForm, WORK_SECTIONS } from '~/utils/work-form'
 
 export interface WorkFormPayload {
@@ -51,12 +53,55 @@ watch(() => form.type, (t) => {
   Object.assign(form, defaultsForType(t, form.originalLanguage))
 })
 
+// ----- data from a public source (new works) ------------------------------------
+const sources = useAsync(async () => (await api.request<{ workSources: SourceSetting[] }>(WORK_SOURCES)).workSources, { immediate: isNew && can('works.manage') })
+const sourcesOn = computed(() => sources.data.value?.filter(s => s.enabled).map(s => s.source) ?? [])
+const importing = ref(false)
+const origin = ref<{ source: SourceKey, externalId: string, url: string } | null>(null)
+async function applySource(c: SourceChoice) {
+  // the type changes other fields when it changes: it goes first
+  form.type = c.work.type
+  await nextTick()
+  Object.assign(form, formFromSource(c.work, form))
+  origin.value = { source: c.source, externalId: c.work.externalId, url: c.work.url }
+  coverFile.value = c.cover
+  removeCover.value = false
+  // someone who writes and draws is created once
+  const people = new Map<string, string>()
+  for (const { key, ids } of SOURCE_LISTS) {
+    for (const name of c.create[key]) {
+      try {
+        let id = people.get(name)
+        if (key === 'authors' || key === 'artists') {
+          if (!id) {
+            const d = await api.request<{ createCreator: Creator }>(CREATE_CREATOR, { i: { name } })
+            id = d.createCreator.id
+            people.set(name, id)
+            if (lists.data.value) lists.data.value.creators = [...lists.data.value.creators, d.createCreator]
+          }
+        }
+        else {
+          const d = await api.request<{ createTerm: Term }>(CREATE_TERM, { k: TERM_KIND[key], i: { name } })
+          id = d.createTerm.id
+          if (lists.data.value) lists.data.value[key] = [...lists.data.value[key], d.createTerm]
+        }
+        form[ids] = [...form[ids], id]
+      }
+      catch (e) {
+        toast.error(new Error(`“${name}” não foi criado: ${errorMessage(e)}`))
+      }
+    }
+  }
+  toast.ok('Formulário preenchido. Confira antes de criar a obra.')
+}
+
 const dirty = computed(() => formChanged(form, baseline) || !!coverFile.value || removeCover.value)
 const fieldError = (f: string) => (props.error instanceof ApiError ? props.error.fieldError(f) : undefined)
 const fieldErrors = computed(() => props.error instanceof ApiError && props.error.fields.length > 0)
 
 function submit() {
-  emit('submit', { input: inputFromForm(form), cover: coverFile.value, removeCover: removeCover.value })
+  const source = origin.value ? { source: origin.value.source, externalId: origin.value.externalId } : undefined
+  emit('submit', { input: { ...inputFromForm(form), ...(source && { source }) }, cover: coverFile.value, removeCover: removeCover.value })
 }
 function discard() {
   Object.assign(form, formFromWork(props.work))
@@ -157,6 +202,36 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       </nav>
 
       <div
+        v-if="sourcesOn.length"
+        class="card from-source"
+      >
+        <p v-if="origin">
+          Dados de <a
+            :href="origin.url"
+            target="_blank"
+            rel="noopener noreferrer"
+          >{{ SOURCE_INFO[origin.source].name }}<span class="sr-only"> (abre em outra aba)</span></a>. Confira tudo, principalmente a classificação indicativa e a sinopse.
+        </p>
+        <p v-else>
+          Preencha a partir de uma base pública e só confira o resultado.
+        </p>
+        <UiButton
+          :icon="DownloadCloud"
+          @click="importing = true"
+        >
+          Buscar dados
+        </UiButton>
+        <SourceDialog
+          v-model:open="importing"
+          :sources="sourcesOn"
+          :can-create="canCreateTerms"
+          :can-cover="!!coverEditable"
+          :replaces="dirty"
+          :apply="applySource"
+        />
+      </div>
+
+      <div
         v-if="error && !fieldErrors"
         class="alert alert-error"
         role="alert"
@@ -227,8 +302,19 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             class="input"
             rows="5"
             maxlength="10000"
+            @change="form.synopsisUntranslated = false"
           />
           <span class="field-error">{{ fieldError('synopsis') }}</span>
+          <label
+            v-if="form.synopsisUntranslated || work?.synopsisUntranslated || origin"
+            class="untranslated"
+          >
+            <input
+              v-model="form.synopsisUntranslated"
+              type="checkbox"
+            >
+            Falta traduzir a sinopse
+          </label>
         </div>
       </section>
 
@@ -529,6 +615,26 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 
 .section {
   scroll-margin-top: calc(var(--admin-topbar-h, 0px) + var(--space-12));
+}
+
+.from-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.from-source p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.untranslated {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: var(--space-2);
 }
 
 .section h2 {

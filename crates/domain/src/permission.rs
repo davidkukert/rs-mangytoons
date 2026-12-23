@@ -18,6 +18,7 @@ text_enum! {
         CommentsModerate => "comments.moderate",
         DeliveriesManage => "deliveries.manage",
         BillingManage => "billing.manage",
+        SourcesManage => "sources.manage",
     }
 }
 

@@ -59,6 +59,10 @@ navegadores. A API precisa de saída HTTPS para os serviços de push (Google, Mo
 Apple e Microsoft). **E-mail:** com `MAILER=smtp`, confira pelo botão "Enviar teste
 para mim", em "Envios" no painel. Configure SPF, DKIM e DMARC no domínio do remetente.
 
+**Fontes de dados das obras:** a API precisa de saída HTTPS para `graphql.anilist.co`,
+`s4.anilist.co`, `api.mangaupdates.com` e `cdn.mangaupdates.com`. Todas começam desligadas;
+leia as regras em "Fontes de dados", no painel, antes de ligar.
+
 **Pagamentos:** `PAYMENTS=disabled` até você decidir vender. Com `mercadopago`, preencha:
 
 1. Na sua conta do Mercado Pago, cadastre uma chave Pix. Em "Suas integrações", crie

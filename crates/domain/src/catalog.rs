@@ -98,6 +98,8 @@ pub struct Work {
     pub title: String,
     pub alt_titles: Vec<String>,
     pub synopsis: String,
+    /// It came in another language and nobody has rewritten it yet.
+    pub synopsis_untranslated: bool,
     pub work_type: WorkType,
     pub status: WorkStatus,
     pub publication_status: PublicationStatus,
@@ -173,6 +175,7 @@ pub struct WorkDraft {
     pub title: String,
     pub alt_titles: Vec<String>,
     pub synopsis: String,
+    pub synopsis_untranslated: bool,
     pub work_type: WorkType,
     pub status: WorkStatus,
     pub original_language: String,
@@ -190,6 +193,7 @@ impl WorkDraft {
             title: w.title.clone(),
             alt_titles: w.alt_titles.clone(),
             synopsis: w.synopsis.clone(),
+            synopsis_untranslated: w.synopsis_untranslated,
             work_type: w.work_type,
             status: w.status,
             original_language: w.original_language.clone(),
@@ -206,6 +210,7 @@ impl WorkDraft {
         use crate::validation::*;
         self.title = self.title.trim().to_string();
         self.synopsis = self.synopsis.trim().to_string();
+        self.synopsis_untranslated &= !self.synopsis.is_empty();
         self.slug = if self.slug.trim().is_empty() {
             slugify(&self.title)
         } else {
@@ -280,6 +285,7 @@ mod tests {
             title: "  Céu Partido ".into(),
             alt_titles: vec!["Broken Sky".into(), "broken sky".into(), " ".into()],
             synopsis: String::new(),
+            synopsis_untranslated: false,
             work_type: WorkType::Manga,
             status: WorkStatus::Ongoing,
             original_language: "ja".into(),

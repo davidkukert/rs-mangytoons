@@ -19,6 +19,7 @@ use infrastructure::{
     mailer::{FileMailer, Mailer, NoopMailer, SmtpMailer},
     payments::{MercadoPago, NoPayments, Payments, PretendPayments},
     push::{NoPush, PushSender, WebPush},
+    sources::{PretendSources, PublicSources, WorkSources},
     storage::{ObjectStorage, S3Config, S3Storage},
     Db,
 };
@@ -86,8 +87,13 @@ pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state
             Arc::new(MercadoPago::new(&token.0, &secret.0, notice).map_err(anyhow::Error::msg)?)
         }
     };
+    let sources: Arc<dyn WorkSources> = if config.pretend_work_sources {
+        Arc::new(PretendSources)
+    } else {
+        Arc::new(PublicSources::new().map_err(anyhow::Error::msg)?)
+    };
     let storage = connect_storage(&config).await?;
-    let mut state = build_state_with(config, db, mailer, push, payments, storage).await?;
+    let mut state = build_state_with(config, db, mailer, push, payments, sources, storage).await?;
     state.pretend = pretend;
     Ok(state)
 }
@@ -99,6 +105,7 @@ pub async fn build_state_with(
     mailer: Arc<dyn Mailer>,
     push: Arc<dyn PushSender>,
     payments: Arc<dyn Payments>,
+    sources: Arc<dyn WorkSources>,
     storage: Arc<dyn ObjectStorage>,
 ) -> anyhow::Result<state::AppState> {
     let settings = application::Settings {
@@ -110,7 +117,15 @@ pub async fn build_state_with(
         media_max_file_bytes: config.media_max_file_bytes,
         ..Default::default()
     };
-    let app = application::App::new(db.clone(), settings, mailer, push, payments, storage);
+    let app = application::App::new(
+        db.clone(),
+        settings,
+        mailer,
+        push,
+        payments,
+        sources,
+        storage,
+    );
     let schema = graphql::build_schema(
         app.clone(),
         &graphql::SchemaOptions {

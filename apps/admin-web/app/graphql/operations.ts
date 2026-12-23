@@ -1,7 +1,7 @@
 const USER = 'id email username displayName permissions roles'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
 const IMAGE = 'url width height variants { url width }'
-const WORK_ROW = `id slug title type status publicationStatus updatedAt deletedAt chapterCount cover { ${IMAGE} }`
+const WORK_ROW = `id slug title type status publicationStatus updatedAt deletedAt chapterCount synopsisUntranslated cover { ${IMAGE} }`
 const WORK_FULL = `${WORK_ROW} altTitles synopsis originalLanguage originCountry releaseYear contentRating readingDirection
   genres { id name } categories { id name } tags { id name } authors { id name } artists { id name }`
 const TERM = 'id slug name description deletedAt'
@@ -48,6 +48,14 @@ export const WORK_ACTION = (name: 'publishWork' | 'unpublishWork' | 'archiveWork
   `mutation WorkAction($id: ID!) { ${name}(id: $id) { ${WORK_FULL} } }`
 export const PURGE_WORK = 'mutation PurgeWork($id: ID!) { purgeWork(id: $id) }'
 export const BULK_WORKS = 'mutation Bulk($ids: [ID!]!, $action: BulkWorkAction!) { bulkWorkAction(ids: $ids, action: $action) { succeeded failed { id code message } } }'
+export const WORK_SOURCES = 'query WorkSources { workSources { source enabled } }'
+export const SET_WORK_SOURCE = 'mutation SetWorkSource($s: WorkSource!, $e: Boolean!) { setWorkSource(source: $s, enabled: $e) }'
+export const SEARCH_WORK_SOURCE = 'query SearchWorkSource($s: WorkSource!, $t: String!) { searchWorkSource(source: $s, text: $t) { source problem hits { externalId title type releaseYear status } } }'
+export const SOURCE_WORK = `query SourceWork($s: WorkSource!, $i: String!) { sourceWork(source: $s, externalId: $i) { problem work {
+  externalId url title altTitles synopsis type status originalLanguage originCountry releaseYear contentRating readingDirection hasCover
+  genres { name id } categories { name id } tags { name id } authors { name id } artists { name id } lookalikes { id title isSame isDeleted }
+} } }`
+export const SOURCE_COVER = 'query SourceCover($s: WorkSource!, $i: String!) { sourceCover(source: $s, externalId: $i) { contentType base64 } }'
 export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { ${IMAGE} } } }`
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
 

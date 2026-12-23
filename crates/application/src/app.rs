@@ -1,10 +1,14 @@
 use std::{sync::Arc, time::Duration};
 
 use infrastructure::{
-    mailer::Mailer, payments::Payments, push::PushSender, storage::ObjectStorage, Db,
+    mailer::Mailer, payments::Payments, push::PushSender, sources::WorkSources,
+    storage::ObjectStorage, Db,
 };
 
-use domain::catalog::{TaxonomyKind, Term};
+use domain::{
+    catalog::{TaxonomyKind, Term},
+    source::{SourceHit, SourceWork, WorkSource},
+};
 
 use crate::{cache::TtlCache, rate_limit::RateLimiter};
 
@@ -49,6 +53,10 @@ pub struct App {
     pub storage: Arc<dyn ObjectStorage>,
     /// Live (non-deleted) genres, categories and tags; see [`crate::cache`].
     pub term_cache: Arc<TtlCache<TaxonomyKind, Vec<Term>>>,
+    /// Public catalogs, and their last answers: they ask not to repeat questions.
+    pub sources: Arc<dyn WorkSources>,
+    pub source_searches: Arc<TtlCache<(WorkSource, String), Vec<SourceHit>>>,
+    pub source_works: Arc<TtlCache<(WorkSource, String), SourceWork>>,
 }
 
 impl App {
@@ -58,6 +66,7 @@ impl App {
         mailer: Arc<dyn Mailer>,
         push: Arc<dyn PushSender>,
         payments: Arc<dyn Payments>,
+        sources: Arc<dyn WorkSources>,
         storage: Arc<dyn ObjectStorage>,
     ) -> Self {
         Self {
@@ -69,6 +78,9 @@ impl App {
             rate_limiter: Arc::new(RateLimiter::default()),
             storage,
             term_cache: Arc::new(TtlCache::new(Duration::from_secs(300))),
+            sources,
+            source_searches: Arc::new(TtlCache::new(Duration::from_secs(600))),
+            source_works: Arc::new(TtlCache::new(Duration::from_secs(3600))),
         }
     }
 }

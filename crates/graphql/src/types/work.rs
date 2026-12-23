@@ -64,6 +64,10 @@ impl WorkNode {
     async fn synopsis(&self) -> &str {
         &self.0.synopsis
     }
+    /// The synopsis came in another language and nobody has rewritten it yet.
+    async fn synopsis_untranslated(&self) -> bool {
+        self.0.synopsis_untranslated
+    }
     #[graphql(name = "type")]
     async fn work_type(&self) -> WorkType {
         self.0.work_type.into()

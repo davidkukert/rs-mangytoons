@@ -6,6 +6,7 @@ export interface WorkFormState {
   slug: string
   altTitles: string
   synopsis: string
+  synopsisUntranslated: boolean
   type: string
   status: string
   originalLanguage: string
@@ -26,6 +27,7 @@ export function formFromWork(w?: WorkFull | null): WorkFormState {
     slug: w?.slug ?? '',
     altTitles: w?.altTitles.join('\n') ?? '',
     synopsis: w?.synopsis ?? '',
+    synopsisUntranslated: w?.synopsisUntranslated ?? false,
     type: w?.type ?? 'MANGA',
     status: w?.status ?? 'ONGOING',
     originalLanguage: w?.originalLanguage ?? 'ja',
@@ -56,6 +58,7 @@ export function inputFromForm(f: WorkFormState): Record<string, unknown> {
     slug: f.slug.trim() || undefined,
     altTitles: f.altTitles.split('\n').map(s => s.trim()).filter(Boolean),
     synopsis: f.synopsis,
+    synopsisUntranslated: f.synopsisUntranslated && !!f.synopsis.trim(),
     type: f.type,
     status: f.status,
     originalLanguage: f.originalLanguage.trim(),

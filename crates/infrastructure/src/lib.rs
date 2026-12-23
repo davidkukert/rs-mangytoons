@@ -8,6 +8,7 @@ pub mod payments;
 pub mod push;
 pub mod repos;
 pub mod seed;
+pub mod sources;
 pub mod storage;
 
 pub use db::{Db, Tx, MIGRATOR};

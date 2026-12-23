@@ -18,7 +18,10 @@ pub struct TtlCache<K, V> {
     entries: RwLock<HashMap<K, (Instant, Arc<V>)>>,
 }
 
-impl<K: Eq + Hash + Copy, V> TtlCache<K, V> {
+/// More than this and what expired is thrown away.
+const CROWDED: usize = 500;
+
+impl<K: Eq + Hash, V> TtlCache<K, V> {
     pub fn new(ttl: Duration) -> Self {
         Self {
             ttl,
@@ -35,10 +38,11 @@ impl<K: Eq + Hash + Copy, V> TtlCache<K, V> {
 
     pub fn put(&self, key: K, value: V) -> Arc<V> {
         let value = Arc::new(value);
-        self.entries
-            .write()
-            .unwrap_or_else(|p| p.into_inner())
-            .insert(key, (Instant::now(), value.clone()));
+        let mut map = self.entries.write().unwrap_or_else(|p| p.into_inner());
+        if map.len() >= CROWDED {
+            map.retain(|_, (at, _)| at.elapsed() < self.ttl);
+        }
+        map.insert(key, (Instant::now(), value.clone()));
         value
     }
 

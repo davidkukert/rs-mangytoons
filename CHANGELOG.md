@@ -5,6 +5,17 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Dados das obras a partir de fontes públicas
+
+- Em "Nova obra", "Buscar dados" preenche o formulário a partir do AniList ou do
+  MangaUpdates, pelo nome ou pelo link: títulos, sinopse, tipo, situação, ano, gêneros,
+  tags, autoria e, se você quiser, a capa. Nada é salvo antes de você conferir.
+- Gêneros e tags comuns chegam em português. Os que não existem no catálogo só são criados
+  se você marcar. Avisa quando a obra já foi importada ou parece já existir.
+- A sinopse importada fica marcada "Falta traduzir", também na lista de obras.
+- Nova página "Fontes de dados" no painel. **As fontes começam desligadas**: cada uma tem
+  regras próprias sobre uso comercial. Nova permissão `sources.manage`.
+
 ## [0.5.0] - 2026-12-22
 
 Reúne as versões de teste rc.1, rc.2 e rc.3, descritas abaixo: listas públicas e em

@@ -30,6 +30,8 @@ export interface WorkRow {
   updatedAt: string
   deletedAt: string | null
   chapterCount: number
+  /** the synopsis came in another language */
+  synopsisUntranslated: boolean
   cover: Image | null
 }
 

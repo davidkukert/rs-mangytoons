@@ -8,6 +8,7 @@ use crate::{
     scalars::{id_of, parse_id, parse_ids},
     types::{
         enums::{ContentRating, ReadingDirection, TaxonomyKind, WorkStatus, WorkType},
+        source::WorkSourceInput,
         term::{CreatorNode, TermNode},
         work::WorkNode,
     },
@@ -26,6 +27,9 @@ pub struct CreateWorkInput {
     pub alt_titles: Option<Vec<String>>,
     #[graphql(validator(max_length = 10000))]
     pub synopsis: Option<String>,
+    /// The synopsis is still in another language. When omitted, writing another
+    /// one clears it.
+    pub synopsis_untranslated: Option<bool>,
     pub status: Option<WorkStatus>,
     #[graphql(validator(max_length = 16))]
     pub original_language: Option<String>,
@@ -45,6 +49,8 @@ pub struct CreateWorkInput {
     pub author_ids: Option<Vec<ID>>,
     #[graphql(validator(max_items = 30))]
     pub artist_ids: Option<Vec<ID>>,
+    /// Where the data came from, if imported.
+    pub source: Option<WorkSourceInput>,
 }
 
 /// Partial update: omitted fields keep their value; `null` clears
@@ -61,6 +67,9 @@ pub struct UpdateWorkInput {
     pub alt_titles: Option<Vec<String>>,
     #[graphql(validator(max_length = 10000))]
     pub synopsis: Option<String>,
+    /// The synopsis is still in another language. When omitted, writing another
+    /// one clears it.
+    pub synopsis_untranslated: Option<bool>,
     pub status: Option<WorkStatus>,
     #[graphql(validator(max_length = 16))]
     pub original_language: Option<String>,
@@ -100,6 +109,7 @@ impl CreateWorkInput {
             title: Some(self.title),
             alt_titles: self.alt_titles,
             synopsis: self.synopsis,
+            synopsis_untranslated: self.synopsis_untranslated,
             work_type: Some(self.work_type.into()),
             status: self.status.map(Into::into),
             original_language: self.original_language,
@@ -113,6 +123,7 @@ impl CreateWorkInput {
             tag_ids: opt_ids(self.tag_ids, "tagIds")?,
             author_ids: opt_ids(self.author_ids, "authorIds")?,
             artist_ids: opt_ids(self.artist_ids, "artistIds")?,
+            source: self.source.map(|s| (s.source.into(), s.external_id)),
         })
     }
 }
@@ -124,6 +135,7 @@ impl UpdateWorkInput {
             title: self.title,
             alt_titles: self.alt_titles,
             synopsis: self.synopsis,
+            synopsis_untranslated: self.synopsis_untranslated,
             work_type: self.work_type.map(Into::into),
             status: self.status.map(Into::into),
             original_language: self.original_language,
@@ -137,6 +149,7 @@ impl UpdateWorkInput {
             tag_ids: opt_ids(self.tag_ids, "tagIds")?,
             author_ids: opt_ids(self.author_ids, "authorIds")?,
             artist_ids: opt_ids(self.artist_ids, "artistIds")?,
+            source: None,
         })
     }
 }

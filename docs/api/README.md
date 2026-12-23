@@ -438,6 +438,22 @@ mutation($i: ReadingProgressInput!) {
   incrementa a popularidade da obra.
 - `pageNumber` precisa estar entre 1 e `pageCount` do capítulo.
 
+### Dados de fontes públicas
+
+Preenchem uma obra nova a partir do AniList ou do MangaUpdates. Exigem `works.manage`; ligar
+e desligar, `sources.manage`. Consultar não salva nada: quem cria a obra é `createWork`.
+
+| Operação | O que faz |
+|---|---|
+| `workSources` / `setWorkSource(source, enabled)` | fontes e quais estão ligadas (todas começam desligadas) |
+| `searchWorkSource(source, text)` | até 10 obras por nome; um link de qualquer fonte ligada decide a fonte |
+| `sourceWork(source, externalId)` | os dados já nas palavras daqui: cada nome vem com `id` quando existe no catálogo; `lookalikes` são as obras que podem ser a mesma |
+| `sourceCover(source, externalId)` | a capa em base64, para conferir e enviar com `setWorkCover`; exige também `media.upload` |
+| `createWork(input: { source, synopsisUntranslated, … })` | guarda de onde veio e se falta traduzir a sinopse; escrever outra sinopse limpa a marca |
+
+Quando a fonte não responde, limita ou recusa, a resposta traz `problem` em vez de um erro. As
+respostas ficam guardadas por até 1 hora, e o total de perguntas por minuto é limitado para todos.
+
 ## Painel (dashboard)
 
 `adminDashboard(days: Int = 14)` (permissão `dashboard.read`, `days` entre 1 e 180; `topWorks` traz `cover`)

@@ -19,6 +19,7 @@ pub mod rating;
 pub mod reading_list;
 pub mod report;
 pub mod showcase;
+pub mod source;
 pub mod validation;
 
 pub use error::{DomainError, FieldError};

@@ -7,6 +7,7 @@ use domain::{
         normalize_named, ContentRating, CreatorRole, PublicationStatus, ReadingDirection,
         TaxonomyKind, Term, Work, WorkDraft, WorkStatus, WorkType,
     },
+    source::{is_external_id, WorkSource},
     validation::{clean_list, validate_len},
     Permission,
 };
@@ -32,6 +33,8 @@ pub struct WorkInput {
     pub title: Option<String>,
     pub alt_titles: Option<Vec<String>>,
     pub synopsis: Option<String>,
+    /// When omitted, writing another synopsis clears it.
+    pub synopsis_untranslated: Option<bool>,
     pub work_type: Option<WorkType>,
     pub status: Option<WorkStatus>,
     pub original_language: Option<String>,
@@ -45,6 +48,8 @@ pub struct WorkInput {
     pub tag_ids: Option<Vec<Uuid>>,
     pub author_ids: Option<Vec<Uuid>>,
     pub artist_ids: Option<Vec<Uuid>>,
+    /// Where the data came from.
+    pub source: Option<(WorkSource, String)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -178,6 +183,7 @@ impl App {
                     .ok_or_else(|| AppError::validation("title", "required"))?,
                 alt_titles: vec![],
                 synopsis: String::new(),
+                synopsis_untranslated: false,
                 work_type: input
                     .work_type
                     .ok_or_else(|| AppError::validation("type", "required"))?,
@@ -203,7 +209,11 @@ impl App {
             draft.alt_titles = v;
         }
         if let Some(v) = input.synopsis.take() {
+            draft.synopsis_untranslated &= v.trim() == draft.synopsis;
             draft.synopsis = v;
+        }
+        if let Some(v) = input.synopsis_untranslated {
+            draft.synopsis_untranslated = v;
         }
         if let Some(v) = input.work_type {
             draft.work_type = v;
@@ -230,6 +240,13 @@ impl App {
             draft.metadata = v;
         }
         draft.normalize_and_validate()?;
+        if input
+            .source
+            .as_ref()
+            .is_some_and(|(_, id)| !is_external_id(id))
+        {
+            return Err(AppError::validation("source", "invalid id"));
+        }
 
         let genres = input.genre_ids.as_deref().map(dedup);
         let categories = input.category_ids.as_deref().map(dedup);
@@ -284,9 +301,16 @@ impl App {
         if let Some(ids) = artists {
             repos::works::set_creators(&mut tx, id, CreatorRole::Artist, &ids).await?;
         }
-        let after_snapshot = snapshot(&saved, repos::works::relation_ids(&mut *tx, id).await?);
+        if let Some((source, external_id)) = &input.source {
+            repos::sources::link(&mut *tx, id, *source, external_id).await?;
+        }
+        let mut after_snapshot = snapshot(&saved, repos::works::relation_ids(&mut *tx, id).await?);
         match before_snapshot {
             None => {
+                if let Some((source, external_id)) = &input.source {
+                    after_snapshot["source"] =
+                        json!({ "source": source, "external_id": external_id });
+                }
                 audit::record(
                     &mut *tx,
                     actor,

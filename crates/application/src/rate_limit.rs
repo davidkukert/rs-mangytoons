@@ -45,6 +45,7 @@ pub mod policy {
     pub const EXPORTS_PER_USER: Limit = Limit::per(10, 3600);
     pub const PURCHASES_PER_USER: Limit = Limit::per(20, 3600);
     pub const ORDER_CHECKS_PER_USER: Limit = Limit::per(120, 3600);
+    pub const SOURCES_PER_USER: Limit = Limit::per(200, 3600);
     pub const REPORTS_PER_USER: Limit = Limit::per(20, 3600);
     pub const PASSWORD_CHANGE_PER_USER: Limit = Limit::per(10, 3600);
 }

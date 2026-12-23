@@ -83,6 +83,8 @@ pub struct Config {
     /// Without it there are no push messages.
     pub push: Option<PushConfig>,
     pub payments: PaymentsConfig,
+    /// Made-up works instead of the public catalogs (development).
+    pub pretend_work_sources: bool,
     pub reader_public_url: String,
     /// Where the payment provider finds this API.
     pub api_public_url: String,
@@ -379,6 +381,16 @@ impl Config {
                 })
             }
         };
+        let pretend_work_sources = match src.get("WORK_SOURCES").as_deref().map(str::trim) {
+            None | Some("live") => false,
+            Some("pretend") if !app_env.is_production() => true,
+            Some(_) => {
+                return Err(ConfigError::Invalid {
+                    name: "WORK_SOURCES",
+                    reason: "use live (or pretend, in development)".into(),
+                })
+            }
+        };
         let api_public_url: String = parse_or(
             src,
             "API_PUBLIC_URL",
@@ -463,6 +475,7 @@ impl Config {
             mail_outbox_dir,
             push,
             payments,
+            pretend_work_sources,
             api_public_url,
             reader_public_url,
             bind_addr,

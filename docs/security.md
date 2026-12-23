@@ -97,6 +97,10 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   qual pagamento mudou; valor, situação e pedido são lidos do provedor.
 - As páginas de um capítulo de assinante não recebem URL assinada para quem não pode ler.
 - `PAYMENTS=pretend` é recusado em produção.
+- Fontes públicas de dados: o endereço da capa nunca vem do navegador. A API o lê da
+  própria fonte, só aceita o servidor de imagens dela, por HTTPS e sem seguir
+  redirecionamentos, e limita tamanho e tempo. A imagem só é guardada se for enviada com a
+  obra, com as mesmas verificações de qualquer envio.
 - Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
   O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
   quem altera o próprio navegador. Não há DRM.

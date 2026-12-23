@@ -29,6 +29,7 @@ pub mod reports;
 pub mod seed;
 mod seed_art;
 pub mod showcase;
+pub mod sources;
 pub mod system;
 pub mod users;
 
