@@ -9,6 +9,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - O aplicativo Android recebe os avisos (push) no celular. Faltava uma permissão, e o aparelho
   descartava as mensagens sem mostrar nada; no sino do aplicativo elas apareciam.
+- Os avisos do celular e do navegador somem quando a pessoa os marca como lidos, abre a página
+  deles ou sai da conta. Antes, era preciso limpá-los à mão.
 
 ## [0.7.1] - 2026-12-23
 

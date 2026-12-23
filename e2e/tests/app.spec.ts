@@ -88,6 +88,16 @@ test('inside the Android app: nothing on sale, push, sharing and notices', async
   await expect(page.locator('[data-page="1"] img')).toBeVisible()
   expect(page.url()).toBe(`${READER_URL}/ler/${chapter}`)
 
+  // what was seen leaves the phone: this page, then everything
+  expect(await calls(page, 'clearNotices')).toContainEqual({ paths: [`/ler/${chapter}`, `/ler/${chapter}`] })
+  await page.goto(`${READER_URL}/obras/${work.slug}`)
+  await page.getByRole('button', { name: 'Favorita' }).click()
+  await expect(page.getByRole('button', { name: 'Silenciar avisos' })).toBeVisible()
+  await publishChapter(token, work.id, 2)
+  await page.goto(`${READER_URL}/notificacoes`)
+  await page.getByRole('main').getByRole('button', { name: 'Marcar tudo como lido' }).click()
+  await expect.poll(() => calls(page, 'clearNotices')).toContainEqual({})
+
   // no service worker: the files come inside the app
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0)
   await gql('mutation($id: ID!) { deleteWork(id: $id) { id } }', { id: work.id }, token)

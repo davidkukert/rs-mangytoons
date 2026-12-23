@@ -83,6 +83,19 @@ class ReaderTest {
         app.waitFor("location.pathname === '/termos'")
         assertEquals("the notice is only followed once", "{}", app.native("openedAt"))
 
+        // what was seen in the pages leaves the phone
+        val left = { notices.activeNotifications.map { it.tag }.toSet() }
+        fun leaves(tags: Set<String>) {
+            repeat(20) { if (left() != tags) Thread.sleep(250) }
+            assertEquals(tags, left())
+        }
+        for (page in listOf("/ler/a", "/ler/b", "/ler/c")) NoticeService.show(context, """{"title":"Obra","url":"$page"}""")
+        leaves(setOf("/ler/a", "/ler/b", "/ler/c"))
+        app.native("clearNotices", "{ paths: ['/ler/a', '/ler/none'] }")
+        leaves(setOf("/ler/b", "/ler/c"))
+        app.native("clearNotices")
+        leaves(emptySet())
+
         // back goes to the page before, then out of the app
         app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         app.waitFor("location.pathname === '/'")

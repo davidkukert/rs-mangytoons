@@ -81,6 +81,8 @@ export function useSession() {
     catch {
       // the local session is discarded anyway
     }
+    // the next person here must not see them
+    void dismissNotices()
     clear()
   }
 

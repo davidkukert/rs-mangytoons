@@ -1,6 +1,6 @@
 import { MARK_ALL_NOTIFICATIONS, MARK_NOTIFICATIONS, MY_NOTIFICATIONS, UNREAD_NOTIFICATIONS } from '~/graphql/operations'
 import type { Connection } from '~/graphql/types'
-import { groupNotifications, type NotificationGroup, type NotificationItem } from '~/utils/notifications'
+import { groupNotifications, pushPath, type NotificationGroup, type NotificationItem } from '~/utils/notifications'
 
 /** Number of unread notices of the signed-in user, shared by the whole app. */
 export function useUnreadNotifications() {
@@ -77,6 +77,7 @@ export function useNotificationFeed(first: number) {
   async function markGroup(group: NotificationGroup) {
     const ids = group.unreadIds
     if (!ids.length) return
+    void dismissNotices(items.value.filter(i => ids.includes(i.id)).map(pushPath).filter(p => p !== null))
     setRead(ids)
     unread.set(Math.max(0, unread.count.value - ids.length))
     // the API takes up to 100 ids at a time
@@ -91,6 +92,7 @@ export function useNotificationFeed(first: number) {
     marking.value = true
     try {
       await api.request(MARK_ALL_NOTIFICATIONS)
+      void dismissNotices()
       allRead.value++
       unread.set(0)
     }

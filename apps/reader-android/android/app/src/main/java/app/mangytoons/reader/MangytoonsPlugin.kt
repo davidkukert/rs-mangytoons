@@ -87,6 +87,15 @@ class MangytoonsPlugin : Plugin() {
         }
     }
 
+    /** Takes away the notices of these pages, or all of them. */
+    @PluginMethod
+    fun clearNotices(call: PluginCall) {
+        val manager = NotificationManagerCompat.from(context)
+        val paths = call.getArray("paths")
+        if (paths == null) manager.cancelAll() else paths.toList<String>().forEach { manager.cancel(it, 0) }
+        call.resolve()
+    }
+
     // ----- opened by a notice -----------------------------------------------------
 
     /** The page of the notice that opened the app, once. */

@@ -30,6 +30,18 @@ const PROFILE_NOTICE = {
   PROFILE_RESTORED: 'Restaurado pela moderação: sua página está de volta.',
 }
 
+/** The page its push message opens (`describe` in deliveries.rs); the others have no message. */
+export function pushPath(n: NotificationItem): string | null {
+  const place = n.list ? `/listas/${n.list.id}` : n.chapter && `/ler/${n.chapter.id}`
+  switch (n.kind) {
+    case 'NEW_CHAPTER':
+    case 'NEW_LIST': return place
+    case 'COMMENT_REPLY': return place && `${place}?comentario=${n.commentId}`
+    case 'ACCESS_ENDING': return '/assinatura'
+    default: return null
+  }
+}
+
 /** New chapters of one work on the same day are one notice, and so are the answers to one comment; the others are one each. */
 export interface NotificationGroup {
   key: string

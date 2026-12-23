@@ -15,6 +15,7 @@ interface Methods {
   pushAllowed: [undefined, { allowed: boolean }]
   pushOn: [{ key: string }, { endpoint: string, p256dh: string, auth: string }]
   pushOff: [undefined, undefined]
+  clearNotices: [{ paths?: string[] }, undefined]
   openedAt: [undefined, { path?: string }]
   share: [{ title: string, url: string }, undefined]
   copy: [{ text: string }, undefined]
