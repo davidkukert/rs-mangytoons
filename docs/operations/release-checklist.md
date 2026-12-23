@@ -9,8 +9,11 @@ Copie esta lista para a issue ou o PR da versão e marque cada item.
   - testes de autorização e de segurança;
   - frontends (lint, typecheck, testes, build);
   - `npm audit` e `cargo audit`;
-  - E2E e acessibilidade.
+  - E2E e acessibilidade;
+  - aplicativo Android (build, lint, emulador).
 - [ ] `scripts/check.sh` local sem erros.
+- [ ] Atualização testada num banco da versão anterior, com dados: a versão nova migra, e a
+      anterior continua lendo e gravando no banco migrado (rollback).
 - [ ] Migrações novas revisadas:
   - compatíveis com a versão anterior da API (expand/contract);
   - `down.sql` presente;
@@ -53,6 +56,15 @@ Copie esta lista para a issue ou o PR da versão e marque cada item.
       do banco.
 - [ ] Rollback preparado: tags anteriores anotadas
       ([procedimento](deploy.md#rollback)).
+
+## Aplicativo Android
+
+> Ainda não foi testado num celular de verdade (0.5.0). Não publique antes dos itens abaixo.
+
+- [ ] Num aparelho: entrar, ler, compartilhar, baixar um capítulo e abri-lo em modo avião.
+- [ ] Push recebido com o aplicativo fechado; tocar nele abre a página certa.
+- [ ] `https://localhost` em `CORS_ALLOWED_ORIGINS`.
+- [ ] `scripts/android.sh release` com a chave de assinatura ([como](../frontend/android.md#publicar)).
 
 ## Periodicamente
 

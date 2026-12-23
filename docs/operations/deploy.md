@@ -137,7 +137,7 @@ para mim", em "Envios" no painel. Configure SPF, DKIM e DMARC no domínio do rem
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.3.1/:0.4.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.4.0/:0.5.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -160,6 +160,24 @@ A 0.4 traz quatro migrações aditivas e nenhuma variável de ambiente nova. Atu
 API antes ou junto dos frontends. Os comentários **vêm ligados**: para começar sem
 eles, desligue em "Relatos", aba "Regras", logo depois do deploy. Num rollback para a
 0.3, notas, vitrine, relatos e comentários ficam guardados e voltam com a 0.4.
+
+A 0.5 traz nove migrações aditivas. Atualize a API antes ou junto dos frontends.
+Antes de começar:
+
+- **Guarde os eventos de segurança com mais de seis meses, se precisar deles:** são
+  apagados na primeira hora.
+- **Listas públicas vêm ligadas.** Para começar sem elas, desligue no painel, em
+  "Relatos", aba "Regras", logo depois do deploy.
+- **Push** (opcional): gere a chave com `docker compose run --rm migrate generate-push-key`
+  e ponha em `PUSH_PRIVATE_KEY`. Não a troque depois: desligaria o push de todos.
+- **Pagamentos** vêm desligados. Antes de ligar: conta no Mercado Pago, `MERCADO_PAGO_*`,
+  `API_PUBLIC_URL`, dados de quem vende no painel e a aprovação dos termos por um
+  advogado.
+- **Aplicativo Android** (opcional): acrescente `https://localhost` a `CORS_ALLOWED_ORIGINS`.
+
+Num rollback para a 0.4, listas, perfis, assinaturas e envios ficam guardados e voltam
+com a 0.5. Enquanto isso, a 0.4 **não conhece o acesso antecipado**: capítulos só para
+assinantes ficam abertos para todos.
 
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.

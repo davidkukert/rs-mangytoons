@@ -5,16 +5,30 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.5.0] - 2026-12-22
+
+Reúne as versões de teste rc.1, rc.2 e rc.3, descritas abaixo: listas públicas e em
+grupo, respostas nos comentários, perfis, avisos por push e e-mail, assinaturas com Pix e
+leitura offline. Além delas:
+
 ### Aplicativo Android
 
 - O leitor como aplicativo, com push, leitura offline e as mesmas telas. Abre sem
   internet. Não vende assinaturas; quem já assina tem o acesso normal.
-- Ainda não está na Play Store. Como gerar e instalar: `docs/frontend/android.md`.
+- **Ainda não foi testado num celular de verdade**, só num emulador, e não está na Play
+  Store. Como gerar e instalar: `docs/frontend/android.md`.
 
-### Atualização
+### Atualização a partir da 0.4.0
 
+- Nove migrações, todas compatíveis com a 0.4.0. Num rollback, porém, a 0.4.0 não conhece
+  o acesso antecipado e abre esses capítulos para todos.
+- **Na primeira hora, eventos de segurança com mais de seis meses são apagados.**
+- As listas públicas vêm ligadas; pagamentos, push e e-mail diário, desligados.
+- Variáveis novas, todas opcionais: `PUSH_PRIVATE_KEY`, `PUSH_CONTACT`, `PAYMENTS`,
+  `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` e `API_PUBLIC_URL`.
 - Para usar o aplicativo, acrescente `https://localhost` a `CORS_ALLOWED_ORIGINS`.
-- Nenhuma migração nem variável nova.
+- **Antes da primeira cobrança real, um advogado precisa aprovar os termos.**
+- Passo a passo: `docs/operations/deploy.md`.
 
 ## [0.5.0-rc.3] - 2026-12-22
 
@@ -519,7 +533,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.5.0-rc.3...HEAD
+[Não publicado]: ../../compare/v0.5.0...HEAD
+[0.5.0]: ../../compare/v0.4.0...v0.5.0
 [0.5.0-rc.3]: ../../compare/v0.5.0-rc.2...v0.5.0-rc.3
 [0.5.0-rc.2]: ../../compare/v0.5.0-rc.1...v0.5.0-rc.2
 [0.5.0-rc.1]: ../../compare/v0.4.0...v0.5.0-rc.1

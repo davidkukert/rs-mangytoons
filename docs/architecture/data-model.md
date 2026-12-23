@@ -16,7 +16,7 @@ reverter tudo (somente fora de produção): `cargo run -p api -- migrate-down 0`
 | Grupo | Tabelas | Observações |
 |-------|---------|-------------|
 | Identidade | `users`, `roles`, `permissions`, `role_permissions`, `user_roles` | E-mail/username únicos (case-insensitive). Cargos de sistema: `admin`, `editor`, `moderator`, `reader`. |
-| Sessões | `sessions`, `password_reset_tokens` | Somente hashes SHA-256 de tokens. |
+| Sessões | `sessions`, `session_refresh_history`, `password_reset_tokens` | Somente hashes SHA-256 de tokens. O histórico guarda tokens já trocados, para perceber um token roubado. |
 | Segurança/auditoria | `security_events`, `audit_logs` | Eventos de login/sessão; alterações administrativas com diff antes/depois. |
 | Catálogo | `works`, `creators`, `work_creators`, `genres`, `categories`, `tags`, `work_genres`, `work_categories`, `work_tags` | Autor e artista são `creators` com papel (`author`/`artist`) na relação. `works.search_text` + índice trigram para busca. |
 | Conteúdo | `volumes`, `chapters`, `pages`, `media` | `chapters.position` define a ordem; `chapters.scheduled_at` marca o rascunho que a API publicará sozinha; `pages.page_number` é único por capítulo (restrição adiável para reordenação). `media` guarda só metadados e a chave do objeto S3; `media.variants` (JSONB) lista as cópias reduzidas das capas. |

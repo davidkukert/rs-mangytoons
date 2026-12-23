@@ -11,6 +11,10 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 | Avisos com o aplicativo fechado | `NoticeService.kt` |
 | Lado das páginas | `app/utils/native.ts` do leitor: `isApp()`, `native()` |
 
+> **Observação:** o aplicativo ainda não foi testado num celular de verdade. Os testes
+> automáticos o abrem num emulador, sem API. Falta conferir num aparelho: entrar, ler,
+> baixar um capítulo e abri-lo em modo avião, e receber um push. Não publique antes disso.
+
 ## O que muda dentro do aplicativo
 
 - **Não vende assinaturas** nem diz onde comprar, por causa das regras da Play Store.

@@ -7,7 +7,7 @@ similares. O repositório é um monorepo com aplicações independentes:
 |-----------|---------|------------|-------|
 | API | `apps/api` | Rust, Axum, async-graphql, SQLx | Única porta de entrada para dados e mídia |
 | Leitor | `apps/reader-web` | Nuxt + TypeScript | Descoberta, biblioteca e leitura |
-| Aplicativo Android | `apps/reader-android` | Capacitor + Kotlin | O leitor no celular, com push e leitura offline |
+| Aplicativo Android | `apps/reader-android` | Capacitor + Kotlin | O leitor no celular, com push e leitura offline. **Ainda não foi testado num celular de verdade** |
 | Painel | `apps/admin-web` | Nuxt + TypeScript | Operação do catálogo, usuários e auditoria |
 
 Bibliotecas internas do backend ficam em `crates/` (`domain`, `application`,
@@ -89,6 +89,7 @@ Qualidade:
   - Rust: fmt, clippy, testes, esquema GraphQL atualizado e `cargo audit`;
   - frontends: lint, typecheck, testes, build e `npm audit`;
   - E2E com Playwright e axe;
+  - aplicativo Android: build, lint e abertura num emulador;
   - carga leve.
 - **E2E e acessibilidade:** [`e2e/`](e2e/README.md).
 - **Carga:** `node scripts/load-test.mjs`, com resultados em
@@ -113,7 +114,7 @@ compose.yaml   infraestrutura local
 
 ## Produção
 
-Versão atual: **0.4.0**; em teste: **0.5.0-rc.3** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Versão atual: **0.5.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 - **Imagens:** uma por aplicação (`api`, `reader`, `admin`), publicadas pelo
   workflow `release.yml` em tags `vX.Y.Z`. Cada uma é implantada e revertida

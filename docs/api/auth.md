@@ -74,6 +74,10 @@ Políticas:
   sistema não podem ser excluídos.
 - Novas contas recebem o cargo `reader`.
 
+Com `roles.manage`: `createRole`, `updateRole` e `deleteRole` cuidam dos cargos;
+`assignRole` e `removeRole`, dos cargos de cada conta. Cada pessoa muda o próprio nome
+de exibição e as preferências com `updateProfile`.
+
 ## Rate limiting (por processo)
 
 | Operação | Limite |

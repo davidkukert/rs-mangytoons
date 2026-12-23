@@ -132,7 +132,7 @@ Toda alteração gera um registro em `auditLogs` com o diff `{ campo: { before, 
 | Remoção física (apenas da lixeira) | `purgeWork(id)` | `content.purge` |
 | Em massa (até 100) | `bulkWorkAction(ids, action)` | conforme a ação |
 | Gêneros, categorias, tags | `createTerm/updateTerm/deleteTerm/restoreTerm(kind, ...)` | `taxonomy.manage` |
-| Autores/artistas | `createCreator/updateCreator/deleteCreator/restoreCreator` | `taxonomy.manage` |
+| Autores/artistas (consultas `creators`, `creator`) | `createCreator/updateCreator/deleteCreator/restoreCreator` | `taxonomy.manage` |
 
 Regras de consistência: slug único entre itens não excluídos (gerado do título quando
 omitido); IDs de gêneros/tags/criadores precisam existir e não estar excluídos; obra
@@ -325,6 +325,7 @@ As quatro últimas linhas exigem `showcase.manage`.
 | `moderateComment(id, version, action)` | `KEEP`, `MARK_SPOILER`, `HIDE`, `RESTORE` ou `DELETE`; `CONFLICT` se o autor editou depois de `version` |
 | `commentSettings`, `addBannedWord`, `removeBannedWord` | palavras inteiras ou expressões, sem diferenciar maiúsculas e acentos; valem para textos novos e edições |
 | `suspendCommenter(userId, days, reason)` / `unsuspendCommenter` | sem `days`, até alguém liberar; moderadores não podem ser suspensos |
+| `workCommentsEnabled(workId)` | se estão ligados na obra (a opção do site vale por cima); `comments.moderate` |
 | `setCommentsEnabled(workId, enabled)` | sem `workId`, vale para o site todo; as obras desligadas vêm em `commentSettings.disabledWorks` |
 
 ### Relatos de problemas
@@ -381,7 +382,12 @@ Débito automático de verdade (Pix Automático) exige que quem recebe tenha CNP
 | `setRenewal(planId)` | nulo desliga |
 | `regretOrder(id)` | até 7 dias depois do pagamento: devolve tudo e encerra o acesso da compra |
 | `Chapter.freeAt` / `Chapter.locked` | quando fica grátis para todos; `locked`: quem pergunta ainda não pode ler, e `pages` vem vazio |
-| `billingSettings`, `plans`, `billingTotals`, `sales`, `courtesies`, `earlyAccess` e suas mutações | `billing.manage`, com auditoria. `setEarlyAccess` exige confirmar a autorização do titular |
+| `billingSettings`, `plans`, `billingTotals`, `sales`, `courtesies`, `earlyAccess(workId)` | consultas do painel; `billing.manage`, como as mutações abaixo, todas com auditoria |
+| `saveBillingSettings(input)` / `savePlan(input)` | dados de quem vende e vendas ligadas ou não / criar ou mudar um plano |
+| `refundOrder(id, reason)` | devolve tudo e encerra o acesso da compra |
+| `grantCourtesy(username, days, note)` / `endCourtesy(id)` | acesso sem compra |
+| `setEarlyAccess(workId, days, authorized)` | exige confirmar a autorização do titular; `days` nulo desliga |
+| `freeChapter(id)` | libera um capítulo para todos agora |
 
 O provedor avisa em `POST /payments/notice`, com assinatura conferida. O aviso só diz
 qual pagamento mudou: situação, valor e pedido são sempre lidos do provedor. A cada 30 s
