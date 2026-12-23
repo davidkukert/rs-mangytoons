@@ -216,6 +216,17 @@ Num rollback para a 0.6, tudo fica guardado e volta com a 0.7. Enquanto isso, a 
 conhece as duas etapas nem a trava das obras adultas**: as contas entram só com a senha, e as
 obras adultas publicadas voltam a aparecer. Se houver alguma, arquive-a antes de voltar.
 
+A 0.8 deixa as páginas mais leves. As novas ganham cópias sozinhas; para as antigas, rode
+quando o site estiver tranquilo (usa bastante processador, e pode ser interrompido e repetido):
+
+```bash
+docker compose run --rm migrate media-variants
+```
+
+As cópias ocupam mais espaço no armazenamento: até 60% a mais nas páginas medidas. Num
+rollback para a 0.7, elas ficam guardadas, e o que for enviado nesse tempo entra no próximo
+`media-variants`.
+
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.
 

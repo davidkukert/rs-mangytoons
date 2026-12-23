@@ -164,7 +164,8 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     let publishing = tokio::spawn(jobs::publish_scheduled(state.clone(), stopped.clone()));
     let cleaning = tokio::spawn(jobs::clean_notifications(state.clone(), stopped.clone()));
     let delivering = tokio::spawn(jobs::deliver_notices(state.clone(), stopped.clone()));
-    let billing = tokio::spawn(jobs::keep_billing(state.clone(), stopped));
+    let billing = tokio::spawn(jobs::keep_billing(state.clone(), stopped.clone()));
+    let copying = tokio::spawn(jobs::make_page_copies(state.clone(), stopped));
     axum::serve(
         listener,
         http::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -173,7 +174,7 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     .await?;
     // let a run in progress finish before exiting
     drop(stop);
-    let _ = tokio::join!(publishing, cleaning, delivering, billing);
+    let _ = tokio::join!(publishing, cleaning, delivering, billing, copying);
     Ok(())
 }
 

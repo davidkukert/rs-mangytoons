@@ -212,9 +212,14 @@ usuários autenticados com `media.upload` (senão `403 FORBIDDEN` antes de ler o
   junto com as cópias reduzidas.
 - Capas ganham cópias JPEG reduzidas no envio (160, 320 e 640 px de largura, só as
   menores que o original), em `works/<obra>/cover/<mídia>-w<largura>.jpg`.
-  `Image.variants { url width height }` as lista (vazia para páginas); use com
+  `Image.variants { url width height }` as lista; use com
   `srcset`. Se a geração falhar, a capa é salva só com o original (fica no log).
-  `api media-variants` gera as cópias das capas antigas (rode uma vez ao atualizar).
+  `api media-variants` gera as cópias das capas e páginas antigas; pode ser interrompido
+  e rodado de novo.
+- Páginas ganham cópias WebP de 720 e 1080 px segundos **depois** do envio, uma por vez
+  (`media.copies_state`), só quando têm no máximo 85% do peso do original. Páginas animadas
+  ficam só com o original. `GET /downloads/{capítulo}/{página}?width=720` devolve a menor
+  cópia com pelo menos essa largura, ou o original.
 
 ```bash
 curl http://127.0.0.1:8787/graphql \

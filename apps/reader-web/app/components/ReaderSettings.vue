@@ -193,6 +193,19 @@ function zoom(delta: number) {
           type="checkbox"
         > Abrir o próximo capítulo ao terminar
       </label>
+      <label class="check">
+        <input
+          v-model="settings.saveData"
+          type="checkbox"
+          aria-describedby="economizar-dados"
+        > Economizar dados
+      </label>
+      <p
+        id="economizar-dados"
+        class="hint"
+      >
+        Páginas mais leves, com um pouco menos de nitidez. Vale também para os próximos downloads.
+      </p>
     </div>
 
     <UiButton

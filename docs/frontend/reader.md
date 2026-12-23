@@ -61,6 +61,9 @@ pela API.
   contar a barra de rolagem nem a barra superior.
 - Navegação: setas, PageUp/PageDown, Home/End, toque nas laterais (centro mostra/oculta
   os controles), deslizar, controle deslizante de página e botões de capítulo.
+- Cada página pede o arquivo mais leve que ainda fica nítido na tela (`pageSource`): uma das
+  cópias da API ou o original, que vale sempre com zoom ou no tamanho original. "Economizar
+  dados", nos ajustes, limita a 720 px, também nos downloads. Se a cópia falhar, entra o original.
 - Pré-carregamento: apenas as próximas 2–3 páginas e a anterior (`pagesToPreload`);
   no modo vertical as demais usam `loading="lazy"`. O capítulo inteiro nunca é baixado
   de uma vez.

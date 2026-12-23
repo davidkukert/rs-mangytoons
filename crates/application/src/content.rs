@@ -1095,7 +1095,8 @@ impl App {
             self.delete_objects(std::slice::from_ref(&p.key)).await;
             return Err(e);
         }
-        self.make_cover_variants(p.media_id, &p.key, original).await;
+        self.make_copies(p.media_id, MediaKind::Cover, &p.key, original)
+            .await;
         repos::works::find_by_id(&self.db, work_id)
             .await?
             .ok_or(AppError::NotFound("work"))
@@ -1131,53 +1132,96 @@ impl App {
             .ok_or(AppError::NotFound("work"))
     }
 
-    /// Makes and stores the resized copies of a cover. Best effort: on failure
-    /// the cover keeps only the original (logged), the upload still succeeds.
-    async fn make_cover_variants(
-        &self,
-        media_id: Uuid,
-        key: &str,
-        bytes: Vec<u8>,
-    ) -> Vec<MediaVariant> {
-        let copies = match tokio::task::spawn_blocking(move || {
-            images::resized_copies(&bytes, &images::COVER_WIDTHS)
+    /// Makes and stores the resized copies of a cover or a page. Best effort:
+    /// on failure the image keeps only the original (logged).
+    async fn make_copies(&self, media: Uuid, kind: MediaKind, key: &str, bytes: Vec<u8>) -> usize {
+        let made = tokio::task::spawn_blocking(move || match kind {
+            MediaKind::Page => images::page_copies(&bytes),
+            _ => images::resized_copies(&bytes, &images::COVER_WIDTHS),
         })
-        .await
-        {
+        .await;
+        let copies = match made {
             Ok(Ok(copies)) => copies,
             Ok(Err(e)) => {
-                tracing::warn!(media = %media_id, error = %e, "could not make cover copies");
-                return Vec::new();
+                tracing::warn!(%media, error = %e, "could not make copies");
+                return 0;
             }
             Err(e) => {
-                tracing::warn!(media = %media_id, error = %e, "cover copy task failed");
-                return Vec::new();
+                tracing::warn!(%media, error = %e, "copy task failed");
+                return 0;
             }
+        };
+        let (content_type, extension) = match kind {
+            MediaKind::Page => ("image/webp", "webp"),
+            _ => ("image/jpeg", "jpg"),
         };
         let stem = key.rsplit_once('.').map_or(key, |(stem, _)| stem);
         let mut variants = Vec::with_capacity(copies.len());
         for c in copies {
-            let variant_key = format!("{stem}-w{}.jpg", c.width);
+            let variant_key = format!("{stem}-w{}.{extension}", c.width);
             let byte_size = c.bytes.len() as i64;
-            if let Err(e) = self.storage.put(&variant_key, c.bytes, "image/jpeg").await {
-                tracing::warn!(media = %media_id, error = %e, "could not store a cover copy");
+            if let Err(e) = self.storage.put(&variant_key, c.bytes, content_type).await {
+                tracing::warn!(%media, error = %e, "could not store a copy");
+                // a page is tried again by `media-variants`, over the same keys
+                if kind == MediaKind::Page {
+                    return 0;
+                }
                 break;
             }
             variants.push(MediaVariant {
                 width: c.width as i32,
                 height: c.height as i32,
                 storage_key: variant_key,
-                content_type: "image/jpeg".into(),
+                content_type: content_type.into(),
                 byte_size,
             });
         }
-        if let Err(e) = repos::content::set_media_variants(&self.db, media_id, &variants).await {
-            tracing::warn!(media = %media_id, error = %e, "could not record cover copies");
+        if let Err(e) = repos::content::set_media_variants(&self.db, media, &variants).await {
+            tracing::warn!(%media, error = %e, "could not record copies");
             let keys: Vec<String> = variants.iter().map(|v| v.storage_key.clone()).collect();
             self.delete_objects(&keys).await;
-            return Vec::new();
+            return 0;
         }
-        variants
+        variants.len()
+    }
+
+    /// Reads a stored image and makes its copies.
+    async fn copy_stored(&self, m: &Media) -> usize {
+        match self.storage.get(&m.storage_key).await {
+            Ok(bytes) => self.make_copies(m.id, m.kind, &m.storage_key, bytes).await,
+            Err(e) => {
+                tracing::warn!(media = %m.id, error = %e, "could not read an image");
+                0
+            }
+        }
+    }
+
+    /// Makes the copies of one page just uploaded. False: none is waiting.
+    pub async fn make_waiting_copies(&self) -> AppResult<bool> {
+        let Some(m) = repos::content::take_waiting_page(&self.db).await? else {
+            return Ok(false);
+        };
+        self.copy_stored(&m).await;
+        Ok(true)
+    }
+
+    /// Makes the copies of pages uploaded before they existed. It can be
+    /// stopped and run again: what is done stays done. Returns how many pages
+    /// got lighter copies.
+    pub async fn backfill_page_copies(&self) -> AppResult<usize> {
+        let (mut after, mut seen, mut done) = (Uuid::nil(), 0, 0);
+        loop {
+            let batch = repos::content::pages_without_copies(&self.db, after, 100).await?;
+            let Some(last) = batch.last() else {
+                return Ok(done);
+            };
+            after = last.id;
+            for m in &batch {
+                done += usize::from(self.copy_stored(m).await > 0);
+            }
+            seen += batch.len();
+            tracing::info!(pages = seen, lighter = done, "making page copies");
+        }
     }
 
     /// Makes the resized copies of covers uploaded before they existed
@@ -1185,21 +1229,8 @@ impl App {
     pub async fn backfill_cover_variants(&self) -> AppResult<usize> {
         let covers = repos::content::covers_without_variants(&self.db, 10_000).await?;
         let mut done = 0;
-        for m in covers {
-            let bytes = match self.storage.get(&m.storage_key).await {
-                Ok(b) => b,
-                Err(e) => {
-                    tracing::warn!(media = %m.id, error = %e, "could not read a cover");
-                    continue;
-                }
-            };
-            if !self
-                .make_cover_variants(m.id, &m.storage_key, bytes)
-                .await
-                .is_empty()
-            {
-                done += 1;
-            }
+        for m in &covers {
+            done += usize::from(self.copy_stored(m).await > 0);
         }
         Ok(done)
     }

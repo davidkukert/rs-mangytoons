@@ -129,10 +129,11 @@ async fn main() -> anyhow::Result<()> {
             Ok(())
         }
         "media-variants" => {
-            // Makes the resized copies of covers uploaded before they existed.
+            // Makes the smaller copies of covers and pages uploaded before they existed.
             let state = build_state(config, db).await?;
-            let done = state.app.backfill_cover_variants().await.map_err(app_err)?;
-            tracing::info!(covers = done, "cover copies created");
+            let covers = state.app.backfill_cover_variants().await.map_err(app_err)?;
+            let pages = state.app.backfill_page_copies().await.map_err(app_err)?;
+            tracing::info!(covers, pages, "copies created");
             Ok(())
         }
         _ => anyhow::bail!("unknown command '{command}'. {USAGE}"),

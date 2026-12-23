@@ -546,6 +546,82 @@ async fn covers_get_resized_copies_that_gc_removes(pool: PgPool) {
     assert_eq!(app.storage.len(), 2);
 }
 
+/// Heavy enough as PNG for the copies to be worth it.
+fn noisy_page() -> Vec<u8> {
+    infrastructure::images::encode_png(800, 100, |x, y| {
+        let n = (x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503)) >> 7;
+        [n as u8, (n >> 8) as u8, (n >> 16) as u8]
+    })
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn pages_get_lighter_copies_after_the_upload(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let id = create_chapter(&app, &editor, WORK, 4.0).await;
+    let q = "mutation($c: ID!, $files: [Upload!]!) { uploadPages(chapterId: $c, files: $files) { id image { variants { width } } } }";
+    let file = |i: usize, bytes| (format!("variables.files.{i}"), format!("{i}.png"), bytes);
+    let (_, res) = app
+        .upload(
+            Some(&editor.access),
+            q,
+            json!({ "c": id, "files": [null, null] }),
+            vec![file(0, noisy_page()), file(1, png(40, 60))],
+        )
+        .await;
+    // the upload doesn't wait for them
+    let pages = data(res)["uploadPages"].clone();
+    assert_eq!(pages[0]["image"]["variants"], json!([]));
+    assert_eq!(app.storage.len(), 2);
+
+    assert!(app.app.make_waiting_copies().await.unwrap());
+    assert!(app.app.make_waiting_copies().await.unwrap());
+    assert!(!app.app.make_waiting_copies().await.unwrap());
+    assert_eq!(app.storage.len(), 3);
+    let read = "query($c: ID!) { chapter(id: $c) { pages { image { width variants { width height url } } } } }";
+    let d = data(app.as_user(&editor, read, json!({ "c": id })).await);
+    let image = &d["chapter"]["pages"][0]["image"];
+    assert_eq!(image["width"], 800);
+    assert_eq!(image["variants"][0]["width"], 720);
+    assert_eq!(image["variants"][0]["height"], 90);
+    assert!(image["variants"][0]["url"]
+        .as_str()
+        .unwrap()
+        .contains("-w720.webp"));
+    assert_eq!(d["chapter"]["pages"][1]["image"]["variants"], json!([]));
+
+    // older pages: `media-variants`, which doesn't repeat what is done
+    assert_eq!(app.app.backfill_page_copies().await.unwrap(), 0);
+    sqlx::query("UPDATE media SET variants = '[]'::jsonb, copies_state = 'none'")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(app.app.backfill_page_copies().await.unwrap(), 1);
+    assert_eq!(app.app.backfill_page_copies().await.unwrap(), 0);
+    let left: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM media WHERE kind = 'page' AND copies_state <> 'done'",
+    )
+    .fetch_one(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
+
+    // a page removed takes its copies along
+    let q = "mutation($c: ID!, $p: [ID!]!) { deletePages(chapterId: $c, pageIds: $p) { id } }";
+    data(
+        app.as_user(&editor, q, json!({ "c": id, "p": [pages[0]["id"]] }))
+            .await,
+    );
+    sqlx::query(
+        "UPDATE media SET deleted_at = now() - interval '30 days' WHERE deleted_at IS NOT NULL",
+    )
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(app.app.collect_media_garbage(7).await.unwrap(), 1);
+    assert_eq!(app.storage.len(), 1);
+}
+
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]
 async fn repeated_uploads_do_not_duplicate_pages(pool: PgPool) {
     let app = TestApp::seeded(pool).await;

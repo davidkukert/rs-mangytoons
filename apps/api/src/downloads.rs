@@ -3,7 +3,7 @@
 
 use application::AppError;
 use axum::{
-    extract::{ConnectInfo, Path, State},
+    extract::{ConnectInfo, Path, Query, State},
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     Extension,
@@ -13,9 +13,16 @@ use uuid::Uuid;
 
 use crate::{graphql_http::identify, state::AppState};
 
+#[derive(serde::Deserialize)]
+pub struct Wanted {
+    /// A lighter copy, at least this wide.
+    width: Option<i32>,
+}
+
 pub async fn page(
     State(state): State<AppState>,
     Path((chapter, number)): Path<(Uuid, i32)>,
+    Query(wanted): Query<Wanted>,
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     headers: HeaderMap,
 ) -> Response {
@@ -23,7 +30,11 @@ pub async fn page(
         Ok(a) => a,
         Err(resp) => return resp,
     };
-    match state.app.download_page(&actor, chapter, number).await {
+    match state
+        .app
+        .download_page(&actor, chapter, number, wanted.width)
+        .await
+    {
         Ok((bytes, kind)) => ([(header::CONTENT_TYPE, kind)], bytes).into_response(),
         Err(e) => match e {
             AppError::Unauthenticated => StatusCode::UNAUTHORIZED,

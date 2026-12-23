@@ -2,6 +2,7 @@
 
 use crate::common::{data, error_code, Session, TestApp};
 use axum::{body::Body, http::Request};
+use infrastructure::storage::ObjectStorage;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use tower::ServiceExt;
@@ -10,7 +11,11 @@ use tower::ServiceExt;
 const WORK: &str = "0193f000-0000-7000-8000-000000000501";
 
 async fn page(app: &TestApp, s: Option<&Session>, chapter: &str, n: i32) -> (u16, usize) {
-    let mut req = Request::get(format!("/downloads/{chapter}/{n}"));
+    fetch(app, s, &format!("/downloads/{chapter}/{n}")).await
+}
+
+async fn fetch(app: &TestApp, s: Option<&Session>, path: &str) -> (u16, usize) {
+    let mut req = Request::get(path);
     if let Some(s) = s {
         req = req.header("authorization", format!("Bearer {}", s.access));
     }
@@ -87,6 +92,24 @@ async fn only_subscribers_and_only_where_allowed(pool: PgPool) {
     let nobody = "0193f000-0000-7000-8000-00000000dead";
     let c = check(&app, &ana, &[&chapter, nobody]).await;
     assert_eq!(c["allowed"], json!([chapter]));
+
+    // a lighter copy, when there is one at least that wide
+    let key: String = sqlx::query_scalar(
+        "UPDATE media SET variants = jsonb_build_array(jsonb_build_object('width', 20, 'height', 30, \
+           'storageKey', 'copy.webp', 'contentType', 'image/webp', 'byteSize', 3)) \
+         WHERE kind = 'page' RETURNING variants->0->>'storageKey'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    app.storage
+        .put(&key, vec![1, 2, 3], "image/webp")
+        .await
+        .unwrap();
+    let path = |w: i32| format!("/downloads/{chapter}/1?width={w}");
+    assert_eq!(fetch(&app, Some(&ana), &path(15)).await, (200, 3));
+    assert_eq!(fetch(&app, Some(&ana), &path(30)).await, (200, size));
+    assert_eq!(fetch(&app, None, &path(15)).await.0, 401);
 
     // the panel forbids it in the work, and it is audited once
     let q = "mutation($w: ID!) { setDownloadsAllowed(workId: $w, allowed: false) }";

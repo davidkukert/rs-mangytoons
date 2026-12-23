@@ -23,9 +23,10 @@ pub struct ImageNode {
     pub height: i32,
     pub content_type: String,
     pub byte_size: i64,
-    /// Smaller JPEG copies, narrowest first (covers: 160, 320 and 640 px
-    /// wide, when the original is wider). Empty for pages and older covers
-    /// until `api media-variants` runs. Use with `srcset`.
+    /// Smaller copies, narrowest first. Covers: JPEG, 160, 320 and 640 px wide.
+    /// Pages: WebP, 720 and 1080 px wide, only the ones clearly lighter
+    /// than the original, a few seconds after the upload. Images from before
+    /// the copies existed have none until `api media-variants` runs.
     pub variants: Vec<ImageVariantNode>,
 }
 

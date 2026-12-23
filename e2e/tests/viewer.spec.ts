@@ -202,4 +202,43 @@ test.describe('chapter viewer', () => {
     await expect(page.getByAltText('Página 1 de 6')).toBeVisible()
     await expect(first.getByRole('alert')).toHaveCount(0)
   })
+
+  test('lighter pages: the copy that fits the screen, saving data and zoom', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    // the seeded pages are too small to have copies
+    await page.route('**/graphql', async (route) => {
+      if (!route.request().postData()?.includes('query ReaderChapter')) return route.continue()
+      const res = await route.fetch()
+      const body = await res.json()
+      for (const p of body.data.chapter.pages) {
+        p.image.width = 1600
+        p.image.height = 2400
+        p.image.variants = [720, 1080].map(width => ({ width, url: `${p.image.url}&copy=${width}` }))
+      }
+      await route.fulfill({ response: res, json: body })
+    })
+    let broken = false
+    await page.route(/copy=/, route => (broken ? route.abort() : route.continue({ url: route.request().url().replace(/&copy=\d+/, '') })))
+    await openFirstChapter(page, 'jardim-de-neon', { mode: 'vertical', maxWidth: 1400 })
+    const first = page.getByAltText('Página 1 de 6')
+    await expect(first).toHaveAttribute('src', /copy=720/)
+
+    // a wide screen needs more, unless saving data
+    await page.setViewportSize({ width: 1000, height: 640 })
+    await expect(first).toHaveAttribute('src', /copy=1080/)
+    await page.keyboard.press('s')
+    const panel = page.getByRole('dialog', { name: 'Ajustes de leitura' })
+    await panel.getByLabel('Economizar dados').check()
+    await expect(first).toHaveAttribute('src', /copy=720/)
+    await expectAccessible(page, 'reading settings, saving data')
+    await panel.getByRole('button', { name: 'Aumentar zoom' }).click()
+    await expect(first).not.toHaveAttribute('src', /copy=/)
+
+    broken = true
+    await panel.getByRole('button', { name: '100%' }).click()
+    await page.setViewportSize({ width: 320, height: 640 })
+    await expect(first).not.toHaveAttribute('src', /copy=/)
+    await expect(page.locator('[data-page="1"]').getByRole('alert')).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  })
 })

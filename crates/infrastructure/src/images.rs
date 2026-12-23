@@ -84,11 +84,19 @@ pub fn is_animated(bytes: &[u8]) -> bool {
 /// work page (2x for dense screens is covered by the next width up).
 pub const COVER_WIDTHS: [u32; 3] = [160, 320, 640];
 
+/// Widths of the smaller copies of a chapter page.
+pub const PAGE_WIDTHS: [u32; 2] = [720, 1080];
+const PAGE_QUALITY: f32 = 75.0;
+/// A copy of a page is kept only if it takes at most this share of the original.
+const WORTH_KEEPING: f64 = 0.85;
+/// Longest side a WebP can have.
+const WEBP_MAX_SIDE: u32 = 16_383;
+
 /// Memory ceiling for decoding an image to make copies (larger images keep
 /// only the original).
 const RESIZE_MAX_ALLOC: u64 = 256 * 1024 * 1024;
 
-/// A resized JPEG copy.
+/// A resized copy: JPEG for covers, WebP for pages.
 #[derive(Debug, Clone)]
 pub struct Resized {
     pub width: u32,
@@ -100,9 +108,54 @@ pub struct Resized {
 /// keeping the aspect ratio. Transparency is flattened onto white. CPU-bound:
 /// call it from a blocking task.
 pub fn resized_copies(bytes: &[u8], widths: &[u32]) -> Result<Vec<Resized>, ImageError> {
-    use image::{
-        codecs::jpeg::JpegEncoder, imageops::FilterType, ImageReader, Limits, Rgb, RgbImage,
-    };
+    use image::codecs::jpeg::JpegEncoder;
+
+    let img = decode(bytes)?;
+    let mut out = Vec::new();
+    for &target in widths.iter().filter(|&&t| t < img.width()) {
+        let rgb = resize(&img, target);
+        let mut jpeg = Vec::new();
+        JpegEncoder::new_with_quality(&mut jpeg, 82)
+            .encode_image(&rgb)
+            .map_err(|_| ImageError::Unreadable)?;
+        out.push(Resized {
+            width: target,
+            height: rgb.height(),
+            bytes: jpeg,
+        });
+    }
+    Ok(out)
+}
+
+/// WebP copies of a chapter page, only the ones clearly lighter than it.
+/// None for what moves. CPU-bound: call it from a blocking task.
+pub fn page_copies(bytes: &[u8]) -> Result<Vec<Resized>, ImageError> {
+    if is_animated(bytes) {
+        return Ok(Vec::new());
+    }
+    let img = decode(bytes)?;
+    let mut out = Vec::new();
+    for &target in PAGE_WIDTHS.iter().filter(|&&t| t < img.width()) {
+        if scaled_height(&img, target) > WEBP_MAX_SIDE {
+            continue;
+        }
+        let rgb = resize(&img, target);
+        let webp = webp::Encoder::from_rgb(&rgb, rgb.width(), rgb.height())
+            .encode_simple(false, PAGE_QUALITY)
+            .map_err(|_| ImageError::Unreadable)?;
+        if webp.len() as f64 <= bytes.len() as f64 * WORTH_KEEPING {
+            out.push(Resized {
+                width: target,
+                height: rgb.height(),
+                bytes: webp.to_vec(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+fn decode(bytes: &[u8]) -> Result<image::DynamicImage, ImageError> {
+    use image::{ImageReader, Limits};
 
     let mut reader = ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
@@ -110,32 +163,27 @@ pub fn resized_copies(bytes: &[u8], widths: &[u32]) -> Result<Vec<Resized>, Imag
     let mut limits = Limits::default();
     limits.max_alloc = Some(RESIZE_MAX_ALLOC);
     reader.limits(limits);
-    let img = reader.decode().map_err(|_| ImageError::Unreadable)?;
-    let (w, h) = (img.width(), img.height());
-    let mut out = Vec::new();
-    for &target in widths.iter().filter(|&&t| t < w) {
-        let height =
-            ((u64::from(h) * u64::from(target) + u64::from(w) / 2) / u64::from(w)).max(1) as u32;
-        let rgba = img
-            .resize_exact(target, height, FilterType::Lanczos3)
-            .to_rgba8();
-        let rgb = RgbImage::from_fn(target, height, |x, y| {
-            let [r, g, b, a] = rgba.get_pixel(x, y).0;
-            let blend =
-                |c: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a))) / 255) as u8;
-            Rgb([blend(r), blend(g), blend(b)])
-        });
-        let mut jpeg = Vec::new();
-        JpegEncoder::new_with_quality(&mut jpeg, 82)
-            .encode_image(&rgb)
-            .map_err(|_| ImageError::Unreadable)?;
-        out.push(Resized {
-            width: target,
-            height,
-            bytes: jpeg,
-        });
-    }
-    Ok(out)
+    reader.decode().map_err(|_| ImageError::Unreadable)
+}
+
+/// Height at `width`, keeping the aspect ratio.
+fn scaled_height(img: &image::DynamicImage, width: u32) -> u32 {
+    let (w, h) = (u64::from(img.width()), u64::from(img.height()));
+    ((h * u64::from(width) + w / 2) / w).max(1) as u32
+}
+
+/// Transparency is flattened onto white.
+fn resize(img: &image::DynamicImage, width: u32) -> image::RgbImage {
+    let height = scaled_height(img, width);
+    let rgba = img
+        .resize_exact(width, height, image::imageops::FilterType::Lanczos3)
+        .to_rgba8();
+    image::RgbImage::from_fn(width, height, |x, y| {
+        let [r, g, b, a] = rgba.get_pixel(x, y).0;
+        let blend =
+            |c: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a))) / 255) as u8;
+        image::Rgb([blend(r), blend(g), blend(b)])
+    })
 }
 
 /// Encodes a simple RGB PNG (used for development sample pages and tests).
@@ -175,6 +223,35 @@ mod tests {
             );
         }
         assert!(resized_copies(b"not an image", &COVER_WIDTHS).is_err());
+    }
+
+    #[test]
+    fn page_copies_are_webp_and_worth_it() {
+        // noise: heavy as PNG
+        let noisy = |w, h| {
+            encode_png(w, h, |x, y| {
+                let n = (x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503)) >> 7;
+                [n as u8, (n >> 8) as u8, (n >> 16) as u8]
+            })
+        };
+        let page = noisy(800, 400);
+        let copies = page_copies(&page).unwrap();
+        let sizes: Vec<_> = copies.iter().map(|c| (c.width, c.height)).collect();
+        assert_eq!(sizes, vec![(720, 360)]);
+        for c in &copies {
+            assert_eq!(sniff(&c.bytes).unwrap().1, "webp");
+            assert!(c.bytes.len() < page.len());
+        }
+        // already lighter than any copy would be
+        let rough = resize(&decode(&noisy(800, 400)).unwrap(), 800);
+        let rough = webp::Encoder::from_rgb(&rough, 800, 400).encode(2.0);
+        assert!(page_copies(&rough).unwrap().is_empty());
+        // taller than a WebP can be
+        assert!(page_copies(&encode_png(760, 17_500, |_, _| [9, 9, 9]))
+            .unwrap()
+            .is_empty());
+        assert!(page_copies(b"GIF89a, which may move").unwrap().is_empty());
+        assert!(page_copies(b"not an image").is_err());
     }
 
     #[test]

@@ -65,6 +65,21 @@ Observações:
   (`SELECT … FOR UPDATE`), *upsert* condicional e histórico na mesma transação. O
   leitor já agrupa as escritas (debounce de ~1,5 s e envio ao sair da página).
 
+## Peso das páginas
+
+Medido em 24 páginas reais (WebP, 836 × 1200 px), dezembro de 2026:
+
+| Arquivo | Peso médio | Diferença |
+|---------|-----------:|----------:|
+| original | 173 KB | — |
+| cópia WebP de 720 px, qualidade 75 | 102 KB | −41% |
+| JPEG de 720 px, qualidade 82 | 182 KB | +5% |
+
+Por isso as páginas usam WebP. Um capítulo de 20 páginas cai de 3,4 MB para 2,0 MB com
+"Economizar dados". Sem ela, páginas estreitas como essas continuam no original em celulares
+de tela densa; o ganho vem nas mais largas que 1080 px. Aqui as cópias ocupam 59% a mais no
+armazenamento; uma cópia de 540 px foi descartada, porque quase nenhuma tela a usaria.
+
 ## Cache
 
 | O quê | Onde | Invalidação |

@@ -447,7 +447,8 @@ pub struct NewMedia<'a> {
 pub async fn insert_media<'e>(db: impl PgExecutor<'e>, m: &NewMedia<'_>) -> sqlx::Result<Media> {
     sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
         "INSERT INTO media AS m (id, kind, storage_key, content_type, byte_size, width, height, \
-           checksum_sha256, original_filename, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) \
+           checksum_sha256, original_filename, created_by, copies_state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, \
+           CASE WHEN $2 = 'page' THEN 'waiting' ELSE 'none' END) \
          RETURNING {MEDIA_COLUMNS}"
     )))
     .bind(m.id)
@@ -464,13 +465,13 @@ pub async fn insert_media<'e>(db: impl PgExecutor<'e>, m: &NewMedia<'_>) -> sqlx
     .await
 }
 
-/// Records the resized copies of an image (replaces any previous list).
+/// Records the resized copies of an image (replaces any previous list): done.
 pub async fn set_media_variants<'e>(
     db: impl PgExecutor<'e>,
     id: Uuid,
     variants: &[domain::content::MediaVariant],
 ) -> sqlx::Result<()> {
-    sqlx::query("UPDATE media SET variants = $2 WHERE id = $1")
+    sqlx::query("UPDATE media SET variants = $2, copies_state = 'done' WHERE id = $1")
         .bind(id)
         .bind(sqlx::types::Json(variants))
         .execute(db)
@@ -488,6 +489,36 @@ pub async fn covers_without_variants<'e>(
          WHERE m.kind = 'cover' AND m.deleted_at IS NULL AND m.variants = '[]'::jsonb \
          ORDER BY m.created_at LIMIT $1"
     )))
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
+/// A page waiting for its copies. It leaves the line first, so that one that
+/// can't be handled is not tried forever: `api media-variants` finds it.
+pub async fn take_waiting_page<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Option<Media>> {
+    sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
+        "UPDATE media m SET copies_state = 'none' WHERE m.id = ( \
+           SELECT id FROM media WHERE copies_state = 'waiting' ORDER BY id \
+           LIMIT 1 FOR UPDATE SKIP LOCKED) \
+         RETURNING {MEDIA_COLUMNS}"
+    )))
+    .fetch_optional(db)
+    .await
+}
+
+/// Live pages after `after` whose copies were never made (for `api media-variants`).
+pub async fn pages_without_copies<'e>(
+    db: impl PgExecutor<'e>,
+    after: Uuid,
+    limit: i64,
+) -> sqlx::Result<Vec<Media>> {
+    sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
+        "SELECT {MEDIA_COLUMNS} FROM media m \
+         WHERE m.kind = 'page' AND m.deleted_at IS NULL AND m.copies_state = 'none' AND m.id > $1 \
+         ORDER BY m.id LIMIT $2"
+    )))
+    .bind(after)
     .bind(limit)
     .fetch_all(db)
     .await

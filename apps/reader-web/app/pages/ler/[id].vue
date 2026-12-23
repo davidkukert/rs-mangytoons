@@ -7,7 +7,7 @@ import { ApiError } from '#web-core/graphql'
 import { AutoHide } from '~/utils/auto-hide'
 import { firstToday } from '~/utils/counted'
 import {
-  clampPage, effectiveLayout, keyToAction, pageImageStyle, pagesToPreload, SHORTCUTS, spreadIndex, spreads, tapToAction,
+  clampPage, effectiveLayout, keyToAction, pageImageStyle, pageSource, pagesToPreload, SHORTCUTS, spreadIndex, spreads, tapToAction,
   ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, type NavAction,
 } from '~/utils/reader'
 
@@ -65,6 +65,17 @@ const mode = computed(() => (layout.value.mode === 'double' && !canDouble.value 
 const dir = computed(() => layout.value.direction)
 const paginated = computed(() => mode.value === 'paged' || mode.value === 'double')
 const imgStyle = computed(() => pageImageStyle(mode.value, settings.value.fit, settings.value.zoom, settings.value.maxWidth))
+
+/** the screen, to choose how large an image it needs; ignores the height alone, which phones change while scrolling */
+const screen = shallowRef({ w: innerWidth, h: innerHeight, dpr: devicePixelRatio })
+function onResize() {
+  if (innerWidth !== screen.value.w || devicePixelRatio !== screen.value.dpr) screen.value = { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }
+}
+const sources = computed(() => {
+  const { w, h, dpr } = screen.value
+  const room = { w: mode.value === 'double' ? w / 2 : w, h, dpr }
+  return chapter.value?.pages.map(p => pageSource(p.image, settings.value, mode.value, room)) ?? []
+})
 
 const current = ref(1)
 const ended = ref(false)
@@ -135,17 +146,18 @@ function onHide() {
 }
 
 // ----- preloading (nearby pages only) ---------------------------------------------------
-const preloaded = new Set<number>()
+const preloaded = new Set<string>()
 function preload(p: number) {
   const pages = chapter.value?.pages
   if (!pages) return
   const ahead = mode.value === 'vertical' ? 3 : mode.value === 'double' ? 4 : 2
   for (const n of pagesToPreload(p, pages.length, ahead, 1)) {
-    if (preloaded.has(n)) continue
-    preloaded.add(n)
+    const src = sources.value[n - 1]!
+    if (preloaded.has(src)) continue
+    preloaded.add(src)
     const img = new Image()
     img.decoding = 'async'
-    img.src = pages[n - 1]!.image.url
+    img.src = src
   }
 }
 
@@ -382,6 +394,7 @@ onMounted(() => {
   window.addEventListener('keydown', onKey)
   window.addEventListener('mousemove', onMouseMove, { passive: true })
   window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onResize, { passive: true })
   document.addEventListener('visibilitychange', onHide)
   window.addEventListener('pagehide', onHide)
   document.addEventListener('fullscreenchange', onFullscreen)
@@ -392,6 +405,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   window.removeEventListener('mousemove', onMouseMove)
   window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', onResize)
   document.removeEventListener('visibilitychange', onHide)
   window.removeEventListener('pagehide', onHide)
   document.removeEventListener('fullscreenchange', onFullscreen)
@@ -700,6 +714,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
               v-for="n in shown"
               :key="`${n}-${chapter.pages[n - 1]!.image.url}`"
               :image="chapter.pages[n - 1]!.image"
+              :src="sources[n - 1]!"
               :number="n"
               :total="total"
               :img-style="imgStyle"
@@ -745,9 +760,10 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
           @click="hider.toggle()"
         >
           <ReaderPage
-            v-for="p in chapter.pages"
+            v-for="(p, i) in chapter.pages"
             :key="`${p.number}-${p.image.url}`"
             :image="p.image"
+            :src="sources[i]!"
             :number="p.number"
             :total="total"
             :img-style="imgStyle"

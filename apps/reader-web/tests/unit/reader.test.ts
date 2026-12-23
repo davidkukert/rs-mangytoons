@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampMaxWidth, clampPage, clampZoom, effectiveLayout, keyToAction, pageImageStyle, pagesToPreload, parseSettings, spreadIndex, spreads, tapToAction } from '../../app/utils/reader'
+import { clampMaxWidth, clampPage, clampZoom, effectiveLayout, keyToAction, pageImageStyle, pageSource, pagesToPreload, parseSettings, spreadIndex, spreads, tapToAction } from '../../app/utils/reader'
 
 describe('reader helpers', () => {
   it('derives layout from the work unless the user chose one', () => {
@@ -31,6 +31,36 @@ describe('reader helpers', () => {
     expect(clampZoom(10)).toBe(50)
     expect(clampPage(0, 10)).toBe(1)
     expect(clampPage(42, 10)).toBe(10)
+  })
+})
+
+describe('page source', () => {
+  const copies = [540, 720, 1080].map(width => ({ url: `w${width}`, width }))
+  const page = { url: 'original', width: 1600, height: 2400, variants: copies }
+  const phone = { w: 360, h: 780, dpr: 2 }
+  const s = parseSettings(null)
+
+  it('asks for the lightest file that fills the screen', () => {
+    expect(pageSource(page, s, 'vertical', phone)).toBe('w720')
+    expect(pageSource(page, s, 'vertical', { ...phone, dpr: 3 })).toBe('w1080')
+    expect(pageSource(page, s, 'vertical', { w: 1920, h: 1080, dpr: 2 })).toBe('original')
+    // the column has a widest size, and a whole page depends on the height
+    expect(pageSource(page, s, 'vertical', { w: 1920, h: 1080, dpr: 1 })).toBe('w1080')
+    expect(pageSource(page, s, 'paged', { w: 1920, h: 800, dpr: 1 })).toBe('w540')
+    expect(pageSource(page, { ...s, fit: 'width' }, 'paged', { w: 1920, h: 800, dpr: 1 })).toBe('original')
+  })
+
+  it('saves data when asked, except with zoom', () => {
+    const saver = parseSettings('{"saveData":true}')
+    expect(saver.saveData).toBe(true)
+    expect(pageSource(page, saver, 'vertical', { ...phone, dpr: 3 })).toBe('w720')
+    expect(pageSource(page, { ...saver, zoom: 125 }, 'vertical', phone)).toBe('original')
+    expect(pageSource(page, { ...s, fit: 'original' }, 'paged', phone)).toBe('original')
+  })
+
+  it('has only the original without copies', () => {
+    expect(pageSource({ ...page, variants: [] }, s, 'vertical', phone)).toBe('original')
+    expect(pageSource({ ...page, variants: undefined }, s, 'vertical', phone)).toBe('original')
   })
 })
 

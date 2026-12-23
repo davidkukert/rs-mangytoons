@@ -1,4 +1,5 @@
 /** Reader preferences and pure helpers for the chapter viewer. */
+import type { Image } from '~/graphql/types'
 
 export type ReaderMode = 'vertical' | 'horizontal' | 'paged' | 'double'
 export type ReaderDirection = 'ltr' | 'rtl'
@@ -19,6 +20,8 @@ export interface ReaderSettings {
   maxWidth: number
   /** open the next chapter by itself a few seconds after the end */
   autoAdvance: boolean
+  /** lighter pages, also in the downloads */
+  saveData: boolean
 }
 
 export const ZOOM_MIN = 50
@@ -30,7 +33,7 @@ export const MAX_WIDTH_MAX = 1400
 export const MAX_WIDTH_STEP = 80
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
-  mode: null, direction: null, fit: 'screen', zoom: 100, gap: false, appearance: 'dark', maxWidth: 800, autoAdvance: false,
+  mode: null, direction: null, fit: 'screen', zoom: 100, gap: false, appearance: 'dark', maxWidth: 800, autoAdvance: false, saveData: false,
 }
 
 export function clampMaxWidth(w: number): number {
@@ -60,6 +63,7 @@ export function parseSettings(raw: string | null): ReaderSettings {
       appearance: looks.includes(v.appearance as ReaderAppearance) ? v.appearance as ReaderAppearance : 'dark',
       maxWidth: clampMaxWidth(v.maxWidth ?? DEFAULT_SETTINGS.maxWidth),
       autoAdvance: v.autoAdvance === true,
+      saveData: v.saveData === true,
     }
   }
   catch {
@@ -147,6 +151,26 @@ export function pageImageStyle(mode: ReaderMode, fit: ReaderFit, zoomPercent: nu
       if (vertical) return size(`min(var(--page-w), ${Math.round(cap * z)}px)`)
   }
   return size(`calc(min(${room}, var(--page-h) * var(--page-ratio)) * ${z})`)
+}
+
+/** Widest page asked for when saving data, in real pixels: text stays readable on a phone. */
+export const SAVER_WIDTH = 720
+
+/**
+ * The lightest file that still looks sharp: one of the copies the API made, or
+ * the original, which is always used with zoom or at natural size.
+ * `room` is the screen for one page, in CSS pixels, and its density.
+ */
+export function pageSource(image: Image, s: Pick<ReaderSettings, 'fit' | 'zoom' | 'maxWidth' | 'saveData'>, mode: ReaderMode, room: { w: number, h: number, dpr: number }): string {
+  if (s.zoom > 100 || s.fit === 'original' || !image.variants?.length) return image.url
+  const whole = s.fit === 'height' || (s.fit === 'screen' && mode !== 'vertical')
+  let css = mode === 'vertical' ? Math.min(room.w, s.maxWidth) : room.w
+  if (whole) css = Math.min(css, room.h * image.width / image.height)
+  let need = css * room.dpr * s.zoom / 100
+  if (s.saveData) need = Math.min(need, SAVER_WIDTH)
+  // on dense screens, a little short can't be told apart
+  if (room.dpr >= 2) need *= 0.85
+  return image.variants.find(v => v.width >= need)?.url ?? image.url
 }
 
 /**

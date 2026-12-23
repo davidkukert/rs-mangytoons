@@ -9,6 +9,8 @@ import type { Image } from '~/graphql/types'
  */
 const props = defineProps<{
   image: Image
+  /** the original or one of its copies */
+  src: string
   number: number
   total: number
   imgStyle: Record<string, string>
@@ -27,6 +29,14 @@ watch(() => props.image.url, () => {
   state.value = 'loading'
 })
 
+/** a copy that doesn't load gives way to the original */
+const failedCopy = ref('')
+const source = computed(() => (props.src === failedCopy.value ? props.image.url : props.src))
+function onError() {
+  if (source.value === props.image.url) state.value = 'error'
+  else failedCopy.value = props.src
+}
+
 /** remount the image (requests it again) and ask for fresh signed URLs */
 function retry() {
   state.value = 'loading'
@@ -43,7 +53,7 @@ function retry() {
   >
     <img
       v-if="state !== 'error'"
-      :src="image.url"
+      :src="source"
       :width="image.width"
       :height="image.height"
       :alt="`Página ${number} de ${total}`"
@@ -52,7 +62,7 @@ function retry() {
       draggable="false"
       :style="imgStyle"
       @load="state = 'loaded'"
-      @error="state = 'error'"
+      @error="onError"
     >
     <div
       v-else

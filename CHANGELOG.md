@@ -5,6 +5,14 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Páginas mais leves
+
+- As páginas dos capítulos ganham cópias menores, e o leitor usa a mais leve que ainda fica
+  nítida na tela. Com zoom, carrega o original, que continua guardado.
+- Novo ajuste "Economizar dados", desligado no início: gastou 41% menos internet nas páginas
+  medidas. Vale também para os downloads.
+- Para as páginas já enviadas, rode `api media-variants` uma vez (veja `docs/operations/deploy.md`).
+
 ## [0.7.2] - 2026-12-23
 
 Primeira versão conferida num celular de verdade. Não há migração nem configuração nova desde a

@@ -51,12 +51,14 @@ impl App {
         })
     }
 
-    /// The image of a page and its type.
+    /// The image of a page and its type. With `width`, the narrowest copy at
+    /// least that wide, if there is one.
     pub async fn download_page(
         &self,
         actor: &Actor,
         chapter: Uuid,
         number: i32,
+        width: Option<i32>,
     ) -> AppResult<(Vec<u8>, String)> {
         let user = actor.require_user()?;
         self.rate_limiter
@@ -70,12 +72,13 @@ impl App {
         let page = repos::downloads::page(&self.db, chapter, number)
             .await?
             .ok_or(AppError::NotFound("page"))?;
-        let bytes = self
-            .storage
-            .get(&page.media.storage_key)
-            .await
-            .map_err(AppError::internal)?;
-        Ok((bytes, page.media.content_type))
+        let copy = width.and_then(|w| page.media.variants.iter().find(|v| v.width >= w));
+        let (key, content_type) = match copy {
+            Some(v) => (&v.storage_key, &v.content_type),
+            None => (&page.media.storage_key, &page.media.content_type),
+        };
+        let bytes = self.storage.get(key).await.map_err(AppError::internal)?;
+        Ok((bytes, content_type.clone()))
     }
 
     pub async fn downloads_allowed(&self, actor: &Actor, work: Uuid) -> AppResult<bool> {

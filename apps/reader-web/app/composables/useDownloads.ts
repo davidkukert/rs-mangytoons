@@ -1,5 +1,6 @@
 import { CHECK_DOWNLOADS, READER_CHAPTER } from '~/graphql/operations'
 import type { ReaderChapter } from '~/graphql/types'
+import { SAVER_WIDTH } from '~/utils/reader'
 import { downloadStore } from '~/utils/download-store'
 
 const ACCESS = 'mt.access'
@@ -13,6 +14,7 @@ let round = 0
 export function useDownloads() {
   const api = useApi()
   const { user } = useSession()
+  const settings = useReaderSettings()
   const base = apiBaseUrl(useRuntimeConfig().public.apiUrl)
   const items = useState<Download[]>('downloads', () => [])
   /** share of each chapter already here, while it comes */
@@ -51,7 +53,7 @@ export function useDownloads() {
   }
 
   async function page(chapter: string, number: number): Promise<Blob> {
-    const res = await fetch(`${base}/downloads/${chapter}/${number}`, { headers: { authorization: `Bearer ${await api.token()}` } })
+    const res = await fetch(`${base}/downloads/${chapter}/${number}${settings.value.saveData ? `?width=${SAVER_WIDTH}` : ''}`, { headers: { authorization: `Bearer ${await api.token()}` } })
     if (!res.ok) throw new Error(res.status === 429 ? 'Muitos downloads em pouco tempo. Tente mais tarde.' : res.status === 403 || res.status === 404 ? 'Este capítulo não pode ser baixado.' : 'O download falhou. Tente de novo.')
     return res.blob()
   }
