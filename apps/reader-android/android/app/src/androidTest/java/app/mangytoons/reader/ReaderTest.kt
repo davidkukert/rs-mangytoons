@@ -86,6 +86,10 @@ class ReaderTest {
         app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         app.waitFor("location.pathname === '/'")
         assertEquals(Lifecycle.State.RESUMED, app.state)
+        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        val end = System.currentTimeMillis() + 20_000
+        while (app.state == Lifecycle.State.RESUMED && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertEquals("left open behind", Lifecycle.State.CREATED, app.state)
         app.close()
     }
 

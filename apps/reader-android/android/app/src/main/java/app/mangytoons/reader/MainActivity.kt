@@ -11,8 +11,13 @@ class MainActivity : BridgeActivity() {
         super.onCreate(savedInstanceState)
         // back goes through the pages, then leaves the app open behind
         onBackPressedDispatcher.addCallback(this) {
-            val view = bridge.webView
-            if (view.canGoBack()) view.goBack() else moveTaskToBack(true)
+            bridge.webView.evaluateJavascript(GO_BACK) { if (it != "true") moveTaskToBack(true) }
         }
+    }
+
+    private companion object {
+        // the page knows its history (Vue Router keeps it in the state).
+        // WebView.goBack() skips pages opened without a touch, as by a notice.
+        const val GO_BACK = "history.state?.back ? (history.back(), true) : false"
     }
 }
