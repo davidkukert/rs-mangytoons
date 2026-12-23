@@ -22,7 +22,7 @@ run_pg pg_dump --format=custom --no-owner --no-privileges --dbname="$DATABASE_UR
 run_pg pg_restore --list < "$target/database.dump" > /dev/null   # readable archive
 
 log "media -> $dest/$stamp/media/"
-run_rclone 'mkdir -p /b/media && rclone copy --quiet "s3:$BUCKET" /b/media && tar -C /b -c media' \
+run_rclone 'mkdir -p /b/media && rclone copy "s3:$BUCKET" /b/media && tar -C /b -c media' \
   | tar -x -C "$target"
 
 ( cd "$target" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )

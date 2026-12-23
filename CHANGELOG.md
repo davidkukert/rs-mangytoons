@@ -5,6 +5,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- `deploy/scripts/backup.sh` e `restore.sh` voltam a funcionar: o `rclone` recusava duas opções
+  juntas, e as imagens não eram copiadas nem restauradas.
+
 ## [0.8.1] - 2026-12-23
 
 O leitor, o aplicativo e o painel se recuperam sozinhos quando a internet ou o servidor falham.

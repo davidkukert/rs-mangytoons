@@ -27,6 +27,6 @@ run_pg pg_restore --clean --if-exists --no-owner --no-privileges --single-transa
 if [ -d "$src/media" ]; then
   log "restoring media"
   tar -C "$src" -c media \
-    | run_rclone -i 'mkdir -p /b && tar -x -C /b && rclone copy --quiet /b/media "s3:$BUCKET"'
+    | run_rclone -i 'mkdir -p /b && tar -x -C /b && rclone copy /b/media "s3:$BUCKET"'
 fi
 log "restore finished; start the API and run scripts/smoke.mjs"
