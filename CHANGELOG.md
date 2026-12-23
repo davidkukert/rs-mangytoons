@@ -5,15 +5,10 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
-### Rede de anúncios (Google AdSense)
+## [0.6.0] - 2026-12-23
 
-- Em "Anúncios", no painel: código da conta e, por lugar, só próprios, próprios primeiro ou
-  só a rede. **Vem desligada** e também exige `ADSENSE_CLIENT` no servidor do leitor; o passo a
-  passo está em `docs/operations/ads.md`.
-- No leitor, nada do Google carrega antes de a pessoa aceitar, e dá para mudar de ideia no
-  rodapé e no perfil. Os anúncios são sempre não personalizados. A rede fica fora da leitura,
-  do login, da conta, do pagamento, das obras que não são de classificação livre e do
-  aplicativo.
+Cadastro de obras com dados do AniList e do MangaUpdates, e anúncios próprios e de rede.
+Fontes, anúncios e rede **vêm desligados**.
 
 ### Dados das obras a partir de fontes públicas
 
@@ -44,10 +39,32 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - **Os anúncios começam desligados.** Os termos mudaram, porque diziam que não havia
   anúncios. Antes de ligar, peça a aprovação de um advogado e publique um aviso na Vitrine.
 
+### Rede de anúncios (Google AdSense)
+
+- Em "Anúncios", no painel: código da conta e, por lugar, só próprios, próprios primeiro ou
+  só a rede. **Vem desligada** e também exige `ADSENSE_CLIENT` no servidor do leitor; o passo a
+  passo está em `docs/operations/ads.md`.
+- No leitor, nada do Google carrega antes de a pessoa aceitar, e dá para mudar de ideia no
+  rodapé e no perfil. Os anúncios são sempre não personalizados. A rede fica fora da leitura,
+  do login, da conta, do pagamento, das obras que não são de classificação livre e do
+  aplicativo.
+
 ### Corrigido
 
 - Desligar o push logo depois de abrir o aplicativo podia não valer: a confirmação do
   endereço, ainda em andamento, ligava de novo.
+
+### Atualização a partir da 0.5.0
+
+- Migrações aditivas, testadas num banco da 0.5.0 com dados; a 0.5.0 continua funcionando no
+  banco migrado. Atualize a API antes ou junto dos frontends.
+- Variável nova e opcional no leitor: `ADSENSE_CLIENT`. Vazia, nada do Google carrega.
+- Passos em `docs/operations/deploy.md`.
+
+### Ainda não testado
+
+- O AdSense de verdade, que depende da aprovação do site pelo Google.
+- O aplicativo Android num celular.
 
 ## [0.5.0] - 2026-12-22
 
@@ -577,7 +594,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.5.0...HEAD
+[Não publicado]: ../../compare/v0.6.0...HEAD
+[0.6.0]: ../../compare/v0.5.0...v0.6.0
 [0.5.0]: ../../compare/v0.4.0...v0.5.0
 [0.5.0-rc.3]: ../../compare/v0.5.0-rc.2...v0.5.0-rc.3
 [0.5.0-rc.2]: ../../compare/v0.5.0-rc.1...v0.5.0-rc.2

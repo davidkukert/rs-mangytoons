@@ -146,7 +146,7 @@ os termos prometem avisar antes de uma mudança importante. Para usar a rede do 
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.4.0/:0.5.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.5.0/:0.6.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -187,6 +187,16 @@ Antes de começar:
 Num rollback para a 0.4, listas, perfis, assinaturas e envios ficam guardados e voltam
 com a 0.5. Enquanto isso, a 0.4 **não conhece o acesso antecipado**: capítulos só para
 assinantes ficam abertos para todos.
+
+A 0.6 traz migrações aditivas. Atualize a API antes ou junto dos frontends. Fontes de
+dados, anúncios e a rede do Google vêm desligados:
+
+- **Fontes:** leia o resumo das regras de cada uma no painel, em "Fontes de dados", antes de
+  ligar. O AniList pede contato antes do uso em sites com biblioteca e listas.
+- **Anúncios:** veja "Antes de ligar os anúncios", acima, e [`ads.md`](ads.md) para a rede.
+
+Num rollback para a 0.5, anúncios e ligações com as fontes ficam guardados e voltam com
+a 0.6.
 
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.
