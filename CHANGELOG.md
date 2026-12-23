@@ -36,6 +36,10 @@ já enviadas.
 - Nova página "Aplicativo", com o arquivo, a versão, o tamanho, o SHA-256 e o passo a passo.
   Só aparece quando o arquivo assinado está no servidor (veja `docs/frontend/android.md`).
 
+### Corrigido
+
+- Tocar num aviso com o aplicativo Android fechado abre a página do aviso. Antes, abria o início.
+
 ## [0.7.2] - 2026-12-23
 
 Primeira versão conferida num celular de verdade. Não há migração nem configuração nova desde a

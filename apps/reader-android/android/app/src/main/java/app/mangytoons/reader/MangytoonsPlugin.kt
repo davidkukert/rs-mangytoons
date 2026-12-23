@@ -100,25 +100,40 @@ class MangytoonsPlugin : Plugin() {
 
     /** The page of the notice or link that opened the app, once. */
     @PluginMethod
-    fun openedAt(call: PluginCall) = call.resolve(JSObject().put("path", takePath(activity.intent)))
+    fun openedAt(call: PluginCall) {
+        pageAsked = true
+        call.resolve(JSObject().put("path", waitingPath ?: takePath(activity.intent)))
+        waitingPath = null
+    }
+
+    /** Came before the page could hear it: Capacitor delivers the first intent while it starts. */
+    @Volatile
+    private var waitingPath: String? = null
+
+    @Volatile
+    private var pageAsked = false
 
     override fun handleOnNewIntent(intent: Intent) {
         super.handleOnNewIntent(intent)
         val path = takePath(intent) ?: return
+        if (!pageAsked) {
+            waitingPath = path
+            return
+        }
         bridge.triggerWindowJSEvent("mtOpen", JSObject().put("path", path).toString())
     }
 
     private fun takePath(intent: Intent?): String? {
         // opened again from the recent apps: Android repeats the first intent
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        // each one is followed once
+        if (intent.getBooleanExtra(EXTRA_FOLLOWED, false)) return null
+        intent.putExtra(EXTRA_FOLLOWED, true)
         val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW }?.let {
             // an invitation has its code after the #
             listOfNotNull(it.encodedPath, it.encodedQuery?.let { q -> "?$q" }, it.encodedFragment?.let { f -> "#$f" }).joinToString("")
         }
-        return (intent.getStringExtra(EXTRA_PATH) ?: link).also {
-            intent.removeExtra(EXTRA_PATH)
-            intent.data = null
-        }
+        return intent.getStringExtra(EXTRA_PATH) ?: link
     }
 
     // ----- sharing and files ----------------------------------------------------------
@@ -167,6 +182,7 @@ class MangytoonsPlugin : Plugin() {
 
     companion object {
         const val EXTRA_PATH = "path"
+        private const val EXTRA_FOLLOWED = "followed"
 
         /** Who waits for the address: (done, failed). */
         @Volatile

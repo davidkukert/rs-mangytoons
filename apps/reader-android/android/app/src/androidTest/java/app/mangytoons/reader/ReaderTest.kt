@@ -125,6 +125,21 @@ class ReaderTest {
         app.close()
     }
 
+    /** The app was closed: Android delivers the page before the reader is there to hear it. */
+    @Test
+    fun aLinkOrANoticeStartsTheApp() {
+        val main = Intent(context, MainActivity::class.java)
+        for (start in listOf(
+            Intent(main).setAction(Intent.ACTION_VIEW).setData(Uri.parse("http://localhost:3000/convite?a=1#abc")),
+            Intent(main).putExtra(MangytoonsPlugin.EXTRA_PATH, "/convite?a=1#abc"),
+        )) {
+            ActivityScenario.launch<MainActivity>(start).use { app ->
+                app.waitFor("location.pathname + location.search + location.hash === '/convite?a=1#abc'")
+                assertEquals("followed once", "{}", app.native("openedAt"))
+            }
+        }
+    }
+
     /** Without it everything seems to work, and no push message ever arrives. */
     @Test
     fun googleMayDeliverPushMessages() {
