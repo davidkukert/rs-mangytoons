@@ -1,11 +1,13 @@
-use async_graphql::{Context, Object};
+use async_graphql::{Context, Object, ID};
 use base64::{engine::general_purpose::STANDARD, Engine};
 
 use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
+    scalars::parse_id,
     types::source::{
-        SourceCoverImage, SourceSearchResult, SourceWorkResult, WorkSource, WorkSourceSetting,
+        SourceCoverImage, SourceProblem, SourceSearchResult, SourceWorkResult, WorkSource,
+        WorkSourceInput, WorkSourceSetting,
     },
 };
 
@@ -108,6 +110,41 @@ impl SourceMutation {
     ) -> GqlResult<bool> {
         ctx.app()
             .set_work_source(ctx.actor(), source.into(), enabled)
+            .await
+            .gql()?;
+        Ok(true)
+    }
+
+    /// Says that a work here is that one there, and credits it. The data of the
+    /// work doesn't change. Requires `works.manage`. Returns why not, if so.
+    async fn link_work_source(
+        &self,
+        ctx: &Context<'_>,
+        work_id: ID,
+        link: WorkSourceInput,
+    ) -> GqlResult<Option<SourceProblem>> {
+        let p = ctx
+            .app()
+            .link_work_source(
+                ctx.actor(),
+                parse_id(&work_id, "workId")?,
+                link.source.into(),
+                &link.external_id,
+            )
+            .await
+            .gql()?;
+        Ok(p.map(Into::into))
+    }
+
+    /// Requires `works.manage`.
+    async fn unlink_work_source(
+        &self,
+        ctx: &Context<'_>,
+        work_id: ID,
+        source: WorkSource,
+    ) -> GqlResult<bool> {
+        ctx.app()
+            .unlink_work_source(ctx.actor(), parse_id(&work_id, "workId")?, source.into())
             .await
             .gql()?;
         Ok(true)

@@ -141,6 +141,8 @@ export interface WorkDetail extends WorkCard {
   authors: Creator[]
   artists: Creator[]
   volumes: { id: string, number: number, title: string }[]
+  /** public catalogs to credit */
+  sources: { source: string, url: string }[]
   viewer: {
     inLibrary: boolean
     libraryStatus: LibraryStatus | null

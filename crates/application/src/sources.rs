@@ -286,6 +286,81 @@ impl App {
         }))
     }
 
+    /// Batch loader: where the data of each work came from.
+    pub async fn sources_of_works(
+        &self,
+        work_ids: &[Uuid],
+    ) -> AppResult<HashMap<Uuid, Vec<(WorkSource, String)>>> {
+        Ok(repos::sources::of_works(&self.db, work_ids).await?)
+    }
+
+    /// Says that a work here is that one there. Its data stays as it is.
+    pub async fn link_work_source(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+        source: WorkSource,
+        external_id: &str,
+    ) -> AppResult<Option<SourceProblem>> {
+        actor.require(Permission::WorksManage)?;
+        self.linkable_work(work_id).await?;
+        if !self.is_source_on(source).await? {
+            return Ok(Some(SourceProblem::TurnedOff));
+        }
+        if let Err(p) = self.source_page(actor, source, external_id).await? {
+            return Ok(Some(p));
+        }
+        let mut tx = self.db.begin().await?;
+        repos::sources::link(&mut *tx, work_id, source, external_id).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "work.source_linked",
+            "work",
+            Some(work_id),
+            json!({ "source": source, "external_id": external_id }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(None)
+    }
+
+    pub async fn unlink_work_source(
+        &self,
+        actor: &Actor,
+        work_id: Uuid,
+        source: WorkSource,
+    ) -> AppResult<()> {
+        actor.require(Permission::WorksManage)?;
+        self.linkable_work(work_id).await?;
+        let mut tx = self.db.begin().await?;
+        if repos::sources::unlink(&mut *tx, work_id, source).await? {
+            audit::record(
+                &mut *tx,
+                actor,
+                "work.source_unlinked",
+                "work",
+                Some(work_id),
+                json!({ "source": source }),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn linkable_work(&self, id: Uuid) -> AppResult<()> {
+        let work = repos::works::find_by_id(&self.db, id)
+            .await?
+            .ok_or(AppError::NotFound("work"))?;
+        if work.deleted_at.is_some() {
+            return Err(AppError::Conflict(
+                "work is deleted; restore it first".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// The cover, for the person to look at. It is only kept if they send it
     /// with the work, as any other picture. The address is never theirs.
     pub async fn source_cover(

@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use domain::source::WorkSource;
 use sqlx::PgExecutor;
 use uuid::Uuid;
@@ -43,6 +45,41 @@ pub async fn link<'e>(
     .execute(db)
     .await
     .map(|_| ())
+}
+
+/// Whether there was a link.
+pub async fn unlink<'e>(
+    db: impl PgExecutor<'e>,
+    work_id: Uuid,
+    source: WorkSource,
+) -> sqlx::Result<bool> {
+    let r = sqlx::query("DELETE FROM work_sources WHERE work_id = $1 AND source = $2")
+        .bind(work_id)
+        .bind(source)
+        .execute(db)
+        .await?;
+    Ok(r.rows_affected() > 0)
+}
+
+/// Where the data of each work came from: source and id there.
+pub async fn of_works<'e>(
+    db: impl PgExecutor<'e>,
+    work_ids: &[Uuid],
+) -> sqlx::Result<HashMap<Uuid, Vec<(WorkSource, String)>>> {
+    let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT work_id, source, external_id FROM work_sources WHERE work_id = ANY($1) ORDER BY source",
+    )
+    .bind(work_ids)
+    .fetch_all(db)
+    .await?;
+    let mut out: HashMap<Uuid, Vec<_>> = HashMap::new();
+    for (work, source, id) in rows {
+        // one this version doesn't know is ignored
+        if let Ok(source) = source.parse() {
+            out.entry(work).or_default().push((source, id));
+        }
+    }
+    Ok(out)
 }
 
 /// A work of this catalog that may be the one being imported.

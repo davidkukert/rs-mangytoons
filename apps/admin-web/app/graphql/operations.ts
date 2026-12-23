@@ -3,7 +3,7 @@ const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresA
 const IMAGE = 'url width height variants { url width }'
 const WORK_ROW = `id slug title type status publicationStatus updatedAt deletedAt chapterCount synopsisUntranslated cover { ${IMAGE} }`
 const WORK_FULL = `${WORK_ROW} altTitles synopsis originalLanguage originCountry releaseYear contentRating readingDirection
-  genres { id name } categories { id name } tags { id name } authors { id name } artists { id name }`
+  genres { id name } categories { id name } tags { id name } authors { id name } artists { id name } sources { source externalId url }`
 const TERM = 'id slug name description deletedAt'
 const CREATOR = 'id slug name altNames bio deletedAt'
 const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt scheduledAt freeAt updatedAt deletedAt'
@@ -55,6 +55,8 @@ export const SOURCE_WORK = `query SourceWork($s: WorkSource!, $i: String!) { sou
   externalId url title altTitles synopsis type status originalLanguage originCountry releaseYear contentRating readingDirection hasCover
   genres { name id } categories { name id } tags { name id } authors { name id } artists { name id } lookalikes { id title isSame isDeleted }
 } } }`
+export const LINK_WORK_SOURCE = 'mutation LinkWorkSource($w: ID!, $l: WorkSourceInput!) { linkWorkSource(workId: $w, link: $l) }'
+export const UNLINK_WORK_SOURCE = 'mutation UnlinkWorkSource($w: ID!, $s: WorkSource!) { unlinkWorkSource(workId: $w, source: $s) }'
 export const SOURCE_COVER = 'query SourceCover($s: WorkSource!, $i: String!) { sourceCover(source: $s, externalId: $i) { contentType base64 } }'
 export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover(workId: $w, file: $f) { cover { ${IMAGE} } } }`
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'

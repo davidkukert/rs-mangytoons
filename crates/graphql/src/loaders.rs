@@ -271,6 +271,27 @@ impl Loader<FavoriteCountKey> for CatalogLoader {
     }
 }
 
+/// Where the data of a work came from: source and id there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WorkSourcesKey(pub Uuid);
+
+impl Loader<WorkSourcesKey> for CatalogLoader {
+    type Value = Vec<(domain::source::WorkSource, String)>;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[WorkSourcesKey],
+    ) -> Result<HashMap<WorkSourcesKey, Self::Value>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.sources_of_works(&ids).await.map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|(id, list)| (WorkSourcesKey(id), list))
+            .collect())
+    }
+}
+
 /// Per-request loader of the signed-in user's own state (library, favorites,
 /// progress, history). Bound to the actor's user id, so it can never return
 /// another account's data.

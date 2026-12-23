@@ -450,6 +450,8 @@ e desligar, `sources.manage`. Consultar não salva nada: quem cria a obra é `cr
 | `sourceWork(source, externalId)` | os dados já nas palavras daqui: cada nome vem com `id` quando existe no catálogo; `lookalikes` são as obras que podem ser a mesma |
 | `sourceCover(source, externalId)` | a capa em base64, para conferir e enviar com `setWorkCover`; exige também `media.upload` |
 | `createWork(input: { source, synopsisUntranslated, … })` | guarda de onde veio e se falta traduzir a sinopse; escrever outra sinopse limpa a marca |
+| `linkWorkSource(workId, link)` / `unlinkWorkSource(workId, source)` | liga uma obra existente a uma página da fonte, uma por fonte, sem mudar os dados; auditado |
+| `Work.sources` | fontes a creditar, com o link; pública, e continua mesmo com a fonte desligada |
 
 Quando a fonte não responde, limita ou recusa, a resposta traz `problem` em vez de um erro. As
 respostas ficam guardadas por até 1 hora, e o total de perguntas por minuto é limitado para todos.

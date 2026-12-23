@@ -53,6 +53,7 @@ export const WORK_DETAIL = `query WorkDetail($slug: String!) {
     genres { id slug name } categories { id slug name } tags { id slug name }
     authors { id name } artists { id name }
     volumes { id number title }
+    sources { source url }
     viewer { inLibrary libraryStatus isFavorite notificationsMuted rating canRate progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
   }
 }`

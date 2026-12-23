@@ -96,6 +96,8 @@ async function toggleMuted() {
 
 // header details
 const STATUS_TONE: Record<string, UiTone | 'solid'> = { ONGOING: 'ok', COMPLETED: 'info', HIATUS: 'warn', CANCELLED: 'danger', UPCOMING: 'accent' }
+/** public catalogs, credited as they ask */
+const SOURCE_NAME: Record<string, string> = { ANILIST: 'AniList', MANGAUPDATES: 'MangaUpdates' }
 const credits = computed(() => {
   const w = work.value
   if (!w) return []
@@ -452,6 +454,22 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
                 </UiChip>
               </li>
             </ul>
+            <p
+              v-if="work.sources.length"
+              class="sources"
+            >
+              Dados da obra:
+              <template
+                v-for="(s, i) in work.sources"
+                :key="s.source"
+              >
+                {{ i ? ' e ' : '' }}<a
+                  :href="s.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{{ SOURCE_NAME[s.source] ?? 'fonte pública' }}<span class="sr-only"> (abre em outra aba)</span></a>
+              </template>
+            </p>
           </section>
 
           <ChapterList
@@ -483,6 +501,12 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
 </template>
 
 <style scoped>
+.sources {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
 .banner {
   position: relative;
   isolation: isolate;

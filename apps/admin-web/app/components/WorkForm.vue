@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { DownloadCloud } from 'lucide-vue-next'
 import { ApiError } from '#web-core/graphql'
-import { CREATE_CREATOR, CREATE_TERM, CREATORS, TERMS, WORK_SOURCES } from '~/graphql/operations'
+import { CREATE_CREATOR, CREATE_TERM, CREATORS, LINK_WORK_SOURCE, TERMS, UNLINK_WORK_SOURCE, WORK_SOURCES } from '~/graphql/operations'
 import type { Connection, Creator, Named, Term, WorkFull } from '~/graphql/types'
-import { formFromSource, SOURCE_INFO, SOURCE_LISTS, type SourceChoice, type SourceKey, type SourceSetting } from '~/utils/sources'
+import { applyDifferences, formFromSource, SOURCE_INFO, SOURCE_LISTS, sourceProblem, type SourceChoice, type SourceLink, type SourceProblem, type SourceSetting } from '~/utils/sources'
 import { defaultsForType, formChanged, formFromWork, inputFromForm, WORK_SECTIONS } from '~/utils/work-form'
 
 export interface WorkFormPayload {
@@ -53,19 +53,49 @@ watch(() => form.type, (t) => {
   Object.assign(form, defaultsForType(t, form.originalLanguage))
 })
 
-// ----- data from a public source (new works) ------------------------------------
-const sources = useAsync(async () => (await api.request<{ workSources: SourceSetting[] }>(WORK_SOURCES)).workSources, { immediate: isNew && can('works.manage') })
+// ----- data from a public source -----------------------------------------------
+const sources = useAsync(async () => (await api.request<{ workSources: SourceSetting[] }>(WORK_SOURCES)).workSources, { immediate: can('works.manage') })
 const sourcesOn = computed(() => sources.data.value?.filter(s => s.enabled).map(s => s.source) ?? [])
 const importing = ref(false)
-const origin = ref<{ source: SourceKey, externalId: string, url: string } | null>(null)
+/** a new work: it is linked when created */
+const origin = ref<SourceLink | null>(null)
+/** an existing one: links are saved at once */
+const links = ref<SourceLink[]>(props.work?.sources ?? [])
+const comparing = ref<SourceLink | null>(null)
+function openSources(from: SourceLink | null) {
+  comparing.value = from
+  importing.value = true
+}
+async function link(c: SourceChoice): Promise<boolean> {
+  const to = { source: c.source, externalId: c.work.externalId, url: c.work.url }
+  if (links.value.some(l => l.source === to.source && l.externalId === to.externalId)) return true
+  return await withFeedback(async () => {
+    const p = (await api.request<{ linkWorkSource: SourceProblem | null }>(LINK_WORK_SOURCE, { w: props.work!.id, l: { source: to.source, externalId: to.externalId } })).linkWorkSource
+    if (p) throw new Error(sourceProblem(p, to.source))
+    links.value = [...links.value.filter(l => l.source !== to.source), to]
+  }, `Obra ligada a ${SOURCE_INFO[to.source].name}.`)
+}
+async function unlink(l: SourceLink) {
+  const { name } = SOURCE_INFO[l.source]
+  if (!await confirm({ title: `Remover a ligação com ${name}?`, message: 'Os dados da obra continuam, mas o crédito à fonte some da página dela. Remova só se a obra não usa dados de lá.', confirmLabel: 'Remover', danger: true })) return
+  if (await withFeedback(() => api.request(UNLINK_WORK_SOURCE, { w: props.work!.id, s: l.source }), 'Ligação removida.')) links.value = links.value.filter(x => x.source !== l.source)
+}
 async function applySource(c: SourceChoice) {
-  // the type changes other fields when it changes: it goes first
-  form.type = c.work.type
-  await nextTick()
-  Object.assign(form, formFromSource(c.work, form))
-  origin.value = { source: c.source, externalId: c.work.externalId, url: c.work.url }
-  coverFile.value = c.cover
-  removeCover.value = false
+  if (props.work) {
+    if (!await link(c)) return
+    Object.assign(form, applyDifferences(c.work, form, c.fields ?? []))
+  }
+  else {
+    // the type changes other fields when it changes: it goes first
+    form.type = c.work.type
+    await nextTick()
+    Object.assign(form, formFromSource(c.work, form))
+    origin.value = { source: c.source, externalId: c.work.externalId, url: c.work.url }
+  }
+  if (c.cover || isNew) {
+    coverFile.value = c.cover
+    removeCover.value = false
+  }
   // someone who writes and draws is created once
   const people = new Map<string, string>()
   for (const { key, ids } of SOURCE_LISTS) {
@@ -92,7 +122,8 @@ async function applySource(c: SourceChoice) {
       }
     }
   }
-  toast.ok('Formulário preenchido. Confira antes de criar a obra.')
+  if (isNew) toast.ok('Formulário preenchido. Confira antes de criar a obra.')
+  else if (dirty.value) toast.ok('Dados no formulário. Confira e salve.')
 }
 
 const dirty = computed(() => formChanged(form, baseline) || !!coverFile.value || removeCover.value)
@@ -202,7 +233,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       </nav>
 
       <div
-        v-if="sourcesOn.length"
+        v-if="sourcesOn.length || links.length"
         class="card from-source"
       >
         <p v-if="origin">
@@ -212,22 +243,60 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             rel="noopener noreferrer"
           >{{ SOURCE_INFO[origin.source].name }}<span class="sr-only"> (abre em outra aba)</span></a>. Confira tudo, principalmente a classificação indicativa e a sinopse.
         </p>
+        <ul
+          v-else-if="links.length"
+          aria-label="Fontes desta obra"
+        >
+          <li
+            v-for="l in links"
+            :key="l.source"
+          >
+            <span>Dados de <a
+              :href="l.url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >{{ SOURCE_INFO[l.source].name }}<span class="sr-only"> (abre em outra aba)</span></a></span>
+            <UiButton
+              v-if="sourcesOn.includes(l.source)"
+              size="sm"
+              :aria-label="`Comparar com ${SOURCE_INFO[l.source].name}`"
+              @click="openSources(l)"
+            >
+              Comparar
+            </UiButton>
+            <UiButton
+              size="sm"
+              variant="ghost"
+              :aria-label="`Remover a ligação com ${SOURCE_INFO[l.source].name}`"
+              @click="unlink(l)"
+            >
+              Remover
+            </UiButton>
+          </li>
+        </ul>
+        <p v-else-if="work">
+          Ligue a obra a uma base pública para comparar e atualizar os dados.
+        </p>
         <p v-else>
           Preencha a partir de uma base pública e só confira o resultado.
         </p>
         <UiButton
+          v-if="sourcesOn.length"
           :icon="DownloadCloud"
-          @click="importing = true"
+          @click="openSources(null)"
         >
           Buscar dados
         </UiButton>
         <SourceDialog
+          v-if="sourcesOn.length"
           v-model:open="importing"
           :sources="sourcesOn"
           :can-create="canCreateTerms"
           :can-cover="!!coverEditable"
           :replaces="dirty"
           :apply="applySource"
+          :current="work ? { id: work.id, form } : null"
+          :start="comparing"
         />
       </div>
 
@@ -628,6 +697,22 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 .from-source p {
   flex: 1 1 16rem;
   margin: 0;
+}
+
+.from-source ul {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.from-source li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
 }
 
 .untranslated {

@@ -40,6 +40,24 @@ pub struct WorkSourceInput {
     pub external_id: String,
 }
 
+/// Page of a work in a public catalog.
+#[derive(SimpleObject)]
+pub struct WorkSourceLink {
+    pub source: WorkSource,
+    pub external_id: String,
+    pub url: String,
+}
+
+impl From<(domain::source::WorkSource, String)> for WorkSourceLink {
+    fn from((source, external_id): (domain::source::WorkSource, String)) -> Self {
+        Self {
+            source: source.into(),
+            url: source.page_url(&external_id),
+            external_id,
+        }
+    }
+}
+
 #[derive(SimpleObject)]
 #[graphql(name = "SourceHit")]
 pub struct SourceHitNode {

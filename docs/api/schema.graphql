@@ -1497,6 +1497,15 @@ type Mutation {
 	Requires `sources.manage`.
 	"""
 	setWorkSource(source: WorkSource!, enabled: Boolean!): Boolean!
+	"""
+	Says that a work here is that one there, and credits it. The data of the
+	work doesn't change. Requires `works.manage`. Returns why not, if so.
+	"""
+	linkWorkSource(workId: ID!, link: WorkSourceInput!): SourceProblem
+	"""
+	Requires `works.manage`.
+	"""
+	unlinkWorkSource(workId: ID!, source: WorkSource!): Boolean!
 }
 
 """
@@ -2786,6 +2795,10 @@ type Work {
 	"""
 	cover: Image
 	"""
+	Public catalogs its data came from, to be credited.
+	"""
+	sources: [WorkSourceLink!]!
+	"""
 	Average reader rating (1 to 10); `null` until there are 5 ratings.
 	"""
 	ratingAverage: Float
@@ -2911,6 +2924,15 @@ Where the data of a work came from.
 input WorkSourceInput {
 	source: WorkSource!
 	externalId: String!
+}
+
+"""
+Page of a work in a public catalog.
+"""
+type WorkSourceLink {
+	source: WorkSource!
+	externalId: String!
+	url: String!
 }
 
 type WorkSourceSetting {

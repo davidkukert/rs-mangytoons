@@ -2,13 +2,16 @@
 import { ArrowLeft, ExternalLink, Search } from 'lucide-vue-next'
 import { SEARCH_WORK_SOURCE, SOURCE_COVER, SOURCE_WORK } from '~/graphql/operations'
 import {
-  fileFromBase64, missingNames, SOURCE_INFO, SOURCE_LISTS, sourceProblem,
-  type SourceChoice, type SourceHit, type SourceKey, type SourceList, type SourceProblem, type SourceWork,
+  differences, fileFromBase64, missingNames, SOURCE_INFO, SOURCE_LISTS, sourceProblem,
+  type DifferenceKey, type SourceChoice, type SourceHit, type SourceKey, type SourceLink, type SourceList, type SourceProblem, type SourceWork,
 } from '~/utils/sources'
+import type { WorkFormState } from '~/utils/work-form'
 
 /**
  * Finds a work in a public catalog and shows what would come. Nothing is
  * saved: `apply` fills in the form, and the person still reviews and saves it.
+ * In a work that already exists (`current`), only what differs is shown and
+ * nothing comes marked.
  */
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{
@@ -19,6 +22,10 @@ const props = defineProps<{
   /** the form has something typed */
   replaces: boolean
   apply: (choice: SourceChoice) => Promise<void>
+  /** the form of an existing work */
+  current?: { id: string, form: WorkFormState } | null
+  /** open straight at this page */
+  start?: SourceLink | null
 }>()
 const api = useApi()
 const uid = useId()
@@ -36,7 +43,11 @@ watch(open, (v) => {
   if (!v) return
   problem.value = ''
   work.value = null
-  if (!props.sources.includes(source.value)) source.value = props.sources[0]!
+  if (props.start) {
+    source.value = props.start.source
+    void nextTick(() => choose(props.start!.externalId))
+  }
+  else if (!props.sources.includes(source.value)) source.value = props.sources[0]!
 })
 // results of the other source would be confusing
 watch(source, () => {
@@ -82,21 +93,33 @@ const known = computed(() => SOURCE_LISTS
   .map(l => ({ label: l.label, names: work.value?.[l.key].filter(m => m.id).map(m => m.name) ?? [] }))
   .filter(l => l.names.length))
 
-async function choose(h: SourceHit) {
-  await run(h.externalId, async () => {
-    const r = (await api.request<{ sourceWork: { work: SourceWork | null, problem: SourceProblem | null } }>(SOURCE_WORK, { s: source.value, i: h.externalId })).sourceWork
+async function choose(externalId: string) {
+  await run(externalId, async () => {
+    const r = (await api.request<{ sourceWork: { work: SourceWork | null, problem: SourceProblem | null } }>(SOURCE_WORK, { s: source.value, i: externalId })).sourceWork
     if (!r.work) return r.problem ?? 'NOT_FOUND'
     work.value = r.work
     withCover.value = false
     cover.value = null
+    fields.value = []
     for (const l of SOURCE_LISTS) create[l.key] = []
     // tags are many and seldom all useful: the person picks them
-    for (const m of missingNames(r.work)) if (m.key !== 'tags') create[m.key] = [...m.names]
+    for (const m of missingNames(r.work)) if (m.key !== 'tags' && !props.current) create[m.key] = [...m.names]
     await nextTick()
     heading.value?.focus()
     return null
   })
 }
+// ----- an existing work --------------------------------------------------------
+const fields = ref<DifferenceKey[]>([])
+const diffs = computed(() => (work.value && props.current ? differences(work.value, props.current.form) : []))
+const lookalikes = computed(() => work.value?.lookalikes.filter(l => l.id !== props.current?.id) ?? [])
+const chosen = computed(() => fields.value.length + Object.values(create).flat().length + (withCover.value ? 1 : 0))
+const useLabel = computed(() => {
+  if (!props.current) return 'Preencher o formulário'
+  if (!chosen.value) return props.start ? 'Escolha o que trocar' : 'Só ligar à fonte'
+  return props.start ? 'Levar ao formulário' : 'Ligar e levar ao formulário'
+})
+
 function back() {
   work.value = null
   problem.value = ''
@@ -135,6 +158,7 @@ async function use() {
     work: work.value,
     create: { ...create },
     cover: withCover.value ? cover.value : null,
+    fields: props.current ? [...fields.value] : null,
   })
   busy.value = null
   open.value = false
@@ -145,7 +169,7 @@ async function use() {
   <UiDialog
     v-model:open="open"
     title="Buscar dados da obra"
-    description="Preenche o formulário a partir de uma base pública. Nada é salvo antes de você conferir."
+    :description="current ? 'Compara com uma base pública. O que você marcar vai para o formulário, e só muda na obra quando você salvar.' : 'Preenche o formulário a partir de uma base pública. Nada é salvo antes de você conferir.'"
     size="lg"
     persistent
   >
@@ -157,7 +181,11 @@ async function use() {
       {{ problem }}
     </div>
 
-    <template v-if="!work">
+    <UiSpinner
+      v-if="start && !work && busy"
+      label="Lendo os dados da fonte"
+    />
+    <template v-else-if="!work">
       <form
         class="search"
         @submit.prevent="search"
@@ -212,7 +240,7 @@ async function use() {
             size="sm"
             :loading="busy === h.externalId"
             :disabled="!!busy"
-            @click="choose(h)"
+            @click="choose(h.externalId)"
           >
             Escolher<span class="sr-only"> {{ h.title }}</span>
           </UiButton>
@@ -243,14 +271,14 @@ async function use() {
           /><span class="sr-only"> (abre em outra aba)</span></a>
       </p>
       <div
-        v-if="work.lookalikes.length"
+        v-if="lookalikes.length"
         class="alert alert-warn"
       >
         <div>
-          <strong>{{ work.lookalikes[0]!.isSame ? 'Esta obra já foi importada.' : 'Pode ser que esta obra já exista.' }}</strong>
+          <strong>{{ lookalikes[0]!.isSame ? 'Esta obra já foi importada.' : 'Pode ser que esta obra já exista.' }}</strong>
           <ul class="same">
             <li
-              v-for="l in work.lookalikes"
+              v-for="l in lookalikes"
               :key="l.id"
             >
               <a
@@ -261,13 +289,47 @@ async function use() {
           </ul>
         </div>
       </div>
+      <fieldset
+        v-if="current && diffs.length"
+        class="diffs"
+      >
+        <legend>O que muda, se você marcar</legend>
+        <div
+          v-for="d in diffs"
+          :key="d.key"
+          class="diff"
+        >
+          <label class="check">
+            <input
+              v-model="fields"
+              type="checkbox"
+              :value="d.key"
+              :aria-describedby="`${uid}-${d.key}`"
+            >
+            {{ d.label }}
+          </label>
+          <dl :id="`${uid}-${d.key}`">
+            <div v-if="!d.adds">
+              <dt>Atual</dt>
+              <dd>{{ d.current || 'vazio' }}</dd>
+            </div>
+            <div>
+              <dt>{{ d.adds ? 'Acrescenta' : 'Novo' }}</dt>
+              <dd>{{ d.next }}</dd>
+            </div>
+          </dl>
+        </div>
+      </fieldset>
+      <p v-else-if="current">
+        Nada de diferente nos dados que já existem aqui.
+      </p>
       <p
-        v-if="work.synopsis"
+        v-else-if="work.synopsis"
         class="synopsis"
       >
         {{ work.synopsis }}
       </p>
-      <dl v-if="known.length">
+      <dl v-if="!current && known.length">
         <div
           v-for="l in known"
           :key="l.label"
@@ -341,12 +403,13 @@ async function use() {
       #footer
     >
       <p
-        v-if="replaces"
+        v-if="replaces && !current"
         class="muted replaces"
       >
         O que você já digitou será substituído.
       </p>
       <UiButton
+        v-if="!start"
         variant="ghost"
         :icon="ArrowLeft"
         :disabled="busy === 'apply'"
@@ -357,10 +420,10 @@ async function use() {
       <UiButton
         variant="primary"
         :loading="busy === 'apply'"
-        :disabled="!!busy"
+        :disabled="!!busy || (!!start && !chosen)"
         @click="use"
       >
-        Preencher o formulário
+        {{ useLabel }}
       </UiButton>
     </template>
   </UiDialog>
@@ -463,6 +526,34 @@ fieldset {
   border: 0;
 }
 
+fieldset.diffs {
+  display: grid;
+  gap: 0;
+}
+
+.diff {
+  padding: var(--space-2) 0;
+}
+
+.diff + .diff {
+  border-top: var(--border-width) solid var(--border);
+}
+
+.diff dl {
+  padding-left: calc(13px + var(--space-2) + 6px);
+}
+
+.diff dl > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+}
+
+.diff dd {
+  max-height: 7.5rem;
+  overflow-y: auto;
+  white-space: pre-line;
+}
+
 legend {
   padding: 0;
   font-size: var(--text-sm);
@@ -498,6 +589,10 @@ legend {
 @media (width < 640px) {
   .search {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diff dl {
+    padding-left: 0;
   }
 }
 </style>

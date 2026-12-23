@@ -1,4 +1,5 @@
 /** Public catalogs that fill in a new work. */
+import { DIRECTION_LABEL, RATING_LABEL, WORK_STATUS_LABEL, WORK_TYPE_LABEL } from './format'
 import type { WorkFormState } from './work-form'
 
 export type SourceKey = 'ANILIST' | 'MANGAUPDATES'
@@ -46,7 +47,12 @@ export interface SourceChoice {
   /** names to create here, by list */
   create: Record<SourceList, string[]>
   cover: File | null
+  /** in an existing work: only these fields */
+  fields: DifferenceKey[] | null
 }
+
+/** A page of a work in a source. */
+export interface SourceLink { source: SourceKey, externalId: string, url: string }
 
 export const SOURCE_INFO: Record<SourceKey, { name: string, site: string, terms: string, rules: string[] }> = {
   ANILIST: {
@@ -109,6 +115,67 @@ export function formFromSource(work: SourceWork, form: WorkFormState): Partial<W
     authorIds: ids(work.authors),
     artistIds: ids(work.artists),
   }
+}
+
+const SCALARS = {
+  title: { label: 'Título' },
+  synopsis: { label: 'Sinopse' },
+  type: { label: 'Tipo', names: WORK_TYPE_LABEL },
+  status: { label: 'Situação', names: WORK_STATUS_LABEL },
+  readingDirection: { label: 'Direção de leitura', names: DIRECTION_LABEL },
+  contentRating: { label: 'Classificação indicativa', names: RATING_LABEL },
+  originalLanguage: { label: 'Idioma original' },
+  originCountry: { label: 'País de origem' },
+  releaseYear: { label: 'Ano de lançamento' },
+} as const satisfies Partial<Record<keyof WorkFormState, { label: string, names?: Record<string, string> }>>
+type ScalarKey = keyof typeof SCALARS
+export type DifferenceKey = ScalarKey | 'altTitles' | SourceList
+
+/** Something the source says and the form doesn't. Lists only grow. */
+export interface Difference { key: DifferenceKey, label: string, current: string, next: string, adds: boolean }
+
+const titlesOf = (text: string) => text.split('\n').map(s => s.trim()).filter(Boolean)
+const MAX_TITLES = 20
+
+function newTitles(work: SourceWork, form: WorkFormState): string[] {
+  const known = new Set([form.title.trim(), ...titlesOf(form.altTitles)].map(s => s.toLowerCase()))
+  return [work.title, ...work.altTitles]
+    .filter(t => !known.has(t.toLowerCase()))
+    .slice(0, Math.max(0, MAX_TITLES - titlesOf(form.altTitles).length))
+}
+
+export function differences(work: SourceWork, form: WorkFormState): Difference[] {
+  const out: Difference[] = []
+  for (const key of Object.keys(SCALARS) as ScalarKey[]) {
+    const next = String(work[key] ?? '').trim()
+    const current = form[key].trim()
+    if (!next || next === current) continue
+    const { label, names } = SCALARS[key] as { label: string, names?: Record<string, string> }
+    out.push({ key, label, current: names?.[current] ?? current, next: names?.[next] ?? next, adds: false })
+  }
+  const titles = newTitles(work, form)
+  if (titles.length) out.splice(1, 0, { key: 'altTitles', label: 'Títulos alternativos', current: '', next: titles.join(', '), adds: true })
+  for (const l of SOURCE_LISTS) {
+    const names = new Map(work[l.key].filter(m => m.id && !form[l.ids].includes(m.id)).map(m => [m.id, m.name]))
+    if (names.size) out.push({ key: l.key, label: l.label, current: '', next: [...names.values()].join(', '), adds: true })
+  }
+  return out
+}
+
+/** Only the chosen fields change; lists keep what they had. */
+export function applyDifferences(work: SourceWork, form: WorkFormState, keys: DifferenceKey[]): Partial<WorkFormState> {
+  const all = formFromSource(work, form)
+  const out: Partial<WorkFormState> = {}
+  for (const key of keys) {
+    const list = SOURCE_LISTS.find(l => l.key === key)
+    if (list) out[list.ids] = [...new Set([...form[list.ids], ...all[list.ids]!])]
+    else if (key === 'altTitles') out.altTitles = [...titlesOf(form.altTitles), ...newTitles(work, form)].join('\n')
+    else {
+      out[key as ScalarKey] = all[key as ScalarKey] ?? work.type
+      if (key === 'synopsis') out.synopsisUntranslated = true
+    }
+  }
+  return out
 }
 
 /** The cover as a file, to go with the form like one picked by hand. */

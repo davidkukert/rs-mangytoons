@@ -284,3 +284,82 @@ async fn the_cover_is_only_shown(pool: PgPool) {
         Value::Null
     );
 }
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_work_is_linked_to_its_sources_and_credits_them(pool: PgPool) {
+    let app = TestApp::seeded(pool.clone()).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let reader = app.register("leitora").await;
+    let work = "0193f000-0000-7000-8000-000000000501";
+    let link = |s: &'static str, i: &'static str| json!({ "w": work, "l": { "source": s, "externalId": i } });
+    let add = "mutation($w: ID!, $l: WorkSourceInput!) { linkWorkSource(workId: $w, link: $l) }";
+    let del = "mutation($w: ID!, $s: WorkSource!) { unlinkWorkSource(workId: $w, source: $s) }";
+    let credits = || async {
+        let q = "query($w: ID!) { work(id: $w) { sources { source url } } }";
+        data(app.gql(q, json!({ "w": work })).await)["work"]["sources"].clone()
+    };
+
+    assert_eq!(
+        data(call(&app, &admin, add, link("ANILIST", "101")).await)["linkWorkSource"],
+        "TURNED_OFF"
+    );
+    turn_on(&app, &admin, "ANILIST").await;
+    turn_on(&app, &admin, "MANGAUPDATES").await;
+    assert_eq!(
+        data(call(&app, &admin, add, link("ANILIST", "999")).await)["linkWorkSource"],
+        "NOT_FOUND"
+    );
+    assert_eq!(credits().await, json!([]));
+    for l in [
+        link("ANILIST", "102"),
+        link("ANILIST", "101"),
+        link("MANGAUPDATES", "101"),
+    ] {
+        assert_eq!(
+            data(call(&app, &admin, add, l).await)["linkWorkSource"],
+            Value::Null
+        );
+    }
+    let both = json!([
+        { "source": "ANILIST", "url": "https://anilist.co/manga/101" },
+        { "source": "MANGAUPDATES", "url": "https://www.mangaupdates.com/series/2t" }
+    ]);
+    assert_eq!(credits().await, both, "one page of each");
+    // turning a source off doesn't take the credit away
+    data(call(&app, &admin, SET, json!({ "s": "ANILIST", "e": false })).await);
+    assert_eq!(credits().await, both);
+
+    let one = json!({ "w": work, "s": "ANILIST" });
+    for (q, v) in [(add, link("MANGAUPDATES", "102")), (del, one.clone())] {
+        assert_eq!(
+            error_code(&call(&app, &reader, q, v.clone()).await),
+            "FORBIDDEN"
+        );
+        assert_eq!(error_code(&app.gql(q, v).await), "UNAUTHENTICATED");
+    }
+    data(call(&app, &admin, del, one.clone()).await);
+    data(call(&app, &admin, del, one).await);
+    assert_eq!(credits().await.as_array().unwrap().len(), 1);
+    let actions: Vec<String> = sqlx::query_scalar(
+        "SELECT action FROM audit_logs WHERE entity_id = $1::uuid ORDER BY created_at, id",
+    )
+    .bind(work)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        actions,
+        [
+            "work.source_linked",
+            "work.source_linked",
+            "work.source_linked",
+            "work.source_unlinked"
+        ]
+    );
+
+    let missing = json!({ "w": "0193f000-0000-7000-8000-0000000009ff", "s": "ANILIST" });
+    assert_eq!(
+        error_code(&call(&app, &admin, del, missing).await),
+        "NOT_FOUND"
+    );
+}

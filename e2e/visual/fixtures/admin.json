@@ -352,7 +352,7 @@
         }
       }
     },
-    "20ced2f5afe508656c93": {
+    "621f6d702803a6aeacef": {
       "data": {
         "works": {
           "totalCount": 5,
@@ -385,7 +385,8 @@
                     "width": 320
                   }
                 ]
-              }
+              },
+              "synopsisUntranslated": false
             },
             {
               "id": "0193f000-0000-7000-8000-000000000504",
@@ -411,7 +412,8 @@
                     "width": 320
                   }
                 ]
-              }
+              },
+              "synopsisUntranslated": false
             },
             {
               "id": "0193f000-0000-7000-8000-000000000503",
@@ -437,7 +439,8 @@
                     "width": 320
                   }
                 ]
-              }
+              },
+              "synopsisUntranslated": false
             },
             {
               "id": "0193f000-0000-7000-8000-000000000502",
@@ -463,7 +466,8 @@
                     "width": 320
                   }
                 ]
-              }
+              },
+              "synopsisUntranslated": false
             },
             {
               "id": "0193f000-0000-7000-8000-000000000501",
@@ -489,13 +493,14 @@
                     "width": 320
                   }
                 ]
-              }
+              },
+              "synopsisUntranslated": false
             }
           ]
         }
       }
     },
-    "514cdd1352a86a4a5759": {
+    "646d860b5d56693dc0fc": {
       "data": {
         "work": {
           "id": "0193f000-0000-7000-8000-000000000505",
@@ -533,7 +538,9 @@
           "artists": [],
           "genres": [],
           "categories": [],
-          "tags": []
+          "tags": [],
+          "synopsisUntranslated": false,
+          "sources": []
         }
       }
     },
@@ -741,6 +748,20 @@
     "dbd8930dfde61b0bd0f8": {
       "data": {
         "downloadsAllowed": true
+      }
+    },
+    "720ae4557a20faa6c857": {
+      "data": {
+        "workSources": [
+          {
+            "source": "ANILIST",
+            "enabled": false
+          },
+          {
+            "source": "MANGAUPDATES",
+            "enabled": false
+          }
+        ]
       }
     }
   },

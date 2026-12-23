@@ -13,6 +13,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Gêneros e tags comuns chegam em português. Os que não existem no catálogo só são criados
   se você marcar. Avisa quando a obra já foi importada ou parece já existir.
 - A sinopse importada fica marcada "Falta traduzir", também na lista de obras.
+- Obras já cadastradas podem ser ligadas a uma ou às duas fontes e comparadas campo a
+  campo, "atual" e "novo". Nada vem marcado, e a obra só muda quando você salvar.
+- A página da obra, no leitor, credita as fontes com link.
 - Nova página "Fontes de dados" no painel. **As fontes começam desligadas**: cada uma tem
   regras próprias sobre uso comercial. Nova permissão `sources.manage`.
 

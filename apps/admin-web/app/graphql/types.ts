@@ -1,3 +1,5 @@
+import type { SourceLink } from '~/utils/sources'
+
 export interface PageInfo { hasNextPage: boolean, endCursor: string | null }
 export interface Connection<T> { nodes: T[], pageInfo: PageInfo, totalCount: number }
 export interface Image { url: string, width: number, height: number, byteSize?: number, variants?: { url: string, width: number }[] | null }
@@ -36,6 +38,8 @@ export interface WorkRow {
 }
 
 export interface WorkFull extends WorkRow {
+  /** public catalogs its data came from */
+  sources: SourceLink[]
   altTitles: string[]
   synopsis: string
   originalLanguage: string

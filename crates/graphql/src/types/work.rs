@@ -8,6 +8,7 @@ use super::{
     enums::{ContentRating, PublicationStatus, ReadingDirection, WorkStatus, WorkType},
     library::WorkViewerStateNode,
     pagination::Connection,
+    source::WorkSourceLink,
     term::{CreatorNode, TermNode},
 };
 use crate::{
@@ -15,7 +16,7 @@ use crate::{
     error::{GqlResult, ResultExt},
     loaders::{
         load_err, ChapterCountKey, FavoriteCountKey, LatestChapterKey, MediaKey, ViewerWorkKey,
-        WorkCreatorsKey, WorkTermsKey,
+        WorkCreatorsKey, WorkSourcesKey, WorkTermsKey,
     },
     scalars::{id_of, DateTime},
 };
@@ -142,6 +143,17 @@ impl WorkNode {
             .await
             .map_err(load_err)?;
         Ok(media.map(|m| ImageNode::signed(ctx.app(), &m)))
+    }
+    /// Public catalogs its data came from, to be credited.
+    async fn sources(&self, ctx: &Context<'_>) -> GqlResult<Vec<WorkSourceLink>> {
+        let list = ctx
+            .loaders()
+            .catalog
+            .load_one(WorkSourcesKey(self.0.id))
+            .await
+            .map_err(load_err)?
+            .unwrap_or_default();
+        Ok(list.into_iter().map(Into::into).collect())
     }
     /// Average reader rating (1 to 10); `null` until there are 5 ratings.
     async fn rating_average(&self) -> Option<f64> {
