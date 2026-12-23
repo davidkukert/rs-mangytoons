@@ -7,7 +7,7 @@ similares. O repositório é um monorepo com aplicações independentes:
 |-----------|---------|------------|-------|
 | API | `apps/api` | Rust, Axum, async-graphql, SQLx | Única porta de entrada para dados e mídia |
 | Leitor | `apps/reader-web` | Nuxt + TypeScript | Descoberta, biblioteca e leitura |
-| Aplicativo Android | `apps/reader-android` | Capacitor + Kotlin | O leitor no celular, com push e leitura offline. Já usado num celular de verdade; o push precisa de uma versão **posterior à 0.7.1** |
+| Aplicativo Android | `apps/reader-android` | Capacitor + Kotlin | O leitor no celular, com push e leitura offline. Já usado num celular de verdade; o push funciona a partir da **0.7.2** |
 | Painel | `apps/admin-web` | Nuxt + TypeScript | Operação do catálogo, usuários e auditoria |
 
 Bibliotecas internas do backend ficam em `crates/` (`domain`, `application`,
@@ -118,7 +118,7 @@ compose.yaml   infraestrutura local
 
 ## Produção
 
-Versão atual: **0.7.1** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Versão atual: **0.7.2** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 - **Imagens:** uma por aplicação (`api`, `reader`, `admin`), publicadas pelo
   workflow `release.yml` em tags `vX.Y.Z`. Cada uma é implantada e revertida

@@ -152,7 +152,7 @@ os termos prometem avisar antes de uma mudança importante. Para usar a rede do 
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.7.0/:0.7.1/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.7.1/:0.7.2/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação

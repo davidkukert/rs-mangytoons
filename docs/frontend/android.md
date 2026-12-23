@@ -13,7 +13,7 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 
 > **Observação:** a 0.7.1 foi instalada e usada num celular de verdade (Samsung SM-A107M,
 > Android 11), com a API de um computador: entrar, ler, baixar um capítulo e abri-lo em modo
-> avião. O push, com o aplicativo aberto e fechado, só funciona depois da 0.7.1: antes faltava
+> avião. O push, com o aplicativo aberto e fechado, só funciona a partir da 0.7.2: antes faltava
 > uma permissão. Os testes automáticos abrem o aplicativo num emulador, sem API.
 
 ## O que muda dentro do aplicativo

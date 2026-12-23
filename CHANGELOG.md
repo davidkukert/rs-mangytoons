@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.7.2] - 2026-12-23
+
+Primeira versão conferida num celular de verdade. Não há migração nem configuração nova desde a
+0.7.1. O aplicativo Android precisa ser gerado e instalado de novo para receber os avisos.
+
 ### Corrigido
 
 - O aplicativo Android recebe os avisos (push) no celular. Faltava uma permissão, e o aparelho
@@ -683,7 +688,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.7.1...HEAD
+[Não publicado]: ../../compare/v0.7.2...HEAD
+[0.7.2]: ../../compare/v0.7.1...v0.7.2
 [0.7.1]: ../../compare/v0.7.0...v0.7.1
 [0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0
