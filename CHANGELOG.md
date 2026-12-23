@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.7.1] - 2026-12-23
+
+Só corrige o painel: não há migração nem configuração nova desde a 0.7.0. Atualize a API e o
+painel juntos.
+
 ### Corrigido
 
 - "Buscar dados" mostra a capa de cada obra encontrada e a da obra escolhida. Antes, ela só
@@ -671,7 +676,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.7.0...HEAD
+[Não publicado]: ../../compare/v0.7.1...HEAD
+[0.7.1]: ../../compare/v0.7.0...v0.7.1
 [0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0
 [0.5.0]: ../../compare/v0.4.0...v0.5.0

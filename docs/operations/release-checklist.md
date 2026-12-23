@@ -59,7 +59,7 @@ Copie esta lista para a issue ou o PR da versão e marque cada item.
 
 ## Aplicativo Android
 
-> Ainda não foi testado num celular de verdade (0.7.0). Não publique antes dos itens abaixo.
+> Ainda não foi testado num celular de verdade (0.7.1). Não publique antes dos itens abaixo.
 
 - [ ] Num aparelho: entrar, ler, compartilhar, baixar um capítulo e abri-lo em modo avião.
 - [ ] Push recebido com o aplicativo fechado; tocar nele abre a página certa.
