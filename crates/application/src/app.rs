@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use infrastructure::{
     mailer::Mailer, payments::Payments, push::PushSender, sources::WorkSources,
-    storage::ObjectStorage, Db,
+    storage::ObjectStorage, two_factor::TwoFactorKey, Db,
 };
 
 use domain::{
@@ -25,6 +25,8 @@ pub struct Settings {
     pub media_url_ttl: Duration,
     /// Maximum accepted size of one uploaded image.
     pub media_max_file_bytes: usize,
+    /// Without it, nobody can turn on the sign-in in two steps.
+    pub two_factor_key: Option<Arc<TwoFactorKey>>,
 }
 
 impl Default for Settings {
@@ -37,6 +39,7 @@ impl Default for Settings {
             reader_public_url: "http://localhost:3000".into(),
             media_url_ttl: Duration::from_secs(3600),
             media_max_file_bytes: 20 * 1024 * 1024,
+            two_factor_key: None,
         }
     }
 }

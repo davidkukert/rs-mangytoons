@@ -86,6 +86,11 @@ async function changePassword() {
   }
 }
 
+const twoFactor = useAsync(async () => (await api.request<{ myTwoFactor: TwoFactorStatus }>(MY_TWO_FACTOR)).myTwoFactor)
+async function twoFactorChanged() {
+  await Promise.all([twoFactor.refresh(), profile.refresh()])
+}
+
 // ----- reading preferences (this browser) ---------------------------------------------
 const themeOptions = computed(() => preferences.map(p => ({ value: p, label: THEME_LABEL[p] })))
 const themeModel = computed({ get: () => preference.value, set: v => v && setTheme(v) })
@@ -328,6 +333,22 @@ async function logoutEverywhere() {
           </UiButton>
         </div>
       </form>
+    </section>
+
+    <section
+      v-if="twoFactor.data.value?.available"
+      class="card"
+      aria-labelledby="h-duas-etapas"
+    >
+      <h2 id="h-duas-etapas">
+        Verificação em duas etapas
+      </h2>
+      <UiTwoFactor
+        :status="twoFactor.data.value"
+        :request="api.request"
+        :describe-error="errorMessage"
+        @changed="twoFactorChanged"
+      />
     </section>
 
     <section

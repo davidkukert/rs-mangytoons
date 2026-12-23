@@ -59,6 +59,12 @@ navegadores. A API precisa de saída HTTPS para os serviços de push (Google, Mo
 Apple e Microsoft). **E-mail:** com `MAILER=smtp`, confira pelo botão "Enviar teste
 para mim", em "Envios" no painel. Configure SPF, DKIM e DMARC no domínio do remetente.
 
+**Verificação em duas etapas** (opcional): gere a chave uma vez, com
+`api generate-two-factor-key`, e guarde a linha `TWO_FACTOR_KEY=…` em `deploy/api.env` e
+**fora do servidor também**: se ela se perder ou mudar, os códigos do aplicativo param de
+funcionar e só os de recuperação entram. Administrador trancado para fora:
+`docker compose run --rm migrate reset-two-factor EMAIL`.
+
 **Fontes de dados das obras:** a API precisa de saída HTTPS para `graphql.anilist.co`,
 `s4.anilist.co`, `api.mangaupdates.com` e `cdn.mangaupdates.com`. Todas começam desligadas;
 leia as regras em "Fontes de dados", no painel, antes de ligar.

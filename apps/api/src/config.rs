@@ -82,6 +82,8 @@ pub struct Config {
     pub mail_outbox_dir: String,
     /// Without it there are no push messages.
     pub push: Option<PushConfig>,
+    /// Without it nobody can turn on the sign-in in two steps.
+    pub two_factor_key: Option<Redacted>,
     pub payments: PaymentsConfig,
     /// Made-up works instead of the public catalogs (development).
     pub pretend_work_sources: bool,
@@ -474,6 +476,9 @@ impl Config {
             smtp,
             mail_outbox_dir,
             push,
+            two_factor_key: src
+                .get("TWO_FACTOR_KEY")
+                .map(|k| Redacted(k.trim().to_string())),
             payments,
             pretend_work_sources,
             api_public_url,

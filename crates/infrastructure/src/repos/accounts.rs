@@ -57,6 +57,10 @@ pub async fn export<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<ser
              FROM access_periods WHERE user_id = $1)), \
           ('sessoes', (SELECT jsonb_agg(jsonb_build_object('navegador', user_agent, 'ip', ip, 'criada_em', created_at, 'ultimo_uso', last_used_at) ORDER BY created_at) \
              FROM sessions WHERE user_id = $1)), \
+          ('verificacao_em_duas_etapas', (SELECT jsonb_agg(jsonb_build_object('ligada_em', enabled_at)) \
+             FROM two_factor WHERE user_id = $1 AND enabled_at IS NOT NULL)), \
+          ('aparelhos_conhecidos', (SELECT jsonb_agg(jsonb_build_object('ultima_entrada', last_seen_at) ORDER BY last_seen_at) \
+             FROM known_devices WHERE user_id = $1)), \
           ('eventos_de_seguranca', (SELECT jsonb_agg(jsonb_build_object('evento', kind, 'ip', ip, 'navegador', user_agent, 'em', created_at) ORDER BY created_at) \
              FROM security_events WHERE user_id = $1))) \
          SELECT jsonb_build_object('gerado_em', now(), 'conta', (SELECT jsonb_build_object('email', email, 'usuario', username, 'nome', display_name, \
@@ -90,7 +94,8 @@ pub async fn delete(conn: &mut PgConnection, user: Uuid) -> sqlx::Result<bool> {
 /// sessions that can no longer be used.
 pub async fn forget_access<'e>(db: impl PgExecutor<'e>, before: Timestamp) -> sqlx::Result<()> {
     sqlx::query(
-        "WITH e AS (DELETE FROM security_events WHERE created_at < $1) \
+        "WITH e AS (DELETE FROM security_events WHERE created_at < $1), \
+         d AS (DELETE FROM known_devices WHERE last_seen_at < $1) \
          DELETE FROM sessions WHERE last_used_at < $1 AND (revoked_at IS NOT NULL OR refresh_expires_at < now())",
     )
     .bind(before)

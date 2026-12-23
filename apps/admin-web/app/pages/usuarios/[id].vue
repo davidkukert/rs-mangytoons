@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ASSIGN_ROLE, REMOVE_ROLE, REVOKE_USER_SESSIONS, UPDATE_USER_STATUS, USER_DETAIL } from '~/graphql/operations'
+import { ASSIGN_ROLE, REMOVE_ROLE, RESET_TWO_FACTOR, REVOKE_USER_SESSIONS, UPDATE_USER_STATUS, USER_DETAIL } from '~/graphql/operations'
 import type { UserRow } from '~/graphql/types'
 
 const api = useApi()
@@ -11,6 +11,7 @@ const id = String(route.params.id)
 interface Detail {
   user: (UserRow & {
     permissions: string[]
+    twoFactorEnabled: boolean
     sessions: { id: string, createdAt: string, lastUsedAt: string, userAgent: string | null, ip: string | null }[]
     securityEvents: { id: string, kind: string, ip: string | null, userAgent: string | null, createdAt: string }[]
   }) | null
@@ -46,6 +47,15 @@ async function changeStatus() {
 async function revokeAll() {
   if (!await confirm({ title: 'Encerrar todas as sessões?', message: 'O usuário precisará entrar novamente em todos os dispositivos.', confirmLabel: 'Encerrar', danger: true })) return
   if (await withFeedback(() => api.request(REVOKE_USER_SESSIONS, { id }), 'Sessões encerradas.')) await detail.refresh()
+}
+async function resetTwoFactor() {
+  if (!await confirm({
+    title: 'Desligar as duas etapas desta conta?',
+    message: 'Para quem perdeu o celular e os códigos de recuperação. Confirme antes que é mesmo a pessoa: depois disso, basta a senha para entrar. Ela é avisada por e-mail e as sessões são encerradas.',
+    confirmLabel: 'Desligar',
+    danger: true,
+  })) return
+  if (await withFeedback(() => api.request(RESET_TWO_FACTOR, { id }), 'Verificação em duas etapas desligada.')) await detail.refresh()
 }
 const roleToAdd = ref('')
 async function addRole() {
@@ -204,6 +214,19 @@ const EVENT_COLUMNS: UiColumn[] = [
                 Alterar situação
               </button>
             </form>
+            <template v-if="u.twoFactorEnabled && !self">
+              <h3>Verificação em duas etapas</h3>
+              <p class="muted">
+                Ligada. Se a pessoa perdeu o celular e os códigos de recuperação, desligue para ela voltar a entrar.
+              </p>
+              <button
+                class="btn btn-danger"
+                type="button"
+                @click="resetTwoFactor"
+              >
+                Desligar as duas etapas
+              </button>
+            </template>
           </section>
         </div>
 

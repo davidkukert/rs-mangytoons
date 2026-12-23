@@ -20,7 +20,7 @@ pela API.
 | `/convite#código` | aceita o convite para editar uma lista; o código vem depois de `#` para não aparecer nos registros do servidor |
 | `/pessoas/:id` | perfil público: texto, listas, seguir, bloquear e denunciar. A pessoa liga e escolhe o que mostrar em `/perfil` |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra, respostas a comentários e decisões sobre listas — exige login. A resposta abre `/ler/:id?comentario=`, já na conversa. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
-| `/perfil` | estatísticas, nome, senha, sugestões (liga e desliga "Para você"), notificações (`NoticeSettings`: sino, push e e-mail por assunto), sessões e "Seus dados" (baixar a cópia, excluir a conta) — exige login |
+| `/perfil` | estatísticas, nome, senha, verificação em duas etapas (`UiTwoFactor`), sugestões (liga e desliga "Para você"), notificações (`NoticeSettings`: sino, push e e-mail por assunto), sessões e "Seus dados" (baixar a cópia, excluir a conta) — exige login |
 | `/downloads` | capítulos baixados neste navegador, espaço usado e apagar; funciona sem internet — exige login |
 | `/assinatura` | planos, compra com Pix, renovação, compras e desistência. O provedor devolve para `?pedido=`, que confere o pagamento por cerca de 80 s |
 | `/emails#confirmar=…`, `/emails#sair=…` | links dos e-mails: confirmar o endereço ou parar o resumo, sem login |

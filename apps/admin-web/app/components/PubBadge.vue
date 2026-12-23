@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ status: string, deleted?: boolean, chapter?: boolean, scheduledAt?: string | null }>()
+const props = defineProps<{ status: string, deleted?: boolean, chapter?: boolean, scheduledAt?: string | null, offAir?: boolean }>()
 const label = computed(() => (props.chapter ? CHAPTER_STATUS_LABEL : PUBLICATION_LABEL)[props.status] ?? props.status)
 </script>
 
@@ -12,6 +12,11 @@ const label = computed(() => (props.chapter ? CHAPTER_STATUS_LABEL : PUBLICATION
     v-else-if="scheduledAt && status === 'DRAFT'"
     class="badge badge-accent"
   >Agendado para {{ formatDateTime(scheduledAt) }}</span>
+  <span
+    v-else-if="offAir && status === 'PUBLISHED'"
+    class="badge warn"
+    title="Obras adultas estão desativadas no site"
+  >Fora do ar</span>
   <span
     v-else
     class="badge"

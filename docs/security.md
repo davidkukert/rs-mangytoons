@@ -19,6 +19,12 @@ tomada.
   `session.refresh_reused` na auditoria. Dentro dos 30 s a tentativa só falha, sem
   revogar (duas abas renovando ao mesmo tempo); o cliente então adota a sessão que a
   outra aba gravou no `localStorage`. As outras sessões da conta continuam valendo.
+- **Duas etapas** (TOTP, RFC 6238), opcional: o segredo fica cifrado (AES-256-GCM, preso à
+  conta) com `TWO_FACTOR_KEY`, que não está no banco; os 10 códigos de recuperação, só como
+  *hash* (80 bits cada). Cada código vale uma vez, e são 10 tentativas por hora por conta.
+  Redefinir a senha por e-mail não desliga a segunda etapa. O painel pode exigi-la da equipe:
+  sem ela, a conta fica sem permissão alguma, inclusive nas sessões já abertas.
+- Entrar em um aparelho que a conta nunca usou avisa por e-mail.
 - Suspender ou banir uma conta, trocar a senha ou redefini-la encerra as sessões.
 - Eventos de segurança (login, falhas, bloqueios por limite, troca e redefinição de
   senha) ficam em `security_events`, com IP e *user agent*.
@@ -46,6 +52,8 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   acrescente-a a `admin_operations()`.
 - Conteúdo não publicado, arquivado ou excluído é invisível para quem não tem
   permissão. As páginas de capítulos em rascunho não recebem URL assinada.
+- Obras adultas ficam fora do ar até alguém com `security.manage` liberá-las. Quem decide é
+  um gatilho no banco (`works.off_air`), então nenhum caminho as publica por engano.
 - O painel esconde o que o operador não pode usar, mas quem decide é a API.
 
 ## Entrada, limites e GraphQL
@@ -58,7 +66,7 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 | Introspecção e GraphiQL | desligados em produção |
 | Timeout por requisição | 30 s (408) |
 | Limite global | `RATE_LIMIT_PER_MINUTE` por IP em `/graphql` (padrão 600, 429 + `Retry-After`) |
-| Limites por operação | login (IP e conta), cadastro, redefinição de senha, refresh, troca de senha, comentários (10 a cada 5 minutos por conta), relatos e denúncias (20 por hora por conta) |
+| Limites por operação | login (IP e conta), cadastro, redefinição de senha, refresh, troca de senha, segunda etapa (10 por hora por conta), comentários (10 a cada 5 minutos por conta), relatos e denúncias (20 por hora por conta) |
 
 - **Imagens:** são validadas pelo conteúdo (assinatura e dimensões), não pela
   extensão ou pelo `Content-Type` enviado:

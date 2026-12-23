@@ -33,6 +33,17 @@ pub struct RegisterInput {
     pub username: String,
     pub display_name: Option<String>,
     pub password: String,
+    /// Random name that the app keeps in the device.
+    pub device: Option<String>,
+}
+
+#[derive(Clone, Default)]
+pub struct Credentials {
+    pub login: String,
+    pub password: String,
+    /// From the authenticator app, or a recovery code.
+    pub code: Option<String>,
+    pub device: Option<String>,
 }
 
 /// Tokens issued to a client. Never log these values.
@@ -192,6 +203,8 @@ impl App {
             serde_json::json!({}),
         )
         .await;
+        self.notice_device(actor, user_id, input.device.as_deref(), false)
+            .await;
         let tokens = self.open_session(actor, user_id).await?;
         Ok(AuthSession {
             tokens,
@@ -201,13 +214,9 @@ impl App {
 
     /// Authenticates by e-mail or username. The error never reveals whether the
     /// account exists.
-    pub async fn login(
-        &self,
-        actor: &Actor,
-        login: &str,
-        password: &str,
-    ) -> AppResult<AuthSession> {
-        let login = login.trim();
+    pub async fn login(&self, actor: &Actor, input: Credentials) -> AppResult<AuthSession> {
+        let login = input.login.trim();
+        let password = input.password.as_str();
         if login.is_empty() || password.is_empty() || password.len() > 1024 {
             return Err(AppError::validation("login", "invalid credentials"));
         }
@@ -257,8 +266,12 @@ impl App {
             .await;
             return Err(AppError::Forbidden);
         }
+        self.check_second_step(actor, user.id, input.code.as_deref())
+            .await?;
         self.rate_limiter.reset(&account_key);
         repos::users::touch_login(&self.db, user.id).await?;
+        self.notice_device(actor, user.id, input.device.as_deref(), true)
+            .await;
         let tokens = self.open_session(actor, user.id).await?;
         self.security_event(
             SecurityEventKind::LoginSucceeded,

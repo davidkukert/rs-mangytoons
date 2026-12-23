@@ -23,6 +23,7 @@ Formato padrão GraphQL, sempre com `extensions.code`:
 |--------|--------|
 | `BAD_USER_INPUT` | Entrada inválida. `extensions.fields` lista `{ field, message }`. |
 | `UNAUTHENTICATED` | Operação exige login (ou token expirado). |
+| `TWO_FACTOR_REQUIRED` | Senha certa; falta o código da segunda etapa (veja [auth.md](auth.md)). |
 | `FORBIDDEN` | Usuário autenticado sem a permissão necessária. |
 | `NOT_FOUND` | Recurso inexistente ou invisível para o usuário. |
 | `CONFLICT` | Duplicidade (slug, número de capítulo...) ou estado incompatível. |
@@ -517,3 +518,11 @@ retorna:
   `activeReaders`), incluindo dias sem atividade;
 - `topWorks`: obras mais lidas (`viewCount`, `favorites`, `lastChapterAt`);
 - `upcomingChapters`: as 10 próximas publicações agendadas (`scheduledAt`).
+
+## Obras adultas
+
+`siteSettings` e `setAdultWorks(enabled, takesResponsibility)` (permissão `security.manage`).
+Começa **desligado**: obras `MATURE` podem ser cadastradas, mas `publishWork` responde
+`CONFLICT`, e as já publicadas somem para todos (`Work.offAir: true`, visível no painel) sem
+mudar de situação. Ligar exige `takesResponsibility: true` e fica na auditoria. A coluna
+`works.off_air` é calculada por um gatilho do banco; toda consulta pública a respeita.

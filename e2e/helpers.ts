@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { deflateRawSync, deflateSync } from 'node:zlib'
 import { expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
@@ -23,6 +24,12 @@ export async function gql<T = Record<string, unknown>>(query: string, variables:
 function otherAddress(): Record<string, string> {
   const n = () => Math.floor(Math.random() * 254) + 1
   return { 'x-forwarded-for': `10.${n()}.${n()}.${n()}` }
+}
+
+/** The same for a page that signs in many times. */
+export async function useOwnAddress(page: Page) {
+  const own = otherAddress()
+  await page.route(API_URL.replace(/^.*(?=\/graphql)/, '**'), r => r.continue({ headers: { ...r.request().headers(), ...own } }))
 }
 
 export function uniqueName(prefix: string): string {
@@ -166,4 +173,14 @@ export async function confirmDialog(page: Page, label: string) {
   const dialog = page.locator('dialog[open]')
   await dialog.getByRole('button', { name: label }).click()
   await expect(dialog).toHaveCount(0)
+}
+
+/** What an authenticator app shows for a key now (RFC 6238), or some steps away. */
+export function authenticatorCode(key: string, steps = 0): string {
+  const bits = [...key.replace(/\s/g, '')].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
+  const secret = Buffer.from(bits.match(/.{8}/g)!.map(b => parseInt(b, 2)))
+  const step = Buffer.alloc(8)
+  step.writeBigInt64BE(BigInt(Math.floor(Date.now() / 30_000) + steps))
+  const tag = createHmac('sha1', secret).update(step).digest()
+  return String((tag.readUInt32BE(tag[19]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
 }

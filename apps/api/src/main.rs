@@ -4,7 +4,7 @@
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 
-const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | media-variants | export-schema | generate-push-key | healthcheck]";
+const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | media-variants | export-schema | generate-push-key | generate-two-factor-key | reset-two-factor EMAIL | healthcheck]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -18,6 +18,13 @@ async fn main() -> anyhow::Result<()> {
         // A line for the environment file; keep it secret.
         let key = infrastructure::push::generate_private_key().map_err(anyhow::Error::msg)?;
         println!("PUSH_PRIVATE_KEY={key}");
+        return Ok(());
+    }
+    if std::env::args().nth(1).as_deref() == Some("generate-two-factor-key") {
+        println!(
+            "TWO_FACTOR_KEY={}",
+            infrastructure::two_factor::generate_key()
+        );
         return Ok(());
     }
     if std::env::args().nth(1).as_deref() == Some("healthcheck") {
@@ -92,6 +99,21 @@ async fn main() -> anyhow::Result<()> {
                 }
                 (true, None) => println!("created administrator {}", admin.email),
             }
+            Ok(())
+        }
+        "reset-two-factor" => {
+            // For the only administrator, without phone nor recovery codes.
+            let email = args
+                .get(1)
+                .context("usage: api reset-two-factor EMAIL")?
+                .clone();
+            let state = build_state(config, db).await?;
+            state
+                .app
+                .reset_two_factor_by_email(&email)
+                .await
+                .map_err(app_err)?;
+            println!("two-step sign-in is off for {email}; its sessions ended");
             Ok(())
         }
         "media-gc" => {

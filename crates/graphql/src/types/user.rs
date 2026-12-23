@@ -16,6 +16,7 @@ pub struct UserNode {
     pub user: User,
     pub permissions: Option<Vec<Permission>>,
     pub roles: Option<Vec<String>>,
+    pub needs_two_factor: bool,
 }
 
 impl From<UserProfile> for UserNode {
@@ -24,6 +25,7 @@ impl From<UserProfile> for UserNode {
             user: p.user,
             permissions: Some(p.permissions),
             roles: Some(p.roles),
+            needs_two_factor: p.needs_two_factor,
         }
     }
 }
@@ -34,6 +36,7 @@ impl From<User> for UserNode {
             user,
             permissions: None,
             roles: None,
+            needs_two_factor: false,
         }
     }
 }
@@ -88,6 +91,18 @@ impl UserNode {
     /// Gets suggestions made from what they read. On until turned off.
     async fn recommendations_enabled(&self) -> bool {
         self.user.recommendations_enabled()
+    }
+    /// The panel asks for two-step sign-in and this account hasn't turned it
+    /// on: until then, it has no permissions.
+    async fn needs_two_factor(&self) -> bool {
+        self.needs_two_factor
+    }
+    /// Signs in with two steps. Of other people: requires `users.read`.
+    async fn two_factor_enabled(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        ctx.app()
+            .two_factor_enabled(ctx.actor(), self.user.id)
+            .await
+            .gql()
     }
     async fn created_at(&self) -> DateTime {
         self.user.created_at

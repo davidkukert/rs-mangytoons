@@ -1,7 +1,7 @@
-const USER = 'id email username displayName permissions roles'
+const USER = 'id email username displayName permissions roles needsTwoFactor'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
 const IMAGE = 'url width height variants { url width }'
-const WORK_ROW = `id slug title type status publicationStatus updatedAt deletedAt chapterCount synopsisUntranslated cover { ${IMAGE} }`
+const WORK_ROW = `id slug title type status publicationStatus offAir updatedAt deletedAt chapterCount synopsisUntranslated cover { ${IMAGE} }`
 const WORK_FULL = `${WORK_ROW} altTitles synopsis shareTitle shareDescription showSchedule originalLanguage originCountry releaseYear contentRating readingDirection
   genres { id name } categories { id name } tags { id name } authors { id name } artists { id name } sources { source externalId url }`
 const TERM = 'id slug name description deletedAt'
@@ -14,7 +14,7 @@ const AUDIT = 'id action entityType entityId changes requestId createdAt actor {
 
 export const ME = `query Me { me { ${USER} } }`
 export const PING = 'query Ping { me { id } }'
-export const LOGIN = `mutation Login($login: String!, $password: String!) { login(input: { login: $login, password: $password }) { ${AUTH} } }`
+export const LOGIN = `mutation Login($i: LoginInput!) { login(input: $i) { ${AUTH} } }`
 export const LOGOUT = 'mutation Logout { logout }'
 
 export const DASHBOARD = `query Dashboard($days: Int!) {
@@ -55,6 +55,10 @@ export const WORK_ACTION = (name: 'publishWork' | 'unpublishWork' | 'archiveWork
   `mutation WorkAction($id: ID!) { ${name}(id: $id) { ${WORK_FULL} } }`
 export const PURGE_WORK = 'mutation PurgeWork($id: ID!) { purgeWork(id: $id) }'
 export const BULK_WORKS = 'mutation Bulk($ids: [ID!]!, $action: BulkWorkAction!) { bulkWorkAction(ids: $ids, action: $action) { succeeded failed { id code message } } }'
+const SITE = 'adultWorks offAir twoFactorForStaff staffWithoutTwoFactor'
+export const SITE_SETTINGS = `query SiteSettings { siteSettings { ${SITE} } myTwoFactor { available enabled recoveryCodesLeft required } }`
+export const SET_ADULT_WORKS = `mutation AdultWorks($e: Boolean!, $r: Boolean!) { setAdultWorks(enabled: $e, takesResponsibility: $r) { ${SITE} } }`
+export const SET_TWO_FACTOR_FOR_STAFF = `mutation TwoFactorForStaff($e: Boolean!) { setTwoFactorForStaff(enabled: $e) { ${SITE} } }`
 export const WORK_SOURCES = 'query WorkSources { workSources { source enabled } }'
 export const SET_WORK_SOURCE = 'mutation SetWorkSource($s: WorkSource!, $e: Boolean!) { setWorkSource(source: $s, enabled: $e) }'
 export const SEARCH_WORK_SOURCE = 'query SearchWorkSource($s: WorkSource!, $t: String!) { searchWorkSource(source: $s, text: $t) { source problem hits { externalId title type releaseYear status } } }'
@@ -199,12 +203,13 @@ export const USERS = `query Users($filter: UserFilterInput, $after: String) {
 }`
 export const USER_DETAIL = `query UserDetail($id: ID!) {
   user(id: $id) {
-    ${USER_ROW} permissions
+    ${USER_ROW} permissions twoFactorEnabled
     sessions { id createdAt lastUsedAt userAgent ip }
     securityEvents(limit: 30) { id kind ip userAgent createdAt }
   }
   roles { key name }
 }`
+export const RESET_TWO_FACTOR = 'mutation ResetTwoFactor($id: ID!) { resetUserTwoFactor(userId: $id) }'
 export const UPDATE_USER_STATUS = 'mutation UserStatus($id: ID!, $s: UserStatus!, $r: String) { updateUserStatus(userId: $id, status: $s, reason: $r) { id status } }'
 export const REVOKE_USER_SESSIONS = 'mutation RevokeUserSessions($id: ID!) { revokeUserSessions(userId: $id) }'
 export const ASSIGN_ROLE = 'mutation AssignRole($id: ID!, $role: String!) { assignRole(userId: $id, role: $role) { id roles } }'

@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { BadgeCheck, BookOpen, ChartColumn, DatabaseZap, Flag, GalleryHorizontalEnd, LayoutDashboard, Megaphone, PenTool, ScrollText, Send, ShieldCheck, Tags, Users } from 'lucide-vue-next'
+import { BadgeCheck, BookOpen, ChartColumn, DatabaseZap, Flag, GalleryHorizontalEnd, LayoutDashboard, LockKeyhole, Megaphone, PenTool, ScrollText, Send, ShieldCheck, Tags, Users } from 'lucide-vue-next'
 
 /** Sections of the panel and the permission each one requires. */
 export interface NavItem {
@@ -29,6 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/cargos', label: 'Cargos e permissões', icon: ShieldCheck, group: 'Pessoas', anyOf: ['roles.manage'] },
   { to: '/fontes', label: 'Fontes de dados', icon: DatabaseZap, group: 'Sistema', anyOf: ['sources.manage'] },
   { to: '/envios', label: 'Envios', icon: Send, group: 'Sistema', anyOf: ['deliveries.manage'] },
+  { to: '/seguranca', label: 'Segurança', icon: LockKeyhole, group: 'Sistema', anyOf: ['security.manage'] },
   { to: '/auditoria', label: 'Auditoria', icon: ScrollText, group: 'Sistema', anyOf: ['audit.read'] },
 ]
 

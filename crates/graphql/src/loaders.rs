@@ -22,6 +22,7 @@ fn clone_err(e: &AppError) -> AppError {
     match e {
         AppError::Validation(f) => AppError::Validation(f.clone()),
         AppError::Unauthenticated => AppError::Unauthenticated,
+        AppError::TwoFactorRequired => AppError::TwoFactorRequired,
         AppError::Forbidden => AppError::Forbidden,
         AppError::NotFound(w) => AppError::NotFound(w),
         AppError::Conflict(m) => AppError::Conflict(m.clone()),

@@ -449,6 +449,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             <select
               id="classificacao-etaria"
               v-model="form.contentRating"
+              :aria-describedby="form.contentRating === 'MATURE' ? 'classificacao-dica' : undefined"
               class="input"
             >
               <option
@@ -459,6 +460,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                 {{ l }}
               </option>
             </select>
+            <p
+              v-if="form.contentRating === 'MATURE'"
+              id="classificacao-dica"
+              class="hint"
+            >
+              Só vai ao ar enquanto as obras adultas estiverem liberadas em Segurança.
+            </p>
           </div>
           <div class="field">
             <label for="idioma">Idioma original</label>

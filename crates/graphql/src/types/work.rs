@@ -78,6 +78,11 @@ impl WorkNode {
     async fn share_description(&self) -> &str {
         &self.0.share_description
     }
+    /// For adults, while those works are off for the whole site: nobody sees
+    /// it, even if published.
+    async fn off_air(&self) -> bool {
+        self.0.off_air
+    }
     /// Readers see when its next chapters come out.
     async fn show_schedule(&self) -> bool {
         self.0.show_schedule

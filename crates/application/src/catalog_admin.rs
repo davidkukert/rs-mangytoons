@@ -122,6 +122,7 @@ pub fn error_code(e: &AppError) -> &'static str {
     match e {
         AppError::Validation(_) => "BAD_USER_INPUT",
         AppError::Unauthenticated => "UNAUTHENTICATED",
+        AppError::TwoFactorRequired => "TWO_FACTOR_REQUIRED",
         AppError::Forbidden => "FORBIDDEN",
         AppError::NotFound(_) => "NOT_FOUND",
         AppError::Conflict(_) => "CONFLICT",
@@ -387,6 +388,9 @@ impl App {
         }
         if before.publication_status == status {
             return Ok(before);
+        }
+        if status == PublicationStatus::Published && before.off_air {
+            return Err(AppError::Conflict("works for adults are off".into()));
         }
         let action = match status {
             PublicationStatus::Published => "work.published",

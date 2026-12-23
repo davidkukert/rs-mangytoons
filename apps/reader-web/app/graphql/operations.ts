@@ -175,7 +175,7 @@ export const MY_HISTORY = `query MyHistory($after: String) {
 export const CLEAR_HISTORY = `mutation ClearHistory { clearReadingHistory }`
 
 export const ME = `query Me { me { ${USER} } }`
-export const LOGIN = `mutation Login($login: String!, $password: String!) { login(input: { login: $login, password: $password }) { ${AUTH} } }`
+export const LOGIN = `mutation Login($i: LoginInput!) { login(input: $i) { ${AUTH} } }`
 export const REGISTER = `mutation Register($i: RegisterInputGql!) { register(input: $i) { ${AUTH} } }`
 export const LOGOUT = `mutation Logout { logout }`
 export const MY_DATA = 'query MyData { myData }'

@@ -13,6 +13,7 @@ identidade visual compartilhada pelo leitor e pelo painel. Os dois apps a usam c
 | `app/assets/css/base.css` | Reset, tipografia, utilitários (`stack`, `cluster`, `container`, `sr-only`) e as classes base (`.btn`, `.input`, `.field`, `.card`, `.chip`, `.badge`, `.alert`, `.table`, `.skeleton`) |
 | `app/components/Ui*.vue` | Componentes (importados automaticamente) |
 | `app/composables/useUiToast.ts` | Fila de notificações exibida por `<UiToastHost>` |
+| `app/composables/useDeviceId.ts` | Nome aleatório deste navegador, para o progresso e o aviso de aparelho novo |
 | `app/utils/ui.ts` | Tipos compartilhados (`UiOption`, `UiMenuEntry`, `UiTab`, `UiTone`) |
 | `app/utils/images.ts` | `srcsetOf(image)` e `smallestUrl(image, minWidth)` para as cópias reduzidas das capas (`Image.variants`) |
 | `gallery/UiGallery.vue` | Galeria em `/_ui` (só em desenvolvimento ou com `NUXT_UI_GALLERY=1`) |
@@ -49,6 +50,8 @@ Para ler a cor resolvida em JavaScript, use `getComputedStyle(el).backgroundColo
 | `UiTabs` | Abas; o conteúdo de cada aba vai num slot com o nome do `value` |
 | `UiOrderedList` | Linhas em ordem escolhida pela pessoa, movidas com botões (`v-model`, `label`); conteúdo no slot padrão e ações no slot `actions` |
 | `UiTooltip` | Dica curta no hover e no foco |
+| `UiQrCode` | QR em SVG, sempre preto no branco (`text`, `label`) |
+| `UiTwoFactor` | Ligar, desligar e renovar códigos da verificação em duas etapas; recebe `status`, `request` e `describeError` do app |
 | `UiToastHost` + `useUiToast()` | Notificações temporárias (`success`, `error`, `info`) |
 | `UiSpinner` | Indicador de carregamento |
 

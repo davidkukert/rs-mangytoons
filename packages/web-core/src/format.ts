@@ -52,6 +52,11 @@ export function formatDateTime(iso: string | null | undefined): string {
 
 /** Answers of the API that people meet in normal use. */
 const KNOWN: Record<string, string> = {
+  'works for adults are off': 'As obras adultas estão desativadas. Quem cuida da segurança do site pode liberá-las no painel.',
+  'the panel asks for two-step sign-in': 'O painel exige a verificação em duas etapas.',
+  'turn on your own two-step sign-in first': 'Ligue primeiro a sua verificação em duas etapas, em Minha conta.',
+  'two-step sign-in is already on': 'A verificação em duas etapas já está ligada. Atualize a página.',
+  'two-step sign-in is off': 'A verificação em duas etapas já está desligada. Atualize a página.',
   'the payment provider did not answer': 'O meio de pagamento não respondeu. Tente de novo em instantes.',
   'the time to give up is over': 'O prazo para desistir desta compra terminou.',
   'the order was not paid': 'Esta compra não está paga.',

@@ -42,6 +42,10 @@ pub fn test_config_with(extra: &[(&str, &str)]) -> api::config::Config {
         ("S3_BUCKET", "test-media"),
         ("S3_ACCESS_KEY", "test"),
         ("S3_SECRET_KEY", "test-secret"),
+        (
+            "TWO_FACTOR_KEY",
+            "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+        ),
         ("MEDIA_MAX_FILE_BYTES", "200000"),
         ("MAX_UPLOAD_REQUEST_BYTES", "2000000"),
     ];

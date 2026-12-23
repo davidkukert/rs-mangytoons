@@ -282,6 +282,7 @@ async function bulk(a: (typeof ACTIONS)[number]) {
           <PubBadge
             :status="row.publicationStatus"
             :deleted="!!row.deletedAt"
+            :off-air="row.offAir"
           />
         </template>
         <template #cell-updatedAt="{ row }">

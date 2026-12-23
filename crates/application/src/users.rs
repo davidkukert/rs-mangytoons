@@ -23,7 +23,11 @@ use crate::{
 pub struct UserProfile {
     pub user: User,
     pub roles: Vec<String>,
+    /// What the account can do now: nothing in the panel while
+    /// `needs_two_factor`.
     pub permissions: Vec<Permission>,
+    /// The panel asks for two-step sign-in, and it isn't on yet.
+    pub needs_two_factor: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -84,10 +88,15 @@ impl App {
         let roles = repos::users::role_keys(&self.db, id).await?;
         let mut permissions = repos::users::permissions(&self.db, id).await?;
         permissions.sort_by_key(|p| p.as_str());
+        let needs_two_factor = repos::two_factor::is_missing(&self.db, id).await?;
+        if needs_two_factor {
+            permissions.clear();
+        }
         Ok(Some(UserProfile {
             user,
             roles,
             permissions,
+            needs_two_factor,
         }))
     }
 
@@ -183,7 +192,7 @@ impl App {
 
     /// Guards against privilege escalation: only role managers may act on
     /// accounts that themselves have administrative access.
-    async fn ensure_can_manage(&self, actor: &Actor, target: Uuid) -> AppResult<Uuid> {
+    pub(crate) async fn ensure_can_manage(&self, actor: &Actor, target: Uuid) -> AppResult<Uuid> {
         let me = actor.require(Permission::UsersManage)?;
         if me == target {
             return Err(AppError::Conflict(

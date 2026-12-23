@@ -8,6 +8,9 @@ pub enum AppError {
     Validation(Vec<FieldError>),
     #[error("authentication required")]
     Unauthenticated,
+    /// The password is right; the code of the second step is missing.
+    #[error("two-step code required")]
+    TwoFactorRequired,
     #[error("not allowed")]
     Forbidden,
     #[error("{0} not found")]

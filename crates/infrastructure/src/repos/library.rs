@@ -11,7 +11,8 @@ use uuid::Uuid;
 use domain::Timestamp;
 
 /// Works visible to readers (joined as `w`).
-pub(super) const VISIBLE_WORK: &str = "w.deleted_at IS NULL AND w.publication_status = 'published'";
+pub(super) const VISIBLE_WORK: &str =
+    "w.deleted_at IS NULL AND w.publication_status = 'published' AND NOT w.off_air";
 /// Chapters visible to readers (joined as `c`).
 pub(super) const VISIBLE_CHAPTER: &str =
     "c.deleted_at IS NULL AND c.publication_status = 'published'";
@@ -558,7 +559,7 @@ pub async fn recommendations<'e>(
 
 pub async fn popular<'e>(db: impl PgExecutor<'e>, limit: i64) -> sqlx::Result<Vec<Uuid>> {
     sqlx::query_scalar(
-        "SELECT id FROM works WHERE deleted_at IS NULL AND publication_status = 'published' \
+        "SELECT id FROM works WHERE deleted_at IS NULL AND publication_status = 'published' AND NOT off_air \
          ORDER BY view_count DESC, id DESC LIMIT $1",
     )
     .bind(limit)

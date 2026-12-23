@@ -6,7 +6,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 // Third-party packages used by the layer are installed in each consuming app
 // (the layer has no node_modules of its own). Point them at the app's copy so
 // Vite and TypeScript resolve a single instance.
-const SHARED_DEPS = ['reka-ui', 'lucide-vue-next']
+const SHARED_DEPS = ['reka-ui', 'lucide-vue-next', 'uqr']
 
 // Fonts, tokens and base styles always load before the app's own CSS.
 const STYLES = ['app/assets/css/fonts.css', 'app/assets/css/tokens.css', 'app/assets/css/base.css'].map(here)

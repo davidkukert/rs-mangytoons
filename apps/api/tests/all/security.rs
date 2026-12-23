@@ -57,6 +57,10 @@ fn admin_operations() -> Vec<String> {
         // users and roles
         format!("mutation {{ updateUserStatus(userId: \"{n}\", status: SUSPENDED) {{ id }} }}"),
         format!("mutation {{ revokeUserSessions(userId: \"{n}\") }}"),
+        format!("mutation {{ resetUserTwoFactor(userId: \"{n}\") }}"),
+        "query { siteSettings { adultWorks } }".into(),
+        "mutation { setAdultWorks(enabled: true) { adultWorks } }".into(),
+        "mutation { setTwoFactorForStaff(enabled: true) { twoFactorForStaff } }".into(),
         format!("mutation {{ assignRole(userId: \"{n}\", role: \"editor\") {{ id }} }}"),
         format!("mutation {{ removeRole(userId: \"{n}\", role: \"editor\") {{ id }} }}"),
         r#"mutation { createRole(key: "revisor", input: { name: "Revisor", permissions: [] }) { id } }"#.into(),

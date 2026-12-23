@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, LogOut, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from 'lucide-vue-next'
+import { ChevronRight, LogOut, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, UserRound } from 'lucide-vue-next'
 import { navSections, roleSummary, sectionFor } from '~/utils/navigation'
 
 const { user, permissions, logout } = useSession()
@@ -63,6 +63,7 @@ const themeItems = computed<UiMenuEntry[]>(() => ADMIN_THEMES.map(t => ({
 })))
 const role = computed(() => roleSummary(user.value?.roles ?? []))
 const accountItems = computed<UiMenuEntry[]>(() => [
+  { label: 'Minha conta', icon: UserRound, onSelect: () => void navigateTo('/minha-conta') },
   { label: 'Sair', icon: LogOut, danger: true, onSelect: signOut },
 ])
 const initials = computed(() => {

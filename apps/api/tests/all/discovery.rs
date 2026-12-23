@@ -100,6 +100,7 @@ async fn suggestions_say_why_and_can_be_turned_off(pool: PgPool) {
     );
 
     // works for adults only come to who already has one
+    sql(&app, "UPDATE site_settings SET adult_works = true").await;
     sql(&app, "UPDATE works SET content_rating = 'mature' WHERE id = '0193f000-0000-7000-8000-000000000502'").await;
     assert_eq!(suggestions(&app, &s).await.len(), 1);
 

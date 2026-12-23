@@ -1072,6 +1072,15 @@ input LoginInput {
 	"""
 	login: String!
 	password: String!
+	"""
+	Asked by the error `TWO_FACTOR_REQUIRED`: the code of the authenticator
+	app, or a recovery code.
+	"""
+	code: String
+	"""
+	Random name that the app keeps in the device, to warn about new ones.
+	"""
+	device: String
 }
 
 """
@@ -1724,6 +1733,16 @@ type Mutation {
 	"""
 	deleteAnnouncement(id: ID!): Boolean!
 	"""
+	Off: works for adults can't be published, and the published ones go off
+	the air without losing anything. Turning it on needs
+	`takesResponsibility`, for the age check that the law asks for.
+	"""
+	setAdultWorks(enabled: Boolean!, takesResponsibility: Boolean! = false): SiteSettings!
+	"""
+	Who turns it on needs to have the second step already.
+	"""
+	setTwoFactorForStaff(enabled: Boolean!): SiteSettings!
+	"""
 	Requires `sources.manage`.
 	"""
 	setWorkSource(source: WorkSource!, enabled: Boolean!): Boolean!
@@ -1742,6 +1761,26 @@ type Mutation {
 	reading progress. The browser sends each only once a day.
 	"""
 	countReading(chapterId: ID!, finished: Boolean! = false): Boolean!
+	"""
+	Nothing changes until `confirmTwoFactor`.
+	"""
+	startTwoFactor(password: String!): TwoFactorSetup!
+	"""
+	Turns it on with a first code, ends the other sessions and returns the
+	recovery codes, which can't be seen again.
+	"""
+	confirmTwoFactor(code: String!): [String!]!
+	"""
+	New recovery codes in place of the old ones.
+	"""
+	renewRecoveryCodes(password: String!, code: String!): [String!]!
+	disableTwoFactor(password: String!, code: String!): Boolean!
+	"""
+	For who lost the phone and the recovery codes: turns it off and ends
+	the sessions. Requires `users.manage`, and `roles.manage` for accounts
+	of the team.
+	"""
+	resetUserTwoFactor(userId: ID!): Boolean!
 }
 
 """
@@ -2349,6 +2388,10 @@ type Query {
 	"""
 	announcements(all: Boolean! = false): [Announcement!]!
 	"""
+	Requires `security.manage`, like the changes.
+	"""
+	siteSettings: SiteSettings!
+	"""
 	Public catalogs and whether they are on. Requires `works.manage` or
 	`sources.manage`.
 	"""
@@ -2371,6 +2414,7 @@ type Query {
 	What is read, only in sums. Requires `stats.view`.
 	"""
 	siteStats(days: Int! = 30, workId: ID): SiteStats!
+	myTwoFactor: TwoFactor!
 	"""
 	Requires `users.read`.
 	"""
@@ -2658,6 +2702,10 @@ input RegisterInputGql {
 	username: String!
 	displayName: String
 	password: String!
+	"""
+	Random name that the app keeps in the device, to warn about new ones.
+	"""
+	device: String
 }
 
 """
@@ -2835,6 +2883,28 @@ type Session {
 	Whether this is the session making the request.
 	"""
 	current: Boolean!
+}
+
+"""
+Choices that hold for the whole site.
+"""
+type SiteSettings {
+	"""
+	Works for adults can be published. Starts off.
+	"""
+	adultWorks: Boolean!
+	"""
+	Published works that nobody sees while they are off.
+	"""
+	offAir: Int!
+	"""
+	The panel only opens for who signs in with two steps. Starts off.
+	"""
+	twoFactorForStaff: Boolean!
+	"""
+	Active accounts with access to the panel and without the second step.
+	"""
+	staffWithoutTwoFactor: Int!
 }
 
 type SiteStats {
@@ -3017,6 +3087,33 @@ type TopWork {
 }
 
 """
+Sign-in in two steps of the caller.
+"""
+type TwoFactor {
+	"""
+	The site offers it.
+	"""
+	available: Boolean!
+	enabled: Boolean!
+	recoveryCodesLeft: Int!
+	"""
+	The panel asks for it: this account can't turn it off.
+	"""
+	required: Boolean!
+}
+
+"""
+What the authenticator app needs; can't be seen again.
+"""
+type TwoFactorSetup {
+	secret: String!
+	"""
+	`otpauth:` address, to show as a QR code.
+	"""
+	uri: String!
+}
+
+"""
 A draft waiting for its scheduled publication.
 """
 type UpcomingChapter {
@@ -3101,6 +3198,15 @@ type User {
 	Gets suggestions made from what they read. On until turned off.
 	"""
 	recommendationsEnabled: Boolean!
+	"""
+	The panel asks for two-step sign-in and this account hasn't turned it
+	on: until then, it has no permissions.
+	"""
+	needsTwoFactor: Boolean!
+	"""
+	Signs in with two steps. Of other people: requires `users.read`.
+	"""
+	twoFactorEnabled: Boolean!
 	createdAt: DateTime!
 	lastLoginAt: DateTime
 	"""
@@ -3177,6 +3283,11 @@ type Work {
 	Empty when it is made from the synopsis.
 	"""
 	shareDescription: String!
+	"""
+	For adults, while those works are off for the whole site: nobody sees
+	it, even if published.
+	"""
+	offAir: Boolean!
 	"""
 	Readers see when its next chapters come out.
 	"""

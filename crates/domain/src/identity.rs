@@ -82,6 +82,11 @@ text_enum! {
         PasswordResetCompleted => "password_reset_completed",
         PasswordChanged => "password_changed",
         AccountDeleted => "account_deleted",
+        TwoFactorEnabled => "two_factor_enabled",
+        TwoFactorDisabled => "two_factor_disabled",
+        RecoveryCodeUsed => "recovery_code_used",
+        RecoveryCodesRenewed => "recovery_codes_renewed",
+        NewDevice => "new_device",
         RateLimited => "rate_limited",
         PermissionDenied => "permission_denied",
     }

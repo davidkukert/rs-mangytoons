@@ -1,4 +1,4 @@
-use application::auth::RegisterInput;
+use application::auth::{Credentials, RegisterInput};
 use async_graphql::{Context, InputObject, Json, Object, ID};
 
 use crate::{
@@ -18,6 +18,9 @@ pub struct RegisterInputGql {
     pub display_name: Option<String>,
     #[graphql(validator(max_length = 128))]
     pub password: String,
+    /// Random name that the app keeps in the device, to warn about new ones.
+    #[graphql(validator(max_length = 64))]
+    pub device: Option<String>,
 }
 
 #[derive(InputObject)]
@@ -27,6 +30,13 @@ pub struct LoginInput {
     pub login: String,
     #[graphql(validator(max_length = 128))]
     pub password: String,
+    /// Asked by the error `TWO_FACTOR_REQUIRED`: the code of the authenticator
+    /// app, or a recovery code.
+    #[graphql(validator(max_length = 32))]
+    pub code: Option<String>,
+    /// Random name that the app keeps in the device, to warn about new ones.
+    #[graphql(validator(max_length = 64))]
+    pub device: Option<String>,
 }
 
 #[derive(InputObject)]
@@ -69,6 +79,7 @@ impl AuthMutation {
             username: input.username,
             display_name: input.display_name,
             password: input.password,
+            device: input.device,
         };
         Ok(ctx.app().register(ctx.actor(), input).await.gql()?.into())
     }
@@ -76,7 +87,15 @@ impl AuthMutation {
     async fn login(&self, ctx: &Context<'_>, input: LoginInput) -> GqlResult<AuthPayload> {
         Ok(ctx
             .app()
-            .login(ctx.actor(), &input.login, &input.password)
+            .login(
+                ctx.actor(),
+                Credentials {
+                    login: input.login,
+                    password: input.password,
+                    code: input.code,
+                    device: input.device,
+                },
+            )
             .await
             .gql()?
             .into())

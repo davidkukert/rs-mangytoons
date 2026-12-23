@@ -21,6 +21,7 @@ text_enum! {
         SourcesManage => "sources.manage",
         AdsManage => "ads.manage",
         StatsView => "stats.view",
+        SecurityManage => "security.manage",
     }
 }
 

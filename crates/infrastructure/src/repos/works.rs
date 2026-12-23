@@ -5,7 +5,7 @@ use domain::catalog::{CreatorRole, PublicationStatus, Work, WorkStatus, WorkType
 use sqlx::{PgExecutor, Postgres, QueryBuilder};
 use uuid::Uuid;
 
-pub const WORK_COLUMNS: &str = "w.id, w.slug, w.title, w.alt_titles, w.synopsis, w.synopsis_untranslated, w.share_title, w.share_description, w.show_schedule, w.work_type, \
+pub const WORK_COLUMNS: &str = "w.id, w.slug, w.title, w.alt_titles, w.synopsis, w.synopsis_untranslated, w.share_title, w.share_description, w.show_schedule, w.off_air, w.work_type, \
     w.status, w.publication_status, w.original_language, w.origin_country, w.release_year, \
     w.content_rating, w.reading_direction, w.cover_media_id, w.metadata, w.view_count, w.rating_count, w.rating_sum, \
     w.published_at, w.last_chapter_at, w.created_by, w.updated_by, w.created_at, w.updated_at, \
@@ -49,6 +49,8 @@ pub struct Visibility {
     pub publication: Vec<PublicationStatus>,
     pub include_deleted: bool,
     pub only_deleted: bool,
+    /// Works for adults while those are off.
+    pub include_off_air: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -81,6 +83,9 @@ fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &WorkQuery) {
         qb.push(" AND w.deleted_at IS NOT NULL");
     } else if !vis.include_deleted {
         qb.push(" AND w.deleted_at IS NULL");
+    }
+    if !vis.include_off_air {
+        qb.push(" AND NOT w.off_air");
     }
     let publication: Vec<&str> = if vis.publication.is_empty() {
         vec![PublicationStatus::Published.as_str()]

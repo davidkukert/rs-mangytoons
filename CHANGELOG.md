@@ -31,6 +31,27 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - O início mostra "Para você", com o motivo de cada sugestão ("Porque você leu…"). Dá para
   desligar no perfil. Obras abandonadas não influenciam, e nada disso é usado em anúncios.
 
+### Segurança das contas
+
+- **Verificação em duas etapas**, opcional, com aplicativo autenticador e 10 códigos de
+  recuperação: no perfil, para leitores, e em "Minha conta", no painel. Precisa da variável
+  nova `TWO_FACTOR_KEY`, gerada por `api generate-two-factor-key`.
+- Nova página "Segurança" no painel, para exigir as duas etapas de toda a equipe. **Começa
+  opcional.** Nova permissão `security.manage`, só do administrador no início.
+- Quem perdeu o celular e os códigos: em "Usuários", desligue as duas etapas da conta. Para o
+  único administrador, `api reset-two-factor EMAIL` no servidor.
+- E-mail quando a conta entra em um aparelho novo, e quando as duas etapas são ligadas ou
+  desligadas.
+- Quem ligar as duas etapas precisa do aplicativo Android desta versão: o anterior não sabe
+  pedir o código.
+
+### Obras adultas
+
+- **Vêm desativadas.** Dá para cadastrá-las como rascunho, mas não publicar, e **as que já
+  estavam publicadas saem do ar ao atualizar**, sem perder nada: voltam como estavam quando
+  você liberar em "Segurança". Antes, a lei (ECA Digital) exige um serviço de verificação de
+  idade, que o Mangytoons ainda não tem, e a orientação de um advogado.
+
 ### Corrigido
 
 - No "Painel", abrir a tabela do gráfico em tela pequena deixava a página mais larga que a

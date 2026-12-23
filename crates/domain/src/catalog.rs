@@ -105,6 +105,8 @@ pub struct Work {
     pub share_description: String,
     /// Readers see when its next chapters come out.
     pub show_schedule: bool,
+    /// For adults, while those are off for the whole site: nobody sees it.
+    pub off_air: bool,
     pub work_type: WorkType,
     pub status: WorkStatus,
     pub publication_status: PublicationStatus,
@@ -133,7 +135,9 @@ pub struct Work {
 impl Work {
     /// Whether anonymous readers may see this work.
     pub fn is_publicly_visible(&self) -> bool {
-        self.deleted_at.is_none() && self.publication_status == PublicationStatus::Published
+        self.deleted_at.is_none()
+            && self.publication_status == PublicationStatus::Published
+            && !self.off_air
     }
 
     pub fn shared_title(&self) -> &str {

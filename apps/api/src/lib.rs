@@ -112,6 +112,12 @@ pub async fn build_state_with(
     sources: Arc<dyn WorkSources>,
     storage: Arc<dyn ObjectStorage>,
 ) -> anyhow::Result<state::AppState> {
+    let two_factor_key = config
+        .two_factor_key
+        .as_ref()
+        .map(|k| infrastructure::two_factor::TwoFactorKey::new(&k.0).map(Arc::new))
+        .transpose()
+        .map_err(|e| anyhow::anyhow!("TWO_FACTOR_KEY: {e}"))?;
     let settings = application::Settings {
         access_token_ttl: Duration::from_secs(config.access_token_ttl_secs),
         refresh_token_ttl: Duration::from_secs(config.refresh_token_ttl_secs),
@@ -119,6 +125,7 @@ pub async fn build_state_with(
         reader_public_url: config.reader_public_url.clone(),
         media_url_ttl: Duration::from_secs(config.media_url_ttl_secs),
         media_max_file_bytes: config.media_max_file_bytes,
+        two_factor_key,
         ..Default::default()
     };
     let app = application::App::new(

@@ -5,7 +5,14 @@ definePageMeta({ layout: 'blank' })
 useHead({ title: 'Entrar — Mangytoons Admin' })
 const { login, permissions } = useSession()
 const route = useRoute()
-const form = reactive({ login: '', password: '' })
+const form = reactive({ login: '', password: '', code: '' })
+/** the password is right; the account asks for the second step */
+const asksCode = ref(false)
+function back() {
+  asksCode.value = false
+  form.code = ''
+  error.value = null
+}
 const error = ref<unknown>(null)
 const busy = ref(false)
 
@@ -13,12 +20,19 @@ async function submit() {
   busy.value = true
   error.value = null
   try {
-    await login(form.login.trim(), form.password)
+    await login(form.login.trim(), form.password, form.code)
     const next = typeof route.query.next === 'string' && route.query.next.startsWith('/') && !route.query.next.startsWith('//') ? route.query.next : null
     await navigateTo(next ?? homeFor(permissions.value))
   }
   catch (e) {
-    error.value = e
+    if (e instanceof ApiError && e.code === 'TWO_FACTOR_REQUIRED') {
+      asksCode.value = true
+      await nextTick()
+      document.getElementById('codigo')?.focus()
+    }
+    else {
+      error.value = e
+    }
   }
   finally {
     busy.value = false
@@ -27,7 +41,8 @@ async function submit() {
 
 const message = computed(() => {
   const e = error.value
-  if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') return 'Credenciais inválidas.'
+  if (e instanceof ApiError && e.fieldError('code')) return 'Código incorreto ou já usado.'
+  if (e instanceof ApiError && (e.code === 'UNAUTHENTICATED' || e.fieldError('login'))) return 'Credenciais inválidas.'
   return e ? errorMessage(e) : ''
 })
 </script>
@@ -43,7 +58,33 @@ const message = computed(() => {
       {{ message }}
     </div>
     <form @submit.prevent="submit">
-      <div class="field">
+      <div
+        v-if="asksCode"
+        class="field"
+      >
+        <label for="codigo">Código do aplicativo autenticador</label>
+        <input
+          id="codigo"
+          v-model="form.code"
+          class="input"
+          autocomplete="one-time-code"
+          autocapitalize="characters"
+          spellcheck="false"
+          maxlength="32"
+          aria-describedby="codigo-dica"
+          required
+        >
+        <p
+          id="codigo-dica"
+          class="hint"
+        >
+          Sem o celular? Use um código de recuperação.
+        </p>
+      </div>
+      <div
+        v-if="!asksCode"
+        class="field"
+      >
         <label for="login">E-mail ou usuário</label>
         <input
           id="login"
@@ -53,7 +94,10 @@ const message = computed(() => {
           required
         >
       </div>
-      <div class="field">
+      <div
+        v-if="!asksCode"
+        class="field"
+      >
         <label for="senha">Senha</label>
         <input
           id="senha"
@@ -66,9 +110,17 @@ const message = computed(() => {
       </div>
       <button
         class="btn btn-primary"
-        :disabled="busy || !form.login || !form.password"
+        :disabled="busy || !form.login || !form.password || (asksCode && !form.code.trim())"
       >
         {{ busy ? 'Entrando…' : 'Entrar' }}
+      </button>
+      <button
+        v-if="asksCode"
+        class="btn btn-ghost"
+        type="button"
+        @click="back"
+      >
+        Voltar
       </button>
     </form>
   </section>

@@ -44,6 +44,34 @@ query { me { id username permissions } mySessions { id current lastUsedAt userAg
 `login` retorna o mesmo erro para usuário inexistente e senha errada, e verifica um
 hash fictício quando a conta não existe (evita enumeração por tempo de resposta).
 
+## Verificação em duas etapas
+
+Opcional para cada conta. Precisa de `TWO_FACTOR_KEY` no servidor; sem ela,
+`myTwoFactor.available` é `false` e ninguém consegue ligar.
+
+| Operação | O que faz |
+|----------|-----------|
+| `myTwoFactor` | se o site oferece, se está ligada, quantos códigos de recuperação restam e se o painel exige |
+| `startTwoFactor(password)` | chave nova e o endereço `otpauth:` para o QR; nada muda ainda |
+| `confirmTwoFactor(code)` | liga com o primeiro código do aplicativo, encerra as **outras** sessões e devolve 10 códigos de recuperação, que não aparecem de novo |
+| `renewRecoveryCodes(password, code)` | troca todos os códigos de recuperação |
+| `disableTwoFactor(password, code)` | desliga; `CONFLICT` se o painel exige |
+| `resetUserTwoFactor(userId)` | para quem perdeu o celular e os códigos: desliga, encerra as sessões, avisa por e-mail e registra na auditoria. `users.manage` (e `roles.manage` para contas da equipe) |
+
+**Entrar:** `login` com a senha certa e sem código responde `TWO_FACTOR_REQUIRED`. Repita
+com `code`: o código do aplicativo ou um de recuperação. Código errado: `BAD_USER_INPUT` no
+campo `code`. Cada código vale uma vez, e o do aplicativo aceita 30 s de diferença no relógio.
+
+**Painel:** com `setTwoFactorForStaff(true)`, quem tem cargo e ainda não ligou perde na hora
+todas as permissões e vê `me.needsTwoFactor: true`; ao ligar, elas voltam. Só liga a
+exigência quem já usa a própria. O único administrador sem celular e sem códigos volta com
+`api reset-two-factor EMAIL`, no servidor.
+
+**Aparelho novo:** `login` e `register` aceitam `device`, um nome aleatório que o
+aplicativo guarda. Entrar em um que a conta nunca usou gera o evento `new_device` e um e-mail.
+Sem `device`, o navegador faz esse papel. Contas antigas são comparadas com as sessões que já
+tinham. O banco guarda só o *hash*, apagado depois de seis meses sem uso.
+
 ## Cargos e permissões
 
 | Permissão | admin | editor | moderator | reader |
@@ -60,6 +88,7 @@ hash fictício quando a conta não existe (evita enumeração por tempo de respo
 | `sources.manage` | ✔ | | | |
 | `ads.manage` | ✔ | | | |
 | `stats.view` | ✔ | | | |
+| `security.manage` | ✔ | | | |
 | `chapters.manage` / `media.upload` | ✔ | ✔ | | |
 | `users.read` / `users.manage` | ✔ | | ✔ | |
 | `roles.manage` | ✔ | | | |
@@ -86,6 +115,7 @@ de exibição e as preferências com `updateProfile`.
 | Operação | Limite |
 |----------|--------|
 | `login` | 30/15 min por IP e 10/15 min por conta (zerado após sucesso) |
+| códigos da segunda etapa | 10/h por conta (zerado após acerto) |
 | `register` | 10/h por IP |
 | `requestPasswordReset` | 10/h por IP; 3/h por e-mail (excedente é descartado silenciosamente) |
 | `resetPassword` | 20/h por IP |
@@ -97,8 +127,8 @@ Excesso retorna `RATE_LIMITED` com `extensions.retryAfter`.
 ## Eventos de segurança
 
 `security_events` registra: cadastro, login com sucesso/falha/bloqueado, logout,
-refresh, revogação de sessões, pedido/conclusão de reset, troca de senha e
-rate limit. Os detalhes nunca contêm senhas ou tokens.
+refresh, revogação de sessões, pedido/conclusão de reset, troca de senha, segunda etapa
+(ligada, desligada, código de recuperação usado ou trocado), aparelho novo e rate limit. Os detalhes nunca contêm senhas ou tokens.
 
 ## E-mail
 

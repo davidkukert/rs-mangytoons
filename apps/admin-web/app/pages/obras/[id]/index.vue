@@ -220,6 +220,7 @@ onMounted(() => {
               <PubBadge
                 :status="work.publicationStatus"
                 :deleted="!!work.deletedAt"
+                :off-air="work.offAir"
               />
               <span class="muted">/{{ work.slug }} · atualizada {{ relativeTime(work.updatedAt) }}</span>
             </div>

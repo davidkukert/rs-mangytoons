@@ -10,5 +10,6 @@ pub mod repos;
 pub mod seed;
 pub mod sources;
 pub mod storage;
+pub mod two_factor;
 
 pub use db::{Db, Tx, MIGRATOR};

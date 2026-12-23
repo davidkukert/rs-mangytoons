@@ -30,12 +30,17 @@ export function useSession() {
     }
   }
 
+  /** The account again, after something changed what it can do. */
+  async function reload() {
+    user.value = (await api.request<{ me: AdminUser | null }>(ME)).me
+  }
+
   /** Signs in; accounts without `admin.access` are rejected. */
-  async function login(login: string, password: string) {
-    const d = await api.request<{ login: AuthPayload }>(LOGIN, { login, password }, { anonymous: true })
+  async function login(login: string, password: string, code?: string) {
+    const d = await api.request<{ login: AuthPayload }>(LOGIN, { i: { login, password, code: code || null, device: useDeviceId() } }, { anonymous: true })
     const { user: u, ...t } = d.login
     persistTokens(t)
-    if (!u.permissions.includes('admin.access')) {
+    if (!u.permissions.includes('admin.access') && !u.needsTwoFactor) {
       await logout()
       throw new ApiError('Esta conta não tem acesso ao painel.', { code: 'NO_ADMIN_ACCESS' })
     }
@@ -53,5 +58,5 @@ export function useSession() {
     user.value = null
   }
 
-  return { user, permissions, signedIn, ready, can, init, login, logout }
+  return { user, permissions, signedIn, ready, can, init, reload, login, logout }
 }

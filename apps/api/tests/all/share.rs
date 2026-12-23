@@ -104,6 +104,10 @@ async fn a_work_is_described_and_escaped(pool: PgPool) {
         .contains("Leia Café na Lua no Mangytoons."));
 
     // for adults: no picture, no synopsis, not in search engines
+    sqlx::query("UPDATE site_settings SET adult_works = true")
+        .execute(&pool)
+        .await
+        .unwrap();
     sqlx::query("UPDATE works SET content_rating = 'mature', synopsis = 'segredo', synopsis_untranslated = false").execute(&pool).await.unwrap();
     let page = head(&app, &path).await;
     assert!(

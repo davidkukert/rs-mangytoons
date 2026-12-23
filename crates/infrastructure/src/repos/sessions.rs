@@ -64,7 +64,9 @@ pub async fn find_by_access_hash<'e>(
     sqlx::query_as::<_, Authenticated>(
         "SELECT s.id AS session_id, s.user_id, s.access_expires_at, s.last_used_at, \
            COALESCE((SELECT array_agg(DISTINCT rp.permission_key) FROM user_roles ur \
-             JOIN role_permissions rp ON rp.role_id = ur.role_id WHERE ur.user_id = s.user_id), '{}') AS permissions \
+             JOIN role_permissions rp ON rp.role_id = ur.role_id WHERE ur.user_id = s.user_id \
+               AND (NOT (SELECT two_factor_for_staff FROM site_settings) OR EXISTS (SELECT 1 FROM two_factor t \
+                 WHERE t.user_id = s.user_id AND t.enabled_at IS NOT NULL))), '{}') AS permissions \
          FROM sessions s JOIN users u ON u.id = s.user_id \
          WHERE s.access_token_hash = $1 AND s.revoked_at IS NULL \
            AND u.status = 'active' AND u.deleted_at IS NULL",

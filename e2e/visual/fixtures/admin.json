@@ -10,39 +10,6 @@
     "stats": "/estatisticas"
   },
   "responses": {
-    "20d3481046a6975d7fc5": {
-      "data": {
-        "me": {
-          "id": "01a29880-1b8d-758d-b3be-801431b98d80",
-          "email": "usuario1@example.local",
-          "username": "operador_e2e",
-          "displayName": "operador_e2e",
-          "permissions": [
-            "admin.access",
-            "audit.read",
-            "billing.manage",
-            "chapters.manage",
-            "comments.moderate",
-            "content.purge",
-            "dashboard.read",
-            "media.upload",
-            "reports.manage",
-            "roles.manage",
-            "showcase.manage",
-            "stats.view",
-            "taxonomy.manage",
-            "users.manage",
-            "users.read",
-            "works.manage",
-            "works.publish"
-          ],
-          "roles": [
-            "admin",
-            "reader"
-          ]
-        }
-      }
-    },
     "33bf5aee805b3d08698d": {
       "data": {
         "adminDashboard": {
@@ -352,154 +319,6 @@
             }
           ],
           "upcomingChapters": []
-        }
-      }
-    },
-    "621f6d702803a6aeacef": {
-      "data": {
-        "works": {
-          "totalCount": 5,
-          "pageInfo": {
-            "hasNextPage": false,
-            "endCursor": "eyJzIjoiVXBkYXRlZERlc2MiLCJ2IjoiMjAyNi0xMi0yMSAxNjoxMzowMy45OTI3MDYrMDAiLCJpZCI6IjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDUwMSJ9"
-          },
-          "nodes": [
-            {
-              "id": "0193f000-0000-7000-8000-000000000505",
-              "slug": "rascunho-sem-titulo",
-              "title": "Rascunho Sem Título",
-              "type": "COMIC",
-              "status": "UPCOMING",
-              "publicationStatus": "DRAFT",
-              "updatedAt": "2026-12-21T16:13:10.261035+00:00",
-              "deletedAt": null,
-              "chapterCount": 0,
-              "cover": {
-                "url": "https://media.fixture/80d14e1701422cbb.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/d98c3070a8c396ca.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/597002341bdd2e10.jpg",
-                    "width": 320
-                  }
-                ]
-              },
-              "synopsisUntranslated": false
-            },
-            {
-              "id": "0193f000-0000-7000-8000-000000000504",
-              "slug": "cafe-na-lua",
-              "title": "Café na Lua",
-              "type": "MANGA",
-              "status": "HIATUS",
-              "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T16:13:08.762402+00:00",
-              "deletedAt": null,
-              "chapterCount": 3,
-              "cover": {
-                "url": "https://media.fixture/fe6360bef5f2ceae.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
-                    "width": 320
-                  }
-                ]
-              },
-              "synopsisUntranslated": false
-            },
-            {
-              "id": "0193f000-0000-7000-8000-000000000503",
-              "slug": "o-ultimo-dragao-de-jade",
-              "title": "O Último Dragão de Jade",
-              "type": "MANHUA",
-              "status": "COMPLETED",
-              "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T16:13:07.174078+00:00",
-              "deletedAt": null,
-              "chapterCount": 3,
-              "cover": {
-                "url": "https://media.fixture/5661054e9d8a034d.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/f42c92c8f904e257.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/61cee5817d4235f2.jpg",
-                    "width": 320
-                  }
-                ]
-              },
-              "synopsisUntranslated": false
-            },
-            {
-              "id": "0193f000-0000-7000-8000-000000000502",
-              "slug": "jardim-de-neon",
-              "title": "Jardim de Neon",
-              "type": "MANHWA",
-              "status": "ONGOING",
-              "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T16:13:05.593343+00:00",
-              "deletedAt": null,
-              "chapterCount": 3,
-              "cover": {
-                "url": "https://media.fixture/67ce02ea649ec32d.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/57ecea4604ba569e.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/f5327a60217dcc8c.jpg",
-                    "width": 320
-                  }
-                ]
-              },
-              "synopsisUntranslated": false
-            },
-            {
-              "id": "0193f000-0000-7000-8000-000000000501",
-              "slug": "a-lamina-do-crepusculo",
-              "title": "A Lâmina do Crepúsculo",
-              "type": "MANGA",
-              "status": "ONGOING",
-              "publicationStatus": "PUBLISHED",
-              "updatedAt": "2026-12-21T16:13:03.992706+00:00",
-              "deletedAt": null,
-              "chapterCount": 3,
-              "cover": {
-                "url": "https://media.fixture/3df8ba9b3bda8714.png",
-                "width": 360,
-                "height": 540,
-                "variants": [
-                  {
-                    "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
-                    "width": 160
-                  },
-                  {
-                    "url": "https://media.fixture/3800bde88dd33868.jpg",
-                    "width": 320
-                  }
-                ]
-              },
-              "synopsisUntranslated": false
-            }
-          ]
         }
       }
     },
@@ -1239,7 +1058,42 @@
         }
       }
     },
-    "b73fa88c7e382ae0a327": {
+    "1a9e221693d37449b451": {
+      "data": {
+        "me": {
+          "id": "01a29880-1b8d-758d-b3be-801431b98d80",
+          "email": "usuario1@example.local",
+          "username": "operador_e2e",
+          "displayName": "operador_e2e",
+          "permissions": [
+            "admin.access",
+            "audit.read",
+            "billing.manage",
+            "chapters.manage",
+            "comments.moderate",
+            "content.purge",
+            "dashboard.read",
+            "media.upload",
+            "reports.manage",
+            "roles.manage",
+            "security.manage",
+            "showcase.manage",
+            "stats.view",
+            "taxonomy.manage",
+            "users.manage",
+            "users.read",
+            "works.manage",
+            "works.publish"
+          ],
+          "roles": [
+            "admin",
+            "reader"
+          ],
+          "needsTwoFactor": false
+        }
+      }
+    },
+    "f1023ec9b2437bdd9800": {
       "data": {
         "work": {
           "id": "0193f000-0000-7000-8000-000000000505",
@@ -1282,7 +1136,161 @@
           "sources": [],
           "shareTitle": "",
           "shareDescription": "",
-          "showSchedule": false
+          "showSchedule": false,
+          "offAir": false
+        }
+      }
+    },
+    "12086f65761fa9d510a3": {
+      "data": {
+        "works": {
+          "totalCount": 5,
+          "pageInfo": {
+            "hasNextPage": false,
+            "endCursor": "eyJzIjoiVXBkYXRlZERlc2MiLCJ2IjoiMjAyNi0xMi0yMSAxNjoxMzowMy45OTI3MDYrMDAiLCJpZCI6IjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDUwMSJ9"
+          },
+          "nodes": [
+            {
+              "id": "0193f000-0000-7000-8000-000000000505",
+              "slug": "rascunho-sem-titulo",
+              "title": "Rascunho Sem Título",
+              "type": "COMIC",
+              "status": "UPCOMING",
+              "publicationStatus": "DRAFT",
+              "updatedAt": "2026-12-21T16:13:10.261035+00:00",
+              "deletedAt": null,
+              "chapterCount": 0,
+              "cover": {
+                "url": "https://media.fixture/80d14e1701422cbb.png",
+                "width": 360,
+                "height": 540,
+                "variants": [
+                  {
+                    "url": "https://media.fixture/d98c3070a8c396ca.jpg",
+                    "width": 160
+                  },
+                  {
+                    "url": "https://media.fixture/597002341bdd2e10.jpg",
+                    "width": 320
+                  }
+                ]
+              },
+              "synopsisUntranslated": false,
+              "offAir": false
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000504",
+              "slug": "cafe-na-lua",
+              "title": "Café na Lua",
+              "type": "MANGA",
+              "status": "HIATUS",
+              "publicationStatus": "PUBLISHED",
+              "updatedAt": "2026-12-21T16:13:08.762402+00:00",
+              "deletedAt": null,
+              "chapterCount": 3,
+              "cover": {
+                "url": "https://media.fixture/fe6360bef5f2ceae.png",
+                "width": 360,
+                "height": 540,
+                "variants": [
+                  {
+                    "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
+                    "width": 160
+                  },
+                  {
+                    "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
+                    "width": 320
+                  }
+                ]
+              },
+              "synopsisUntranslated": false,
+              "offAir": false
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000503",
+              "slug": "o-ultimo-dragao-de-jade",
+              "title": "O Último Dragão de Jade",
+              "type": "MANHUA",
+              "status": "COMPLETED",
+              "publicationStatus": "PUBLISHED",
+              "updatedAt": "2026-12-21T16:13:07.174078+00:00",
+              "deletedAt": null,
+              "chapterCount": 3,
+              "cover": {
+                "url": "https://media.fixture/5661054e9d8a034d.png",
+                "width": 360,
+                "height": 540,
+                "variants": [
+                  {
+                    "url": "https://media.fixture/f42c92c8f904e257.jpg",
+                    "width": 160
+                  },
+                  {
+                    "url": "https://media.fixture/61cee5817d4235f2.jpg",
+                    "width": 320
+                  }
+                ]
+              },
+              "synopsisUntranslated": false,
+              "offAir": false
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000502",
+              "slug": "jardim-de-neon",
+              "title": "Jardim de Neon",
+              "type": "MANHWA",
+              "status": "ONGOING",
+              "publicationStatus": "PUBLISHED",
+              "updatedAt": "2026-12-21T16:13:05.593343+00:00",
+              "deletedAt": null,
+              "chapterCount": 3,
+              "cover": {
+                "url": "https://media.fixture/67ce02ea649ec32d.png",
+                "width": 360,
+                "height": 540,
+                "variants": [
+                  {
+                    "url": "https://media.fixture/57ecea4604ba569e.jpg",
+                    "width": 160
+                  },
+                  {
+                    "url": "https://media.fixture/f5327a60217dcc8c.jpg",
+                    "width": 320
+                  }
+                ]
+              },
+              "synopsisUntranslated": false,
+              "offAir": false
+            },
+            {
+              "id": "0193f000-0000-7000-8000-000000000501",
+              "slug": "a-lamina-do-crepusculo",
+              "title": "A Lâmina do Crepúsculo",
+              "type": "MANGA",
+              "status": "ONGOING",
+              "publicationStatus": "PUBLISHED",
+              "updatedAt": "2026-12-21T16:13:03.992706+00:00",
+              "deletedAt": null,
+              "chapterCount": 3,
+              "cover": {
+                "url": "https://media.fixture/3df8ba9b3bda8714.png",
+                "width": 360,
+                "height": 540,
+                "variants": [
+                  {
+                    "url": "https://media.fixture/0cbd870f79dd1c8d.jpg",
+                    "width": 160
+                  },
+                  {
+                    "url": "https://media.fixture/3800bde88dd33868.jpg",
+                    "width": 320
+                  }
+                ]
+              },
+              "synopsisUntranslated": false,
+              "offAir": false
+            }
+          ]
         }
       }
     }

@@ -453,6 +453,10 @@ async fn the_network_goes_only_where_it_may(pool: PgPool) {
     ] {
         assert_eq!(at(None, p).await, (false, slot.map(str::to_owned)), "{p}");
     }
+    sqlx::query("UPDATE site_settings SET adult_works = true")
+        .execute(&pool)
+        .await
+        .unwrap();
     for rating in [
         "UPDATE works SET content_rating = 'suggestive'",
         "UPDATE works SET content_rating = 'mature'",

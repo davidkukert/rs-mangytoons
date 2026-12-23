@@ -28,7 +28,7 @@ pub async fn set_allowed<'e>(
 }
 
 const OPEN: &str = "c.deleted_at IS NULL AND c.publication_status = 'published' \
-    AND w.deleted_at IS NULL AND w.publication_status = 'published' AND w.downloads_allowed";
+    AND w.deleted_at IS NULL AND w.publication_status = 'published' AND NOT w.off_air AND w.downloads_allowed";
 
 /// The ones that are still published, in works that allow it.
 pub async fn still_allowed<'e>(

@@ -1,7 +1,7 @@
 //! Mapping of application errors to GraphQL errors with stable codes.
 //!
 //! Every error carries `extensions.code`:
-//! `BAD_USER_INPUT`, `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`,
+//! `BAD_USER_INPUT`, `UNAUTHENTICATED`, `TWO_FACTOR_REQUIRED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`,
 //! `RATE_LIMITED`, `INTERNAL_SERVER_ERROR` and `GRAPHQL_VALIDATION_FAILED`
 //! (parse/validation errors, added by the HTTP layer).
 
@@ -21,6 +21,8 @@ pub fn to_gql(err: AppError) -> Error {
         }
         AppError::Unauthenticated => Error::new("Authentication required")
             .extend_with(|_, e| e.set("code", "UNAUTHENTICATED")),
+        AppError::TwoFactorRequired => Error::new("The code of the second step is missing")
+            .extend_with(|_, e| e.set("code", "TWO_FACTOR_REQUIRED")),
         AppError::Forbidden => Error::new("You do not have permission to perform this action")
             .extend_with(|_, e| e.set("code", "FORBIDDEN")),
         AppError::NotFound(what) => {

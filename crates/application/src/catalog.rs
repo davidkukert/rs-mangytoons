@@ -101,6 +101,8 @@ impl App {
             creator_id: filter.creator_id,
             language: filter.language,
             visibility: Visibility {
+                include_off_air: !filter.publication_statuses.is_empty()
+                    && actor.has(Permission::WorksManage),
                 publication: filter.publication_statuses,
                 include_deleted: filter.include_deleted,
                 only_deleted: filter.only_deleted,

@@ -14,7 +14,7 @@ const COLLECTION_COLUMNS: &str =
 const ANNOUNCEMENT_COLUMNS: &str =
     "id, message, tone, link_url, link_label, starts_at, ends_at, created_at, updated_at";
 /// Works any reader may open.
-pub(super) const PUBLIC_WORK: &str = "w.deleted_at IS NULL AND w.publication_status = 'published'";
+pub(super) use super::library::VISIBLE_WORK as PUBLIC_WORK;
 
 /// Changes to the showcase run one at a time (until the transaction ends), so
 /// positions and limits hold with several people editing.

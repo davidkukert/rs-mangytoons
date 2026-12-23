@@ -1,4 +1,5 @@
-/** Random per-browser id sent with progress updates (helps debugging sync). */
+/** Random name of this browser: goes with the reading progress, and with the
+ * sign-in, so that the account is warned about new devices. */
 export function useDeviceId(): string {
   const KEY = 'mt.device'
   let id = localStorage.getItem(KEY)

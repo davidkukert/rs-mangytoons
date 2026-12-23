@@ -28,6 +28,8 @@ pub mod policy {
     use super::Limit;
     pub const LOGIN_PER_IP: Limit = Limit::per(30, 15 * 60);
     pub const LOGIN_PER_ACCOUNT: Limit = Limit::per(10, 15 * 60);
+    /// Codes of the second step: a million of them, three valid at a time.
+    pub const SECOND_STEPS_PER_USER: Limit = Limit::per(10, 3600);
     pub const REGISTER_PER_IP: Limit = Limit::per(10, 3600);
     pub const RESET_REQUEST_PER_IP: Limit = Limit::per(10, 3600);
     pub const RESET_REQUEST_PER_ACCOUNT: Limit = Limit::per(3, 3600);

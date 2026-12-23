@@ -57,13 +57,13 @@ export function useSession() {
     }
   }
 
-  async function login(login: string, password: string) {
-    const d = await api.request<{ login: AuthPayload }>(LOGIN, { login, password }, { anonymous: true })
+  async function login(login: string, password: string, code?: string) {
+    const d = await api.request<{ login: AuthPayload }>(LOGIN, { i: { login, password, code: code || null, device: useDeviceId() } }, { anonymous: true })
     adopt(d.login)
   }
 
   async function register(input: { email: string, username: string, displayName?: string, password: string }) {
-    const d = await api.request<{ register: AuthPayload }>(REGISTER, { i: input }, { anonymous: true })
+    const d = await api.request<{ register: AuthPayload }>(REGISTER, { i: { ...input, device: useDeviceId() } }, { anonymous: true })
     adopt(d.register)
   }
 

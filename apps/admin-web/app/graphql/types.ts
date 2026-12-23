@@ -12,6 +12,15 @@ export interface AdminUser {
   displayName: string
   permissions: string[]
   roles: string[]
+  /** the panel stays closed until the second step is on */
+  needsTwoFactor: boolean
+}
+
+export interface SiteSettings {
+  adultWorks: boolean
+  offAir: number
+  twoFactorForStaff: boolean
+  staffWithoutTwoFactor: number
 }
 
 export interface AuthPayload {
@@ -29,6 +38,8 @@ export interface WorkRow {
   type: string
   status: string
   publicationStatus: string
+  /** for adults, while those works are off */
+  offAir: boolean
   updatedAt: string
   deletedAt: string | null
   chapterCount: number

@@ -155,10 +155,11 @@ jobs:
           cargo build -p api
           for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:59000 && break; sleep 2; done
           ./target/debug/api seed
-      - name: Key for the push messages
+      - name: Keys for the push messages and the two-step sign-in
         run: |
           # in place of the empty one: the first line of the file counts
           sed -i "s|^PUSH_PRIVATE_KEY=.*|$(./target/debug/api generate-push-key)|" .env
+          sed -i "s|^TWO_FACTOR_KEY=.*|$(./target/debug/api generate-two-factor-key)|" .env
       - name: Start the API
         run: |
           # every request comes from 127.0.0.1: the per-IP limit would throttle
