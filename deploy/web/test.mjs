@@ -3,7 +3,9 @@
 //   node deploy/web/test.mjs mangytoons-reader:test
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const image = process.argv[2] ?? 'mangytoons-reader:test'
 const id = `mt-web-test-${process.pid}`
@@ -15,9 +17,9 @@ function run(name, ...args) {
   docker('run', '-d', '--rm', '--name', `${id}-${name}`, '--network', id, ...args)
   started.push(name)
 }
-async function reader(name, env) {
+async function reader(name, env, from = image) {
   run(name, '--read-only', '--tmpfs', '/tmp', '--tmpfs', '/var/cache/nginx', '-p', '127.0.0.1::8080',
-    ...Object.entries({ API_URL: 'https://api.example.com/graphql', MEDIA_ORIGIN: 'https://media.example.com', ...env }).flatMap(([k, v]) => ['-e', `${k}=${v}`]), image)
+    ...Object.entries({ API_URL: 'https://api.example.com/graphql', MEDIA_ORIGIN: 'https://media.example.com', ...env }).flatMap(([k, v]) => ['-e', `${k}=${v}`]), from)
   const at = `http://${docker('port', `${id}-${name}`, '8080')}`
   for (let i = 0; i < 50; i++) {
     if (await fetch(`${at}/healthz`).then(r => r.ok, () => false)) return at
@@ -32,12 +34,28 @@ async function get(url) {
 const title = html => html.match(/<title>(.*?)<\/title>/)?.[1]
 
 docker('network', 'create', id)
+const app = mkdtempSync(join(tmpdir(), 'mt-app-'))
 try {
   const plain = await reader('plain', {})
   let page = await get(`${plain}/obras/x`)
   assert.equal(title(page.text), 'Mangytoons')
   assert.match(page.csp, /script-src 'self' 'sha256-/)
   assert.doesNotMatch(page.text, /__MANGYTOONS|<!--#/)
+  // no Android app to offer
+  assert.match(page.text, /<meta name="mt-app" content="">/)
+  for (const path of ['app/release.json', '.well-known/assetlinks.json']) assert.equal((await get(`${plain}/${path}`)).status, 404)
+
+  const certificate = Array(32).fill('AB').join(':')
+  writeFileSync(join(app, 'release.json'), JSON.stringify({ version: '1.2.3', file: 'mangytoons-1.2.3.apk', size: 3, sha256: 'x', certificate }))
+  writeFileSync(join(app, 'mangytoons-1.2.3.apk'), 'apk')
+  // in production it is a folder of the server; here an image, for Docker may not see this disk
+  writeFileSync(join(app, 'Dockerfile'), `FROM ${image}\nCOPY --chmod=755 release.json *.apk /srv/app/\n`)
+  docker('build', '-q', '-t', `${id}-app`, app)
+  const offering = await reader('offering', {}, `${id}-app`)
+  assert.match((await get(`${offering}/aplicativo`)).text, /<meta name="mt-app" content="1.2.3">/)
+  assert.equal(JSON.parse((await get(`${offering}/.well-known/assetlinks.json`)).text)[0].target.sha256_cert_fingerprints[0], certificate)
+  assert.equal((await get(`${offering}/app/mangytoons-1.2.3.apk`)).type, 'application/vnd.android.package-archive')
+  assert.equal((await fetch(`${offering}/app/release.json`)).headers.get('access-control-allow-origin'), '*')
 
   run('api', '--network-alias', 'api', 'node:22-alpine', 'node', '--input-type=module', '-e', readFileSync(new URL('./fake-api.mjs', import.meta.url), 'utf8'))
   await wait(1500)
@@ -76,7 +94,9 @@ try {
   console.log('web image ok')
 }
 finally {
+  rmSync(app, { recursive: true })
   // one that didn't start is already gone, and must not hide why
   for (const name of started) spawnSync('docker', ['stop', '-t', '0', `${id}-${name}`])
+  spawnSync('docker', ['rmi', '-f', `${id}-app`])
   spawnSync('docker', ['network', 'rm', id])
 }

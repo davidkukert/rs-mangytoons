@@ -24,6 +24,8 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'pt-BR' },
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        // version of the Android app to download here (deploy/web/entrypoint.sh)
+        { name: 'mt-app', content: API_URL.startsWith('http') ? process.env.MT_APP_VERSION ?? '' : '__MANGYTOONS_APP_VERSION__' },
         { name: 'description', content: 'Leia mangás, manhwas e manhuas.' },
         // updated at runtime to the active theme's background (useTheme)
         { name: 'theme-color', content: '#111113' },
@@ -54,6 +56,8 @@ export default defineNuxtConfig({
       apiUrl: 'http://localhost:8787/graphql',
       // NUXT_PUBLIC_SITE_URL: only in the Android app, for the links people share
       siteUrl: '',
+      // NUXT_PUBLIC_APP_VERSION: only in the Android app, its own version
+      appVersion: '',
     },
   },
   // the Android app has a build of its own (apps/reader-android/build-web.mjs)

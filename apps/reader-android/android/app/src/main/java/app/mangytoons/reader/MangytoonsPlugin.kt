@@ -96,9 +96,9 @@ class MangytoonsPlugin : Plugin() {
         call.resolve()
     }
 
-    // ----- opened by a notice -----------------------------------------------------
+    // ----- opened by a notice or a link -------------------------------------------
 
-    /** The page of the notice that opened the app, once. */
+    /** The page of the notice or link that opened the app, once. */
     @PluginMethod
     fun openedAt(call: PluginCall) = call.resolve(JSObject().put("path", takePath(activity.intent)))
 
@@ -108,8 +108,18 @@ class MangytoonsPlugin : Plugin() {
         bridge.triggerWindowJSEvent("mtOpen", JSObject().put("path", path).toString())
     }
 
-    private fun takePath(intent: Intent?): String? =
-        intent?.getStringExtra(EXTRA_PATH).also { intent?.removeExtra(EXTRA_PATH) }
+    private fun takePath(intent: Intent?): String? {
+        // opened again from the recent apps: Android repeats the first intent
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+        val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW }?.let {
+            // an invitation has its code after the #
+            listOfNotNull(it.encodedPath, it.encodedQuery?.let { q -> "?$q" }, it.encodedFragment?.let { f -> "#$f" }).joinToString("")
+        }
+        return (intent.getStringExtra(EXTRA_PATH) ?: link).also {
+            intent.removeExtra(EXTRA_PATH)
+            intent.data = null
+        }
+    }
 
     // ----- sharing and files ----------------------------------------------------------
 

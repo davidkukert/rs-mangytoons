@@ -2,7 +2,7 @@
 
 **Objetivo:** gastar menos internet para ler, achar obras mesmo digitando errado e deixar o aplicativo Android pronto para sair do seu celular e chegar aos leitores.
 
-> **Situação:** aprovado em 2026-12-23. Fases 1 e 2 concluídas.
+> **Situação:** aprovado em 2026-12-23. Fases 1 a 3 concluídas; na 4, falta testar o aplicativo assinado no celular.
 
 ## Fase 1: Páginas mais leves
 - Hoje só as capas têm cópias reduzidas; as páginas dos capítulos vão sempre no tamanho original.

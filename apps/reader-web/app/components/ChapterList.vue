@@ -114,6 +114,10 @@ function fullDate(iso: string | null) {
           />
           {{ descending ? 'Mais recentes primeiro' : 'Mais antigos primeiro' }}
         </button>
+        <DownloadMany
+          v-if="canDownload.data.value && total > 1"
+          :work-id="workId"
+        />
       </div>
     </div>
 

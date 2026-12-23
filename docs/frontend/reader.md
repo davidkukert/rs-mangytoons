@@ -21,7 +21,8 @@ pela API.
 | `/pessoas/:id` | perfil público: texto, listas, seguir, bloquear e denunciar. A pessoa liga e escolhe o que mostrar em `/perfil` |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra, respostas a comentários e decisões sobre listas — exige login. A resposta abre `/ler/:id?comentario=`, já na conversa. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
 | `/perfil` | estatísticas, nome, senha, verificação em duas etapas (`UiTwoFactor`), sugestões (liga e desliga "Para você"), notificações (`NoticeSettings`: sino, push e e-mail por assunto), sessões e "Seus dados" (baixar a cópia, excluir a conta) — exige login |
-| `/downloads` | capítulos baixados neste navegador, espaço usado e apagar; funciona sem internet — exige login |
+| `/aplicativo` | o aplicativo Android para baixar, quando o site o oferece ([android.md](android.md)) |
+| `/downloads` | fila e capítulos baixados neste navegador, espaço usado e apagar; funciona sem internet — exige login |
 | `/assinatura` | planos, compra com Pix, renovação, compras e desistência. O provedor devolve para `?pedido=`, que confere o pagamento por cerca de 80 s |
 | `/emails#confirmar=…`, `/emails#sair=…` | links dos e-mails: confirmar o endereço ou parar o resumo, sem login |
 | `/entrar`, `/cadastro`, `/recuperar-senha`, `/redefinir-senha` (alias `/reset-password`) | conta |
@@ -177,7 +178,8 @@ caches antigos são apagados na ativação. Os testes E2E bloqueiam o service wo
 exceto `tests/pwa.spec.ts`, `tests/deliveries.spec.ts` e `tests/downloads.spec.ts`.
 
 Os capítulos baixados ficam no IndexedDB (`utils/download-store.ts`), não no cache do
-service worker. `useDownloads` baixa, expira e confere com a API; `plugins/zz-offline.client.ts`
+service worker. A fila fica no `localStorage` (`mt.download-queue`), um capítulo por vez e uma aba
+por vez. `useDownloads` baixa, expira e confere com a API; `plugins/zz-offline.client.ts`
 faz isso ao abrir o site e quando a internet volta, junto com o progresso não enviado.
 Sem internet, a conta vista por último (`mt.user`) mantém a pessoa dentro do site.
 

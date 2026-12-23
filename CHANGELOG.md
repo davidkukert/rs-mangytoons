@@ -19,6 +19,17 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   erros de digitação e as palavras em outra ordem. Vale no leitor e, para obras, no painel.
 - No catálogo, novos filtros: "Sem estes gêneros" e "Tags".
 
+### Aplicativo Android
+
+- Links do site abrem direto no aplicativo, se ele estiver instalado.
+- O aplicativo avisa quando o site oferece uma versão mais nova. No painel, em **Segurança**, dá
+  para escolher a versão mínima: as mais antigas param e pedem para atualizar. Só a 0.8.0 e as
+  seguintes conhecem esses avisos.
+- "Baixar vários", na página da obra, põe um intervalo de capítulos na fila. Ela aparece em
+  Downloads, tenta de novo quando a conexão falha e continua ao reabrir o site ou o aplicativo.
+- Nova página "Aplicativo", com o arquivo, a versão, o tamanho, o SHA-256 e o passo a passo.
+  Só aparece quando o arquivo assinado está no servidor (veja `docs/frontend/android.md`).
+
 ## [0.7.2] - 2026-12-23
 
 Primeira versão conferida num celular de verdade. Não há migração nem configuração nova desde a

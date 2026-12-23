@@ -49,10 +49,24 @@ test('offline reading: downloading, reading without internet, syncing and leavin
   await expect(list.getByRole('button', { name: /^Baixar/ })).toHaveCount(0)
   await gql('mutation($u: String!) { grantCourtesy(username: $u, days: 30, note: "") }', { u: reader.login }, token)
   await page.reload()
-  for (const n of [1, 2]) {
-    await list.getByRole('button', { name: `Baixar: Capítulo ${n}` }).click()
-    await expect(list.getByRole('button', { name: `Apagar o download: Capítulo ${n}` })).toBeVisible()
-  }
+  // both at once; the line stops halfway and goes on when the site opens again
+  const files = /\/downloads\/[0-9a-f-]{36}\/\d+/
+  await page.route(files, route => route.abort())
+  await list.getByRole('button', { name: 'Baixar vários' }).click()
+  const many = page.getByRole('dialog', { name: 'Baixar vários capítulos' })
+  await expect(many.getByRole('button', { name: 'Baixar 2 capítulos' })).toBeEnabled()
+  await expectAccessible(page, 'downloading many')
+  expect(await width(page)).toBe(PHONE.width)
+  await many.getByRole('button', { name: 'Baixar 2 capítulos' }).click()
+  await expect(list.getByRole('button', { name: /^Cancelar o download/ })).toHaveCount(2)
+  await page.goto(`${READER_URL}/downloads`)
+  await expect(page.getByRole('heading', { name: '2 capítulos na fila' })).toBeVisible()
+  await expect(page.getByText('A conexão falhou.')).toBeVisible()
+  await expectAccessible(page, 'downloads waiting')
+  expect(await width(page)).toBe(PHONE.width)
+  await page.unroute(files)
+  await page.goto(`${READER_URL}/obras/${work.slug}`)
+  for (const n of [1, 2]) await expect(list.getByRole('button', { name: `Apagar o download: Capítulo ${n}` })).toBeVisible()
   await expectAccessible(page, 'chapter list with downloads')
   expect(await width(page)).toBe(PHONE.width)
   await page.waitForLoadState('networkidle')

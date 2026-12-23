@@ -1,25 +1,19 @@
 <script setup lang="ts">
-import { CircleCheck, Download as DownloadIcon } from 'lucide-vue-next'
+import { CircleCheck, Clock, Download as DownloadIcon } from 'lucide-vue-next'
 
 /** Keeps a chapter for offline reading, or deletes it from this browser. */
 const props = defineProps<{ id: string, label: string }>()
-const { has, coming, add, remove } = useDownloads()
+const { has, coming, waiting, add, cancel, remove } = useDownloads()
 const toast = useUiToast()
 const kept = computed(() => has(props.id))
 const share = computed(() => coming.value[props.id])
+const queued = computed(() => waiting.value.some(w => w.id === props.id))
 
 async function press() {
-  if (kept.value) {
-    await remove([props.id])
-    toast.push({ title: 'Download apagado', tone: 'ok' })
-    return
-  }
-  try {
-    await add(props.id)
-  }
-  catch (e) {
-    toast.push({ title: `${props.label} não foi baixado`, description: errorMessage(e), tone: 'danger' })
-  }
+  if (queued.value) return cancel([props.id])
+  if (!kept.value) return add([{ id: props.id, label: props.label }])
+  await remove([props.id])
+  toast.push({ title: 'Download apagado', tone: 'ok' })
 }
 </script>
 
@@ -28,9 +22,8 @@ async function press() {
     class="btn btn-ghost btn-sm btn-icon download"
     :class="{ kept }"
     type="button"
-    :disabled="share !== undefined"
-    :aria-label="kept ? `Apagar o download: ${label}` : share !== undefined ? `Baixando: ${label}` : `Baixar: ${label}`"
-    :title="kept ? 'Baixado. Clique para apagar' : 'Baixar para ler sem internet'"
+    :aria-label="kept ? `Apagar o download: ${label}` : queued ? `Cancelar o download: ${label}` : `Baixar: ${label}`"
+    :title="kept ? 'Baixado. Clique para apagar' : queued ? 'Na fila. Clique para cancelar' : 'Baixar para ler sem internet'"
     @click="press"
   >
     <span
@@ -38,7 +31,7 @@ async function press() {
       class="share"
     >{{ Math.round(share * 100) }}%</span>
     <component
-      :is="kept ? CircleCheck : DownloadIcon"
+      :is="kept ? CircleCheck : queued ? Clock : DownloadIcon"
       v-else
       :size="18"
       aria-hidden="true"

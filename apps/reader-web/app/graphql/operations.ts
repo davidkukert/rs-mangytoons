@@ -88,6 +88,8 @@ export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
   }
 }`
 
+export const APP_MIN_VERSION = 'query AppMinVersion { appMinVersion }'
+
 // ----- offline reading -----
 export const CAN_DOWNLOAD = 'query CanDownload($w: ID!) { canDownload(workId: $w) }'
 export const CHECK_DOWNLOADS = 'query CheckDownloads($ids: [ID!]!) { checkDownloads(chapterIds: $ids) { accessUntil allowed } }'

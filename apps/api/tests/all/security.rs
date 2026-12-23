@@ -60,6 +60,7 @@ fn admin_operations() -> Vec<String> {
         format!("mutation {{ resetUserTwoFactor(userId: \"{n}\") }}"),
         "query { siteSettings { adultWorks } }".into(),
         "mutation { setAdultWorks(enabled: true) { adultWorks } }".into(),
+        "mutation { setAppMinVersion(version: \"0.1.0\") { appMinVersion } }".into(),
         "mutation { setTwoFactorForStaff(enabled: true) { twoFactorForStaff } }".into(),
         format!("mutation {{ assignRole(userId: \"{n}\", role: \"editor\") {{ id }} }}"),
         format!("mutation {{ removeRole(userId: \"{n}\", role: \"editor\") {{ id }} }}"),

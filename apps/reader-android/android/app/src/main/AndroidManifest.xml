@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -26,6 +27,25 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- links to the site. Android checks them against its
+                 /.well-known/assetlinks.json. Not all pages: /aplicativo is
+                 where the app is downloaded, and has to open outside -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${siteScheme}" />
+                <!-- lint: in debug it is this computer -->
+                <data android:host="${siteHost}" tools:ignore="AppLinkUrlError" />
+                <data android:pathPrefix="/obras/" />
+                <data android:pathPrefix="/ler/" />
+                <data android:pathPrefix="/listas/" />
+                <data android:pathPrefix="/pessoas/" />
+                <data android:pathPrefix="/colecoes" />
+                <data android:path="/calendario" />
+                <data android:path="/catalogo" />
+                <data android:path="/convite" />
             </intent-filter>
         </activity>
 

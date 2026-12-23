@@ -86,6 +86,7 @@ self.addEventListener('fetch', (event) => {
   if (DEV || request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return // API and signed media: untouched
+  if (url.pathname.startsWith('/app/')) return // the Android app to download
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstPage(request))
   }

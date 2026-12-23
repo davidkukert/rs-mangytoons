@@ -51,7 +51,7 @@ não pode usar.
 | `/criadores` | `taxonomy.manage` | autores e artistas: busca, criação, edição, exclusão e restauração |
 | `/taxonomias` | `taxonomy.manage` | gêneros, categorias e tags em abas |
 | `/usuarios`, `/usuarios/:id` | `users.read` | busca e filtros; detalhe com cargos (`roles.manage`), situação da conta com motivo e encerramento de sessões e desligamento das duas etapas de quem perdeu o celular (`users.manage`), sessões e eventos de segurança |
-| `/seguranca` | `security.manage` | exigir duas etapas da equipe e liberar obras adultas; as duas começam desligadas |
+| `/seguranca` | `security.manage` | exigir duas etapas da equipe, liberar obras adultas e escolher a versão mínima do aplicativo; tudo começa desligado |
 | `/minha-conta` | qualquer pessoa do painel | a própria verificação em duas etapas (`UiTwoFactor`); única página que abre enquanto `needsTwoFactor` |
 | `/cargos` | `roles.manage` | cargos e suas permissões; remover permissões ou excluir um cargo pede confirmação |
 | `/assinaturas` | `billing.manage` | vendas e devoluções, planos e preços, acesso de cortesia, dados de quem vende e o botão que liga as vendas. O acesso antecipado de cada obra fica na aba "Conteúdo" dela |

@@ -2,7 +2,9 @@ package app.mangytoons.reader
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.webkit.WebView
 import androidx.lifecycle.Lifecycle
@@ -99,6 +101,17 @@ class ReaderTest {
         leaves(setOf("/ler/b", "/ler/c"))
         app.native("clearNotices")
         leaves(emptySet())
+
+        // links to the site open here; where the app is downloaded, outside
+        fun link(address: String) = Intent(Intent.ACTION_VIEW, Uri.parse(address)).addCategory(Intent.CATEGORY_BROWSABLE)
+            .setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        assertEquals(null, context.packageManager.resolveActivity(link("http://localhost:3000/aplicativo"), 0))
+        assertEquals(null, context.packageManager.resolveActivity(link("http://evil.example/obras/x"), 0))
+        context.startActivity(link("http://localhost:3000/convite?a=1#abc"))
+        app.waitFor("location.pathname + location.search + location.hash === '/convite?a=1#abc'")
+        assertEquals("the link is only followed once", "{}", app.native("openedAt"))
+        app.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        app.waitFor("location.pathname === '/termos'")
 
         // back goes to the page before, then out of the app
         app.onActivity { it.onBackPressedDispatcher.onBackPressed() }

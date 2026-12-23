@@ -531,3 +531,10 @@ Começa **desligado**: obras `MATURE` podem ser cadastradas, mas `publishWork` r
 `CONFLICT`, e as já publicadas somem para todos (`Work.offAir: true`, visível no painel) sem
 mudar de situação. Ligar exige `takesResponsibility: true` e fica na auditoria. A coluna
 `works.off_air` é calculada por um gatilho do banco; toda consulta pública a respeita.
+
+## Versão mínima do aplicativo
+
+`setAppMinVersion(version)` (permissão `security.manage`) escolhe o aplicativo Android mais antigo que ainda
+funciona, no máximo a versão da própria API; vazio, todos. `appMinVersion` é pública: o
+aplicativo a consulta antes do login.
+

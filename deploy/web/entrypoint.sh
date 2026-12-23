@@ -42,6 +42,22 @@ else
   find "$html" -name '*.html' -exec sed -i 's#<link rel="preconnect" href="__MANGYTOONS_MEDIA_ORIGIN__"[^>]*>##g' {} +
 fi
 
+# The Android app to download here (reader only, optional): the files that
+# `scripts/android.sh release` leaves, in /srv/app. Without them, not offered.
+app_version=""
+if [ -f /srv/app/release.json ]; then
+  field() { sed -nE "s/.*\"$1\": *\"([^\"]*)\".*/\1/p" /srv/app/release.json; }
+  app_version=$(field version)
+  printf '%s' "$app_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' || { echo "/srv/app/release.json has no valid version" >&2; exit 1; }
+  [ -f "/srv/app/$(field file)" ] || { echo "/srv/app has no file $(field file)" >&2; exit 1; }
+  cert=$(field certificate)
+  printf '%s' "$cert" | grep -Eq '^([0-9A-F]{2}:){31}[0-9A-F]{2}$' || { echo "/srv/app/release.json has no valid certificate" >&2; exit 1; }
+  # tells Android that this app may open the links of this site
+  mkdir -p "$html/.well-known"
+  printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"app.mangytoons.reader","sha256_cert_fingerprints":["%s"]}}]\n' "$cert" > "$html/.well-known/assetlinks.json"
+fi
+find "$html" -name '*.html' -exec sed -i "s#__MANGYTOONS_APP_VERSION__#${app_version}#g" {} +
+
 # origin of the API (scheme://host[:port]) for connect-src
 api_origin=$(printf '%s' "$API_URL" | sed -E 's#^(https?://[^/]+).*#\1#')
 
@@ -136,4 +152,4 @@ add_header Referrer-Policy "no-referrer" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 CONF
-echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} share=${API_INTERNAL_URL:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"
+echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} share=${API_INTERNAL_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"

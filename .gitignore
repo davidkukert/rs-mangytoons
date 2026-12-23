@@ -36,3 +36,5 @@ Thumbs.db
 /deploy/.env
 /deploy/*.env
 /deploy/backups/
+/deploy/app/*
+!/deploy/app/.gitkeep

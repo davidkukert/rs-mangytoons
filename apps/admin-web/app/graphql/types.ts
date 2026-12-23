@@ -19,6 +19,8 @@ export interface AdminUser {
 export interface SiteSettings {
   adultWorks: boolean
   offAir: number
+  /** older Android apps have to be updated */
+  appMinVersion: string | null
   twoFactorForStaff: boolean
   staffWithoutTwoFactor: number
 }

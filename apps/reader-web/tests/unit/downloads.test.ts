@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ReaderChapter } from '../../app/graphql/types'
-import { accessOn, byWork, daysLeft, fileSize, isStale, type Download } from '../../app/utils/downloads'
+import { accessOn, byWork, daysLeft, fileSize, isStale, parseLine, type Download } from '../../app/utils/downloads'
 
 const DAY = 86_400_000
 const now = Date.UTC(2026, 11, 22)
@@ -9,6 +9,12 @@ function download(id: string, work: string, number: string, savedAt = now): Down
 }
 
 describe('downloads', () => {
+  it('keep the line of the same account only', () => {
+    const items = [{ id: 'a', label: 'Capítulo 1' }]
+    const raw = JSON.stringify({ userId: 'u', items: [...items, { id: 1 }, null] })
+    expect(parseLine(raw, 'u')).toEqual(items)
+    for (const [r, u] of [[raw, 'other'], [raw, undefined], [null, 'u'], ['{', 'u'], ['{"userId":"u"}', 'u']] as const) expect(parseLine(r, u)).toEqual([])
+  })
   it('last 30 days, for one account', () => {
     const d = download('a', 'w', '1')
     expect(isStale(d, 'u', now + 29 * DAY)).toBe(false)

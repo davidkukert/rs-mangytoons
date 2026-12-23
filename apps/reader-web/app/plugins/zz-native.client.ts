@@ -1,4 +1,4 @@
-/** In the Android app: opens the page of the notice the person touched. */
+/** In the Android app: opens the page of the notice or link the person touched. */
 export default defineNuxtPlugin((nuxtApp) => {
   if (!isApp()) return
   const router = useRouter()

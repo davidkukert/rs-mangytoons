@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { SET_ADULT_WORKS, SET_TWO_FACTOR_FOR_STAFF, SITE_SETTINGS } from '~/graphql/operations'
+import { ApiError } from '#web-core/graphql'
+import { SET_ADULT_WORKS, SET_APP_MIN_VERSION, SET_TWO_FACTOR_FOR_STAFF, SITE_SETTINGS } from '~/graphql/operations'
 import type { SiteSettings } from '~/graphql/types'
 
-/** Two choices for the whole site, both off at first. */
+/** Choices for the whole site, all off at first. */
 useHead({ title: 'Segurança — Mangytoons Admin' })
 const api = useApi()
 const { confirm } = useConfirm()
@@ -43,6 +44,32 @@ async function toggleAdult() {
   })) return
   await change('adult', SET_ADULT_WORKS, { e: on, r: responsible.value }, on ? 'Obras adultas liberadas.' : 'Obras adultas fora do ar.')
   responsible.value = false
+}
+
+const minVersion = ref('')
+const versionError = ref('')
+watch(s, (v) => {
+  minVersion.value = v?.appMinVersion ?? ''
+})
+async function saveMinVersion() {
+  const v = minVersion.value.trim()
+  versionError.value = !v || /^\d{1,3}(\.\d{1,3}){2}$/.test(v) ? '' : 'Use três números, como 0.8.0.'
+  if (versionError.value) return
+  if (v && !await confirm({
+    title: `Exigir a versão ${v} do aplicativo?`,
+    message: 'Quem tiver uma mais antiga só volta a ler, com internet, depois de atualizar. Confira antes se a nova já pode ser baixada.',
+    confirmLabel: 'Exigir',
+  })) return
+  busy.value = 'app'
+  try {
+    await api.request(SET_APP_MIN_VERSION, { v: v || null })
+    useToast().ok(v ? `O aplicativo agora precisa ser a versão ${v} ou mais nova.` : 'Todas as versões do aplicativo funcionam.')
+    await state.refresh()
+  }
+  catch (e) {
+    versionError.value = e instanceof ApiError && e.fieldError('version') === 'newer than this site' ? 'Esta versão ainda não existe: é mais nova que a do site.' : errorMessage(e)
+  }
+  busy.value = null
 }
 </script>
 
@@ -131,6 +158,47 @@ async function toggleAdult() {
             {{ s.adultWorks ? 'Tirar do ar' : 'Liberar obras adultas' }}
           </UiButton>
         </section>
+
+        <section
+          class="card"
+          aria-labelledby="h-aplicativo"
+        >
+          <h2 id="h-aplicativo">
+            Aplicativo Android
+            <UiBadge :tone="s.appMinVersion ? 'warn' : 'neutral'">
+              {{ s.appMinVersion ? `A partir da ${s.appMinVersion}` : 'Qualquer versão' }}
+            </UiBadge>
+          </h2>
+          <p>
+            Use só quando for indispensável, como numa falha de segurança. Versões mais antigas param e pedem para atualizar. As anteriores à 0.8.0 não conhecem este aviso e continuam abrindo.
+          </p>
+          <form
+            class="version"
+            novalidate
+            @submit.prevent="saveMinVersion"
+          >
+            <UiField
+              id="versao-minima"
+              label="Versão mínima"
+              hint="Vazio: qualquer versão funciona."
+              :error="versionError"
+            >
+              <UiInput
+                v-model="minVersion"
+                inputmode="decimal"
+                maxlength="11"
+                placeholder="0.8.0"
+              />
+            </UiField>
+            <UiButton
+              type="submit"
+              :disabled="minVersion.trim() === (s.appMinVersion ?? '')"
+              :loading="busy === 'app'"
+            >
+              Salvar
+            </UiButton>
+          </form>
+        </section>
       </div>
     </StateBlock>
   </div>
@@ -162,6 +230,13 @@ h2 {
 
 p {
   margin: 0;
+}
+
+.version {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  width: 100%;
 }
 
 .check {

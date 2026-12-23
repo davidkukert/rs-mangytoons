@@ -26,6 +26,11 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
   Com a economia de energia ligada, o Android pode segurar os avisos até a tela acender.
 - Sem service worker. Os downloads ficam no IndexedDB, como no site.
 - Links compartilhados usam `SITE_URL`.
+- Links de `SITE_URL` para obras, capítulos, listas, perfis, coleções, catálogo, calendário e
+  convites abrem no aplicativo. O Android só faz isso se o site confirmar que o aplicativo é
+  dele, em `/.well-known/assetlinks.json`; o site cria esse arquivo quando oferece o aplicativo.
+- Ao abrir e a cada 6 horas, compara a própria versão com a do site (`/app/release.json`) e com
+  a mínima do painel (**Segurança**). Sem internet não bloqueia nada: o que foi baixado abre.
 - Nada do aplicativo entra nas cópias de segurança do Android.
 
 ## Gerar
@@ -72,6 +77,22 @@ export ANDROID_KEYSTORE_PASSWORD=...
 scripts/android.sh release        # .apk e .aab assinados
 ```
 
+### Oferecer no site
+
+Assinado, o `scripts/android.sh release` deixa em `apps/reader-android/release` o arquivo e o
+`release.json` (versão, tamanho, SHA-256 e certificado). Copie os dois para a pasta `APP_DIR` do
+servidor (`deploy/app`) e recrie o leitor:
+
+```bash
+docker compose up -d --force-recreate reader
+```
+
+A página `/aplicativo` e o link no rodapé aparecem; com a pasta vazia, somem. Se faltar algo nos
+arquivos, o leitor não sobe e o log diz o que é. Depois de cada versão, repita **antes** de
+exigir a nova como mínima no painel.
+
+### Regras
+
 - A chave é criada uma vez, com `keytool -genkeypair -v -keystore mangytoons.jks
   -alias mangytoons -keyalg RSA -keysize 4096 -validity 10000`. **Guarde cópias fora do
   repositório.**
@@ -85,6 +106,6 @@ scripts/android.sh release        # .apk e .aab assinados
 
 - `e2e/tests/app.spec.ts`: as páginas com a ponte simulada.
 - `ReaderTest.kt`: o aplicativo num emulador, no job `android` do CI. Abre sem API, mostra
-  um aviso, abre a página dele e volta. Num aparelho ligado por USB: `./gradlew
+  um aviso, abre a página dele e um link do site, e volta. Num aparelho ligado por USB: `./gradlew
   assembleDebugAndroidTest` e depois `apps/reader-android/test-emulator.sh`.
 - O push de verdade depende dos serviços do Google e não entra nos testes automáticos.

@@ -4,7 +4,7 @@ import { Download as DownloadIcon, Trash2 } from 'lucide-vue-next'
 /** Chapters kept in this browser. Works offline: asks nothing from the API. */
 definePageMeta({ middleware: 'auth' })
 useHead({ title: 'Downloads — Mangytoons' })
-const { items, total, accessUntil, remove } = useDownloads()
+const { items, total, waiting, coming, paused, cancel, resume, accessUntil, remove } = useDownloads()
 const toast = useUiToast()
 const works = computed(() => byWork(items.value))
 const open = computed(() => accessOn(accessUntil.value))
@@ -46,8 +46,43 @@ async function erase(ids: string[], done: string) {
       </UiButton>
     </header>
 
+    <section
+      v-if="waiting.length"
+      class="card"
+      aria-labelledby="fila"
+    >
+      <h2 id="fila">
+        {{ waiting.length === 1 ? '1 capítulo na fila' : `${waiting.length} capítulos na fila` }}
+      </h2>
+      <p v-if="!paused">
+        Baixando {{ waiting[0]!.label }} · {{ Math.round((coming[waiting[0]!.id] ?? 0) * 100) }}%
+      </p>
+      <p
+        class="muted"
+        role="status"
+      >
+        {{ paused || 'Se fechar, a fila continua quando você voltar.' }}
+      </p>
+      <div class="actions">
+        <UiButton
+          v-if="paused"
+          size="sm"
+          @click="resume"
+        >
+          Continuar agora
+        </UiButton>
+        <UiButton
+          size="sm"
+          variant="ghost"
+          @click="cancel()"
+        >
+          Cancelar a fila
+        </UiButton>
+      </div>
+    </section>
+
     <UiEmptyState
-      v-if="!items.length"
+      v-if="!items.length && !waiting.length"
       title="Nenhum capítulo baixado"
       description="Assinantes podem baixar capítulos na página da obra e ler sem internet."
       :icon="DownloadIcon"
@@ -59,7 +94,7 @@ async function erase(ids: string[], done: string) {
         Ver a assinatura
       </UiButton>
     </UiEmptyState>
-    <template v-else>
+    <template v-else-if="items.length">
       <p class="muted">
         Cada download dura {{ KEEP_DAYS }} dias. Tudo é apagado quando você sai da conta ou quando a assinatura termina.
       </p>
@@ -182,6 +217,12 @@ li {
   display: flex;
   gap: var(--space-2);
   align-items: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .chapter {

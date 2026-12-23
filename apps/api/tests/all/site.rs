@@ -147,3 +147,32 @@ async fn works_for_adults_stay_off_the_air_until_released(pool: PgPool) {
             .unwrap();
     assert_eq!(audited, 2);
 }
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn old_apps_can_be_asked_to_update(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let q = "mutation($v: String) { setAppMinVersion(version: $v) { appMinVersion } }";
+    let public = || app.gql("{ appMinVersion }", json!({}));
+    assert_eq!(data(public().await)["appMinVersion"], json!(null));
+
+    let current = env!("CARGO_PKG_VERSION").split('-').next().unwrap();
+    for _ in 0..2 {
+        data(app.as_user(&admin, q, json!({ "v": current })).await);
+    }
+    assert_eq!(data(public().await)["appMinVersion"], current);
+    // one that doesn't exist would lock everyone out
+    for bad in ["999.0.0", "0.7", "0.1.0-rc.1", "texto"] {
+        let r = app.as_user(&admin, q, json!({ "v": bad })).await;
+        assert_eq!(error_code(&r), "BAD_USER_INPUT", "{bad}");
+    }
+    assert_eq!(data(public().await)["appMinVersion"], current);
+    data(app.as_user(&admin, q, json!({ "v": "" })).await);
+    assert_eq!(data(public().await)["appMinVersion"], json!(null));
+    let audited: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit_logs WHERE action = 'site.app_min_version'")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(audited, 2);
+}

@@ -1,6 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN_LOGIN, ADMIN_PASSWORD, READER_URL } from '../env'
+import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, READER_URL } from '../env'
 import { apiToken, expectAccessible, gql, publishChapter, registerReader, trackErrors, uniqueName } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required to publish chapters')
@@ -33,6 +33,110 @@ async function insideApp(page: Page) {
     })
   }, push)
 }
+
+const details = { version: '99.1.0', file: 'mangytoons-99.1.0.apk', size: 9_437_184, sha256: 'ab'.repeat(32) }
+/** The page as built for the app, or as served by a site that offers it: changed before its code runs. */
+async function built(page: Page, how: { appVersion?: string, offers?: string }) {
+  await page.route('**/app/release.json', route => route.fulfill({ json: details }))
+  await page.addInitScript((how) => {
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState !== 'interactive') return
+      if (how.appVersion) (window as unknown as { __NUXT__: { config: { public: { appVersion: string } } } }).__NUXT__.config.public.appVersion = how.appVersion
+      if (how.offers) document.head.append(Object.assign(document.createElement('meta'), { name: 'mt-app', content: how.offers }))
+    })
+  }, how)
+}
+const answerMinimum = (page: Page, version: () => string | null) => page.route('**/graphql', async (route) => {
+  if (!route.request().postData()?.includes('query AppMinVersion')) return route.fallback()
+  await route.fulfill({ json: { data: { appMinVersion: version() } } })
+})
+
+test('the site offers the app only when it has the file', async ({ page }) => {
+  const errors = trackErrors(page)
+  await page.goto(`${READER_URL}/aplicativo`)
+  await expect(page.getByText('O aplicativo ainda não está disponível')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Aplicativo Android' })).toHaveCount(0)
+  await expectAccessible(page, 'app not offered')
+
+  await built(page, { offers: details.version })
+  await page.goto(READER_URL)
+  await page.getByRole('link', { name: 'Aplicativo Android' }).click()
+  await expect(page.getByRole('link', { name: 'Baixar a versão 99.1.0' })).toHaveAttribute('href', '/app/mangytoons-99.1.0.apk')
+  await expect(page.getByText('9 MB')).toBeVisible()
+  await expect(page.getByText(details.sha256)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  for (const theme of ['light', 'dark', 'sepia']) {
+    await page.evaluate(t => localStorage.setItem('mt.theme', t), theme)
+    await page.reload()
+    await expect(page.getByText(details.sha256)).toBeVisible()
+    await expectAccessible(page, `app page, ${theme}`)
+  }
+  expect(errors).toEqual([])
+})
+
+test('an old app tells about the new one, and stops when it is too old', async ({ page }) => {
+  const errors = trackErrors(page)
+  let minimum: string | null = null
+  await insideApp(page)
+  await answerMinimum(page, () => minimum)
+  await built(page, { appVersion: '0.8.0' })
+  await page.goto(READER_URL)
+  const notice = page.getByRole('region', { name: 'Versão nova do aplicativo' })
+  await expect(notice.getByRole('link', { name: 'Baixar a 99.1.0' })).toHaveAttribute('href', /\/aplicativo$/)
+  await expectAccessible(page, 'new version of the app')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await notice.getByRole('button', { name: 'Agora não' }).click()
+  await expect(notice).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading').first()).toBeVisible()
+  await expect(notice).toHaveCount(0)
+
+  minimum = '0.8.1'
+  await page.reload()
+  const stop = page.getByRole('dialog', { name: 'Atualize o aplicativo' })
+  await expect(stop).toBeVisible()
+  await expect(stop.getByRole('link', { name: 'Baixar a versão 99.1.0' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(stop).toBeVisible()
+  await expectAccessible(page, 'app too old')
+  // what was downloaded opens without internet
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { get: () => false }))
+  await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }))
+  await page.reload()
+  await expect(page.getByRole('main')).toBeVisible()
+  await expect(stop).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('the panel chooses the oldest app that works', async ({ page }) => {
+  const errors = trackErrors(page)
+  await page.goto(`${ADMIN_URL}/entrar`)
+  await page.getByLabel('E-mail ou usuário').fill(ADMIN_LOGIN)
+  await page.getByLabel('Senha', { exact: true }).fill(ADMIN_PASSWORD!)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await page.waitForURL(u => !u.pathname.startsWith('/entrar'))
+  await page.goto(`${ADMIN_URL}/seguranca`)
+  const box = page.getByRole('region', { name: 'Aplicativo Android' })
+  const save = async (version: string) => {
+    await box.getByLabel('Versão mínima').fill(version)
+    await box.getByRole('button', { name: 'Salvar' }).click()
+  }
+  await save('0.7')
+  await expect(box.getByText('Use três números, como 0.8.0.')).toBeVisible()
+  await save('99.0.0')
+  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Exigir' }).click()
+  await expect(box.getByText('Esta versão ainda não existe')).toBeVisible()
+  await expectAccessible(page, 'minimum version refused')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  await save('0.1.0')
+  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Exigir' }).click()
+  await expect(box.getByText('A partir da 0.1.0')).toBeVisible()
+  expect(await gql('{ appMinVersion }', {})).toEqual({ appMinVersion: '0.1.0' })
+  await save('')
+  await expect(box.getByText('Qualquer versão', { exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})
 
 test('inside the Android app: nothing on sale, push, sharing and notices', async ({ page }) => {
   const errors = trackErrors(page)

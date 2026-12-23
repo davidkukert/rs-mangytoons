@@ -1740,6 +1740,10 @@ type Mutation {
 	"""
 	setAdultWorks(enabled: Boolean!, takesResponsibility: Boolean! = false): SiteSettings!
 	"""
+	Such as `0.8.0`, at most the version of the API. Empty: every app works.
+	"""
+	setAppMinVersion(version: String): SiteSettings!
+	"""
 	Who turns it on needs to have the second step already.
 	"""
 	setTwoFactorForStaff(enabled: Boolean!): SiteSettings!
@@ -2389,6 +2393,10 @@ type Query {
 	"""
 	announcements(all: Boolean! = false): [Announcement!]!
 	"""
+	The oldest Android app that still works here, or nothing. Public.
+	"""
+	appMinVersion: String
+	"""
 	Requires `security.manage`, like the changes.
 	"""
 	siteSettings: SiteSettings!
@@ -2906,6 +2914,10 @@ type SiteSettings {
 	Active accounts with access to the panel and without the second step.
 	"""
 	staffWithoutTwoFactor: Int!
+	"""
+	Older Android apps ask to be updated before anything else. Starts empty.
+	"""
+	appMinVersion: String
 }
 
 type SiteStats {

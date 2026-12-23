@@ -12,6 +12,21 @@ export interface Download {
   savedAt: number
 }
 
+/** A chapter waiting to be downloaded. */
+export interface Waiting { id: string, label: string }
+
+/** The line kept in the browser, if it is of this account. */
+export function parseLine(raw: string | null, userId: string | undefined): Waiting[] {
+  try {
+    const d = JSON.parse(raw ?? 'null') as { userId?: string, items?: Waiting[] } | null
+    if (!d || !userId || d.userId !== userId || !Array.isArray(d.items)) return []
+    return d.items.filter(w => typeof w?.id === 'string' && typeof w.label === 'string')
+  }
+  catch {
+    return []
+  }
+}
+
 export const expiresAt = (d: Download) => d.savedAt + KEEP_DAYS * DAY
 export const daysLeft = (d: Download, now = Date.now()) => Math.max(1, Math.ceil((expiresAt(d) - now) / DAY))
 

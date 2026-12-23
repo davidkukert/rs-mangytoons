@@ -3,3 +3,4 @@ www/
 .output/
 *.keystore
 *.jks
+/release/

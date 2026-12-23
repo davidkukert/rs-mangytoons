@@ -55,8 +55,9 @@ export const WORK_ACTION = (name: 'publishWork' | 'unpublishWork' | 'archiveWork
   `mutation WorkAction($id: ID!) { ${name}(id: $id) { ${WORK_FULL} } }`
 export const PURGE_WORK = 'mutation PurgeWork($id: ID!) { purgeWork(id: $id) }'
 export const BULK_WORKS = 'mutation Bulk($ids: [ID!]!, $action: BulkWorkAction!) { bulkWorkAction(ids: $ids, action: $action) { succeeded failed { id code message } } }'
-const SITE = 'adultWorks offAir twoFactorForStaff staffWithoutTwoFactor'
+const SITE = 'adultWorks offAir twoFactorForStaff staffWithoutTwoFactor appMinVersion'
 export const SITE_SETTINGS = `query SiteSettings { siteSettings { ${SITE} } myTwoFactor { available enabled recoveryCodesLeft required } }`
+export const SET_APP_MIN_VERSION = `mutation AppMinVersion($v: String) { setAppMinVersion(version: $v) { ${SITE} } }`
 export const SET_ADULT_WORKS = `mutation AdultWorks($e: Boolean!, $r: Boolean!) { setAdultWorks(enabled: $e, takesResponsibility: $r) { ${SITE} } }`
 export const SET_TWO_FACTOR_FOR_STAFF = `mutation TwoFactorForStaff($e: Boolean!) { setTwoFactorForStaff(enabled: $e) { ${SITE} } }`
 export const WORK_SOURCES = 'query WorkSources { workSources { source enabled } }'

@@ -69,4 +69,70 @@ impl App {
         tx.commit().await?;
         self.site_settings(actor).await
     }
+
+    /// For the Android app, before anyone signs in.
+    pub async fn app_min_version(&self) -> AppResult<Option<String>> {
+        Ok(repos::site::app_min_version(&self.db).await?)
+    }
+
+    /// `None`: every app works. Never newer than this API: all the parts have
+    /// the same version, so that one would not exist yet and nobody could read.
+    pub async fn set_app_min_version(
+        &self,
+        actor: &Actor,
+        version: Option<&str>,
+    ) -> AppResult<SiteSettings> {
+        actor.require(Permission::SecurityManage)?;
+        let version = version.map(str::trim).filter(|v| !v.is_empty());
+        if let Some(v) = version {
+            let asked = Some(v)
+                .filter(|v| !v.contains('-'))
+                .and_then(parse_version)
+                .ok_or_else(|| AppError::validation("version", "use three numbers, like 0.8.0"))?;
+            if Some(asked) > parse_version(env!("CARGO_PKG_VERSION")) {
+                return Err(AppError::validation("version", "newer than this site"));
+            }
+        }
+        let mut tx = self.db.begin().await?;
+        if repos::site::set_app_min_version(&mut *tx, version).await? {
+            audit::record(
+                &mut *tx,
+                actor,
+                "site.app_min_version",
+                "site",
+                None,
+                json!({ "version": version }),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        self.site_settings(actor).await
+    }
+}
+
+/// `1.2.3`, also with what follows in a candidate (`1.2.3-rc.1`).
+fn parse_version(v: &str) -> Option<[u16; 3]> {
+    let core = v.split_once("-rc.").map_or(v, |(core, _)| core);
+    let mut parts = core.split('.').map(|p| {
+        (p.len() <= 3 && p.bytes().all(|b| b.is_ascii_digit())).then(|| p.parse().ok())?
+    });
+    let version = [parts.next()??, parts.next()??, parts.next()??];
+    parts.next().is_none().then_some(version)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_version;
+
+    #[test]
+    fn versions_compare_as_numbers() {
+        assert_eq!(parse_version("0.10.2"), Some([0, 10, 2]));
+        assert_eq!(parse_version("0.8.0-rc.1"), Some([0, 8, 0]));
+        assert!(parse_version("0.10.0") > parse_version("0.9.9"));
+        for bad in [
+            "", "1", "1.2", "1.2.3.4", "1.2.x", "+1.2.3", "1.2.1000", "v1.2.3",
+        ] {
+            assert_eq!(parse_version(bad), None, "{bad}");
+        }
+    }
 }

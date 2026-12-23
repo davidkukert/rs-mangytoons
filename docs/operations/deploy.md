@@ -227,6 +227,11 @@ As cópias ocupam mais espaço no armazenamento: até 60% a mais nas páginas me
 rollback para a 0.7, elas ficam guardadas, e o que for enviado nesse tempo entra no próximo
 `media-variants`.
 
+São três migrações aditivas: cópias das páginas, busca tolerante (usa a extensão
+`fuzzystrmatch`, que já vem com o PostgreSQL; em banco gerenciado, confira se é permitida) e a
+versão mínima do aplicativo. O Compose do leitor passa a montar a pasta `APP_DIR` (`./app`), onde
+fica o aplicativo Android a oferecer. Vazia, nada muda no site.
+
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.
 

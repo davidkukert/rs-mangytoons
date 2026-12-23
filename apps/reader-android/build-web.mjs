@@ -22,12 +22,13 @@ const need = (name, fallback) => {
 const api = need('API_URL', 'http://localhost:8787/graphql')
 const media = need('MEDIA_ORIGIN', 'http://127.0.0.1:59000')
 const site = need('SITE_URL', 'http://localhost:3000')
+const version = readFileSync(`${here}../../Cargo.toml`, 'utf8').match(/^version = "(.+)"$/m)[1]
 
 execFileSync('npx', ['nuxt', 'generate'], {
   cwd: `${here}../reader-web`,
   stdio: 'inherit',
   // apart from the build of the site and from a development server running
-  env: { ...process.env, NUXT_BUILD_DIR: `${here}.nuxt`, NITRO_OUTPUT_DIR: `${here}.output`, NUXT_PUBLIC_API_URL: api, NUXT_PUBLIC_SITE_URL: site },
+  env: { ...process.env, NUXT_BUILD_DIR: `${here}.nuxt`, NITRO_OUTPUT_DIR: `${here}.output`, NUXT_PUBLIC_API_URL: api, NUXT_PUBLIC_SITE_URL: site, NUXT_PUBLIC_APP_VERSION: version },
 })
 const www = `${here}www`
 rmSync(www, { recursive: true, force: true })
@@ -41,7 +42,7 @@ for (const f of ['200.html', '404.html', 'sw.js', 'manifest.webmanifest']) rmSyn
 let html = readFileSync(`${www}/index.html`, 'utf8').replace(/<link rel="manifest"[^>]*>/, '').replace(/<link rel="preconnect" href="__MANGYTOONS[^>]*>/, '')
 const hashes = [...html.matchAll(/<script(?![^>]*(?:\ssrc=|application\/json))[^>]*>([^<]+)<\/script>/g)]
   .map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
-const policy = `default-src 'self'; script-src 'self' ${[...new Set(hashes)].join(' ')}; style-src 'self'; img-src 'self' data: blob: ${media}; connect-src 'self' ${new URL(api).origin}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`
+const policy = `default-src 'self'; script-src 'self' ${[...new Set(hashes)].join(' ')}; style-src 'self'; img-src 'self' data: blob: ${media}; connect-src 'self' ${new URL(api).origin} ${new URL(site).origin}/app/release.json; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`
 html = html.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${policy}">`)
 if (!html.includes(policy)) throw new Error('could not write the policy')
 writeFileSync(`${www}/index.html`, html)

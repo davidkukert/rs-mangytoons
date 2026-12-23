@@ -2,6 +2,7 @@
 /** Site footer: brand, useful links and the content notice. */
 const { signedIn } = useSession()
 const { choice, offered, asking } = useAdNetwork()
+const app = !isApp() && offeredApp()
 const year = new Date().getFullYear()
 </script>
 
@@ -26,6 +27,10 @@ const year = new Date().getFullYear()
         <NuxtLink to="/catalogo?ordem=POPULAR">Populares</NuxtLink>
         <NuxtLink to="/calendario">Calendário</NuxtLink>
         <NuxtLink to="/colecoes">Coleções</NuxtLink>
+        <NuxtLink
+          v-if="app"
+          to="/aplicativo"
+        >Aplicativo Android</NuxtLink>
       </nav>
       <nav
         aria-labelledby="rodape-conta"
