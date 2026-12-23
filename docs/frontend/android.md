@@ -11,9 +11,10 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 | Avisos com o aplicativo fechado | `NoticeService.kt` |
 | Lado das páginas | `app/utils/native.ts` do leitor: `isApp()`, `native()` |
 
-> **Observação:** o aplicativo ainda não foi testado num celular de verdade. Os testes
-> automáticos o abrem num emulador, sem API. Falta conferir num aparelho: entrar, ler,
-> baixar um capítulo e abri-lo em modo avião, e receber um push. Não publique antes disso.
+> **Observação:** a 0.7.1 foi instalada e usada num celular de verdade (Samsung SM-A107M,
+> Android 11), com a API de um computador. Ainda falta conferir num aparelho: baixar um
+> capítulo e abri-lo em modo avião, e receber um push. Não publique antes disso. Os testes
+> automáticos abrem o aplicativo num emulador, sem API.
 
 ## O que muda dentro do aplicativo
 
@@ -43,6 +44,17 @@ adb reverse tcp:8787 tcp:8787     # API
 adb reverse tcp:59000 tcp:59000   # imagens
 adb install -r apps/reader-android/android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Sem cabo, com a depuração sem fio (Android 11 ou mais novo), pareie uma vez e conecte; as
+duas portas são diferentes, e a de conexão muda quando a depuração é religada:
+
+```bash
+adb pair IP:PORTA_DE_PAREAMENTO     # pede o código de 6 dígitos
+adb connect IP:PORTA                # "Endereço IP e porta" da tela Depuração sem fio
+```
+
+No WSL2 com rede espelhada, o `adb` pode travar ao procurar o próprio servidor. Deixe
+`adb nodaemon server` aberto em outro terminal.
 
 A API precisa aceitar a origem do aplicativo: `https://localhost` em
 `CORS_ALLOWED_ORIGINS`. Essa origem só existe dentro de aplicativos e no próprio
