@@ -58,7 +58,7 @@ test('push and e-mail: choosing, confirming the address and following in the pan
   await expect(region.getByText('Este aparelho recebe os avisos por push.')).toBeVisible()
   await region.getByRole('button', { name: 'Desligar neste aparelho' }).click()
   await expect(region.getByText('Este aparelho ainda não recebe push.')).toBeVisible()
-  await region.getByRole('button', { name: 'Ligar neste aparelho' }).click()
+  await region.getByRole('button', { name: 'Ligar neste aparelho', exact: true }).click()
   await expect(region.getByRole('button', { name: 'Desligar neste aparelho' })).toBeVisible()
 
   // e-mail: only after the address is confirmed

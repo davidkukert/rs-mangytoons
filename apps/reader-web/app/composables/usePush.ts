@@ -21,6 +21,9 @@ const chosen = {
   },
 }
 
+// how many times it was turned off, to notice it while something is running
+let turnedOff = 0
+
 /** Push messages in this browser. The topics are account preferences. */
 export function usePush() {
   const api = useApi()
@@ -70,6 +73,7 @@ export function usePush() {
   }
 
   async function disable() {
+    turnedOff++
     chosen.set(false)
     await api.request(REMOVE_PUSH_BROWSER)
     if (isApp()) return native('pushOff')
@@ -80,10 +84,14 @@ export function usePush() {
   /** After signing in again, this browser goes on getting messages. */
   async function resume() {
     if (!supported || !chosen.get()) return
+    const before = turnedOff
     if (isApp() ? !(await native('pushAllowed')).allowed : Notification.permission !== 'granted') return
     const { deliveryOptions: o } = await api.request<{ deliveryOptions: DeliveryOptions }>(DELIVERY_OPTIONS)
     // the address of the app may have changed since the last time
-    if (o.pushPublicKey && (isApp() || !o.pushHere)) await enable(o.pushPublicKey)
+    if (before !== turnedOff || !o.pushPublicKey || (!isApp() && o.pushHere)) return
+    await enable(o.pushPublicKey)
+    // turned off in the meantime: that is the last word
+    if (before !== turnedOff) await disable()
   }
 
   return { supported, enable, disable, resume }

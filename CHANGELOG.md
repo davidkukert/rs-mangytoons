@@ -19,6 +19,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Nova página "Fontes de dados" no painel. **As fontes começam desligadas**: cada uma tem
   regras próprias sobre uso comercial. Nova permissão `sources.manage`.
 
+### Corrigido
+
+- Desligar o push logo depois de abrir o aplicativo podia não valer: a confirmação do
+  endereço, ainda em andamento, ligava de novo.
+
 ## [0.5.0] - 2026-12-22
 
 Reúne as versões de teste rc.1, rc.2 e rc.3, descritas abaixo: listas públicas e em

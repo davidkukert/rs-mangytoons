@@ -71,7 +71,7 @@ test('inside the Android app: nothing on sale, push, sharing and notices', async
   await page.reload()
   await expect.poll(async () => (await calls(page, 'pushOn')).length).toBe(1)
   await notices.getByRole('button', { name: 'Desligar neste aparelho' }).click()
-  await expect(notices.getByRole('button', { name: 'Ligar neste aparelho' })).toBeVisible()
+  await expect(notices.getByRole('button', { name: 'Ligar neste aparelho', exact: true })).toBeVisible()
   expect(await calls(page, 'pushOff')).toHaveLength(1)
 
   // files and sharing go through the phone
