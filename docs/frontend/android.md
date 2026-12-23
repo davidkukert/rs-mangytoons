@@ -12,8 +12,8 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 | Lado das páginas | `app/utils/native.ts` do leitor: `isApp()`, `native()` |
 
 > **Observação:** a 0.7.1 foi instalada e usada num celular de verdade (Samsung SM-A107M,
-> Android 11), com a API de um computador. Ainda falta conferir num aparelho: baixar um
-> capítulo e abri-lo em modo avião, e receber um push. Não publique antes disso. Os testes
+> Android 11), com a API de um computador: entrar, ler, baixar um capítulo e abri-lo em modo
+> avião. Ainda falta receber um push num aparelho; não publique antes disso. Os testes
 > automáticos abrem o aplicativo num emulador, sem API.
 
 ## O que muda dentro do aplicativo

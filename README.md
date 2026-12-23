@@ -7,7 +7,7 @@ similares. O repositório é um monorepo com aplicações independentes:
 |-----------|---------|------------|-------|
 | API | `apps/api` | Rust, Axum, async-graphql, SQLx | Única porta de entrada para dados e mídia |
 | Leitor | `apps/reader-web` | Nuxt + TypeScript | Descoberta, biblioteca e leitura |
-| Aplicativo Android | `apps/reader-android` | Capacitor + Kotlin | O leitor no celular, com push e leitura offline. Usado num celular de verdade na 0.7.1; **falta conferir push e leitura offline num aparelho** |
+| Aplicativo Android | `apps/reader-android` | Capacitor + Kotlin | O leitor no celular, com push e leitura offline. Usado num celular de verdade na 0.7.1; **falta conferir o push num aparelho** |
 | Painel | `apps/admin-web` | Nuxt + TypeScript | Operação do catálogo, usuários e auditoria |
 
 Bibliotecas internas do backend ficam em `crates/` (`domain`, `application`,
