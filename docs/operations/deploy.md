@@ -305,6 +305,21 @@ Se algo falhar, a saída de erro é diferente de zero. O script não imprime seg
 deploy/scripts/backup.sh /srv/backups/mangytoons       # BACKUP_KEEP=14 por padrão
 ```
 
+**Cópia fora do servidor:** `offsite.sh` envia o último backup do banco e as imagens novas para um
+bucket privado compatível com S3 (Cloudflare R2, por exemplo), usado só para isso e com uma chave
+que só alcance ele. Preencha `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY` e `R2_SECRET_KEY` num
+arquivo com permissão `600`:
+
+```bash
+export OFFSITE_ENV=/srv/backups/offsite.env
+deploy/scripts/offsite.sh push /srv/backups/mangytoons      # depois do backup.sh, todo dia
+deploy/scripts/offsite.sh fetch /srv/volta                  # traz o mais novo de volta
+deploy/scripts/restore-test.sh /srv/volta                   # e prova que ele restaura
+```
+
+Guarda 30 dias (`OFFSITE_KEEP`). Imagens apagadas do site vão para `removed/` pelo mesmo tempo.
+O bucket não recebe `deploy/.env` nem `deploy/api.env`: guarde-os à parte.
+
 - Os scripts leem `deploy/api.env` e funcionam tanto com serviços gerenciados
   quanto com os auto-hospedados (entram na rede da stack quando ela existe).
   Precisam apenas de `bash`, Docker, `tar`, `sha256sum` e `openssl` no host.

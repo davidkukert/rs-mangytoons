@@ -9,7 +9,7 @@ Arquivos de produção e staging. O procedimento completo está em
 | `Caddyfile` | HTTPS, HSTS, roteamento por domínio, bloqueio de `/metrics`, restrição opcional do painel |
 | `web/` | imagem dos frontends (nginx sem root, `API_URL` e CSP definidas na partida) |
 | `env/` | modelos de configuração por ambiente (copie para `.env` e `api.env`, que não são versionados) |
-| `scripts/` | `backup.sh`, `restore.sh`, `restore-test.sh` e `smoke.mjs` |
+| `scripts/` | `backup.sh`, `offsite.sh` (cópia fora do servidor), `restore.sh`, `restore-test.sh` e `smoke.mjs` |
 | `observability/` | coleta do Prometheus e regras de alerta |
 
 A imagem da API é construída por `apps/api/Dockerfile`.
