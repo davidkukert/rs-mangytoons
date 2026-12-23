@@ -71,7 +71,9 @@ Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md). Painel:
 [`docs/frontend/android.md`](docs/frontend/android.md).
 
 Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
-produção), `seed` (fora de produção), `media-gc [dias]` (remove do storage mídias
+produção), `seed` (fora de produção), `generate-push-key` e
+`generate-two-factor-key` (chaves para o arquivo de ambiente), `reset-two-factor EMAIL`
+(desliga as duas etapas de uma conta), `media-gc [dias]` (remove do storage mídias
 excluídas há mais de N dias, com as cópias reduzidas) e `media-variants` (gera as
 cópias reduzidas das capas enviadas antes da 0.2). Modelo de dados em
 [`docs/architecture/data-model.md`](docs/architecture/data-model.md).
@@ -116,7 +118,7 @@ compose.yaml   infraestrutura local
 
 ## Produção
 
-Versão atual: **0.6.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Versão atual: **0.7.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 - **Imagens:** uma por aplicação (`api`, `reader`, `admin`), publicadas pelo
   workflow `release.yml` em tags `vX.Y.Z`. Cada uma é implantada e revertida

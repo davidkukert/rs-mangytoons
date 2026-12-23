@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.7.0] - 2026-12-23
+
+O site aparece no Google e nos links compartilhados, mostra o que é lido, avisa dos próximos
+capítulos e protege melhor as contas. **Obras adultas saem do ar ao atualizar** (veja abaixo).
+
 ### Google e links compartilhados
 
 - Links de obras, capítulos e listas públicas enviados no WhatsApp, Discord ou X mostram
@@ -56,6 +61,21 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 - No "Painel", abrir a tabela do gráfico em tela pequena deixava a página mais larga que a
   tela.
+
+### Atualização a partir da 0.6.0
+
+- Migrações aditivas, testadas num banco da 0.6.0 com dados; a 0.6.0 continua funcionando no
+  banco migrado. Atualize a API antes ou junto dos frontends.
+- **Num rollback, a 0.6.0 não conhece as proteções novas:** entra só com a senha, mesmo em
+  contas com duas etapas, e volta a mostrar as obras adultas publicadas.
+- Variável nova e opcional na API: `TWO_FACTOR_KEY`. Vazia, ninguém liga as duas etapas.
+- Passos em `docs/operations/deploy.md`.
+
+### Ainda não testado
+
+- O aplicativo Android num celular.
+- As prévias dentro do WhatsApp, Discord e X, e a indexação pelo Google, que dependem do site
+  no ar.
 
 ## [0.6.0] - 2026-12-23
 
@@ -646,7 +666,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.6.0...HEAD
+[Não publicado]: ../../compare/v0.7.0...HEAD
+[0.7.0]: ../../compare/v0.6.0...v0.7.0
 [0.6.0]: ../../compare/v0.5.0...v0.6.0
 [0.5.0]: ../../compare/v0.4.0...v0.5.0
 [0.5.0-rc.3]: ../../compare/v0.5.0-rc.2...v0.5.0-rc.3

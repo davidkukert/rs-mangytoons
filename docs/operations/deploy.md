@@ -152,7 +152,7 @@ os termos prometem avisar antes de uma mudança importante. Para usar a rede do 
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.5.0/:0.6.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.6.0/:0.7.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -203,6 +203,18 @@ dados, anúncios e a rede do Google vêm desligados:
 
 Num rollback para a 0.5, anúncios e ligações com as fontes ficam guardados e voltam com
 a 0.6.
+
+A 0.7 traz quatro migrações aditivas. Atualize a API antes ou junto dos frontends:
+
+- **Obras adultas publicadas saem do ar**, sem perder nada, até alguém liberá-las em
+  "Segurança", no painel. Leia o aviso de lá antes.
+- **Duas etapas** (opcional): gere `TWO_FACTOR_KEY`, como em "Verificação em duas etapas", acima.
+- **Google:** envie `https://SEU-LEITOR/sitemap.xml` no Search Console.
+- **Calendário:** ligue em cada obra que deva mostrar a data dos próximos capítulos.
+
+Num rollback para a 0.6, tudo fica guardado e volta com a 0.7. Enquanto isso, a 0.6 **não
+conhece as duas etapas nem a trava das obras adultas**: as contas entram só com a senha, e as
+obras adultas publicadas voltam a aparecer. Se houver alguma, arquive-a antes de voltar.
 
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.

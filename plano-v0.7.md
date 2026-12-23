@@ -1,6 +1,6 @@
 # Plano da v0.7: ser encontrado, conhecer o público e proteger o painel
 
-> **Situação:** aprovado em 2026-12-23. Fases 1 a 4 concluídas.
+> **Situação:** aprovado em 2026-12-23. Fases 1 a 4 concluídas; Fase 5 pronta, falta a tag `v0.7.0`.
 
 **Objetivo:** trazer leitores pelo Google e pelos links compartilhados, mostrar a você o que é lido e proteger as contas que administram o site.
 
