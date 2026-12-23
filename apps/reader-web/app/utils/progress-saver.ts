@@ -119,7 +119,7 @@ export class ProgressSaver {
   }
 
   private async sendNow(keepalive: boolean): Promise<void> {
-    if (this.inFlight) await this.inFlight
+    while (this.inFlight) await this.inFlight
     const updates = [...this.queue]
     if (!updates.length) return
     this.setStatus('saving')

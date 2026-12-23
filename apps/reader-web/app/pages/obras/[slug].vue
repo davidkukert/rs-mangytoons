@@ -25,6 +25,7 @@ const resume = ref<ChapterRef | null>(null)
 watch(work, (w) => {
   if (w && w.contentRating !== 'SAFE' && loaded()) location.reload()
 })
+let startFailed = false
 watch(work, async (w) => {
   startTarget.value = null
   resume.value = null
@@ -35,9 +36,16 @@ watch(work, async (w) => {
     resume.value = target.chapter
     return
   }
-  const d = await api.request<{ work: { chapters: { nodes: { id: string }[] } } }>(FIRST_CHAPTER, { id: w.id }).catch(() => null)
-  startTarget.value = d?.work.chapters.nodes[0]?.id ?? null
+  await findStart(w.id)
 }, { immediate: true })
+async function findStart(id: string) {
+  const d = await api.request<{ work: { chapters: { nodes: { id: string }[] } } }>(FIRST_CHAPTER, { id }).catch(() => null)
+  startFailed = !d
+  if (work.value?.id === id) startTarget.value = d?.work.chapters.nodes[0]?.id ?? null
+}
+useReturn(() => {
+  if (startFailed && work.value) void findStart(work.value.id)
+})
 
 // library / favorite actions (optimistic, reverted on failure)
 const actionError = ref<unknown>(null)

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createApiClient } from '../src/api-client'
-import { ApiError, executeGraphQL } from '../src/graphql'
+import { ApiError, executeGraphQL, REQUEST_TIMEOUT_MS } from '../src/graphql'
 import type { StoredSession } from '../src/session-store'
 
 const future = (ms: number) => new Date(Date.now() + ms).toISOString()
@@ -57,6 +57,52 @@ describe('executeGraphQL', () => {
     const down = (async () => new Response('Bad gateway', { status: 502 })) as unknown as typeof fetch
     const unavailable = await executeGraphQL({ url: 'x', query: '{a}', fetchImpl: down }).catch(e => e as ApiError)
     expect(unavailable.code).toBe('SERVICE_UNAVAILABLE')
+  })
+})
+
+describe('a connection that hangs', () => {
+  /** Never answers, or stops in the middle; ends only when aborted. */
+  const hung = (middle = false) => vi.fn((_url: unknown, init?: RequestInit) => {
+    const ended = new Promise<never>((_, reject) => init!.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+    return middle ? Promise.resolve({ ok: true, status: 200, json: () => ended }) : ended
+  }) as unknown as typeof fetch
+
+  it('is given up, also in the middle of the answer', async () => {
+    vi.useFakeTimers()
+    try {
+      for (const middle of [false, true]) {
+        const err = executeGraphQL({ url: 'x', query: '{a}', fetchImpl: hung(middle) }).catch(e => e as ApiError)
+        await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS)
+        expect(await err).toMatchObject({ code: 'TIMEOUT', isTransient: true })
+      }
+      const change = executeGraphQL({ url: 'x', query: 'mutation M { a }', fetchImpl: hung(), timeoutMs: 50 }).catch(e => e as ApiError)
+      await vi.advanceTimersByTimeAsync(50)
+      expect((await change as ApiError).message).toContain('antes de repetir')
+      expect(vi.getTimerCount()).toBe(0)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+  it('can still be cancelled by who asked', async () => {
+    const c = new AbortController()
+    const err = executeGraphQL({ url: 'x', query: '{a}', fetchImpl: hung(), signal: c.signal }).catch(e => e as ApiError)
+    c.abort()
+    expect((await err as ApiError).code).toBe('NETWORK_ERROR')
+  })
+  it('does not hold the renewal of the session, nor end it', async () => {
+    vi.useFakeTimers()
+    try {
+      const setSession = vi.fn()
+      const api = createApiClient({ url: 'x', getSession: () => session('mta_old', 0), setSession, fetchImpl: hung() })
+      const both = Promise.all([api.request('{a}'), api.token()].map(p => p.catch(e => (e as ApiError).code)))
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS)
+      expect(await both).toEqual(['TIMEOUT', 'TIMEOUT'])
+      expect(setSession).not.toHaveBeenCalled()
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 })
 

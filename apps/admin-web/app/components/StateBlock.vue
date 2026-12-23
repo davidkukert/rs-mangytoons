@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const props = defineProps<{ pending?: boolean, error?: unknown, empty?: boolean, emptyText?: string }>()
 const emit = defineEmits<{ retry: [] }>()
-const unavailable = computed(() => ['NETWORK_ERROR', 'SERVICE_UNAVAILABLE'].includes((props.error as { code?: string } | null)?.code ?? ''))
+const unavailable = computed(() => ['NETWORK_ERROR', 'SERVICE_UNAVAILABLE', 'TIMEOUT'].includes((props.error as { code?: string } | null)?.code ?? ''))
 </script>
 
 <template>

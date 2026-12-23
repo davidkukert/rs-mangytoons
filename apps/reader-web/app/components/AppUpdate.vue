@@ -23,15 +23,19 @@ let last = 0
 async function check() {
   if (!appVersion || !navigator.onLine || Date.now() - last < EVERY_MS) return
   last = Date.now()
-  const [min, release] = await Promise.all([
-    api.request<{ appMinVersion: string | null }>(APP_MIN_VERSION).then(d => d.appMinVersion).catch(() => {
+  // apart: a site that doesn't answer must not hold what the API says
+  await Promise.all([
+    api.request<{ appMinVersion: string | null }>(APP_MIN_VERSION).then(({ appMinVersion: min }) => {
+      tooOld.value = !!min && isOlder(appVersion, min)
+    }, () => {
       last = 0
-      return undefined
     }),
-    fetch(`${siteUrl}/app/release.json`, { cache: 'no-store' }).then(r => r.json()).then(parseRelease).catch(() => null),
+    fetch(`${siteUrl}/app/release.json`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) })
+      .then(r => r.json()).then(parseRelease).catch(() => null)
+      .then((release) => {
+        newer.value = release && isOlder(appVersion, release.version) ? release.version : ''
+      }),
   ])
-  if (min !== undefined) tooOld.value = !!min && isOlder(appVersion, min)
-  newer.value = release && isOlder(appVersion, release.version) ? release.version : ''
 }
 function dismiss() {
   dismissed.value = newer.value
@@ -42,6 +46,11 @@ const box = ref<HTMLDialogElement | null>(null)
 watch(tooOld, async (yes) => {
   await nextTick()
   if (yes) box.value?.showModal()
+})
+// the way out may come after the message
+watch(newer, async () => {
+  await nextTick()
+  if (tooOld.value) box.value?.querySelector('a')?.focus()
 })
 const onVisible = () => {
   if (document.visibilityState === 'visible') void check()

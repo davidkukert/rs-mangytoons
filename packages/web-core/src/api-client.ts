@@ -20,6 +20,8 @@ export interface ApiClientOptions {
 export interface RequestOptions {
   keepalive?: boolean
   signal?: AbortSignal
+  /** For what is known to take longer than the usual limit. */
+  timeoutMs?: number
   /** Send without the bearer token. */
   anonymous?: boolean
 }
@@ -84,6 +86,7 @@ export function createApiClient(opts: ApiClientOptions) {
         fetchImpl: opts.fetchImpl,
         keepalive: ro.keepalive,
         signal: ro.signal,
+        timeoutMs: ro.timeoutMs,
       })
     try {
       return await run(session)

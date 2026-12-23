@@ -70,6 +70,8 @@ export function errorMessage(e: unknown): string {
       case 'NETWORK_ERROR':
       case 'SERVICE_UNAVAILABLE':
         return 'O serviço está indisponível no momento. Tente novamente em instantes.'
+      case 'TIMEOUT':
+        return (e as unknown as Error).message
       case 'RATE_LIMITED':
         return 'Muitas tentativas. Aguarde um pouco e tente novamente.'
       case 'UNAUTHENTICATED':

@@ -100,6 +100,11 @@ test('an old app tells about the new one, and stops when it is too old', async (
   await page.keyboard.press('Escape')
   await expect(stop).toBeVisible()
   await expectAccessible(page, 'app too old')
+  // a site that hangs doesn't hold what the API says
+  await page.route('**/app/release.json', () => undefined)
+  await page.reload()
+  await expect(stop).toBeVisible()
+  await expect(stop.getByText('Instale a versão nova')).toBeVisible()
   // what was downloaded opens without internet
   await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { get: () => false }))
   await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }))

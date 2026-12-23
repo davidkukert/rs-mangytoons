@@ -36,11 +36,12 @@ const pages = (id: string) => IDBKeyRange.bound([id, 0], [id, Infinity])
 export const downloadStore = {
   all: async () => (await run<Download[]>('readonly', t => t.objectStore('chapters').getAll() as IDBRequest<Download[]>)) ?? [],
   images: async (id: string) => (await run<Blob[]>('readonly', t => t.objectStore('pages').getAll(pages(id)) as IDBRequest<Blob[]>)) ?? [],
-  save: (d: Download, images: Blob[]) => run('readwrite', (t) => {
-    t.objectStore('chapters').put(d)
-    images.forEach((b, i) => t.objectStore('pages').put(b, [d.id, i]))
-    return null
-  }),
+  /** Positions of the pages already here. */
+  positions: async (id: string) => ((await run<IDBValidKey[]>('readonly', t => t.objectStore('pages').getAllKeys(pages(id)))) ?? []).map(k => (k as [string, number])[1]),
+  /** One page of a chapter that is still coming. */
+  savePage: (id: string, i: number, image: Blob) => run('readwrite', t => t.objectStore('pages').put(image, [id, i])),
+  /** The chapter counts as downloaded: every page is here. */
+  save: (d: Download) => run('readwrite', t => t.objectStore('chapters').put(d)),
   remove: (ids: string[]) => run('readwrite', (t) => {
     for (const id of ids) {
       t.objectStore('chapters').delete(id)

@@ -15,6 +15,13 @@ export default defineNuxtPlugin(() => {
   window.addEventListener('online', () => {
     if (tokens.value) refreshUser().then(online).catch(() => undefined)
   })
+  // the server may have been away with the internet on: no event tells when it returns
+  useReturn(() => {
+    if (!tokens.value) return
+    if (!signedIn.value) return void refreshUser().catch(() => undefined)
+    if (saver.hasPending) void saver.flush()
+    if (downloads.waiting.value.length) downloads.wake()
+  })
   // another tab goes through the line, or added to it
   window.addEventListener('storage', (e) => {
     if (e.key === 'mt.download-queue') downloads.load().then(downloads.resume).catch(() => undefined)

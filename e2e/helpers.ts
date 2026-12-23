@@ -132,13 +132,13 @@ export async function apiToken(login: string, password: string): Promise<string>
 }
 
 /** Creates a chapter with one page, publishes it and returns its id. */
-export async function publishChapter(token: string, work: string, number: number): Promise<string> {
+export async function publishChapter(token: string, work: string, number: number, pages = 1): Promise<string> {
   const { createChapter: { id } } = await gql<{ createChapter: { id: string } }>(
     'mutation($w: ID!, $n: Float!) { createChapter(workId: $w, input: { number: $n }) { id } }', { w: work, n: number }, token)
   const form = new FormData()
-  form.set('operations', JSON.stringify({ query: 'mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { id } }', variables: { c: id, f: [null] } }))
-  form.set('map', JSON.stringify({ 0: ['variables.f.0'] }))
-  form.set('0', new Blob([new Uint8Array(png(400, 600, [80, 90, 160]))], { type: 'image/png' }), '1.png')
+  form.set('operations', JSON.stringify({ query: 'mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { id } }', variables: { c: id, f: Array(pages).fill(null) } }))
+  form.set('map', JSON.stringify(Object.fromEntries(Array.from({ length: pages }, (_, i) => [i, [`variables.f.${i}`]]))))
+  for (let i = 0; i < pages; i++) form.set(String(i), new Blob([new Uint8Array(png(400, 600, [80, 90, 160 + i]))], { type: 'image/png' }), `${i + 1}.png`)
   const res = await fetch(API_URL, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form })
   expect((await res.json() as { errors?: unknown }).errors).toBeUndefined()
   await gql('mutation($id: ID!) { publishChapter(id: $id) { id } }', { id }, token)
@@ -173,6 +173,12 @@ export async function confirmDialog(page: Page, label: string) {
   const dialog = page.locator('dialog[open]')
   await dialog.getByRole('button', { name: label }).click()
   await expect(dialog).toHaveCount(0)
+}
+
+/** Waits for the next code if this one is about to change: the API accepts one step of difference. */
+export async function steadyCode() {
+  const left = 30_000 - Date.now() % 30_000
+  if (left < 5000) await new Promise(resolve => setTimeout(resolve, left + 100))
 }
 
 /** What an authenticator app shows for a key now (RFC 6238), or some steps away. */

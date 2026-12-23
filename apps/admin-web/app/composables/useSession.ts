@@ -8,6 +8,8 @@ export function useSession() {
   const tokens = useTokens()
   const user = useState<AdminUser | null>('user', () => null)
   const ready = useState<boolean>('session-ready', () => false)
+  /** still signed in here, but the server didn't answer who it is */
+  const away = useState<boolean>('session-away', () => false)
 
   const permissions = computed(() => user.value?.permissions ?? [])
   const signedIn = computed(() => !!tokens.value && !!user.value)
@@ -16,17 +18,28 @@ export function useSession() {
   async function init() {
     if (ready.value) return
     try {
-      if (tokens.value) {
-        const d = await api.request<{ me: AdminUser | null }>(ME)
-        user.value = d.me
-        if (!d.me) persistTokens(null)
-      }
+      await recover()
     }
     catch {
-      // API offline: stay signed out until it returns
+      // the sign-in page explains, and tries again
     }
     finally {
       ready.value = true
+    }
+  }
+
+  /** Loads the account of the stored tokens. */
+  async function recover() {
+    if (!tokens.value) return
+    try {
+      const d = await api.request<{ me: AdminUser | null }>(ME)
+      user.value = d.me
+      if (!d.me) persistTokens(null)
+      away.value = false
+    }
+    catch (e) {
+      away.value = !!tokens.value && e instanceof ApiError && e.isTransient
+      throw e
     }
   }
 
@@ -45,6 +58,7 @@ export function useSession() {
       throw new ApiError('Esta conta não tem acesso ao painel.', { code: 'NO_ADMIN_ACCESS' })
     }
     user.value = u
+    away.value = false
   }
 
   async function logout() {
@@ -58,5 +72,5 @@ export function useSession() {
     user.value = null
   }
 
-  return { user, permissions, signedIn, ready, can, init, reload, login, logout }
+  return { user, permissions, signedIn, ready, away, can, init, recover, reload, login, logout }
 }

@@ -28,6 +28,8 @@ const props = defineProps<{
   start?: SourceLink | null
 }>()
 const api = useApi()
+/** Waits for other sites, that the API gives up on by itself. */
+const SLOW = { timeoutMs: 45_000 }
 const uid = useId()
 
 const source = ref<SourceKey>(props.sources[0]!)
@@ -76,7 +78,7 @@ async function search() {
     return
   }
   await run('search', async () => {
-    const r = (await api.request<{ searchWorkSource: { source: SourceKey, hits: SourceHit[], problem: SourceProblem | null } }>(SEARCH_WORK_SOURCE, { s: source.value, t: text.value })).searchWorkSource
+    const r = (await api.request<{ searchWorkSource: { source: SourceKey, hits: SourceHit[], problem: SourceProblem | null } }>(SEARCH_WORK_SOURCE, { s: source.value, t: text.value }, SLOW)).searchWorkSource
     // a link decides the source
     if (r.source !== source.value) {
       source.value = r.source
@@ -95,7 +97,7 @@ async function loadThumbs(asked: string) {
   const shown = hits.value
   thumbs.value = {}
   try {
-    const r = (await api.request<{ searchWorkSource: { hits: { externalId: string, thumbnail: Picture | null }[] } }>(SOURCE_THUMBNAILS, { s: source.value, t: asked })).searchWorkSource
+    const r = (await api.request<{ searchWorkSource: { hits: { externalId: string, thumbnail: Picture | null }[] } }>(SOURCE_THUMBNAILS, { s: source.value, t: asked }, SLOW)).searchWorkSource
     if (hits.value !== shown) return
     thumbs.value = Object.fromEntries(r.hits.flatMap(h => h.thumbnail ? [[h.externalId, `data:${h.thumbnail.contentType};base64,${h.thumbnail.base64}`]] : []))
   }
@@ -110,7 +112,7 @@ const known = computed(() => SOURCE_LISTS
 
 async function choose(externalId: string) {
   await run(externalId, async () => {
-    const r = (await api.request<{ sourceWork: { work: SourceWork | null, problem: SourceProblem | null } }>(SOURCE_WORK, { s: source.value, i: externalId })).sourceWork
+    const r = (await api.request<{ sourceWork: { work: SourceWork | null, problem: SourceProblem | null } }>(SOURCE_WORK, { s: source.value, i: externalId }, SLOW)).sourceWork
     if (!r.work) return r.problem ?? 'NOT_FOUND'
     work.value = r.work
     withCover.value = false
@@ -157,7 +159,7 @@ async function loadCover(of: SourceWork) {
   coverState.value = 'loading'
   let c: Picture | null = null
   try {
-    c = (await api.request<{ sourceCover: Picture | null }>(SOURCE_COVER, { s: source.value, i: of.externalId })).sourceCover
+    c = (await api.request<{ sourceCover: Picture | null }>(SOURCE_COVER, { s: source.value, i: of.externalId }, SLOW)).sourceCover
   }
   catch { /* said beside the choice */ }
   if (toRaw(work.value) !== toRaw(of)) return

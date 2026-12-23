@@ -35,8 +35,11 @@ const pages = computed<Result[]>(() => {
   return q ? items.filter(i => normalize(i.label).includes(q)) : items
 })
 
+/** the works or the people couldn't be searched */
+const failure = ref('')
 watch(debounced, async (q) => {
   const term = q.trim()
+  failure.value = ''
   if (term.length < 2) {
     works.value = []
     users.value = []
@@ -58,8 +61,8 @@ watch(debounced, async (q) => {
         users.value = d.users.nodes.map(u => ({ id: `u${u.id}`, group: 'Usuários', label: u.displayName, hint: `@${u.username}`, icon: User, to: `/usuarios/${u.id}` }))
       }))
   }
-  // a failed search just shows fewer results
-  await Promise.allSettled(jobs)
+  const failed = (await Promise.allSettled(jobs)).find(r => r.status === 'rejected')
+  failure.value = failed ? errorMessage(failed.reason) : ''
   searching.value = false
 })
 
@@ -182,6 +185,9 @@ function onKey(e: KeyboardEvent) {
       >
         <template v-if="searching">
           Buscando…
+        </template>
+        <template v-else-if="failure">
+          A busca falhou. {{ failure }}
         </template>
         <template v-else-if="!results.length">
           Nada encontrado para "{{ query }}".

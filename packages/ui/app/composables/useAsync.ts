@@ -1,6 +1,6 @@
 import type { WatchSource } from 'vue'
 
-/** Small async-state helper: data, error, pending and refresh. */
+/** Small async-state helper: data, error, pending and refresh. Tries again by itself on return. */
 export function useAsync<T>(fn: () => Promise<T>, opts: { watch?: WatchSource[], immediate?: boolean } = {}) {
   const data = ref<T | null>(null) as Ref<T | null>
   const error = ref<unknown>(null)
@@ -23,6 +23,10 @@ export function useAsync<T>(fn: () => Promise<T>, opts: { watch?: WatchSource[],
     }
   }
 
+  // what failed for lack of connection or server is worth another look
+  useReturn(() => {
+    if (!pending.value && (error.value as { isTransient?: boolean } | null)?.isTransient) void refresh()
+  })
   if (opts.watch?.length) watch(opts.watch, () => void refresh())
   if (opts.immediate !== false) void refresh()
   return { data, error, pending, refresh }

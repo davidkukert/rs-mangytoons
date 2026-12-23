@@ -1,21 +1,30 @@
 import { CHECK_DOWNLOADS, READER_CHAPTER } from '~/graphql/operations'
 import type { ReaderChapter } from '~/graphql/types'
+import { ApiError } from '#web-core/graphql'
 import { SAVER_WIDTH } from '~/utils/reader'
 import { downloadStore } from '~/utils/download-store'
 
 const ACCESS = 'mt.access'
 const QUEUE = 'mt.download-queue'
+/** the chapter with only some pages here: one at a time */
+const PART = 'mt.download-part'
 const PARALLEL = 3
+/** A page that takes longer is asked for again. */
+const PAGE_TIMEOUT_MS = 60_000
 const RETRY_MS = 30_000
 const LIMIT_MS = 10 * 60_000
 /** this tab is going through the line, one chapter at a time */
 let running = false
 let again: ReturnType<typeof setTimeout> | undefined
-/** failures of each chapter while online */
+/** too many downloads: not before this, unless the person asks */
+let notBefore = 0
+/** failures of each chapter with the server working */
 const tries = new Map<string, number>()
 /** Trying again won't help. */
 class Refused extends Error {}
 class TooMany extends Error {}
+/** The server answers, but not this. */
+class Broken extends Error {}
 /** grows when everything is erased: what was being downloaded is dropped */
 let round = 0
 
@@ -70,33 +79,54 @@ export function useDownloads() {
   }
 
   async function page(chapter: string, number: number): Promise<Blob> {
-    const res = await fetch(`${base}/downloads/${chapter}/${number}${settings.value.saveData ? `?width=${SAVER_WIDTH}` : ''}`, { headers: { authorization: `Bearer ${await api.token()}` } })
+    const res = await fetch(`${base}/downloads/${chapter}/${number}${settings.value.saveData ? `?width=${SAVER_WIDTH}` : ''}`, { headers: { authorization: `Bearer ${await api.token()}` }, signal: AbortSignal.timeout(PAGE_TIMEOUT_MS) })
     if (res.status === 429) throw new TooMany()
     if (res.status === 403 || res.status === 404) throw new Refused('Este capítulo não pode ser baixado.')
+    if (res.status === 500) throw new Broken()
     if (!res.ok) throw new Error(`download: ${res.status}`)
     return res.blob()
+  }
+
+  /** Forgets the pages of a chapter that was not finished. */
+  async function dropPart(unless?: string) {
+    const [id, ...what] = (localStorage.getItem(PART) ?? '').split('\n')
+    if (!id || [id, ...what].join('\n') === unless) return
+    if (!has(id)) await downloadStore.remove([id])
+    localStorage.removeItem(PART)
   }
 
   async function fetchChapter(id: string, wanted: () => boolean) {
     coming.value = { ...coming.value, [id]: 0 }
     const { chapter } = await api.request<{ chapter: ReaderChapter | null }>(READER_CHAPTER, { id })
     if (!chapter?.work || !chapter.pages.length || !user.value) throw new Refused('Este capítulo não pode ser baixado.')
-    const images: Blob[] = []
+    // goes on from the pages already here, if they are still the same ones
+    const part = [id, String(settings.value.saveData), ...chapter.pages.map(p => p.image.url.split('?')[0])].join('\n')
+    await dropPart(part)
+    localStorage.setItem(PART, part)
+    const here = new Set(await downloadStore.positions(id))
+    const missing = chapter.pages.map((_, i) => i).filter(i => !here.has(i))
     let next = 0
-    let done = 0
+    let done = here.size
+    coming.value = { ...coming.value, [id]: done / chapter.pages.length }
     let failed = false
     await Promise.all(Array.from({ length: PARALLEL }, async () => {
-      while (next < chapter.pages.length && wanted() && !failed) {
-        const i = next++
-        images[i] = await page(id, chapter.pages[i]!.number).catch((e: unknown) => {
+      while (next < missing.length && wanted() && !failed) {
+        const i = missing[next++]!
+        try {
+          const image = await page(id, chapter.pages[i]!.number)
+          if (!wanted()) return
+          await downloadStore.savePage(id, i, image)
+        }
+        catch (e) {
           failed = true
           throw e
-        })
-        if (failed || !wanted()) return
+        }
         coming.value = { ...coming.value, [id]: ++done / chapter.pages.length }
       }
     }))
-    if (!wanted()) return
+    if (!wanted()) return dropPart()
+    const images = await downloadStore.images(id)
+    if (images.length !== chapter.pages.length) return dropPart().then(() => Promise.reject(new Error('download: pages missing')))
     const d: Download = {
       id,
       userId: user.value.id,
@@ -105,7 +135,8 @@ export function useDownloads() {
       size: images.reduce((n, b) => n + b.size, 0),
       savedAt: Date.now(),
     }
-    await downloadStore.save(d, images)
+    await downloadStore.save(d)
+    localStorage.removeItem(PART)
     items.value = [...items.value.filter(x => x.id !== id), d]
   }
 
@@ -128,12 +159,20 @@ export function useDownloads() {
   function cancel(ids?: string[]) {
     setLine(ids ? waiting.value.filter(w => !ids.includes(w.id)) : [])
     if (!waiting.value.length) paused.value = ''
+    // while it comes, who is bringing it cleans up
+    const part = localStorage.getItem(PART)?.split('\n')[0]
+    if (!running && !waiting.value.some(w => w.id === part)) dropPart().catch(() => undefined)
   }
 
   /** What was left in the line, when the page opens or the internet returns. */
   function resume() {
     waiting.value = parseLine(localStorage.getItem(QUEUE), user.value?.id)
     run()
+  }
+
+  /** On return: without insisting when there were too many. */
+  function wake() {
+    if (Date.now() >= notBefore) resume()
   }
 
   function run() {
@@ -171,26 +210,34 @@ export function useDownloads() {
       }
       catch (e) {
         // cancelled or signed out meanwhile
-        if (mine !== round || !waiting.value.some(w => w.id === id)) continue
+        if (mine !== round || !waiting.value.some(w => w.id === id)) {
+          await dropPart().catch(() => undefined)
+          continue
+        }
         const n = (tries.get(id) ?? 0) + 1
+        // without a server nothing is wrong with the chapter: it waits
+        const broken = e instanceof Broken || (e instanceof ApiError && e.code === 'INTERNAL_SERVER_ERROR')
         if (e instanceof DOMException && e.name === 'QuotaExceededError') paused.value = 'Falta espaço neste aparelho. Apague alguns downloads.'
         else if (e instanceof Refused) {
           refused.push({ label, why: e.message })
           leave(id)
+          await dropPart().catch(() => undefined)
           continue
         }
         else if (e instanceof TooMany) {
           paused.value = 'Muitos downloads em pouco tempo. Continua sozinho daqui a pouco.'
+          notBefore = Date.now() + LIMIT_MS
           again = setTimeout(run, LIMIT_MS)
         }
-        else if (navigator.onLine && n >= 3) {
+        else if (broken && n >= 3) {
           refused.push({ label, why: 'O download falhou três vezes.' })
           tries.delete(id)
           leave(id)
+          await dropPart().catch(() => undefined)
           continue
         }
         else {
-          if (navigator.onLine) tries.set(id, n)
+          if (broken) tries.set(id, n)
           paused.value = 'A conexão falhou. Tenta de novo sozinho daqui a pouco.'
           again = setTimeout(run, RETRY_MS)
         }
@@ -223,6 +270,7 @@ export function useDownloads() {
     items.value = []
     accessUntil.value = null
     localStorage.removeItem(ACCESS)
+    localStorage.removeItem(PART)
     await downloadStore.clear()
   }
 
@@ -236,7 +284,7 @@ export function useDownloads() {
     return { ...d.chapter, pages: d.chapter.pages.map((p, i) => ({ ...p, image: { ...p.image, url: URL.createObjectURL(images[i]!) } })) }
   }
 
-  return { items, coming, waiting, paused, total, accessUntil, has, load: () => (ready = load()), sync, add, cancel, resume, remove, wipe, open }
+  return { items, coming, waiting, paused, total, accessUntil, has, load: () => (ready = load()), sync, add, cancel, resume, wake, remove, wipe, open }
 }
 /** the list was read from the browser */
 let ready: Promise<void> = Promise.resolve()

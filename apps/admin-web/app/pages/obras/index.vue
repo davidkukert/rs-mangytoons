@@ -86,7 +86,7 @@ async function bulk(a: (typeof ACTIONS)[number]) {
   })
   if (!ok) return
   try {
-    const d = await api.request<{ bulkWorkAction: BulkResult }>(BULK_WORKS, { ids: selected.value, action: a.key })
+    const d = await api.request<{ bulkWorkAction: BulkResult }>(BULK_WORKS, { ids: selected.value, action: a.key }, { timeoutMs: 60_000 })
     const r = d.bulkWorkAction
     if (r.succeeded.length) toast.ok(`${a.label}: ${r.succeeded.length} concluída(s).`)
     for (const f of r.failed) {

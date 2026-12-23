@@ -50,7 +50,8 @@ Contra uma stack de produção ou staging, sem o seed de desenvolvimento, rode s
 obras do seed.
 
 Os dados criados (obras com título iniciado por `Obra E2E` e tags `tag-e2e-*`) são
-removidos no final (`teardown.ts`). As contas de leitor criadas pelos testes
+removidos no final (`teardown.ts`). Ao rodar vários comandos ao mesmo tempo no mesmo
+banco, use `E2E_KEEP_DATA=1`: senão o primeiro a terminar apaga as obras dos outros. As contas de leitor criadas pelos testes
 continuam no banco local. O cadastro é limitado a 10 por hora por IP: em execuções
 repetidas, reinicie a API para zerar os limites em memória.
 

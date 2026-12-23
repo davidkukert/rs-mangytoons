@@ -5,6 +5,8 @@ import { saveSession } from '#web-core/session-store'
 
 /** The account as last seen, so that the app also opens offline. */
 const LAST = 'mt.user'
+/** The first screen waits this long for an account already seen here. */
+const START_MS = 4000
 function remember(u: User | null) {
   if (u) localStorage.setItem(LAST, JSON.stringify(u))
   else localStorage.removeItem(LAST)
@@ -46,7 +48,16 @@ export function useSession() {
   async function init() {
     if (ready.value) return
     try {
-      if (tokens.value) await refreshUser()
+      if (tokens.value) {
+        const loading = refreshUser()
+        const known = remembered()
+        await (known ? Promise.race([loading, new Promise(r => setTimeout(r, START_MS))]) : loading)
+        // a slow connection: goes on as the last account, and the answer still counts
+        if (tokens.value && !user.value && known) {
+          user.value = known
+          loading.catch(() => undefined)
+        }
+      }
     }
     catch (e) {
       // offline: goes on as the last account, whose downloads are here

@@ -3,7 +3,8 @@ import { apiToken, gql } from './helpers'
 
 /** Removes works, tags and genres created by the tests from the target database. */
 export default async function teardown() {
-  if (!ADMIN_PASSWORD) return
+  // set when several runs share the database: it would delete what the others use
+  if (!ADMIN_PASSWORD || process.env.E2E_KEEP_DATA === '1') return
   const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
   const { works } = await gql<{ works: { nodes: { id: string, title: string, deletedAt: string | null }[] } }>(
     `query($s: String!) { works(filter: { search: $s, publicationStatuses: [DRAFT, PUBLISHED, ARCHIVED], includeDeleted: true }, first: 100) { nodes { id title deletedAt } } }`,

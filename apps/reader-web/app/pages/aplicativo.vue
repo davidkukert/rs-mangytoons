@@ -5,7 +5,7 @@ import { Download, Smartphone } from 'lucide-vue-next'
 useHead({ title: 'Aplicativo — Mangytoons' })
 const inApp = isApp()
 const offered = offeredApp()
-const release = useAsync(async () => (offered ? parseRelease(await (await fetch('/app/release.json', { cache: 'no-store' })).json()) : null))
+const release = useAsync(async () => (offered ? parseRelease(await (await fetch('/app/release.json', { cache: 'no-store', signal: AbortSignal.timeout(20_000) })).json()) : null))
 const r = computed(() => release.data.value)
 const copied = ref(false)
 async function copy(text: string) {

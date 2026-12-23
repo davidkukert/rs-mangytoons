@@ -5,6 +5,24 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Internet ruim
+
+- Nada mais fica carregando sem fim quando a conexão trava: depois de 20 segundos sem resposta,
+  o leitor e o painel avisam e oferecem "Tentar novamente". Cada página de um download espera
+  até 60 segundos.
+- Com o servidor lento, quem já entrou neste aparelho vê a tela em até 4 segundos, em vez de
+  esperar a conta carregar.
+- **Painel:** o envio de arquivos só é interrompido se parar de avançar por 1 minuto; arquivos
+  grandes em conexões lentas continuam até o fim.
+- **Aplicativo:** o aviso de versão antiga demais não depende mais da resposta do site.
+- O que falhou por falta de conexão carrega de novo sozinho quando a pessoa volta para a tela ou
+  a internet retorna. O progresso de leitura e a fila de downloads também são retomados.
+- Um capítulo interrompido continua das páginas que já chegaram, em vez de recomeçar do zero. Com
+  o servidor fora do ar, ele espera na fila; antes, saía dela depois de três tentativas.
+- **Painel:** se o servidor não responder ao abrir, a tela explica que você continua conectado e
+  volta para onde você estava. Antes, aparecia a tela de entrar, sem explicação.
+- **Painel:** a busca rápida avisa quando falha, em vez de dizer que nada foi encontrado.
+
 ## [0.8.0] - 2026-12-23
 
 Leitura mais leve no celular e o aplicativo pronto para ser oferecido no site. Traz três

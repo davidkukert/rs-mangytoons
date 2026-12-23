@@ -72,6 +72,9 @@ export interface MultipartOptions {
   onProgress?: (loaded: number, total: number) => void
 }
 
+const STALLED_MS = 60_000
+const PROCESSING_MS = 5 * 60_000
+
 /** Sends a multipart GraphQL request with XHR (fetch has no upload progress). */
 export function sendMultipart<T>(o: MultipartOptions): Promise<T> {
   const { operations, map } = buildMultipartFields(o.query, o.variables, o.items)
@@ -83,7 +86,21 @@ export function sendMultipart<T>(o: MultipartOptions): Promise<T> {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', o.url)
     if (o.token) xhr.setRequestHeader('authorization', `Bearer ${o.token}`)
+    // given up when nothing moves, never for being big
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const patience = (ms: number) => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        reject(new ApiError('O envio parou no meio. Confira sua conexão e tente de novo.', { code: 'TIMEOUT' }))
+        xhr.abort()
+      }, ms)
+    }
+    patience(STALLED_MS)
+    // everything is there: the API still checks and keeps each image
+    xhr.upload.onload = () => patience(PROCESSING_MS)
+    xhr.onloadend = () => clearTimeout(timer)
     xhr.upload.onprogress = (e) => {
+      patience(STALLED_MS)
       if (e.lengthComputable) o.onProgress?.(e.loaded, e.total)
     }
     xhr.onerror = () => reject(new ApiError('Falha de conexão durante o envio.', { code: 'NETWORK_ERROR' }))

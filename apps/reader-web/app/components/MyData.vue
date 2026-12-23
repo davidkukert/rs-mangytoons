@@ -12,7 +12,7 @@ const downloading = ref(false)
 async function download() {
   downloading.value = true
   try {
-    const { myData } = await api.request<{ myData: unknown }>(MY_DATA)
+    const { myData } = await api.request<{ myData: unknown }>(MY_DATA, {}, { timeoutMs: 60_000 })
     await saveFile('mangytoons-meus-dados.json', 'application/json', JSON.stringify(myData, null, 2))
   }
   catch (e) {

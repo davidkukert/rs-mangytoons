@@ -39,6 +39,11 @@ pela API.
   - `reader.ts`: preferências do leitor, mapeamento de teclas/toques, pré-carregamento.
 - `app/composables/` — estado compartilhado (`useSession`, `useApi`, `useTheme`,
   `useReaderSettings`, `useAsync`).
+- Toda requisição tem limite de tempo (`REQUEST_TIMEOUT_MS`, 20 s, em
+  `packages/web-core/src/graphql.ts`). O erro `TIMEOUT` conta como passageiro; para o que
+  demora mais, passe `timeoutMs`. Uma mutação sem resposta pode ter sido feita.
+- `useReturn` (em `packages/ui`) roda algo quando a pessoa volta para a tela ou a internet
+  retorna. O `useAsync`, comum ao leitor e ao painel, já o usa para repetir falhas passageiras.
 - `app/graphql/` — documentos GraphQL e tipos das respostas.
 
 ## Visualizador
@@ -182,6 +187,8 @@ service worker. A fila fica no `localStorage` (`mt.download-queue`), um capítul
 por vez. `useDownloads` baixa, expira e confere com a API; `plugins/zz-offline.client.ts`
 faz isso ao abrir o site e quando a internet volta, junto com o progresso não enviado.
 Sem internet, a conta vista por último (`mt.user`) mantém a pessoa dentro do site.
+As páginas são guardadas uma a uma: `mt.download-part` diz de qual capítulo são as que já chegaram
+e em que versão, para o download continuar dali ou recomeçar se o capítulo mudou.
 
 **Push:** `usePush` pede a permissão, inscreve o navegador e o registra na sessão;
 ao entrar de novo, registra outra vez. O clique só abre páginas do próprio site.
