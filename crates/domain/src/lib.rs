@@ -15,6 +15,7 @@ pub mod error;
 pub mod identity;
 pub mod library;
 pub mod notification;
+pub mod page;
 pub mod permission;
 pub mod profile;
 pub mod rating;

@@ -114,7 +114,7 @@ test.describe('reader navigation (header, search, theme, bottom bar)', () => {
 
     // the last content is not hidden behind the fixed bar (after the results load)
     await expect(page.getByText(/obras? encontradas?/)).toBeVisible()
-    const notice = page.getByText(/Todo o conteúdo publicado/)
+    const notice = page.getByText(/Sua próxima história começa aqui/)
     await expect.poll(async () => {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
       const text = await notice.boundingBox()

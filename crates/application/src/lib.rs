@@ -24,6 +24,7 @@ pub mod downloads;
 pub mod error;
 pub mod library;
 pub mod notifications;
+pub mod pages;
 pub mod pagination;
 pub mod profiles;
 pub mod rate_limit;

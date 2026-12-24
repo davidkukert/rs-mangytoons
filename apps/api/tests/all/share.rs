@@ -149,6 +149,8 @@ async fn only_public_pages_are_listed(pool: PgPool) {
         "/colecoes/",
         "/sobre",
         "/termos",
+        "/privacidade",
+        "/direitos-autorais",
     ] {
         assert!(!head(&app, path).await.contains("noindex"), "{path}");
     }

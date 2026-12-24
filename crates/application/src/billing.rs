@@ -7,7 +7,7 @@ use chrono::{Duration, Utc};
 use domain::{
     billing::{
         is_valid_document, BillingSettings, CoinEntryKind, CoinPackage, Order, OrderStatus,
-        PaidChapters, Plan, TERMS_VERSION,
+        PaidChapters, Plan,
     },
     validation::validate_len,
     FieldError, Permission, Timestamp,
@@ -43,6 +43,7 @@ pub struct Offer {
     pub plans: Vec<Plan>,
     pub packages: Vec<CoinPackage>,
     pub seller: Option<BillingSettings>,
+    pub terms_version: String,
 }
 
 pub struct Subscription {
@@ -69,18 +70,22 @@ fn provider_error(e: String) -> AppError {
     AppError::Conflict("the payment provider did not answer".into())
 }
 
-fn missing(s: &BillingSettings) -> Vec<FieldError> {
+/// Nothing is required; what is filled in has to make sense.
+fn wrong(s: &BillingSettings) -> Vec<FieldError> {
+    let document = &s.seller_document;
+    let email = &s.seller_email;
     [
-        ("sellerName", s.seller_name.is_empty()),
-        ("sellerDocument", !is_valid_document(&s.seller_document)),
-        ("sellerAddress", s.seller_address.is_empty()),
-        ("sellerEmail", !s.seller_email.contains('@')),
+        (
+            "sellerDocument",
+            !document.is_empty() && !is_valid_document(document),
+        ),
+        ("sellerEmail", !email.is_empty() && !email.contains('@')),
     ]
     .into_iter()
     .filter(|(_, bad)| *bad)
     .map(|(field, _)| FieldError {
         field: field.into(),
-        message: "required to sell".into(),
+        message: "invalid".into(),
     })
     .collect()
 }
@@ -96,6 +101,7 @@ impl App {
             repos::billing::plans(&self.db, false),
             repos::coins::packages(&self.db, false),
         )?;
+        let terms_version = self.terms_version().await?;
         let open = s.sales_enabled
             && self.payments.available()
             && !(plans.is_empty() && packages.is_empty());
@@ -105,7 +111,8 @@ impl App {
             plans: if open { plans } else { Vec::new() },
             packages: if open { packages } else { Vec::new() },
             // also with the sales off: who bought before can still need them
-            seller: Some(s).filter(|s| missing(s).is_empty()),
+            seller: Some(s).filter(BillingSettings::has_seller),
+            terms_version,
         })
     }
 
@@ -144,6 +151,7 @@ impl App {
         }
         let expires_at =
             renewal_until.unwrap_or_else(|| Utc::now() + Duration::hours(CHECKOUT_HOURS));
+        let terms = self.terms_version().await?;
         let id = domain::new_id();
         let order = repos::billing::insert_order(
             &self.db,
@@ -151,7 +159,7 @@ impl App {
             user,
             item,
             renewal_until.is_some(),
-            TERMS_VERSION,
+            &terms,
             expires_at,
         )
         .await?;
@@ -495,15 +503,14 @@ impl App {
                 ),
             )
         };
-        let body = format!(
-            "Olá, {}!\n\n{text}\n\nPedido {}\n\n--\n{} · {}\n{}\n{}",
-            user.display_name,
-            order.id,
-            s.seller_name,
-            s.seller_document,
-            s.seller_address,
-            s.seller_email
+        let mut body = format!(
+            "Olá, {}!\n\n{text}\n\nPedido {}",
+            user.display_name, order.id
         );
+        if s.has_seller() {
+            body.push_str("\n\n--\n");
+            body.push_str(&s.seller_lines().collect::<Vec<_>>().join("\n"));
+        }
         if let Err(e) = self
             .mailer
             .send(Email::new(user.email, subject, body))
@@ -589,16 +596,14 @@ impl App {
                 return Err(AppError::validation(field, "too long"));
             }
         }
-        if s.sales_enabled {
-            let missing = missing(&s);
-            if !missing.is_empty() {
-                return Err(AppError::Validation(missing));
-            }
-            if !self.payments.available() {
-                return Err(AppError::Conflict(
-                    "no payment provider is configured".into(),
-                ));
-            }
+        let wrong = wrong(&s);
+        if !wrong.is_empty() {
+            return Err(AppError::Validation(wrong));
+        }
+        if s.sales_enabled && !self.payments.available() {
+            return Err(AppError::Conflict(
+                "no payment provider is configured".into(),
+            ));
         }
         let mut tx = self.db.begin().await?;
         let before = repos::billing::settings(&mut *tx).await?;

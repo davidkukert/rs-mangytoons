@@ -251,3 +251,12 @@ pub enum OrderStatus {
     Refunding,
     Refunded,
 }
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::page::SitePage")]
+pub enum SitePage {
+    About,
+    Terms,
+    Privacy,
+    Copyright,
+}

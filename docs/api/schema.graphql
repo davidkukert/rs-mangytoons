@@ -2012,6 +2012,10 @@ type Mutation {
 	"""
 	setAppMinVersion(version: String): SiteSettings!
 	"""
+	Without `body`, the original text comes back. Requires `pages.manage`.
+	"""
+	saveSitePage(page: SitePage!, body: String): SitePageText!
+	"""
 	Who turns it on needs to have the second step already.
 	"""
 	setTwoFactorForStaff(enabled: Boolean!): SiteSettings!
@@ -2729,6 +2733,10 @@ type Query {
 	"""
 	appMinVersion: String
 	"""
+	Public.
+	"""
+	sitePage(page: SitePage!): SitePageText!
+	"""
 	Requires `security.manage`, like the changes.
 	"""
 	siteSettings: SiteSettings!
@@ -3213,7 +3221,7 @@ type SecurityEvent {
 }
 
 """
-Who sells, as buyers have the right to know.
+Who sells. Each part can be empty.
 """
 type Seller {
 	name: String!
@@ -3253,6 +3261,26 @@ type Session {
 	Whether this is the session making the request.
 	"""
 	current: Boolean!
+}
+
+enum SitePage {
+	ABOUT
+	TERMS
+	PRIVACY
+	COPYRIGHT
+}
+
+"""
+The text of a public page: `## ` for titles, `- ` or `1. ` for lists,
+`**bold**` and `[text](address)`. A line with only `{contato}` is the
+contact of the site.
+"""
+type SitePageText {
+	body: String!
+	"""
+	Empty while it is the text that comes with the site.
+	"""
+	updatedAt: DateTime
 }
 
 """

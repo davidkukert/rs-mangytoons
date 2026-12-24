@@ -294,3 +294,7 @@ export const SETTLE_CLAIM = 'mutation SettleClaim($id: ID!, $b: Boolean!, $a: St
 export const RESEND_CLAIM_ANSWER = 'mutation ResendClaimAnswer($id: ID!) { resendClaimAnswer(id: $id) { answeredAt } }'
 export const TAKEDOWNS = 'query Takedowns($w: ID!) { takedowns(workId: $w) { id number chapters decidedAt contest contestedAt contestAnswer } }'
 export const CONTEST_TAKEDOWN = 'mutation ContestTakedown($id: ID!, $t: String!) { contestTakedown(id: $id, text: $t) { id } }'
+
+const PAGE_TEXT = 'body updatedAt'
+export const SITE_PAGES = `query SitePages { ABOUT: sitePage(page: ABOUT) { ${PAGE_TEXT} } TERMS: sitePage(page: TERMS) { ${PAGE_TEXT} } PRIVACY: sitePage(page: PRIVACY) { ${PAGE_TEXT} } COPYRIGHT: sitePage(page: COPYRIGHT) { ${PAGE_TEXT} } }`
+export const SAVE_SITE_PAGE = `mutation SaveSitePage($p: SitePage!, $b: String) { saveSitePage(page: $p, body: $b) { ${PAGE_TEXT} } }`

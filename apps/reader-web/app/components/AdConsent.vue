@@ -24,7 +24,7 @@ watch(asking, async (a) => {
         Anúncios do Google
       </h2>
       <p>
-        Eles ajudam a manter o site. Se você aceitar, o Google recebe dados como seu IP e usa cookies para limitar repetições e contar resultados. Os anúncios não são personalizados. Se recusar, o site funciona igual. <NuxtLink to="/termos#anuncios">Saiba mais</NuxtLink>
+        Eles ajudam a manter o site. Se você aceitar, o Google recebe dados como seu IP e usa cookies para limitar repetições e contar resultados. Os anúncios não são personalizados. Se recusar, o site funciona igual. <NuxtLink to="/privacidade#anuncios">Saiba mais</NuxtLink>
       </p>
     </div>
     <div class="actions">

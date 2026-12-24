@@ -19,10 +19,12 @@ text_enum! {
 /// Who changes their mind within this time gets the money back (Código de
 /// Defesa do Consumidor, art. 49).
 pub const REGRET_DAYS: i64 = 7;
-/// Version of the page of terms the buyer accepts; change it with the text.
-pub const TERMS_VERSION: &str = "2026-12-24";
+/// Version of the original terms (`application/src/pages/terms.md`); change it
+/// with the text. Terms written in the panel use the moment they were saved.
+pub const TERMS_VERSION: &str = "2026-12-24.2";
 
-/// Who sells. Buyers must be able to see it (Decreto 7.962/2013, art. 2).
+/// Who sells. Optional: readers see what is filled in. Decreto 7.962/2013,
+/// art. 2, asks stores to show it; that choice is of who runs the site.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
 pub struct BillingSettings {
@@ -32,6 +34,25 @@ pub struct BillingSettings {
     pub seller_document: String,
     pub seller_address: String,
     pub seller_email: String,
+}
+
+impl BillingSettings {
+    pub fn has_seller(&self) -> bool {
+        self.seller_lines().next().is_some()
+    }
+
+    /// What is filled in, in the order it is shown.
+    pub fn seller_lines(&self) -> impl Iterator<Item = &str> {
+        [
+            &self.seller_name,
+            &self.seller_document,
+            &self.seller_address,
+            &self.seller_email,
+        ]
+        .into_iter()
+        .map(String::as_str)
+        .filter(|v| !v.is_empty())
+    }
 }
 
 /// A period of access for a price.

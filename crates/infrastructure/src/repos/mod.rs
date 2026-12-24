@@ -16,6 +16,7 @@ pub mod deliveries;
 pub mod downloads;
 pub mod library;
 pub mod notifications;
+pub mod pages;
 pub mod password_resets;
 pub mod profiles;
 pub mod ratings;

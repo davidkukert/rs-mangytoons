@@ -1,0 +1,29 @@
+Guardamos só o necessário, e cada dado tem um motivo:
+
+- **Conta** (e-mail, nome de usuário, nome de exibição e senha embaralhada): para você entrar e ser reconhecido. A senha não pode ser lida por ninguém.
+- **Leitura** (biblioteca, favoritos, notas, listas, progresso e histórico): para o site funcionar como você pediu e sugerir obras parecidas em “Para você”, que você pode desligar no perfil. Você pode limpar o histórico quando quiser.
+- **O que você publica** (comentários, listas públicas e perfil público): para mostrar às outras pessoas. Relatos e denúncias só a equipe vê.
+- **Pedidos de direitos autorais** (nome, e-mail, obra e provas): para analisar, responder e comprovar a decisão. Só quem decide os pedidos vê esses dados. Pedidos sem confirmação do e-mail são apagados depois de 3 dias.
+- **Compras** (plano ou pacote, valor, data, situação e número do pagamento), **moedas e capítulos liberados**: para entregar o que você comprou e cumprir a lei. O Mercado Pago recebe o número do pedido, o plano ou pacote e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.
+- **Avisos**: se você ligar o push, o endereço que o navegador ou o aplicativo cria para recebê-lo, até você desligar ou sair da conta. A mensagem passa cifrada pelo serviço do navegador (no aplicativo, o do Google). O resumo por e-mail só é enviado se você pedir e confirmar o endereço, e todo resumo tem um link para parar.
+- **Segurança** (endereço IP, navegador, aparelhos usados e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.
+
+Também somamos quantas vezes cada capítulo é lido por dia, com ou sem conta. São só somas, que não dizem quem leu; para não contar duas vezes, o seu navegador lembra, até o dia seguinte, o que já contou.
+
+Não vendemos seus dados e, sem você aceitar, não usamos cookies nem rastreadores de outras empresas (veja [Anúncios](#anuncios)). No seu navegador ou aplicativo ficam só a sessão, suas preferências, a leitura ainda não enviada e os capítulos que você baixar.
+
+## Anúncios
+
+O site pode mostrar anúncios no início, no catálogo, na página da obra e no fim do capítulo, sempre com a etiqueta “Publicidade” e nunca entre as páginas da leitura. Quem é assinante não vê anúncios.
+
+O anúncio é escolhido só pelo lugar em que aparece e pelo gênero da obra. Não usamos sua idade, seu histórico nem nenhum outro dado seu para isso. Contamos quantas vezes cada anúncio foi visto e clicado, sem guardar por quem. Ao abrir um anúncio, você sai do site, e valem as regras do anunciante.
+
+**Anúncios do Google.** O início, o catálogo e a página da obra também podem ter anúncios da rede do Google. Nada dela é carregado antes de você aceitar. Se aceitar, o Google recebe dados como o endereço IP, o navegador e a página, e usa cookies para limitar repetições e contar resultados, conforme [as regras dele](https://policies.google.com/technologies/partner-sites?hl=pt-BR). Pedimos sempre anúncios não personalizados. Para mudar de ideia, use “Preferências de anúncios”, no rodapé ou no perfil. O aplicativo não usa essa rede.
+
+Não aceitamos anúncios de apostas, bebidas alcoólicas, cigarro ou conteúdo adulto. Se vir algum, avise pelo [contato](/termos#contato).
+
+## Seus direitos sobre os dados
+
+Em “Seus dados”, no perfil, você baixa uma cópia de tudo o que guardamos sobre você e pode excluir a conta. Ao excluir, apagamos na hora seus dados, listas, comentários e histórico. As compras ficam guardadas sem ligação com a sua conta, pelo prazo que a lei exige, e os registros de segurança terminam o prazo deles. Cópias de segurança são substituídas com o tempo.
+
+Você também pode corrigir seus dados, perguntar como os usamos ou retirar uma autorização pelo [contato do site](/termos#contato). Se não resolvermos, você pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).

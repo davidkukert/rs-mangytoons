@@ -5,6 +5,14 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- **Painel:** nova seção **Páginas do site**, para editar os textos de Sobre, Termos de uso,
+  Privacidade e Direitos autorais, com prévia e volta ao texto original. As versões antigas ficam
+  guardadas, e cada compra registra qual versão dos termos foi aceita. Permissão nova:
+  `pages.manage`, só do administrador.
+- **Privacidade** agora tem página própria. Os links antigos continuam funcionando.
+- Os dados de quem vende deixaram de ser obrigatórios. Só o que for preenchido aparece no site.
+- Frase nova no rodapé: "Sua próxima história começa aqui."
+
 ## [0.9.0] - 2026-12-24
 
 Moedas para liberar capítulos um a um, e uma página para titulares de direitos autorais pedirem a

@@ -57,7 +57,7 @@ async function leave() {
 <template>
   <p class="muted">
     Baixe uma cópia de tudo o que guardamos sobre você, ou exclua sua conta. Saiba o que guardamos e por quê na <NuxtLink
-      to="/termos#privacidade"
+      to="/privacidade"
     >política de privacidade</NuxtLink>.
   </p>
   <div class="actions">

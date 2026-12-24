@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Offer } from '~/graphql/types'
 
-/** Who sells, as buyers have the right to know. */
+/** Who sells: what is filled in the panel. */
 defineProps<{ seller: NonNullable<Offer['seller']> }>()
 </script>
 
@@ -10,11 +10,17 @@ defineProps<{ seller: NonNullable<Offer['seller']> }>()
     <h2 id="h-vendedor">
       Quem vende
     </h2>
-    <p>
-      {{ seller.name }} · {{ seller.document }}<br>
-      {{ seller.address }}<br>
-      <a :href="`mailto:${seller.email}`">{{ seller.email }}</a>
-    </p>
+    <ul>
+      <li v-if="seller.name || seller.document">
+        {{ [seller.name, seller.document].filter(Boolean).join(' · ') }}
+      </li>
+      <li v-if="seller.address">
+        {{ seller.address }}
+      </li>
+      <li v-if="seller.email">
+        <a :href="`mailto:${seller.email}`">{{ seller.email }}</a>
+      </li>
+    </ul>
   </section>
 </template>
 
@@ -27,8 +33,10 @@ section {
 }
 
 h2,
-p {
+ul {
   margin: 0;
+  padding: 0;
+  list-style: none;
   overflow-wrap: anywhere;
 }
 

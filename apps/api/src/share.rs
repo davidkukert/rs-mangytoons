@@ -120,7 +120,16 @@ pub async fn sitemap(State(state): State<AppState>) -> Response {
         let mut out = String::from(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
         );
-        for path in ["/", "/catalogo", "/calendario", "/colecoes", "/sobre", "/termos"] {
+        for path in [
+            "/",
+            "/catalogo",
+            "/calendario",
+            "/colecoes",
+            "/sobre",
+            "/termos",
+            "/privacidade",
+            "/direitos-autorais",
+        ] {
             let _ = writeln!(out, "<url><loc>{}</loc></url>", escape(&state.app.reader_url(path)));
         }
         for (path, day) in pages {

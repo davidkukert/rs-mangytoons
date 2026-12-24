@@ -415,6 +415,8 @@ venda. Pagamento repetido, com valor diferente ou de conta excluída é devolvid
 
 | Operação | Observação |
 |----------|------------|
+| `sitePage(page)` | texto de uma página pública e quando mudou; pública |
+| `saveSitePage(page, body)` | `pages.manage`; sem `body`, volta o original. Toda versão fica guardada, e `offer.termsVersion` acompanha os termos |
 | `claimCopyright(input)` | sem conta; envia o link que confirma o e-mail (`/direitos-autorais#confirmar=...`) |
 | `confirmCopyrightClaim(token)` | número do pedido e prazo; nulo se o link venceu ou já foi usado |
 | `copyrightClaims(status, first, after)`, `waitingClaimCount` | `copyright.manage`; sem `status`, o que espera uma decisão |

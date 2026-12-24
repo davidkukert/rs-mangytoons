@@ -112,7 +112,7 @@ enviar: título, descrição, capa, endereço canônico, `noindex` e dados estru
 respostas ficam 1 minuto no cache dele. Se a API não responder em 2 s, vão as tags gerais.
 Na troca de página, `shared-page.client.ts` as remove.
 
-- Aparecem no Google: início, catálogo, obras, coleções da equipe, "Sobre" e termos.
+- Aparecem no Google: início, catálogo, obras, coleções da equipe, "Sobre", termos, privacidade e direitos autorais.
 - Só têm prévia, com `noindex`: capítulos e listas públicas (levam o nome de uma pessoa).
 - Obras adultas: `noindex`, sem capa nem sinopse. Rascunhos e páginas de conta: tags gerais.
 - A capa vem de `/share/covers/<id>`, um endereço que não expira, só para obras públicas.

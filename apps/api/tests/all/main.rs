@@ -24,6 +24,7 @@ mod health;
 mod library;
 mod migrations;
 mod notifications;
+mod pages;
 mod profiles;
 mod ratings;
 mod reading_lists;

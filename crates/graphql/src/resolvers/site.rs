@@ -1,8 +1,11 @@
+use application::pages::PageText;
 use async_graphql::{Context, Object, SimpleObject};
 
 use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
+    scalars::DateTime,
+    types::enums::SitePage,
 };
 
 /// Choices that hold for the whole site.
@@ -32,6 +35,26 @@ impl From<application::site::SiteSettings> for SiteSettings {
     }
 }
 
+/// The text of a public page: `## ` for titles, `- ` or `1. ` for lists,
+/// `**bold**` and `[text](address)`. A line with only `{contato}` is the
+/// contact of the site.
+#[derive(SimpleObject)]
+#[graphql(name = "SitePageText")]
+pub struct SitePageNode {
+    pub body: String,
+    /// Empty while it is the text that comes with the site.
+    pub updated_at: Option<DateTime>,
+}
+
+impl From<PageText> for SitePageNode {
+    fn from(p: PageText) -> Self {
+        Self {
+            body: p.body,
+            updated_at: p.updated_at,
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct SiteQuery;
 
@@ -40,6 +63,11 @@ impl SiteQuery {
     /// The oldest Android app that still works here, or nothing. Public.
     async fn app_min_version(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
         ctx.app().app_min_version().await.gql()
+    }
+
+    /// Public.
+    async fn site_page(&self, ctx: &Context<'_>, page: SitePage) -> GqlResult<SitePageNode> {
+        Ok(ctx.app().site_page(page.into()).await.gql()?.into())
     }
 
     /// Requires `security.manage`, like the changes.
@@ -79,6 +107,21 @@ impl SiteMutation {
         Ok(ctx
             .app()
             .set_app_min_version(ctx.actor(), version.as_deref())
+            .await
+            .gql()?
+            .into())
+    }
+
+    /// Without `body`, the original text comes back. Requires `pages.manage`.
+    async fn save_site_page(
+        &self,
+        ctx: &Context<'_>,
+        page: SitePage,
+        body: Option<String>,
+    ) -> GqlResult<SitePageNode> {
+        Ok(ctx
+            .app()
+            .save_site_page(ctx.actor(), page.into(), body.as_deref())
             .await
             .gql()?
             .into())

@@ -56,6 +56,7 @@ não pode usar.
 | `/cargos` | `roles.manage` | cargos e suas permissões; remover permissões ou excluir um cargo pede confirmação |
 | `/assinaturas` | `billing.manage` | vendas e devoluções, planos e preços, moedas (pacotes, carteira de um leitor, capítulos mais liberados), acesso de cortesia, dados de quem vende e o botão que liga as vendas. Os capítulos pagos de cada obra ficam na aba "Volumes e capítulos" dela |
 | `/direitos-autorais` | `copyright.manage` | pedidos de retirada, com prazo de 5 dias: tirar do ar, recusar, responder à contestação e pôr de volta. Quem publica vê o aviso e contesta na página da obra |
+| `/paginas` | `pages.manage` | textos de Sobre, Termos de uso, Privacidade e Direitos autorais, com prévia e volta ao original. Títulos, listas, negrito e links em Markdown simples (`UiRichText`), nunca HTML |
 | `/anuncios` | `ads.manage` | anúncios próprios: anunciante, imagens com prévia, link, período, lugares, gêneros e peso; pausar, excluir, desligar todos de uma vez e ver exibições e cliques por dia, com CSV; rede do Google: conta e o que aparece em cada lugar |
 | `/fontes` | `sources.manage` | ligar e desligar as fontes públicas de dados, com o resumo das regras de cada uma |
 | `/envios` | `deliveries.manage` | situação do push e do e-mail, totais de 7 dias, o que falhou (com novo envio) e e-mail de teste |

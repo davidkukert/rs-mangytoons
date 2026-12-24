@@ -4,7 +4,7 @@ use application::{
 };
 use async_graphql::{SimpleObject, ID};
 use domain::billing::{
-    Balance, BillingSettings, CoinPackage, Order, PaidChapters, Plan, REGRET_DAYS, TERMS_VERSION,
+    Balance, BillingSettings, CoinPackage, Order, PaidChapters, Plan, REGRET_DAYS,
 };
 
 use super::{
@@ -184,7 +184,7 @@ impl From<OpenedChapter> for OpenedChapterNode {
     }
 }
 
-/// Who sells, as buyers have the right to know.
+/// Who sells. Each part can be empty.
 #[derive(SimpleObject)]
 pub struct Seller {
     pub name: String,
@@ -215,7 +215,7 @@ pub struct OfferNode {
     pub plans: Vec<PlanNode>,
     pub packages: Vec<CoinPackageNode>,
     pub seller: Option<Seller>,
-    pub terms_version: &'static str,
+    pub terms_version: String,
     /// Days to give up and get everything back.
     pub regret_days: i64,
 }
@@ -228,7 +228,7 @@ impl From<Offer> for OfferNode {
             plans: o.plans.into_iter().map(Into::into).collect(),
             packages: o.packages.into_iter().map(Into::into).collect(),
             seller: o.seller.map(Into::into),
-            terms_version: TERMS_VERSION,
+            terms_version: o.terms_version,
             regret_days: REGRET_DAYS,
         }
     }

@@ -84,8 +84,18 @@ impl App {
             ["sobre"] => Some(self.page("sobre", "Sobre — Mangytoons", ABOUT)),
             ["termos"] => Some(self.page(
                 "termos",
-                "Termos de uso e privacidade — Mangytoons",
-                "Regras de uso, privacidade e contato do Mangytoons.",
+                "Termos de uso — Mangytoons",
+                "Regras de uso e contato do Mangytoons.",
+            )),
+            ["privacidade"] => Some(self.page(
+                "privacidade",
+                "Privacidade — Mangytoons",
+                "O que o Mangytoons guarda sobre você, e por quê.",
+            )),
+            ["direitos-autorais"] => Some(self.page(
+                "direitos-autorais",
+                "Direitos autorais — Mangytoons",
+                "Como pedir a retirada de uma obra publicada sem autorização.",
             )),
             ["obras", slug] => self.shared_work(slug).await?,
             ["ler", id] => match id.parse() {

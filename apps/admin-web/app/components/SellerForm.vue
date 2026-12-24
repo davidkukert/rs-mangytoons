@@ -11,18 +11,14 @@ const saved = useAsync(async () => {
   return s
 })
 const busy = ref(false)
-const errors = ref<Partial<Record<'name' | 'document' | 'address' | 'email', string>>>({})
-/** Selling asks for all of it; the server checks the same. */
+const errors = ref<Partial<Record<'document' | 'email', string>>>({})
+/** Nothing is required; the server checks the same. */
 function check() {
   const digits = form.document.replace(/\D/g, '').length
-  errors.value = !form.salesEnabled
-    ? {}
-    : {
-        ...(!form.name.trim() && { name: 'Para vender, informe quem vende.' }),
-        ...(digits !== 11 && digits !== 14 && { document: 'Informe um CPF (11 números) ou CNPJ (14 números).' }),
-        ...(!form.address.trim() && { address: 'Para vender, informe o endereço.' }),
-        ...(!form.email.includes('@') && { email: 'Para vender, informe um e-mail de atendimento.' }),
-      }
+  errors.value = {
+    ...(form.document.trim() && digits !== 11 && digits !== 14 && { document: 'Informe um CPF (11 números) ou CNPJ (14 números), ou deixe vazio.' }),
+    ...(form.email.trim() && !form.email.includes('@') && { email: 'Confira o e-mail, ou deixe vazio.' }),
+  }
   return !Object.keys(errors.value).length
 }
 async function save() {
@@ -54,12 +50,9 @@ async function save() {
       @submit.prevent="save"
     >
       <p class="muted">
-        A lei do comércio eletrônico (Decreto 7.962/2013) pede que o site mostre quem vende. Quando estiverem completos, estes dados ficam <strong>públicos</strong> na página da assinatura e nos termos, também como contato para denúncias e privacidade.
+        Todos estes dados são opcionais. O que você preencher fica <strong>público</strong> na página da assinatura, na das moedas e nos termos; o que ficar vazio não aparece. A lei do comércio eletrônico (Decreto 7.962/2013) pede que lojas mostrem quem vende: antes de vender, veja com um advogado.
       </p>
-      <UiField
-        label="Nome ou razão social"
-        :error="errors.name"
-      >
+      <UiField label="Nome ou razão social">
         <UiInput
           v-model="form.name"
           maxlength="200"
@@ -75,10 +68,7 @@ async function save() {
           inputmode="numeric"
         />
       </UiField>
-      <UiField
-        label="Endereço"
-        :error="errors.address"
-      >
+      <UiField label="Endereço">
         <UiInput
           v-model="form.address"
           maxlength="300"

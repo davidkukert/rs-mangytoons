@@ -23,6 +23,7 @@ text_enum! {
         StatsView => "stats.view",
         SecurityManage => "security.manage",
         CopyrightManage => "copyright.manage",
+        PagesManage => "pages.manage",
     }
 }
 

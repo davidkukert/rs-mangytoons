@@ -117,16 +117,23 @@ async fn buying_and_giving_up(pool: PgPool) {
     assert_eq!(d["offer"]["open"], false);
     let admin = app.user_with_role("chefe", "admin").await;
     let id = plan(&app, &admin, "30 dias", 30, 990).await;
-    // who sells has to be known
-    for bad in ["", "529.982.247-26"] {
-        let r = app.as_user(&admin, SAVE, settings(true, bad)).await;
-        assert_eq!(error_code(&r), "BAD_USER_INPUT");
-    }
+    // a document is optional, but not a wrong one
+    let r = app
+        .as_user(&admin, SAVE, settings(true, "529.982.247-26"))
+        .await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
     let d = data(app.gql(offer, json!({})).await);
     assert_eq!(
         d["offer"],
         json!({ "open": false, "test": true, "regretDays": 7, "plans": [], "seller": null })
     );
+    // sells without telling who, and nothing is shown
+    let nobody = json!({ "i": { "salesEnabled": true, "sellerName": "", "sellerDocument": " ",
+        "sellerAddress": "", "sellerEmail": "" } });
+    call(&app, &admin, SAVE, nobody).await;
+    let d = data(app.gql(offer, json!({})).await);
+    assert_eq!(d["offer"]["open"], true);
+    assert_eq!(d["offer"]["seller"], Value::Null);
     call(&app, &admin, SAVE, settings(true, "529.982.247-25")).await;
     let d = data(app.gql(offer, json!({})).await);
     assert_eq!(d["offer"]["plans"], json!([{ "id": id }]));

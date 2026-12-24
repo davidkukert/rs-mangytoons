@@ -155,7 +155,8 @@ async function submit() {
       </UiButton>
       <p class="terms">
         Ao criar a conta você concorda com os
-        <NuxtLink to="/termos">Termos de uso e privacidade</NuxtLink>.
+        <NuxtLink to="/termos">Termos de uso</NuxtLink> e a
+        <NuxtLink to="/privacidade">Privacidade</NuxtLink>.
       </p>
     </form>
     <template #footer>

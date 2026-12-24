@@ -78,11 +78,11 @@ leia as regras em "Fontes de dados", no painel, antes de ligar.
 3. Em "Webhooks", cadastre `https://<API_DOMAIN>/payments/notice` com o evento
    "Pagamentos" e copie a assinatura secreta para `MERCADO_PAGO_WEBHOOK_SECRET`.
 4. `API_PUBLIC_URL` e `READER_PUBLIC_URL` precisam ser `https`.
-5. No painel, em "Assinaturas", crie os planos, preencha quem vende e ligue as vendas.
+5. No painel, em "Assinaturas", crie os planos, preencha quem vende (opcional) e ligue as vendas.
 
 `PAYMENTS=pretend` mostra uma página de pagamento simulada e é recusado em produção.
 **Antes da primeira cobrança real**, um advogado precisa aprovar os termos
-(`apps/reader-web/app/pages/termos.vue`), e um contador, os impostos.
+(painel, "Páginas do site"), e um contador, os impostos.
 
 **Antes de ligar os anúncios** (painel, "Anúncios"), o advogado precisa aprovar também a
 parte deles nos termos, e os leitores precisam de um aviso (painel, Vitrine, "Avisos"):

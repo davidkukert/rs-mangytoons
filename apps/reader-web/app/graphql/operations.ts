@@ -279,3 +279,5 @@ export const APPEARS_IN = `query AppearsIn($w: ID!) {
 // ----- copyright ---------------------------------------------------------------
 export const CLAIM_COPYRIGHT = 'mutation ClaimCopyright($i: CopyrightClaimInput!) { claimCopyright(input: $i) }'
 export const CONFIRM_CLAIM = 'mutation ConfirmClaim($t: String!) { confirmCopyrightClaim(token: $t) { number dueAt } }'
+
+export const SITE_PAGE = 'query SitePage($p: SitePage!) { sitePage(page: $p) { body updatedAt } }'

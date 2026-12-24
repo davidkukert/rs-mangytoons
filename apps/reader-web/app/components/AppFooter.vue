@@ -59,7 +59,7 @@ const year = new Date().getFullYear()
         </h2>
         <NuxtLink to="/sobre">Sobre</NuxtLink>
         <NuxtLink to="/termos">Termos de uso</NuxtLink>
-        <NuxtLink to="/termos#privacidade">Privacidade</NuxtLink>
+        <NuxtLink to="/privacidade">Privacidade</NuxtLink>
         <NuxtLink to="/direitos-autorais">Direitos autorais</NuxtLink>
         <NuxtLink to="/termos#contato">Contato e denúncias</NuxtLink>
         <button
@@ -73,7 +73,7 @@ const year = new Date().getFullYear()
       </nav>
     </div>
     <div class="container notice">
-      <p>© {{ year }} Mangytoons. Todo o conteúdo publicado é próprio, licenciado ou autorizado pelos autores.</p>
+      <p>© {{ year }} Mangytoons. Sua próxima história começa aqui.</p>
     </div>
   </footer>
 </template>

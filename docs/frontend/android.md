@@ -105,7 +105,7 @@ exigir a nova como mínima no painel.
   repositório.**
 - O identificador `app.mangytoons.reader` não pode mudar depois da primeira publicação.
 - A versão vem do `Cargo.toml`.
-- A Play Store pede conta de desenvolvedor, a política de privacidade (`/termos#privacidade`),
+- A Play Store pede conta de desenvolvedor, a política de privacidade (`/privacidade`),
   a classificação indicativa, o formulário de segurança dos dados e um jeito de excluir a
   conta (perfil, "Seus dados").
 
