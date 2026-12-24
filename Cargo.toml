@@ -17,7 +17,7 @@ async-graphql = { version = "7.2", default-features = false, features = ["chrono
 async-graphql-axum = "7.2"
 base64 = "0.22"
 bs58 = "0.5"
-curve25519-dalek = "4"
+curve25519-dalek = "5.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 axum = { version = "0.8", features = ["macros"] }
 dotenvy = "0.15"
