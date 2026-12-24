@@ -2,7 +2,7 @@
 
 **Objetivo:** cada grupo tem página própria, equipe e acesso para enviar os seus capítulos, e o leitor vê e segue quem traduziu.
 
-> **Situação:** aprovado em 2026-12-24, em andamento.
+> **Situação:** aprovado em 2026-12-24, pronto no repositório, faltam a tag e a VPS.
 
 ## Como é hoje
 - Os capítulos não guardam o grupo, e as permissões valem para o site inteiro: quem pode mexer em capítulos mexe em todos.

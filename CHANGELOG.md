@@ -5,6 +5,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.11.0] - 2026-12-24
+
 Grupos de tradução (scanlators).
 
 - **Painel:** nova seção **Grupos**, com nome, imagem, descrição, links e situação (ativo, suspenso ou
@@ -842,7 +844,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.10.1...HEAD
+[Não publicado]: ../../compare/v0.11.0...HEAD
+[0.11.0]: ../../compare/v0.10.1...v0.11.0
 [0.10.1]: ../../compare/v0.10.0...v0.10.1
 [0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.1...v0.9.0

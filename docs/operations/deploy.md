@@ -212,7 +212,7 @@ reverse_proxy mangytoons-api:8787
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.10.0/:0.10.1/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.10.0/:0.11.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -291,6 +291,20 @@ São três migrações aditivas: cópias das páginas, busca tolerante (usa a ex
 `fuzzystrmatch`, que já vem com o PostgreSQL; em banco gerenciado, confira se é permitida) e a
 versão mínima do aplicativo. O Compose do leitor passa a montar a pasta `APP_DIR` (`./app`), onde
 fica o aplicativo Android a oferecer. Vazia, nada muda no site.
+
+A 0.11 traz cinco migrações aditivas e nenhuma variável de ambiente nova. Atualize a API antes ou
+junto dos frontends; o aplicativo 0.10.1 já instalado continua funcionando, sem as páginas dos grupos.
+
+- **Nada muda para os leitores** até você criar o primeiro grupo, em "Grupos", no painel. O pedido de
+  cadastro vem desligado ("Grupos", "Revisão").
+- **Termos:** se o texto do site foi editado no painel, ele continua como está. Copie as seções "Grupos de
+  tradução" e "Sites e links externos" do texto original antes de criar um grupo.
+- **Comece com um grupo de confiança**, sem marcar "Grupo de confiança" no painel: assim você vê cada
+  capítulo antes. O líder precisa da verificação em duas etapas (`TWO_FACTOR_KEY`).
+- **Espaço:** cada grupo começa com 5 GB. Some os limites antes de abrir para vários.
+
+Num rollback para a 0.10, grupos, créditos e envios ficam guardados e voltam com a 0.11. Enquanto isso, as
+pessoas dos grupos não entram no painel, e os capítulos que elas agendaram saem na hora marcada.
 
 A 0.10 traz duas migrações aditivas. As variáveis novas são opcionais; sem elas, o site só não
 oferece doações. O aplicativo 0.9.0 já instalado continua funcionando, sem a página de doação.
