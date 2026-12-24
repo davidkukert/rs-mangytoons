@@ -172,7 +172,7 @@ GET e HEAD, `Host` sem alteração). Ele precisa acrescentar o endereço de quem
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.8.0/:0.8.1/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.8.1/:0.9.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -251,6 +251,19 @@ São três migrações aditivas: cópias das páginas, busca tolerante (usa a ex
 `fuzzystrmatch`, que já vem com o PostgreSQL; em banco gerenciado, confira se é permitida) e a
 versão mínima do aplicativo. O Compose do leitor passa a montar a pasta `APP_DIR` (`./app`), onde
 fica o aplicativo Android a oferecer. Vazia, nada muda no site.
+
+A 0.9 traz duas migrações aditivas e nenhuma variável de ambiente nova. Atualize a API antes ou
+junto dos frontends; o aplicativo 0.8.1 já instalado continua funcionando.
+
+- **Direitos autorais:** o formulário precisa do envio de e-mail (`MAILER=smtp`). Os pedidos
+  chegam a quem tem a permissão "Ver e decidir pedidos de direitos autorais" (administradores).
+- **Moedas** seguem o botão que liga as vendas, desligado de fábrica. Depois de ligar, crie os
+  pacotes em "Assinaturas", aba "Moedas", e o preço em cada obra.
+
+Num rollback para a 0.8, o que saiu do ar por direitos autorais continua fora. Mas a 0.8 **não
+conhece as moedas**: capítulos pagos sem data abrem para todos, e, se já houver venda de moedas ou
+obra sem prazo, as telas e a conferência de pagamentos dela falham. Nesse caso, corrija com uma
+versão nova em vez de voltar.
 
 O `docker compose up -d` recria apenas os serviços com imagem ou configuração
 alterada. Para atualizar só o leitor, por exemplo, mude apenas `READER_IMAGE`.

@@ -2,7 +2,7 @@
 
 **Objetivo:** o leitor compra moedas com Pix e libera capítulos, um a um, sem precisar assinar.
 
-> **Situação:** aprovado em 2026-12-23, em andamento.
+> **Situação:** aprovado em 2026-12-23. Fases 1 a 5 prontas; na 6, falta testar no celular e na VPS e criar a tag.
 
 ## Como funciona
 - **Capítulo bloqueado:** hoje só o assinante lê. Passa a oferecer também "Liberar por N moedas".

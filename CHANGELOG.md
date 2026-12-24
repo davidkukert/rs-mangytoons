@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.9.0] - 2026-12-24
+
+Moedas para liberar capítulos um a um, e uma página para titulares de direitos autorais pedirem a
+retirada de obras. Duas migrações aditivas, sem configuração nova.
+
 ### Direitos autorais
 
 - Nova página **Direitos autorais**, no rodapé e em cada obra: o titular pede a retirada sem ter
@@ -780,7 +785,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.8.1...HEAD
+[Não publicado]: ../../compare/v0.9.0...HEAD
+[0.9.0]: ../../compare/v0.8.1...v0.9.0
 [0.8.1]: ../../compare/v0.8.0...v0.8.1
 [0.8.0]: ../../compare/v0.7.2...v0.8.0
 [0.7.2]: ../../compare/v0.7.1...v0.7.2

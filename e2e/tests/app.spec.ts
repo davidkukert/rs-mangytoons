@@ -165,8 +165,26 @@ test('inside the Android app: nothing on sale, push, sharing and notices', async
   await expect(page.getByText(/R\$|Pix|Mercado Pago|Quem vende/)).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Pagar|renovação/i })).toHaveCount(0)
   await expectAccessible(page, 'subscription in the app')
-  await gql('mutation($u: String!) { grantCourtesy(username: $u, days: 30, note: "") }', { u: reader.login }, token)
+  // coins from the site work here, and nothing says where to get them
+  const seller = { salesEnabled: true, sellerName: 'Loja de Teste', sellerDocument: '529.982.247-25', sellerAddress: 'Rua de Teste, 1', sellerEmail: 'loja@example.com' }
+  await gql('mutation($i: BillingSettingsInput!) { saveBillingSettings(input: $i) { salesEnabled } }', { i: seller }, token)
+  await gql('mutation($w: ID!) { setPaidChapters(workId: $w, input: { coins: 3, authorized: true }) }', { w: work.id }, token)
+  const paid = await publishChapter(token, work.id, 1.5)
+  await page.goto(`${READER_URL}/ler/${paid}`)
+  await expect(page.getByText('Seu saldo: 0 moedas.')).toBeVisible()
+  await expect(page.getByText(/R\$|Pix|[Cc]omprar|assinante/)).toHaveCount(0)
+  await gql('mutation($u: String!) { adjustCoins(username: $u, coins: 5, note: "Teste") { total } }', { u: reader.login }, token)
   await page.reload()
+  await page.getByRole('button', { name: 'Liberar por 3 moedas' }).click()
+  await page.getByRole('button', { name: 'Liberar e ler' }).click()
+  await expect(page.locator('[data-page="1"]')).toBeVisible()
+  await page.goto(`${READER_URL}/moedas`)
+  await expect(page.getByText('O aplicativo não vende moedas.')).toBeVisible()
+  await expect(page.getByText(/R\$|Pix|Comprar|Mercado Pago|Quem vende/)).toHaveCount(0)
+  await expectAccessible(page, 'coins in the app')
+
+  await gql('mutation($u: String!) { grantCourtesy(username: $u, days: 30, note: "") }', { u: reader.login }, token)
+  await page.goto(`${READER_URL}/assinatura`)
   await expect(page.getByRole('heading', { name: 'Você é assinante' })).toBeVisible()
   await expect(page.getByText('O aplicativo não vende assinaturas.')).toHaveCount(0)
 
