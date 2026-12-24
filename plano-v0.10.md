@@ -30,6 +30,7 @@
 - **Golpes barrados:** pedido aberto sem pagar, moeda falsa, valor mínimo com o código de outra pessoa e um pagamento só para dois pedidos.
 - Pago à mão, sem o código: aparece na conta da loja, sem pedido.
 - Na Fase 2: o leitor da API leu pagamentos reais da rede em dois servidores públicos, com os mesmos valores.
+- **Falhou, QR code na Phantom (Android, rede de testes, moeda de teste):** o leitor fica em "Enviar" e usou o endereço e o número do valor, mas com SOL como moeda, e o código do pedido não foi junto. Um pedido de R$ 10 em USDC viraria 1,77 SOL, cerca de R$ 590. Não mostrar QR code de pagamento. Alternativa a testar: o site monta a transação e a carteira só aprova.
 - Taxa em transferências reais recentes: menos de R$ 0,01 (só quatro amostras).
 - Falta testar: uma carteira de verdade no celular. Pagamento atrasado e valor único passaram na Fase 2, com a rede simulada.
 
