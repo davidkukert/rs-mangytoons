@@ -150,7 +150,7 @@ networks:
 ```
 
 No outro proxy, repita as regras do `deploy/Caddyfile` (`/metrics` bloqueado, imagens só com
-GET e HEAD, `Host` sem alteração). Ele precisa acrescentar o endereço de quem acessa no fim de
+GET e HEAD e só para o leitor, o painel e o aplicativo, `Host` sem alteração). Ele precisa acrescentar o endereço de quem acessa no fim de
 `X-Forwarded-For`; atrás de uma CDN, sem isso, o limite de tentativas vale para todos juntos.
 
 **Com o proxy do Cloudflare** (nuvem laranja), na API do outro proxy:

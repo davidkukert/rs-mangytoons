@@ -13,6 +13,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - Os dados de quem vende deixaram de ser obrigatórios. Só o que for preenchido aparece no site.
 - **Operação:** o leitor pode ficar atrás do proxy do Cloudflare, com a proteção contra robôs e a
   contagem de visitas dele (`CLOUDFLARE_SCRIPTS=on`). A página de Privacidade explica o uso.
+- As imagens só abrem dentro do leitor, do painel e do aplicativo, não pelo link direto nem em outros
+  sites (regra no `deploy/Caddyfile`).
 - Frase nova no rodapé: "Sua próxima história começa aqui."
 
 ## [0.9.0] - 2026-12-24

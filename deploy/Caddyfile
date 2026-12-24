@@ -56,5 +56,24 @@
 	header X-Robots-Tag noindex
 	@write not method GET HEAD
 	respond @write "Method not allowed" 405
+	# Only the reader, the panel and the app show the images. The browser says
+	# where a request comes from, and a page can't change it; a program can.
+	@outside {
+		not {
+			header_regexp Sec-Fetch-Site ^same-(site|origin)$
+			header_regexp Sec-Fetch-Dest ^(image|empty)$
+		}
+		# the Android app: its pages have an origin of their own
+		not {
+			header_regexp User-Agent "; wv\)"
+			not header_regexp Sec-Fetch-Dest ^(document|iframe|frame|embed|object)$
+		}
+		# Safari before 16.4 doesn't say it
+		not {
+			header !Sec-Fetch-Site
+			header_regexp User-Agent "Version/(1[0-5]|16\.[0-3])[. ].*Safari/"
+		}
+	}
+	respond @outside "Forbidden" 403
 	reverse_proxy {$MEDIA_UPSTREAM:storage:9000}
 }
