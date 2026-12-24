@@ -275,3 +275,7 @@ export const APPEARS_IN = `query AppearsIn($w: ID!) {
   collections(workId: $w, first: 4) { id slug title }
   publicLists(workId: $w, sort: MOST_LIKED, first: 4) { nodes { id title owner } }
 }`
+
+// ----- copyright ---------------------------------------------------------------
+export const CLAIM_COPYRIGHT = 'mutation ClaimCopyright($i: CopyrightClaimInput!) { claimCopyright(input: $i) }'
+export const CONFIRM_CLAIM = 'mutation ConfirmClaim($t: String!) { confirmCopyrightClaim(token: $t) { number dueAt } }'

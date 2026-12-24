@@ -129,7 +129,16 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
   O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
   quem altera o próprio navegador. Não há DRM.
-- Ligar o acesso antecipado registra na auditoria quem confirmou a autorização do titular.
+- Vender capítulos de uma obra registra na auditoria quem confirmou a autorização do titular.
+- O saldo de moedas não é um número guardado: é a soma de um extrato só de acréscimos. A conta é
+  travada antes de gastar, então dois pedidos ao mesmo tempo não gastam as mesmas moedas, e o preço
+  que a pessoa viu vai no pedido: se mudou, nada é gasto.
+- Pedidos de direitos autorais dispensam conta. Só chegam à equipe depois do link enviado ao
+  e-mail, com limite de 5 por hora por endereço de rede e 3 por e-mail; sem confirmação, são
+  apagados em 3 dias. O e-mail não repete nada do que foi digitado. Nome, e-mail e provas só
+  aparecem para `copyright.manage`; quem publicou vê apenas o número, a data e a decisão.
+- O que sai do ar por direitos autorais não volta por engano: uma restrição do próprio banco
+  recusa publicar ou agendar, por qualquer caminho, até uma nova decisão.
 - `myData` nunca inclui *hashes*, tokens nem dados de outras pessoas. `deleteAccount` pede
   a senha.
 - Eventos de segurança e sessões encerradas são apagados depois de seis meses.

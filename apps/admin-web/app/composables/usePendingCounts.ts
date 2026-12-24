@@ -14,14 +14,15 @@ export function usePendingCounts() {
   async function refresh() {
     const reports = can('reports.manage')
     const comments = can('comments.moderate')
-    if (!reports && !comments) {
+    const claims = can('copyright.manage')
+    if (!reports && !comments && !claims) {
       counts.value = {}
       return
     }
-    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number, pendingProfileCount?: number }>(PENDING_COUNTS, { reports, comments }).catch(() => null)
+    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number, pendingProfileCount?: number, waitingClaimCount?: number }>(PENDING_COUNTS, { reports, comments, claims }).catch(() => null)
     if (!d) return
     const [relatos, comentarios, listas, perfis] = [d.openReportCount ?? 0, d.pendingCommentCount ?? 0, d.pendingListCount ?? 0, d.pendingProfileCount ?? 0]
-    counts.value = { '/relatos': relatos + comentarios + listas + perfis, relatos, comentarios, listas, perfis }
+    counts.value = { '/direitos-autorais': d.waitingClaimCount ?? 0, '/relatos': relatos + comentarios + listas + perfis, relatos, comentarios, listas, perfis }
   }
   return { counts, refresh }
 }

@@ -9,6 +9,7 @@ mod catalog;
 mod catalog_admin;
 mod comments;
 mod content;
+mod copyright;
 mod dashboard;
 mod deliveries;
 pub(crate) mod discovery;
@@ -44,6 +45,7 @@ pub struct QueryRoot(
     ratings::RatingQuery,
     reading_lists::ReadingListQuery,
     reports::ReportQuery,
+    copyright::CopyrightQuery,
     showcase::ShowcaseQuery,
     site::SiteQuery,
     sources::SourceQuery,
@@ -76,6 +78,7 @@ pub struct MutationRoot(
     ratings::RatingMutation,
     reading_lists::ReadingListMutation,
     reports::ReportMutation,
+    copyright::CopyrightMutation,
     showcase::ShowcaseMutation,
     site::SiteMutation,
     sources::SourceMutation,

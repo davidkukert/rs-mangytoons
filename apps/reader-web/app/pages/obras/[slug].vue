@@ -502,6 +502,11 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
                 >{{ SOURCE_NAME[s.source] ?? 'fonte pública' }}<span class="sr-only"> (abre em outra aba)</span></a>
               </template>
             </p>
+            <p class="sources">
+              <NuxtLink :to="{ path: '/direitos-autorais', query: { obra: work.slug } }">
+                Denunciar uso sem autorização
+              </NuxtLink>
+            </p>
           </section>
 
           <ChapterList

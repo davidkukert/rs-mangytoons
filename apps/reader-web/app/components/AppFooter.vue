@@ -60,6 +60,7 @@ const year = new Date().getFullYear()
         <NuxtLink to="/sobre">Sobre</NuxtLink>
         <NuxtLink to="/termos">Termos de uso</NuxtLink>
         <NuxtLink to="/termos#privacidade">Privacidade</NuxtLink>
+        <NuxtLink to="/direitos-autorais">Direitos autorais</NuxtLink>
         <NuxtLink to="/termos#contato">Contato e denúncias</NuxtLink>
         <button
           v-if="choice || offered"

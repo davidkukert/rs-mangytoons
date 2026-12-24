@@ -3,6 +3,7 @@ pub mod audit;
 pub mod billing;
 pub mod comment;
 pub mod content;
+pub mod copyright;
 pub mod delivery;
 pub mod enums;
 pub mod library;

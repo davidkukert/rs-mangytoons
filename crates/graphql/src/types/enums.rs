@@ -130,6 +130,30 @@ pub enum ReportStatus {
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(
+    remote = "domain::copyright::ClaimStatus",
+    name = "CopyrightClaimStatus"
+)]
+pub enum ClaimStatus {
+    /// The e-mail was not confirmed: never listed.
+    Unconfirmed,
+    Open,
+    Rejected,
+    /// The content is down.
+    Upheld,
+    /// It was down, and a decision brought it back.
+    Restored,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::copyright::ClaimRole", name = "CopyrightClaimRole")]
+pub enum ClaimRole {
+    Holder,
+    /// Speaks for the holder.
+    Representative,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(remote = "domain::notification::NotificationKind")]
 pub enum NotificationKind {
     /// A chapter of a work the user follows was published.

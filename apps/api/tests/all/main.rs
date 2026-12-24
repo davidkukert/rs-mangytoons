@@ -14,6 +14,7 @@ mod billing;
 mod catalog_admin;
 mod comments;
 mod content;
+mod copyright;
 mod dashboard;
 mod deliveries;
 mod discovery;

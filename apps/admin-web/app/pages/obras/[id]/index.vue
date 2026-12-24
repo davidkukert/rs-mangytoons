@@ -325,6 +325,7 @@ onMounted(() => {
           v-if="tab === 'dados'"
           class="data"
         >
+          <TakedownNotice :work-id="id" />
           <p
             v-if="work.deletedAt"
             class="alert"

@@ -1,14 +1,11 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, READER_URL } from '../env'
-import { expectAccessible, registerReader, trackErrors } from '../helpers'
+import { expectAccessible, inLastMail, registerReader, trackErrors } from '../helpers'
 
 // needs PUSH_PRIVATE_KEY and MAILER=file in the API
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required to open the panel')
 test.use({ serviceWorkers: 'allow' })
 
-const OUTBOX = process.env.E2E_MAIL_OUTBOX ?? join(import.meta.dirname, '../../.dev-mail')
 const PHONE = { width: 320, height: 640 }
 const width = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth)
 
@@ -20,11 +17,7 @@ async function signIn(page: Page, url: string, login: string, password: string) 
   await page.waitForURL(u => !u.pathname.startsWith('/entrar'))
 }
 /** The path of the link in the last message to the address. */
-function mailedLink(to: string): string | null {
-  if (!existsSync(OUTBOX)) return null // made with the first message
-  const texts = readdirSync(OUTBOX).sort().map(f => readFileSync(join(OUTBOX, f), 'utf8')).filter(t => t.startsWith(`To: ${to}\n`))
-  return texts.at(-1)?.match(/\/emails#\S+/)?.[0] ?? null
-}
+const mailedLink = (to: string) => inLastMail(to, /\/emails#\S+/)
 
 test('push and e-mail: choosing, confirming the address and following in the panel', async ({ page, context, browser }) => {
   const errors = trackErrors(page)

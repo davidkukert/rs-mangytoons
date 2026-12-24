@@ -390,21 +390,38 @@ Débito automático de verdade (Pix Automático) exige que quem recebe tenha CNP
 | `offer` | planos à venda, prazo para desistir, dados de quem vende e se o pagamento é simulado; pública |
 | `mySubscription` | até quando vai o acesso, renovação e pedidos |
 | `buy(planId, renew, acceptsTerms)` | cria o pedido e devolve `checkoutUrl`; repetir com um pedido igual em aberto devolve o mesmo |
+| `buyCoins(packageId, acceptsTerms)` | o mesmo, para um pacote de moedas |
+| `myCoins` / `myCoinEntries` | saldo e compras / extrato |
+| `unlockChapter(id, coins)` | libera um capítulo para sempre; `coins` é o preço que a pessoa viu, e um preço diferente recusa com `CONFLICT` |
 | `checkOrder(id)` | pergunta ao provedor, para quem volta do pagamento |
 | `setRenewal(planId)` | nulo desliga |
 | `regretOrder(id)` | até 7 dias depois do pagamento: devolve tudo e encerra o acesso da compra |
 | `Chapter.freeAt` / `Chapter.locked` | quando fica grátis para todos; `locked`: quem pergunta ainda não pode ler, e `pages` vem vazio |
-| `billingSettings`, `plans`, `billingTotals`, `sales`, `courtesies`, `earlyAccess(workId)` | consultas do painel; `billing.manage`, como as mutações abaixo, todas com auditoria |
+| `billingSettings`, `plans`, `billingTotals`, `sales`, `courtesies`, `paidChapters(workId)`, `coinPackages`, `readerCoins(username)`, `mostOpenedChapters` | consultas do painel; `billing.manage`, como as mutações abaixo, todas com auditoria |
 | `saveBillingSettings(input)` / `savePlan(input)` | dados de quem vende e vendas ligadas ou não / criar ou mudar um plano |
 | `refundOrder(id, reason)` | devolve tudo e encerra o acesso da compra |
 | `grantCourtesy(username, days, note)` / `endCourtesy(id)` | acesso sem compra |
-| `setEarlyAccess(workId, days, authorized)` | exige confirmar a autorização do titular; `days` nulo desliga |
+| `setPaidChapters(workId, input)` | `input: { days, coins, authorized }`: `days` nulo, sem data para ficar grátis; `coins` nulo, só assinantes; exige confirmar a autorização do titular. `input` nulo desliga |
+| `holdChapters(workId, chapterIds)` | torna pagos capítulos já publicados; quem já tinha começado um deles continua lendo |
+| `saveCoinPackage(input)` / `adjustCoins(username, coins, note)` | pacotes à venda / dar ou, com número negativo, retirar moedas |
 | `freeChapter(id)` | libera um capítulo para todos agora |
 
 O provedor avisa em `POST /payments/notice`, com assinatura conferida. O aviso só diz
 qual pagamento mudou: situação, valor e pedido são sempre lidos do provedor. A cada 30 s
 a API também confere pedidos abertos e devoluções, então um aviso perdido não perde a
 venda. Pagamento repetido, com valor diferente ou de conta excluída é devolvido.
+
+### Direitos autorais
+
+| Operação | Observação |
+|----------|------------|
+| `claimCopyright(input)` | sem conta; envia o link que confirma o e-mail (`/direitos-autorais#confirmar=...`) |
+| `confirmCopyrightClaim(token)` | número do pedido e prazo; nulo se o link venceu ou já foi usado |
+| `copyrightClaims(status, first, after)`, `waitingClaimCount` | `copyright.manage`; sem `status`, o que espera uma decisão |
+| `decideCopyrightClaim(id, takeDown, answer)` | tira do ar (as moedas usadas voltam) ou recusa, e responde por e-mail |
+| `settleCopyrightClaim(id, bringBack, answer)` | põe de volta como estava, ou mantém fora do ar depois de uma contestação |
+| `resendClaimAnswer(id)` | quando `answeredAt` ficou vazio |
+| `takedowns(workId)` / `contestTakedown(id, text)` | quem publica (`works.manage` ou `chapters.manage`), sem os dados de quem pediu |
 
 ### Leitura offline
 

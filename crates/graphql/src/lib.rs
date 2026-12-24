@@ -2,6 +2,8 @@
 //!
 //! Resolvers only validate/convert input, call a use case on
 //! [`application::App`] and convert the result.
+// the merged queries and mutations nest one type for each module
+#![recursion_limit = "256"]
 
 pub mod context;
 pub mod error;

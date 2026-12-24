@@ -52,6 +52,11 @@ impl From<sqlx_error::Error> for AppError {
             let what = infrastructure::db::constraint_name(&err).unwrap_or_default();
             return AppError::Conflict(format!("duplicate value ({what})"));
         }
+        if let Some("works_taken_down" | "chapters_taken_down") =
+            infrastructure::db::constraint_name(&err).as_deref()
+        {
+            return AppError::Conflict("taken down for copyright".into());
+        }
         tracing::error!(error = %err, "database error");
         AppError::Internal(err.to_string())
     }

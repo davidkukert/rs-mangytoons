@@ -774,10 +774,115 @@ type CommentlessWork {
 	title: String!
 }
 
+"""
+A request that reached the team.
+"""
+type ConfirmedClaim {
+	number: Int!
+	"""
+	Until when the team answers.
+	"""
+	dueAt: DateTime
+}
+
 enum ContentRating {
 	SAFE
 	SUGGESTIVE
 	MATURE
+}
+
+type CopyrightClaim {
+	id: ID!
+	number: Int!
+	claimant: String!
+	email: String!
+	role: CopyrightClaimRole!
+	"""
+	Whom a representative speaks for.
+	"""
+	holder: String!
+	"""
+	`null` once the work was erased.
+	"""
+	workId: ID
+	workTitle: String!
+	"""
+	As the person wrote them; empty for the whole work.
+	"""
+	chapters: String!
+	chapterCount: Int!
+	proof: String!
+	status: CopyrightClaimStatus!
+	createdAt: DateTime!
+	dueAt: DateTime
+	decidedAt: DateTime
+	answer: String!
+	"""
+	Empty after a decision: its e-mail could not be sent.
+	"""
+	answeredAt: DateTime
+	contest: String!
+	"""
+	Who published it disagrees and waits for an answer.
+	"""
+	contested: Boolean!
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type CopyrightClaimConnection {
+	nodes: [CopyrightClaim!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+input CopyrightClaimInput {
+	claimant: String!
+	email: String!
+	role: CopyrightClaimRole!
+	"""
+	Required for `REPRESENTATIVE`.
+	"""
+	holder: String! = ""
+	workSlug: String!
+	"""
+	Like `1, 3-5`; empty for the whole work.
+	"""
+	chapters: String! = ""
+	"""
+	The original work and how to see that the person holds the rights.
+	"""
+	proof: String!
+	"""
+	The person declares that all of it is true.
+	"""
+	declares: Boolean!
+}
+
+enum CopyrightClaimRole {
+	HOLDER
+	"""
+	Speaks for the holder.
+	"""
+	REPRESENTATIVE
+}
+
+enum CopyrightClaimStatus {
+	"""
+	The e-mail was not confirmed: never listed.
+	"""
+	UNCONFIRMED
+	OPEN
+	REJECTED
+	"""
+	The content is down.
+	"""
+	UPHELD
+	"""
+	It was down, and a decision brought it back.
+	"""
+	RESTORED
 }
 
 """
@@ -1838,6 +1943,34 @@ type Mutation {
 	"""
 	setReportStatus(ids: [ID!]!, status: ReportStatus!): Int!
 	"""
+	Asks to take a work or chapters down; needs no account. It reaches the
+	team after the link sent to `email` is used.
+	"""
+	claimCopyright(input: CopyrightClaimInput!): Boolean!
+	"""
+	Uses the link of the e-mail. `null`: it is old or was used.
+	"""
+	confirmCopyrightClaim(token: String!): ConfirmedClaim
+	"""
+	Takes the content down (coins used on it go back) or refuses, and
+	e-mails the answer. Refusing needs a reason. Requires `copyright.manage`.
+	"""
+	decideCopyrightClaim(id: ID!, takeDown: Boolean!, answer: String! = ""): CopyrightClaim!
+	"""
+	Brings the content back as it was, or keeps it down after a contest,
+	with a reason. Requires `copyright.manage`.
+	"""
+	settleCopyrightClaim(id: ID!, bringBack: Boolean!, answer: String!): CopyrightClaim!
+	"""
+	Requires `copyright.manage`.
+	"""
+	resendClaimAnswer(id: ID!): CopyrightClaim!
+	"""
+	Who publishes disagrees with a takedown, once. Requires `works.manage`
+	or `chapters.manage`.
+	"""
+	contestTakedown(id: ID!, text: String!): Takedown!
+	"""
 	Replaces the highlights of the home page, in order. An empty list goes
 	back to the most popular works. Requires `showcase.manage`.
 	"""
@@ -2548,6 +2681,20 @@ type Query {
 	Requires `reports.manage`.
 	"""
 	openReportCount: Int!
+	"""
+	Requests in one state or, without it, the ones waiting for a decision
+	(new or contested). Requires `copyright.manage`.
+	"""
+	copyrightClaims(status: CopyrightClaimStatus, first: Int, after: String): CopyrightClaimConnection!
+	"""
+	Requires `copyright.manage`.
+	"""
+	waitingClaimCount: Int!
+	"""
+	What keeps a work, or chapters of it, down. Requires `works.manage` or
+	`chapters.manage`.
+	"""
+	takedowns(workId: ID!): [Takedown!]!
 	"""
 	Highlights of the home page: the works chosen by the team or, without
 	any, the most popular ones.
@@ -3281,6 +3428,22 @@ type SubscriptionStats {
 	"""
 	ended: Int!
 	refunded: Int!
+}
+
+type Takedown {
+	id: ID!
+	number: Int!
+	"""
+	Empty for the whole work.
+	"""
+	chapters: String!
+	decidedAt: DateTime
+	contest: String!
+	contestedAt: DateTime
+	"""
+	The answer to the contest: it stays down.
+	"""
+	contestAnswer: String
 }
 
 enum TaxonomyKind {

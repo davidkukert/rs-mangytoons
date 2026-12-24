@@ -9,7 +9,7 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
     </p>
     <h1>Termos de uso e privacidade</h1>
     <p class="muted">
-      Versão de 23 de dezembro de 2026. Se algo importante mudar, avisamos no site antes de valer.
+      Versão de 24 de dezembro de 2026. Se algo importante mudar, avisamos no site antes de valer.
     </p>
     <h2 id="contato">
       Quem responde pelo site
@@ -140,6 +140,16 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Excluir a conta apaga as moedas e os capítulos liberados.</strong> Se o serviço falhar ou deixar de ser oferecido, seus direitos continuam valendo: fale com a gente.</li>
     </ul>
 
+    <h2 id="direitos-autorais">
+      Direitos autorais
+    </h2>
+    <p>
+      Se uma obra sua está aqui sem autorização, peça a retirada na página
+      <NuxtLink to="/direitos-autorais">Direitos autorais</NuxtLink>. Respondemos em até 5 dias. Se
+      um capítulo que você liberou com moedas sair do site por esse motivo, elas
+      voltam para a sua carteira.
+    </p>
+
     <h2 id="privacidade">
       Privacidade
     </h2>
@@ -148,6 +158,7 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Conta</strong> (e-mail, nome de usuário, nome de exibição e senha embaralhada): para você entrar e ser reconhecido. A senha não pode ser lida por ninguém.</li>
       <li><strong>Leitura</strong> (biblioteca, favoritos, notas, listas, progresso e histórico): para o site funcionar como você pediu e sugerir obras parecidas em “Para você”, que você pode desligar no perfil. Você pode limpar o histórico quando quiser.</li>
       <li><strong>O que você publica</strong> (comentários, listas públicas e perfil público): para mostrar às outras pessoas. Relatos e denúncias só a equipe vê.</li>
+      <li><strong>Pedidos de direitos autorais</strong> (nome, e-mail, obra e provas): para analisar, responder e comprovar a decisão. Só quem decide os pedidos vê esses dados. Pedidos sem confirmação do e-mail são apagados depois de 3 dias.</li>
       <li><strong>Compras</strong> (plano ou pacote, valor, data, situação e número do pagamento), <strong>moedas e capítulos liberados</strong>: para entregar o que você comprou e cumprir a lei. O Mercado Pago recebe o número do pedido, o plano ou pacote e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.</li>
       <li><strong>Avisos</strong>: se você ligar o push, o endereço que o navegador ou o aplicativo cria para recebê-lo, até você desligar ou sair da conta. A mensagem passa cifrada pelo serviço do navegador (no aplicativo, o do Google). O resumo por e-mail só é enviado se você pedir e confirmar o endereço, e todo resumo tem um link para parar.</li>
       <li><strong>Segurança</strong> (endereço IP, navegador, aparelhos usados e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.</li>

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { createHmac } from 'node:crypto'
 import { deflateRawSync, deflateSync } from 'node:zlib'
 import { expect, type Page } from '@playwright/test'
@@ -189,4 +191,12 @@ export function authenticatorCode(key: string, steps = 0): string {
   step.writeBigInt64BE(BigInt(Math.floor(Date.now() / 30_000) + steps))
   const tag = createHmac('sha1', secret).update(step).digest()
   return String((tag.readUInt32BE(tag[19]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
+}
+
+const OUTBOX = process.env.E2E_MAIL_OUTBOX ?? join(import.meta.dirname, '../.dev-mail')
+/** What `pattern` finds in the last message to the address (needs MAILER=file). */
+export function inLastMail(to: string, pattern: RegExp): string | null {
+  if (!existsSync(OUTBOX)) return null // made with the first message
+  const texts = readdirSync(OUTBOX).sort().map(f => readFileSync(join(OUTBOX, f), 'utf8')).filter(t => t.startsWith(`To: ${to}\n`))
+  return texts.at(-1)?.match(pattern)?.[0] ?? null
 }

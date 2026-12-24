@@ -515,14 +515,6 @@
         "workCommentsEnabled": true
       }
     },
-    "b2fbe65bc5b2e2fa3f85": {
-      "data": {
-        "openReportCount": 2,
-        "pendingCommentCount": 1,
-        "pendingListCount": 0,
-        "pendingProfileCount": 0
-      }
-    },
     "dbd8930dfde61b0bd0f8": {
       "data": {
         "downloadsAllowed": true
@@ -1072,6 +1064,7 @@
             "chapters.manage",
             "comments.moderate",
             "content.purge",
+            "copyright.manage",
             "dashboard.read",
             "media.upload",
             "reports.manage",
@@ -1292,6 +1285,20 @@
             }
           ]
         }
+      }
+    },
+    "ed67b126b8992b0b0f44": {
+      "data": {
+        "takedowns": []
+      }
+    },
+    "3148cdc802e0e6def39d": {
+      "data": {
+        "openReportCount": 2,
+        "pendingCommentCount": 1,
+        "pendingListCount": 0,
+        "pendingProfileCount": 0,
+        "waitingClaimCount": 0
       }
     }
   },

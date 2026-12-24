@@ -5,6 +5,15 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Direitos autorais
+
+- Nova página **Direitos autorais**, no rodapé e em cada obra: o titular pede a retirada sem ter
+  conta, para a obra inteira ou só alguns capítulos, e confirma pelo e-mail.
+- **Painel:** fila de pedidos com prazo de 5 dias. Um botão tira do ar, a resposta vai por e-mail e
+  tudo fica na auditoria. O que saiu não pode ser publicado de novo sem uma nova decisão.
+- Quem publicou pode contestar, sem ver os dados de quem pediu. As moedas usadas no que sai do ar
+  voltam para os leitores.
+
 ### Moedas
 
 - O leitor compra pacotes de moedas com Pix e libera capítulos pagos, um a um, sem assinar. A página

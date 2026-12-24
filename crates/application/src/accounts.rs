@@ -71,6 +71,7 @@ impl App {
     /// Run every hour.
     pub async fn forget_old_access(&self) -> AppResult<()> {
         let before = Utc::now() - Duration::days(ACCESS_RECORD_DAYS);
-        Ok(repos::accounts::forget_access(&self.db, before).await?)
+        repos::accounts::forget_access(&self.db, before).await?;
+        self.forget_unconfirmed_claims().await
     }
 }

@@ -75,7 +75,7 @@ export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
 
 // ----- reports from readers -----
-export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!) { openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) pendingListCount @include(if: $comments) pendingProfileCount @include(if: $comments) }'
+export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!, $claims: Boolean!) { waitingClaimCount @include(if: $claims) openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) pendingListCount @include(if: $comments) pendingProfileCount @include(if: $comments) }'
 export const REPORT_QUEUE = `query ReportQueue($s: ReportStatus!, $after: String) {
   reportQueue(status: $s, first: 20, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
@@ -283,3 +283,14 @@ export const HOLD_CHAPTERS = 'mutation HoldChapters($id: ID!, $c: [ID!]!) { hold
 export const DOWNLOADS_ALLOWED = 'query DownloadsAllowed($w: ID!) { downloadsAllowed(workId: $w) }'
 export const SET_DOWNLOADS_ALLOWED = 'mutation SetDownloadsAllowed($w: ID!, $a: Boolean!) { setDownloadsAllowed(workId: $w, allowed: $a) }'
 export const FREE_CHAPTER = 'mutation FreeChapter($id: ID!) { freeChapter(id: $id) }'
+
+// ----- copyright ---------------------------------------------------------------
+const CLAIM = 'id number claimant email role holder workId workTitle chapters chapterCount proof status createdAt dueAt decidedAt answer answeredAt contest contested'
+export const COPYRIGHT_CLAIMS = `query CopyrightClaims($s: CopyrightClaimStatus, $after: String) {
+  copyrightClaims(status: $s, first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CLAIM} } }
+}`
+export const DECIDE_CLAIM = 'mutation DecideClaim($id: ID!, $d: Boolean!, $a: String!) { decideCopyrightClaim(id: $id, takeDown: $d, answer: $a) { id } }'
+export const SETTLE_CLAIM = 'mutation SettleClaim($id: ID!, $b: Boolean!, $a: String!) { settleCopyrightClaim(id: $id, bringBack: $b, answer: $a) { id } }'
+export const RESEND_CLAIM_ANSWER = 'mutation ResendClaimAnswer($id: ID!) { resendClaimAnswer(id: $id) { answeredAt } }'
+export const TAKEDOWNS = 'query Takedowns($w: ID!) { takedowns(workId: $w) { id number chapters decidedAt contest contestedAt contestAnswer } }'
+export const CONTEST_TAKEDOWN = 'mutation ContestTakedown($id: ID!, $t: String!) { contestTakedown(id: $id, text: $t) { id } }'

@@ -53,6 +53,11 @@ export function formatDateTime(iso: string | null | undefined): string {
 /** Answers of the API that people meet in normal use. */
 const KNOWN: Record<string, string> = {
   'works for adults are off': 'As obras adultas estão desativadas. Quem cuida da segurança do site pode liberá-las no painel.',
+  'taken down for copyright': 'Fora do ar por direitos autorais. Só volta com uma nova decisão em “Direitos autorais”.',
+  'someone already decided this': 'Outra pessoa já decidiu este pedido. Atualize a página.',
+  'it was already contested': 'Este pedido já foi contestado.',
+  'this site cannot send e-mails': 'O formulário está fora do ar agora. Use o contato desta página.',
+  'the confirmation e-mail could not be sent': 'Não conseguimos enviar o e-mail de confirmação. Confira o endereço e tente de novo.',
   'the panel asks for two-step sign-in': 'O painel exige a verificação em duas etapas.',
   'turn on your own two-step sign-in first': 'Ligue primeiro a sua verificação em duas etapas, em Minha conta.',
   'two-step sign-in is already on': 'A verificação em duas etapas já está ligada. Atualize a página.',
