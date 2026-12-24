@@ -5,11 +5,6 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
-### Pagamento em criptomoedas (em desenvolvimento)
-
-- A API aceita USDC e USDT na rede Solana, direto na carteira da loja, com `PAYMENTS=solana`. O
-  código do pedido vai dentro do pagamento, e tudo o que chega fica registrado. Uma migração aditiva.
-
 ## [0.9.0] - 2026-12-24
 
 Moedas para liberar capítulos um a um, e uma página para titulares de direitos autorais pedirem a

@@ -48,11 +48,6 @@ pub trait Payments: Send + Sync {
     fn pretends(&self) -> bool {
         false
     }
-    /// Read from a public network, on a page of ours. The money goes straight
-    /// to a wallet, and only its owner can send it back.
-    fn chain(&self) -> Option<&dyn crate::chain::Chain> {
-        None
-    }
     /// The address of the page to pay.
     async fn checkout(&self, c: &Checkout) -> Result<String, String>;
     async fn find(&self, reference: &str) -> Result<Option<Payment>, String>;

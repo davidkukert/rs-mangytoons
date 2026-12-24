@@ -251,11 +251,3 @@ pub enum OrderStatus {
     Refunding,
     Refunded,
 }
-
-/// Coins worth a dollar, in the Solana network.
-#[derive(Enum, Copy, Clone, Eq, PartialEq)]
-#[graphql(remote = "domain::crypto::CryptoCoin")]
-pub enum CryptoCoin {
-    Usdc,
-    Usdt,
-}

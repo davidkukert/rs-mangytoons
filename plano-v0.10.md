@@ -2,7 +2,7 @@
 
 **Objetivo:** o leitor paga moedas e assinaturas em criptomoeda, e o dinheiro cai direto na sua carteira.
 
-> **Situação:** aprovado em 2026-12-24. Fase 1 concluída com **parada**: o Bitcart sem o plugin não é seguro para USDT e USDC. O Solana Pay passou nos testes locais. Troca aprovada; Fase 2 concluída na API.
+> **Situação:** pagamento em criptomoedas **cancelado** em 2026-12-24, por dar trabalho demais. O código da API foi retirado; está no histórico, no commit `3a5132f`. As vendas continuam desligadas. O texto abaixo fica como registro.
 
 ## Decidido
 - Só criptomoeda por enquanto. O código do Pix continua no projeto, desligado.

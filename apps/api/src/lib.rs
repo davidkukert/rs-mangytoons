@@ -19,12 +19,10 @@ use std::{sync::Arc, time::Duration};
 
 use anyhow::Context;
 use infrastructure::{
-    chain::ChainPayments,
     db::DbConfig,
     mailer::{FileMailer, Mailer, NoopMailer, SmtpMailer},
     payments::{MercadoPago, NoPayments, Payments, PretendPayments},
     push::{NoPush, PushSender, WebPush},
-    solana::Solana,
     sources::{PretendSources, PublicSources, WorkSources},
     storage::{ObjectStorage, S3Config, S3Storage},
     Db,
@@ -91,15 +89,6 @@ pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state
                 .filter(|u| u.starts_with("https://"))
                 .map(|u| format!("{u}/payments/notice"));
             Arc::new(MercadoPago::new(&token.0, &secret.0, notice).map_err(anyhow::Error::msg)?)
-        }
-        config::PaymentsConfig::Solana {
-            wallet,
-            servers,
-            test,
-        } => {
-            let servers = servers.iter().map(|s| s.0.clone()).collect();
-            let chain = Solana::new(wallet, servers, *test).map_err(anyhow::Error::msg)?;
-            Arc::new(ChainPayments::new(chain, &config.reader_public_url))
         }
     };
     let sources: Arc<dyn WorkSources> = if config.pretend_work_sources {

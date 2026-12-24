@@ -80,16 +80,6 @@ leia as regras em "Fontes de dados", no painel, antes de ligar.
 4. `API_PUBLIC_URL` e `READER_PUBLIC_URL` precisam ser `https`.
 5. No painel, em "Assinaturas", crie os planos, preencha quem vende e ligue as vendas.
 
-Com `solana` (USDC e USDT direto na sua carteira):
-
-1. Crie uma carteira Solana e guarde as palavras de recuperação fora do computador. Elas e a chave
-   privada **nunca** vão para o servidor.
-2. Receba uma vez um valor pequeno em cada moeda que quer aceitar. Só então a carteira tem a conta
-   daquela moeda; antes disso, a API não a oferece.
-3. Coloque o endereço público em `SOLANA_WALLET` e use `PAYMENTS=solana`. `SOLANA_SERVERS` é
-   opcional. A API precisa de saída HTTPS para esses servidores e para `api.coingecko.com` (cotação).
-4. As devoluções são feitas por você, da sua carteira.
-
 `PAYMENTS=pretend` mostra uma página de pagamento simulada e é recusado em produção.
 **Antes da primeira cobrança real**, um advogado precisa aprovar os termos
 (`apps/reader-web/app/pages/termos.vue`), e um contador, os impostos.

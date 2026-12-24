@@ -7,11 +7,7 @@ use axum::{
     Router,
 };
 use infrastructure::{
-    chain::{ChainPayments, PretendChain},
-    mailer::MemoryMailer,
-    payments::{Payments, PretendPayments},
-    push::MemoryPush,
-    sources::PretendSources,
+    mailer::MemoryMailer, payments::PretendPayments, push::MemoryPush, sources::PretendSources,
     storage::MemoryStorage,
 };
 use serde_json::{json, Value};
@@ -25,8 +21,6 @@ pub struct TestApp {
     pub mailer: Arc<MemoryMailer>,
     pub push: Arc<MemoryPush>,
     pub payments: Arc<PretendPayments>,
-    /// Instead of the ones above, in [`TestApp::with_chain`].
-    pub chain: Arc<ChainPayments<PretendChain>>,
     pub storage: Arc<MemoryStorage>,
     /// Use cases, for maintenance commands (`media-gc`, `media-variants`).
     pub app: application::App,
@@ -68,34 +62,16 @@ impl TestApp {
     }
 
     pub async fn with_config(pool: PgPool, config: api::config::Config) -> Self {
-        Self::build(pool, config, false).await
-    }
-
-    /// Sells in coins of a (pretended) network.
-    pub async fn with_chain(pool: PgPool) -> Self {
-        infrastructure::seed::seed_catalog(&pool).await.unwrap();
-        Self::build(pool, test_config(), true).await
-    }
-
-    async fn build(pool: PgPool, config: api::config::Config, chain: bool) -> Self {
         let mailer = Arc::new(MemoryMailer::default());
         let push = Arc::new(MemoryPush::default());
         let payments = Arc::new(PretendPayments::default());
         let storage = Arc::new(MemoryStorage::default());
-        let network = Arc::new(ChainPayments::new(
-            PretendChain::default(),
-            "http://localhost:3000",
-        ));
-        let provider: Arc<dyn Payments> = match chain {
-            true => network.clone(),
-            false => payments.clone(),
-        };
         let state = api::build_state_with(
             config,
             pool.clone(),
             mailer.clone(),
             push.clone(),
-            provider,
+            payments.clone(),
             Arc::new(PretendSources),
             storage.clone(),
         )
@@ -108,7 +84,6 @@ impl TestApp {
             mailer,
             push,
             payments,
-            chain: network,
             storage,
         }
     }

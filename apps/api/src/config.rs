@@ -111,15 +111,6 @@ pub enum PaymentsConfig {
         token: Redacted,
         secret: Redacted,
     },
-    /// Coins of the Solana network, straight to a wallet.
-    Solana {
-        /// Its address; the key never comes here.
-        wallet: String,
-        /// Tried in this order. They may have a key in the address.
-        servers: Vec<Redacted>,
-        /// The network of tests, never in production.
-        test: bool,
-    },
 }
 
 /// The key that signs push messages and who the services can talk to.
@@ -385,11 +376,10 @@ impl Config {
                 token: Redacted(required(src, "MERCADO_PAGO_ACCESS_TOKEN")?),
                 secret: Redacted(required(src, "MERCADO_PAGO_WEBHOOK_SECRET")?),
             },
-            Some("solana") => solana(src, app_env.is_production())?,
             Some(_) => {
                 return Err(ConfigError::Invalid {
                     name: "PAYMENTS",
-                    reason: "use disabled|solana|mercadopago (or pretend, in development)".into(),
+                    reason: "use disabled|mercadopago (or pretend, in development)".into(),
                 })
             }
         };
@@ -499,48 +489,6 @@ impl Config {
             database_max_connections,
         })
     }
-}
-
-fn solana(src: &dyn Source, production: bool) -> Result<PaymentsConfig, ConfigError> {
-    let test = match src.get("SOLANA_NETWORK").as_deref().map(str::trim) {
-        None | Some("mainnet") => false,
-        Some("devnet") if !production => true,
-        Some(_) => {
-            return Err(ConfigError::Invalid {
-                name: "SOLANA_NETWORK",
-                reason: "use mainnet (or devnet, in development)".into(),
-            })
-        }
-    };
-    let wallet = required(src, "SOLANA_WALLET")?.trim().to_string();
-    if infrastructure::solana::address(&wallet).is_none() {
-        return Err(ConfigError::Invalid {
-            name: "SOLANA_WALLET",
-            reason: "must be the public address of a wallet".into(),
-        });
-    }
-    let default = match test {
-        true => "https://api.devnet.solana.com",
-        false => "https://solana-rpc.publicnode.com,https://api.mainnet-beta.solana.com",
-    };
-    let servers: Vec<_> = src
-        .get("SOLANA_SERVERS")
-        .unwrap_or_else(|| default.into())
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect();
-    if servers.is_empty() || !servers.iter().all(|s| s.starts_with("https://")) {
-        return Err(ConfigError::Invalid {
-            name: "SOLANA_SERVERS",
-            reason: "must be https:// addresses separated by commas".into(),
-        });
-    }
-    Ok(PaymentsConfig::Solana {
-        wallet,
-        servers: servers.into_iter().map(Redacted).collect(),
-        test,
-    })
 }
 
 #[cfg(test)]

@@ -11,7 +11,6 @@ pub mod comments;
 pub mod content;
 pub mod copyright;
 pub mod creators;
-pub mod crypto;
 pub mod dashboard;
 pub mod deliveries;
 pub mod downloads;
