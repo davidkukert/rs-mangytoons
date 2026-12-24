@@ -1256,15 +1256,6 @@
         "takedowns": []
       }
     },
-    "3148cdc802e0e6def39d": {
-      "data": {
-        "openReportCount": 2,
-        "pendingCommentCount": 1,
-        "pendingListCount": 0,
-        "pendingProfileCount": 0,
-        "waitingClaimCount": 0
-      }
-    },
     "7b82933dfb91760643cb": {
       "data": {
         "siteParts": {
@@ -1309,6 +1300,19 @@
           ],
           "needsTwoFactor": false,
           "groups": []
+        }
+      }
+    },
+    "fc1984c11dcfce92bcc9": {
+      "data": {
+        "openReportCount": 2,
+        "pendingCommentCount": 1,
+        "pendingListCount": 0,
+        "pendingProfileCount": 0,
+        "waitingClaimCount": 0,
+        "waitingFromGroups": {
+          "chapters": 0,
+          "suggestions": 0
         }
       }
     }

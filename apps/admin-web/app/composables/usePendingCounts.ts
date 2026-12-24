@@ -15,14 +15,16 @@ export function usePendingCounts() {
     const reports = can('reports.manage')
     const comments = can('comments.moderate')
     const claims = can('copyright.manage')
-    if (!reports && !comments && !claims) {
+    const groups = can('groups.manage')
+    if (!reports && !comments && !claims && !groups) {
       counts.value = {}
       return
     }
-    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number, pendingProfileCount?: number, waitingClaimCount?: number }>(PENDING_COUNTS, { reports, comments, claims }).catch(() => null)
+    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number, pendingProfileCount?: number, waitingClaimCount?: number, waitingFromGroups?: { chapters: number, suggestions: number } }>(PENDING_COUNTS, { reports, comments, claims, groups }).catch(() => null)
     if (!d) return
     const [relatos, comentarios, listas, perfis] = [d.openReportCount ?? 0, d.pendingCommentCount ?? 0, d.pendingListCount ?? 0, d.pendingProfileCount ?? 0]
-    counts.value = { '/direitos-autorais': d.waitingClaimCount ?? 0, '/relatos': relatos + comentarios + listas + perfis, relatos, comentarios, listas, perfis }
+    const sent = d.waitingFromGroups
+    counts.value = { '/grupos': (sent?.chapters ?? 0) + (sent?.suggestions ?? 0), '/direitos-autorais': d.waitingClaimCount ?? 0, '/relatos': relatos + comentarios + listas + perfis, relatos, comentarios, listas, perfis }
   }
   return { counts, refresh }
 }

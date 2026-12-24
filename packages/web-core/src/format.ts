@@ -64,6 +64,15 @@ const KNOWN: Record<string, string> = {
   'two-step sign-in is off': 'A verificação em duas etapas já está desligada. Atualize a página.',
   'the payment provider did not answer': 'O meio de pagamento não respondeu. Tente de novo em instantes.',
   'the time to give up is over': 'O prazo para desistir desta compra terminou.',
+  'the group reached its chapters of the day': 'O grupo já criou todos os capítulos permitidos por dia. Continue amanhã ou fale com a equipe do site.',
+  'the group has no space left for these files': 'O grupo não tem mais espaço para estes arquivos. Fale com a equipe do site.',
+  'the group can only change drafts': 'Este capítulo já saiu das mãos do grupo. Para mudar algo, fale com a equipe do site.',
+  'chapter is under review; take it back first': 'O capítulo está em revisão. Retire da revisão para mudar.',
+  'chapter is not under review': 'O capítulo não está mais em revisão. Atualize a página.',
+  'chapter is already published': 'O capítulo já está publicado. Atualize a página.',
+  'chapter is paid': 'Leitores pagaram por este capítulo: só a equipe do site pode tirá-lo do ar.',
+  '10 suggestions already wait for an answer': 'O grupo já tem 10 sugestões esperando resposta.',
+  'it was already answered': 'Esta sugestão já foi respondida. Atualize a página.',
   'the order was not paid': 'Esta compra não está paga.',
 }
 

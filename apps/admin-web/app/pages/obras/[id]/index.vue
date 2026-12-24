@@ -517,6 +517,7 @@ onMounted(() => {
                     :status="row.publicationStatus"
                     :scheduled-at="row.scheduledAt"
                     chapter
+                    :review="row.review?.state"
                   />
                 </template>
                 <template #cell-updatedAt="{ row }">

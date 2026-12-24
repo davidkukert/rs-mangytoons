@@ -93,6 +93,8 @@ export interface Creator {
 
 export interface Volume { id: string, number: number, title: string, deletedAt: string | null }
 
+export type ReviewState = 'WAITING' | 'APPROVED' | 'RETURNED'
+
 export interface ChapterRow {
   id: string
   number: number
@@ -114,6 +116,8 @@ export interface ChapterRow {
   deletedAt: string | null
   /** who translated it (only in the list of a work) */
   groups?: Named[]
+  /** the last time a group sent it */
+  review?: { state: ReviewState } | null
 }
 
 export interface PageRow { id: string, number: number, image: Image & { contentType: string, byteSize: number } }

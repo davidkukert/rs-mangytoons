@@ -610,3 +610,308 @@ async fn a_group_only_touches_its_own_drafts(pool: PgPool) {
     assert_eq!(error_code(&r), "FORBIDDEN");
     assert_eq!(error_code(&add_page(&app, &ana, &id).await), "FORBIDDEN");
 }
+
+// ----- sending and reviewing ------------------------------------------------------
+
+const SEND: &str = "mutation($id: ID!, $a: Boolean!, $at: DateTime) { submitChapter(id: $id, authorized: $a, at: $at) { publicationStatus scheduledAt review { state publishAt submittedBy } } }";
+const REVIEW: &str = "mutation($id: ID!, $a: Boolean!, $n: String! = \"\") { reviewChapter(id: $id, approve: $a, note: $n) { publicationStatus scheduledAt } }";
+const QUEUE: &str = "{ waitingFromGroups { chapters suggestions } chaptersToReview { totalCount nodes { submittedBy group { name } chapter { id displayNumber } } } }";
+const LIMITS: &str = "mutation($g: ID!, $t: Boolean!, $mb: Int! = 5000, $n: Int! = 20) { setGroupLimits(id: $g, trusted: $t, maxMegabytes: $mb, maxChaptersDay: $n) { limits { trusted maxMegabytes usedMegabytes maxChaptersDay chaptersToday } } }";
+const RENAME: &str =
+    "mutation($id: ID!) { updateChapter(id: $id, input: { title: \"x\" }) { id } }";
+
+/// A group with the work, a member, and a draft with a page.
+async fn ready(app: &TestApp, admin: &Session) -> (String, Session, String) {
+    let ana = app.register("ana").await;
+    let g = new_group(app, admin, "Grupo A").await;
+    join(app, admin, &g, &ana, "ana", "MEMBER").await;
+    assign(app, admin, &g, true).await;
+    let c = data(new_chapter(app, &ana, Some(&g), 77.5).await);
+    let id = c["createChapter"]["id"].as_str().unwrap().to_string();
+    data(add_page(app, &ana, &id).await);
+    (g, ana, id)
+}
+
+async fn notices(app: &TestApp, s: &Session) -> Value {
+    let q = "{ myNotifications { nodes { kind subject note } } }";
+    data(app.as_user(s, q, json!({})).await)["myNotifications"]["nodes"].clone()
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_chapter_is_sent_returned_and_approved(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let editor = app.user_with_role("editora", "editor").await;
+    let (_, ana, id) = ready(&app, &admin).await;
+
+    // nothing without the declaration, which is recorded word for word
+    let r = app
+        .as_user(&ana, SEND, json!({ "id": id, "a": false }))
+        .await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    let r = app
+        .as_user(&admin, SEND, json!({ "id": id, "a": true }))
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN", "the site publishes, not sends");
+    let d = data(
+        app.as_user(&ana, SEND, json!({ "id": id, "a": true }))
+            .await,
+    )["submitChapter"]
+        .clone();
+    assert_eq!(d["publicationStatus"], "DRAFT");
+    assert_eq!(d["review"]["state"], "WAITING");
+    let said: (String, String, String) =
+        sqlx::query_as("SELECT group_name, subject, statement FROM chapter_declarations")
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!(said.0, "Grupo A");
+    assert!(said.1.ends_with("· Capítulo 77,5"), "{}", said.1);
+    let text = data(app.gql("{ groupDeclaration }", json!({})).await);
+    assert_eq!(text["groupDeclaration"], said.2);
+
+    // while it waits nobody of the group changes it
+    for r in [
+        app.as_user(&ana, RENAME, json!({ "id": id })).await,
+        app.as_user(&ana, SEND, json!({ "id": id, "a": true }))
+            .await,
+        add_page(&app, &ana, &id).await,
+    ] {
+        assert_eq!(error_code(&r), "CONFLICT");
+    }
+    for who in [&ana, &editor] {
+        assert_eq!(
+            error_code(&app.as_user(who, QUEUE, json!({})).await),
+            "FORBIDDEN"
+        );
+        let r = app
+            .as_user(who, REVIEW, json!({ "id": id, "a": true }))
+            .await;
+        assert_eq!(error_code(&r), "FORBIDDEN");
+    }
+    let q = data(app.as_user(&admin, QUEUE, json!({})).await);
+    assert_eq!(q["waitingFromGroups"]["chapters"], 1);
+    assert_eq!(
+        q["chaptersToReview"]["nodes"][0]["chapter"]["displayNumber"],
+        "77.5"
+    );
+
+    // returned with a reason, which arrives
+    let r = app
+        .as_user(&admin, REVIEW, json!({ "id": id, "a": false }))
+        .await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    data(
+        app.as_user(
+            &admin,
+            REVIEW,
+            json!({ "id": id, "a": false, "n": "Falta a página 2." }),
+        )
+        .await,
+    );
+    let n = notices(&app, &ana).await;
+    assert_eq!(n[0]["kind"], "GROUP_RETURNED");
+    assert_eq!(n[0]["note"], "Falta a página 2.");
+    data(add_page(&app, &ana, &id).await);
+
+    // taken back, sent again for a date, approved: waits for its time
+    let back = "mutation($id: ID!) { withdrawChapter(id: $id) { review { state } } }";
+    let at = "2099-01-01T12:00:00Z";
+    let send = json!({ "id": id, "a": true, "at": at });
+    data(app.as_user(&ana, SEND, send.clone()).await);
+    data(app.as_user(&ana, back, json!({ "id": id })).await);
+    assert_eq!(
+        error_code(&app.as_user(&ana, back, json!({ "id": id })).await),
+        "CONFLICT"
+    );
+    data(app.as_user(&ana, SEND, send).await);
+    let d = data(
+        app.as_user(&admin, REVIEW, json!({ "id": id, "a": true }))
+            .await,
+    );
+    assert_eq!(d["reviewChapter"]["publicationStatus"], "DRAFT");
+    assert!(d["reviewChapter"]["scheduledAt"].is_string());
+    let r = app.as_user(&ana, RENAME, json!({ "id": id })).await;
+    assert_eq!(error_code(&r), "CONFLICT", "approved as it is");
+
+    // the site publishes it before the time
+    let publish =
+        "mutation($id: ID!) { publishChapter(id: $id) { publicationStatus review { state } } }";
+    let d = data(app.as_user(&admin, publish, json!({ "id": id })).await);
+    assert_eq!(d["publishChapter"]["review"]["state"], "APPROVED");
+    let approved: Vec<Value> = notices(&app, &ana).await.as_array().unwrap().clone();
+    let count = approved
+        .iter()
+        .filter(|n| n["kind"] == "GROUP_APPROVED")
+        .count();
+    assert_eq!(count, 1, "once");
+    // it can't be reviewed again, and is not the group's to take down
+    let r = app
+        .as_user(&admin, REVIEW, json!({ "id": id, "a": true }))
+        .await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    let off = "mutation($id: ID!) { unpublishChapter(id: $id) { publicationStatus } }";
+    let r = app.as_user(&ana, off, json!({ "id": id })).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_trusted_group_publishes_by_itself(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let (g, ana, id) = ready(&app, &admin).await;
+    let r = app
+        .as_user(&ana, LIMITS, json!({ "g": g, "t": true }))
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    data(
+        app.as_user(&admin, LIMITS, json!({ "g": g, "t": true }))
+            .await,
+    );
+
+    let publish = "mutation($id: ID!) { publishChapter(id: $id) { id } }";
+    let r = app.as_user(&ana, publish, json!({ "id": id })).await;
+    assert_eq!(error_code(&r), "FORBIDDEN", "only with the declaration");
+    let d = data(
+        app.as_user(&ana, SEND, json!({ "id": id, "a": true }))
+            .await,
+    );
+    assert_eq!(d["submitChapter"]["publicationStatus"], "PUBLISHED");
+    data(app.as_user(&ana, RENAME, json!({ "id": id })).await);
+    let off = "mutation($id: ID!) { unpublishChapter(id: $id) { publicationStatus } }";
+    let del = "mutation($id: ID!) { deleteChapter(id: $id) { id } }";
+
+    // people paid for it: not from the group
+    sqlx::query("UPDATE billing_settings SET sales_enabled = true")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE chapters SET held = true WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    for q in [off, del] {
+        assert_eq!(
+            error_code(&app.as_user(&ana, q, json!({ "id": id })).await),
+            "CONFLICT"
+        );
+    }
+    sqlx::query("UPDATE chapters SET held = false WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    data(app.as_user(&ana, off, json!({ "id": id })).await);
+
+    // suspended: what was scheduled doesn't go out
+    let at = "2099-01-01T12:00:00Z";
+    let d = data(
+        app.as_user(&ana, SEND, json!({ "id": id, "a": true, "at": at }))
+            .await,
+    );
+    assert!(d["submitChapter"]["scheduledAt"].is_string());
+    let stop = json!({ "id": g, "s": "SUSPENDED", "n": "Sem autorização." });
+    data(app.as_user(&admin, STATUS, stop).await);
+    let q = "query($id: ID!) { chapter(id: $id) { scheduledAt } }";
+    let d = data(app.as_user(&admin, q, json!({ "id": id })).await);
+    assert_eq!(d["chapter"]["scheduledAt"], Value::Null);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_group_has_limits(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let (g, ana, id) = ready(&app, &admin).await;
+    let r = app
+        .as_user(&admin, LIMITS, json!({ "g": g, "t": false, "mb": 5 }))
+        .await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    let d = data(
+        app.as_user(
+            &admin,
+            LIMITS,
+            json!({ "g": g, "t": false, "mb": 100, "n": 2 }),
+        )
+        .await,
+    );
+    let limits = &d["setGroupLimits"]["limits"];
+    assert_eq!(limits["chaptersToday"], 1);
+    assert_eq!(limits["usedMegabytes"], 1);
+
+    data(new_chapter(&app, &ana, Some(&g), 78.0).await);
+    let r = new_chapter(&app, &ana, Some(&g), 79.0).await;
+    assert_eq!(error_code(&r), "CONFLICT", "two a day");
+
+    sqlx::query("UPDATE scan_groups SET max_bytes = 100")
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    assert_eq!(error_code(&add_page(&app, &ana, &id).await), "CONFLICT");
+    // the team of the site is not stopped by it
+    data(add_page(&app, &admin, &id).await);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_group_suggests_works(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let ana = app.register("ana").await;
+    let g = new_group(&app, &admin, "Grupo A").await;
+    let ask = "mutation($g: ID!, $t: String!, $l: String! = \"\") { suggestWork(id: $g, title: $t, link: $l) { id status } }";
+    let r = app
+        .as_user(&ana, ask, json!({ "g": g, "t": "Obra nova" }))
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    join(&app, &admin, &g, &ana, "ana", "MEMBER").await;
+    let r = app
+        .as_user(
+            &ana,
+            ask,
+            json!({ "g": g, "t": "Obra nova", "l": "javascript:alert(1)" }),
+        )
+        .await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    let mut ids = Vec::new();
+    for t in ["Obra nova", "Outra"] {
+        let d = data(app.as_user(&ana, ask, json!({ "g": g, "t": t })).await);
+        ids.push(d["suggestWork"]["id"].as_str().unwrap().to_string());
+    }
+    let list = "{ workSuggestions { title group { name } } }";
+    let d = data(app.as_user(&admin, list, json!({})).await);
+    assert_eq!(d["workSuggestions"][0]["title"], "Obra nova");
+    assert_eq!(
+        error_code(&app.as_user(&ana, list, json!({})).await),
+        "FORBIDDEN"
+    );
+
+    let answer = "mutation($id: ID!, $w: ID, $a: String! = \"\") { answerWorkSuggestion(id: $id, workId: $w, answer: $a) { status } }";
+    let r = app.as_user(&admin, answer, json!({ "id": ids[1] })).await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT", "a refusal says why");
+    data(
+        app.as_user(
+            &admin,
+            answer,
+            json!({ "id": ids[1], "a": "Já licenciada." }),
+        )
+        .await,
+    );
+    data(
+        app.as_user(&admin, answer, json!({ "id": ids[0], "w": WORK }))
+            .await,
+    );
+    let r = app
+        .as_user(&admin, answer, json!({ "id": ids[0], "w": WORK }))
+        .await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    // accepted: the group can work in it
+    data(new_chapter(&app, &ana, Some(&g), 88.0).await);
+    let n = notices(&app, &ana).await;
+    let kinds: Vec<&str> = n
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["kind"].as_str().unwrap())
+        .collect();
+    assert!(kinds.contains(&"GROUP_WORK_ACCEPTED") && kinds.contains(&"GROUP_WORK_REFUSED"));
+}

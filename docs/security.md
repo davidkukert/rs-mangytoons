@@ -222,3 +222,6 @@ público e, opcionalmente, restringe o painel a redes conhecidas
   transação. Teste `groups::a_group_only_touches_its_own_drafts` tenta cada operação com outro grupo.
 - A equipe do grupo vê nome e usuário uns dos outros, nunca o e-mail. O nome só aparece na página do grupo
   se a pessoa escolher.
+- `chapter_declarations` só cresce: cada envio guarda quem declarou ter autorização, o texto exato, o grupo
+  e o capítulo, e continua lá se algum deles for apagado. Suspender o grupo cancela os agendamentos dele.
+- O limite de espaço é conferido com a linha do grupo travada, e conta os originais até a limpeza apagá-los.

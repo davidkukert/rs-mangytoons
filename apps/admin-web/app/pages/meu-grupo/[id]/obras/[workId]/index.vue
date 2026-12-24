@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { FileArchive } from 'lucide-vue-next'
-import { CREATE_CHAPTER, WORK_CONTENT } from '~/graphql/operations'
+import { CREATE_CHAPTER, GROUP_LIMITS, WORK_CONTENT } from '~/graphql/operations'
 import type { ChapterRow, Connection } from '~/graphql/types'
+import type { GroupLimits } from '~/utils/groups'
 
 /** What a group does in a work: its chapters, and the ones already out for reference. */
 const group = useMyGroup()
@@ -35,6 +36,19 @@ const COLUMNS: UiColumn[] = [
   { key: 'publicationStatus', label: 'Situação' },
   { key: 'updatedAt', label: 'Atualizado' },
 ]
+
+// ----- sending several at once -----
+const limits = useAsync(async () => (await api.request<{ group: { limits: GroupLimits } }>(GROUP_LIMITS, { id: group.id })).group.limits)
+const selected = ref<string[]>([])
+watch(view, () => selected.value = [])
+/** in reading order */
+const ready = computed(() => rows.value.filter(c => selected.value.includes(c.id) && isMine(c) && c.publicationStatus === 'DRAFT'
+  && !c.deletedAt && !c.scheduledAt && c.pageCount > 0 && c.review?.state !== 'WAITING').reverse())
+const sending = ref(false)
+async function onSent() {
+  selected.value = []
+  await content.refresh()
+}
 
 const form = reactive({ number: '', title: '', language: 'pt-BR' })
 const busy = ref(false)
@@ -133,10 +147,13 @@ async function create() {
         </p>
       </section>
       <UiDataTable
+        v-model:selected="selected"
         :columns="COLUMNS"
         :rows="rows"
         :row-key="c => c.id"
         :density-toggle="false"
+        selectable
+        :select-label="c => `Selecionar ${chapterLabel(c)}`"
         label="Capítulos"
         empty-title="Nenhum capítulo do grupo ainda."
         empty-description="Crie o primeiro acima ou importe um arquivo."
@@ -159,6 +176,20 @@ async function create() {
             </option>
           </select>
         </template>
+        <template #bulk>
+          <UiButton
+            size="sm"
+            variant="primary"
+            :disabled="!ready.length"
+            @click="sending = true"
+          >
+            {{ limits.data.value?.trusted ? 'Publicar' : 'Enviar para revisão' }} ({{ ready.length }})
+          </UiButton>
+          <span
+            v-if="ready.length < selected.length"
+            class="muted"
+          >Só rascunhos do grupo com páginas podem ser enviados.</span>
+        </template>
         <template #cell-label="{ row }">
           <NuxtLink
             v-if="isMine(row)"
@@ -175,6 +206,7 @@ async function create() {
             :status="row.publicationStatus"
             :deleted="!!row.deletedAt"
             :scheduled-at="row.scheduledAt"
+            :review="row.review?.state"
             chapter
           />
         </template>
@@ -182,6 +214,12 @@ async function create() {
           {{ relativeTime(row.updatedAt) }}
         </template>
       </UiDataTable>
+      <SubmitDialog
+        v-model:open="sending"
+        :chapters="ready"
+        :trusted="limits.data.value?.trusted ?? false"
+        @sent="onSent"
+      />
     </div>
   </StateBlock>
 </template>

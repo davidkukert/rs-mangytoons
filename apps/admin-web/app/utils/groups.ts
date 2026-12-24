@@ -22,6 +22,33 @@ export interface GroupMember {
 }
 export interface GroupWork { id: string, title: string, publicationStatus: string, cover: { url: string, width: number, height: number, variants?: { url: string, width: number }[] | null } | null }
 
+export interface GroupLimits { trusted: boolean, maxMegabytes: number, usedMegabytes: number, maxChaptersDay: number, chaptersToday: number }
+export interface ChapterReview {
+  state: 'WAITING' | 'APPROVED' | 'RETURNED'
+  note: string
+  /** when the group wants it out */
+  publishAt: string | null
+  submittedAt: string
+  submittedBy: string | null
+  group: { id: string, name: string } | null
+}
+export interface WorkSuggestion {
+  id: string
+  title: string
+  link: string | null
+  note: string
+  status: 'WAITING' | 'ACCEPTED' | 'REFUSED'
+  answer: string
+  workId: string | null
+  createdAt: string
+  group?: { id: string, name: string } | null
+}
+
+/** "850 MB", "5 GB", "1,2 GB" */
+export function megabytes(n: number): string {
+  return n < 1024 ? `${n} MB` : `${(n / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`
+}
+
 export interface GroupLink { label: string, url: string }
 export interface GroupRow {
   id: string

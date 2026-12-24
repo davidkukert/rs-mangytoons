@@ -22,6 +22,57 @@ text_enum! {
     }
 }
 
+/// What whoever sends a chapter for a group declares.
+pub const DECLARATION: &str = "Declaro que o grupo tem autorização do titular dos direitos \
+para traduzir e publicar este conteúdo neste site.";
+
+text_enum! {
+    /// What the team of the site said of a chapter sent by a group.
+    pub enum ReviewState {
+        Waiting => "waiting",
+        Approved => "approved",
+        Returned => "returned",
+    }
+}
+
+text_enum! {
+    pub enum SuggestionStatus {
+        Waiting => "waiting",
+        Accepted => "accepted",
+        Refused => "refused",
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct ChapterReview {
+    pub chapter_id: Uuid,
+    pub group_id: Uuid,
+    pub state: ReviewState,
+    pub note: String,
+    /// When the group wants it out.
+    pub publish_at: Option<Timestamp>,
+    pub submitted_by: Option<Uuid>,
+    pub submitted_at: Timestamp,
+    pub decided_at: Option<Timestamp>,
+}
+
+/// A work a group would like to translate.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct WorkSuggestion {
+    pub id: Uuid,
+    pub group_id: Uuid,
+    pub title: String,
+    pub link: String,
+    pub note: String,
+    pub status: SuggestionStatus,
+    pub answer: String,
+    pub work_id: Option<Uuid>,
+    pub created_at: Timestamp,
+    pub decided_at: Option<Timestamp>,
+}
+
 text_enum! {
     pub enum GroupRole {
         /// Also takes care of the people and the page of the group.
@@ -61,6 +112,10 @@ pub struct ScanGroup {
     pub status: GroupStatus,
     pub status_note: String,
     pub logo_media_id: Option<Uuid>,
+    /// Publishes without a review.
+    pub trusted: bool,
+    pub max_bytes: i64,
+    pub max_chapters_day: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -82,7 +137,7 @@ pub struct GroupDraft {
 }
 
 /// An address people can open safely: https, with a real host and nothing hidden in it.
-fn is_public_url(url: &str) -> bool {
+pub fn is_public_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };

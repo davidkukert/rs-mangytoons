@@ -194,6 +194,25 @@ impl ChapterNode {
             .unwrap_or_default();
         Ok(super::group::visible(ctx, list))
     }
+    /// The last time a group sent it. `null` for who is not in the group nor
+    /// has `groups.manage` or `chapters.manage`.
+    async fn review(&self, ctx: &Context<'_>) -> GqlResult<Option<super::group::ReviewNode>> {
+        let actor = ctx.actor();
+        let staff = actor.has(domain::Permission::ChaptersManage)
+            || actor.has(domain::Permission::GroupsManage);
+        if !staff && actor.groups.is_empty() {
+            return Ok(None);
+        }
+        let found = ctx
+            .loaders()
+            .catalog
+            .load_one(crate::loaders::ChapterReviewKey(self.0.id))
+            .await
+            .map_err(crate::loaders::load_err)?;
+        Ok(found
+            .filter(|r| staff || actor.works_in(r.group_id))
+            .map(super::group::ReviewNode))
+    }
     async fn created_at(&self) -> DateTime {
         self.0.created_at
     }

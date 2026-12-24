@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use chrono::Utc;
 use domain::{
     content::{Chapter, ChapterStatus, Media, MediaKind, MediaVariant, Volume},
+    notification::NotificationKind,
     validation::{validate_language, validate_len},
     Permission, Timestamp,
 };
@@ -97,7 +98,11 @@ pub struct ScheduledRun {
 /// Locks a chapter that is about to change and checks again, now that nobody
 /// else can change it, whether the actor may: the team of the site always,
 /// a group only its own drafts.
-async fn lock_for_change(conn: &mut PgConnection, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
+pub(crate) async fn lock_for_change(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    id: Uuid,
+) -> AppResult<Chapter> {
     let ch = repos::content::lock_chapter(conn, id).await?;
     if actor.has(Permission::ChaptersManage) {
         return ch.ok_or(AppError::NotFound("chapter"));
@@ -111,7 +116,15 @@ async fn lock_for_change(conn: &mut PgConnection, actor: &Actor, id: Uuid) -> Ap
             "chapter is off the air for copyright".into(),
         ));
     }
-    if ch.publication_status != ChapterStatus::Draft || ch.scheduled_at.is_some() {
+    if reach.waiting {
+        return Err(AppError::Conflict(
+            "chapter is under review; take it back first".into(),
+        ));
+    }
+    if ch.publication_status == ChapterStatus::Draft && ch.scheduled_at.is_none() {
+        return Ok(ch);
+    }
+    if !reach.trusted {
         return Err(AppError::Conflict(
             "the group can only change drafts".into(),
         ));
@@ -119,7 +132,38 @@ async fn lock_for_change(conn: &mut PgConnection, actor: &Actor, id: Uuid) -> Ap
     Ok(ch)
 }
 
-fn not_deleted(ch: &Chapter) -> AppResult<()> {
+/// Takes a chapter off the air, or off the schedule: who publishes in the
+/// site, and a trusted group for its own free ones.
+async fn lock_for_withdrawing(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    id: Uuid,
+) -> AppResult<Chapter> {
+    if actor.has(Permission::WorksPublish) || actor.groups.is_empty() {
+        actor.require(Permission::WorksPublish)?;
+        return lock_for_publishing(conn, actor, id).await;
+    }
+    let ch = lock_for_change(conn, actor, id).await?;
+    not_deleted(&ch)?;
+    let trusted = repos::groups::reach(&mut *conn, &actor.group_ids(), id)
+        .await?
+        .is_some_and(|r| r.trusted);
+    if !trusted {
+        return Err(AppError::Forbidden);
+    }
+    not_paid(&ch)?;
+    Ok(ch)
+}
+
+/// People paid to read it: only the team of the site takes it off the air.
+fn not_paid(ch: &Chapter) -> AppResult<()> {
+    if ch.is_paid() {
+        return Err(AppError::Conflict("chapter is paid".into()));
+    }
+    Ok(())
+}
+
+pub(crate) fn not_deleted(ch: &Chapter) -> AppResult<()> {
     if ch.deleted_at.is_some() {
         return Err(AppError::Conflict(
             "chapter is deleted; restore it first".into(),
@@ -142,6 +186,15 @@ async fn lock_for_publishing(
     Ok(ch)
 }
 
+fn check_space(group: &Option<domain::group::ScanGroup>, bytes: i64) -> AppResult<()> {
+    match group {
+        Some(g) if bytes <= g.max_bytes => Ok(()),
+        _ => Err(AppError::Conflict(
+            "the group has no space left for these files".into(),
+        )),
+    }
+}
+
 fn check_expected_count(expected: Option<i32>, actual: i32) -> AppResult<()> {
     match expected {
         Some(n) if n != actual => Err(AppError::Conflict(format!(
@@ -151,7 +204,7 @@ fn check_expected_count(expected: Option<i32>, actual: i32) -> AppResult<()> {
     }
 }
 
-fn require_pages(ch: &Chapter) -> AppResult<()> {
+pub(crate) fn require_pages(ch: &Chapter) -> AppResult<()> {
     if ch.page_count == 0 {
         return Err(AppError::Conflict(
             "a chapter needs pages before being published".into(),
@@ -160,13 +213,48 @@ fn require_pages(ch: &Chapter) -> AppResult<()> {
     Ok(())
 }
 
+/// Publishing or scheduling what a group sent is approving it.
+async fn approve_waiting(conn: &mut PgConnection, actor: &Actor, id: Uuid) -> AppResult<()> {
+    if let Some(r) = repos::groups::decide(&mut *conn, id, true, "", actor.user_id).await? {
+        crate::groups::tell_group(conn, &r, NotificationKind::GroupApproved, "").await?;
+    }
+    Ok(())
+}
+
+/// Leaves a draft waiting for its time.
+pub(crate) async fn schedule_locked(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    before: &Chapter,
+    at: Timestamp,
+) -> AppResult<Chapter> {
+    if before.publication_status == ChapterStatus::Published {
+        return Err(AppError::Conflict("chapter is already published".into()));
+    }
+    require_pages(before)?;
+    approve_waiting(conn, actor, before.id).await?;
+    let ch = repos::content::set_chapter_schedule(&mut *conn, before.id, Some(at), actor.user_id)
+        .await?;
+    audit::record(
+        &mut *conn,
+        actor,
+        "chapter.scheduled",
+        "chapter",
+        Some(ch.id),
+        json!({ "scheduledAt": { "before": before.scheduled_at, "after": ch.scheduled_at } }),
+    )
+    .await?;
+    Ok(ch)
+}
+
 /// The single path that makes a chapter public, by hand or on schedule.
 /// `before` must be locked by the caller's transaction.
-async fn publish_locked(
+pub(crate) async fn publish_locked(
     conn: &mut PgConnection,
     actor: &Actor,
     before: &Chapter,
 ) -> AppResult<Chapter> {
+    approve_waiting(conn, actor, before.id).await?;
     let ch = repos::content::set_chapter_status(
         &mut *conn,
         before.id,
@@ -564,6 +652,18 @@ impl App {
         self.validate_chapter_fields(work_id, &fields).await?;
         let id = domain::new_id();
         let mut tx = self.db.begin().await?;
+        if let (Some(g), true) = (group, in_group) {
+            // one at a time: the count below is right
+            let found = repos::groups::lock(&mut tx, g)
+                .await?
+                .ok_or(AppError::Forbidden)?;
+            let (_, today) = repos::groups::usage(&mut *tx, g).await?;
+            if today >= i64::from(found.max_chapters_day) {
+                return Err(AppError::Conflict(
+                    "the group reached its chapters of the day".into(),
+                ));
+            }
+        }
         let mut ch = repos::content::insert_chapter(&mut tx, id, work_id, &fields, actor.user_id)
             .await
             .map_err(|e| {
@@ -657,9 +757,13 @@ impl App {
         id: Uuid,
         status: ChapterStatus,
     ) -> AppResult<Chapter> {
-        actor.require(Permission::WorksPublish)?;
         let mut tx = self.db.begin().await?;
-        let before = lock_for_publishing(&mut tx, actor, id).await?;
+        let before = if status == ChapterStatus::Published {
+            actor.require(Permission::WorksPublish)?;
+            lock_for_publishing(&mut tx, actor, id).await?
+        } else {
+            lock_for_withdrawing(&mut tx, actor, id).await?
+        };
         let ch = if status == ChapterStatus::Published {
             require_pages(&before)?;
             publish_locked(&mut tx, actor, &before).await?
@@ -696,30 +800,15 @@ impl App {
         }
         let mut tx = self.db.begin().await?;
         let before = lock_for_publishing(&mut tx, actor, id).await?;
-        if before.publication_status == ChapterStatus::Published {
-            return Err(AppError::Conflict("chapter is already published".into()));
-        }
-        require_pages(&before)?;
-        let ch =
-            repos::content::set_chapter_schedule(&mut *tx, id, Some(at), actor.user_id).await?;
-        audit::record(
-            &mut *tx,
-            actor,
-            "chapter.scheduled",
-            "chapter",
-            Some(id),
-            json!({ "scheduledAt": { "before": before.scheduled_at, "after": ch.scheduled_at } }),
-        )
-        .await?;
+        let ch = schedule_locked(&mut tx, actor, &before, at).await?;
         tx.commit().await?;
         Ok(ch)
     }
 
     /// Cancels a schedule; the chapter stays a draft.
     pub async fn unschedule_chapter(&self, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
-        actor.require(Permission::WorksPublish)?;
         let mut tx = self.db.begin().await?;
-        let before = lock_for_publishing(&mut tx, actor, id).await?;
+        let before = lock_for_withdrawing(&mut tx, actor, id).await?;
         if before.scheduled_at.is_none() {
             return Ok(before);
         }
@@ -800,7 +889,10 @@ impl App {
             return Ok(before);
         }
         let mut tx = self.db.begin().await?;
-        lock_for_change(&mut tx, actor, id).await?;
+        let locked = lock_for_change(&mut tx, actor, id).await?;
+        if !actor.has(Permission::ChaptersManage) {
+            not_paid(&locked)?;
+        }
         let ch = repos::content::set_chapter_deleted(&mut *tx, id, deleted, actor.user_id)
             .await
             .map_err(|e| {
@@ -983,6 +1075,7 @@ impl App {
             checksum_sha256: &p.checksum,
             original_filename: p.filename.as_deref(),
             created_by: actor.user_id,
+            group_id: None,
         }
     }
 
@@ -997,9 +1090,12 @@ impl App {
         files: Vec<UploadFile>,
         expected_count: Option<i32>,
     ) -> AppResult<Vec<PageView>> {
-        if self.group_reach(actor, chapter_id).await?.is_none() {
+        let group = self.group_reach(actor, chapter_id).await?;
+        if group.is_none() {
             actor.require(Permission::MediaUpload)?;
         }
+        // the team of the site doesn't use the space of a group
+        let group = group.filter(|_| !actor.has(Permission::ChaptersManage));
         let chapter = self.chapter_for_management(actor, chapter_id).await?;
         not_deleted(&chapter)?;
         if files.is_empty() || files.len() > MAX_PAGES_PER_UPLOAD {
@@ -1016,6 +1112,12 @@ impl App {
                 &format!("a chapter holds at most {MAX_PAGES_PER_CHAPTER} pages"),
             ));
         }
+        let bytes: i64 = files.iter().map(|f| f.bytes.len() as i64).sum();
+        if let Some(g) = group {
+            // cheap early check; repeated below with the group locked
+            let found = repos::groups::find(&self.db, g).await?;
+            check_space(&found, repos::groups::usage(&self.db, g).await?.0 + bytes)?;
+        }
         let mut prepared = self.prepare_uploads(
             files,
             &format!("works/{}/chapters/{}", chapter.work_id, chapter.id),
@@ -1030,9 +1132,16 @@ impl App {
                 .await?
                 .len() as i32;
             check_expected_count(expected_count, start)?;
+            if let Some(g) = group {
+                let found = repos::groups::lock(&mut tx, g).await?;
+                check_space(&found, repos::groups::usage(&mut *tx, g).await?.0 + bytes)?;
+            }
             for (i, (p, _)) in prepared.iter().enumerate() {
-                repos::content::insert_media(&mut *tx, &self.new_media(actor, MediaKind::Page, p))
-                    .await?;
+                let media = NewMedia {
+                    group_id: group,
+                    ..self.new_media(actor, MediaKind::Page, p)
+                };
+                repos::content::insert_media(&mut *tx, &media).await?;
                 repos::content::insert_page(&mut *tx, chapter_id, p.media_id, start + i as i32 + 1)
                     .await?;
             }

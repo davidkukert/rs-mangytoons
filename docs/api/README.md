@@ -581,3 +581,10 @@ sozinho não dá acesso. O líder só trabalha com a verificação em duas etapa
 | `showInGroup(id, shown)` | cada pessoa decide se aparece na página do grupo; começa desligado |
 | `ScanGroup.team`, `ScanGroup.assignedWorks` | pessoas do grupo e `groups.manage`; para os outros, `null` |
 | `createChapter(workId, groupId, input)` | com `groupId`, para pessoas do grupo numa obra liberada; entra na ordem pelo número |
+| `submitChapter(id, authorized, at)` | pessoa do grupo; exige a declaração (`groupDeclaration`), guardada com quem e quando. Espera revisão ou, em grupo de confiança, publica na hora ou agenda em `at` |
+| `withdrawChapter(id)` | pessoa do grupo; tira da revisão para mudar |
+| `chaptersToReview`, `reviewChapter(id, approve, note)` | `groups.manage`; aprovar publica (ou agenda na data pedida), devolver exige `note` |
+| `setGroupLimits(id, trusted, maxMegabytes, maxChaptersDay)`, `ScanGroup.limits` | `groups.manage` muda; as pessoas do grupo veem |
+| `suggestWork(id, title, link, note)`, `ScanGroup.suggestions` | pessoas do grupo; até 10 esperando resposta |
+| `workSuggestions`, `answerWorkSuggestion(id, workId, answer)` | `groups.manage`; com `workId`, aceita e libera a obra |
+| `waitingFromGroups` | `groups.manage`; quantos capítulos e sugestões esperam |

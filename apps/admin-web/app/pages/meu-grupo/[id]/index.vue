@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BookOpen, FileText, Users } from 'lucide-vue-next'
-import { GROUP } from '~/graphql/operations'
-import type { GroupFull } from '~/utils/groups'
+import { GROUP, GROUP_LIMITS } from '~/graphql/operations'
+import { megabytes, type GroupFull, type GroupLimits } from '~/utils/groups'
 
 const mine = useMyGroup()
 useHead({ title: `${mine.name} — Mangytoons Admin` })
@@ -13,6 +13,7 @@ const TABS: UiTab[] = [
   ...(mine.leader ? [{ value: 'pagina', label: 'Página', icon: FileText }] : []),
 ]
 const detail = useAsync(async () => (await useApi().request<{ group: GroupFull }>(GROUP, { id: mine.id })).group, { immediate: mine.leader })
+const limits = useAsync(async () => (await useApi().request<{ group: { limits: GroupLimits } }>(GROUP_LIMITS, { id: mine.id })).group.limits)
 </script>
 
 <template>
@@ -24,7 +25,18 @@ const detail = useAsync(async () => (await useApi().request<{ group: GroupFull }
       label="Seções do grupo"
     >
       <template #obras>
-        <GroupWorks :group-id="mine.id" />
+        <div class="works">
+          <p
+            v-if="limits.data.value"
+            class="muted"
+          >
+            Espaço usado: {{ megabytes(limits.data.value.usedMegabytes) }} de {{ megabytes(limits.data.value.maxMegabytes) }} ·
+            capítulos nas últimas 24 horas: {{ limits.data.value.chaptersToday }} de {{ limits.data.value.maxChaptersDay }}.
+            {{ limits.data.value.trusted ? 'O grupo publica sem revisão.' : 'A equipe do site revisa cada capítulo antes de publicar.' }}
+          </p>
+          <GroupWorks :group-id="mine.id" />
+          <GroupSuggestions :group-id="mine.id" />
+        </div>
       </template>
       <template #equipe>
         <GroupTeam
@@ -49,3 +61,14 @@ const detail = useAsync(async () => (await useApi().request<{ group: GroupFull }
     </UiTabs>
   </div>
 </template>
+
+<style scoped>
+.works {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.works p {
+  margin: 0;
+}
+</style>

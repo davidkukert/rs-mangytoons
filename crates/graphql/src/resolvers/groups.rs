@@ -6,11 +6,11 @@ use super::content::read_uploads;
 use crate::{
     context::CtxExt,
     error::{invalid, GqlResult, ResultExt},
-    scalars::{parse_id, parse_ids},
+    scalars::{parse_id, parse_ids, DateTime},
     types::{
         content::ChapterNode,
         enums::{GroupRole, GroupStatus},
-        group::GroupNode,
+        group::{GroupNode, ReviewNode, WaitingFromGroups, WorkSuggestionNode},
         pagination::Connection,
     },
 };
@@ -58,6 +58,42 @@ impl GroupQuery {
             (None, None) => return Err(invalid("id", "provide id or slug")),
         };
         Ok(found.gql()?.map(GroupNode))
+    }
+
+    /// What whoever sends a chapter for a group declares, word for word.
+    async fn group_declaration(&self) -> &str {
+        domain::group::DECLARATION
+    }
+
+    /// Chapters groups sent, the oldest first. Requires `groups.manage`, like
+    /// the two below.
+    #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
+    async fn chapters_to_review(
+        &self,
+        ctx: &Context<'_>,
+        first: Option<i32>,
+        after: Option<String>,
+    ) -> GqlResult<Connection<ReviewNode>> {
+        let page = ctx
+            .app()
+            .chapters_to_review(ctx.actor(), PageRequest::new(first, after))
+            .await
+            .gql()?;
+        Ok(Connection::from_page(page, ReviewNode))
+    }
+
+    /// The ones to answer, the oldest first.
+    async fn work_suggestions(&self, ctx: &Context<'_>) -> GqlResult<Vec<WorkSuggestionNode>> {
+        let list = ctx.app().work_suggestions(ctx.actor()).await.gql()?;
+        Ok(list.into_iter().map(WorkSuggestionNode).collect())
+    }
+
+    async fn waiting_from_groups(&self, ctx: &Context<'_>) -> GqlResult<WaitingFromGroups> {
+        let (chapters, suggestions) = ctx.app().waiting_from_groups(ctx.actor()).await.gql()?;
+        Ok(WaitingFromGroups {
+            chapters,
+            suggestions,
+        })
     }
 }
 
@@ -267,5 +303,96 @@ impl GroupMutation {
             .assign_group_works(ctx.actor(), id, &works, assigned)
             .await;
         Ok(GroupNode(group.gql()?))
+    }
+
+    /// Sends a draft of the viewer's group to be published, declaring what
+    /// `groupDeclaration` says. It waits for a review; from a trusted group it
+    /// goes out now, or `at` the time chosen.
+    async fn submit_chapter(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        authorized: bool,
+        at: Option<DateTime>,
+    ) -> GqlResult<ChapterNode> {
+        let id = parse_id(&id, "id")?;
+        let ch = ctx.app().submit_chapter(ctx.actor(), id, authorized, at);
+        Ok(ChapterNode(ch.await.gql()?))
+    }
+
+    /// Takes back what waits for a review, to change it.
+    async fn withdraw_chapter(&self, ctx: &Context<'_>, id: ID) -> GqlResult<ChapterNode> {
+        let id = parse_id(&id, "id")?;
+        let ch = ctx.app().withdraw_chapter(ctx.actor(), id).await;
+        Ok(ChapterNode(ch.gql()?))
+    }
+
+    /// Approving publishes it, or schedules it for the date the group asked;
+    /// returning needs a `note`, which the group reads. Requires `groups.manage`.
+    async fn review_chapter(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        approve: bool,
+        #[graphql(default, validator(max_length = 1000))] note: String,
+    ) -> GqlResult<ChapterNode> {
+        let id = parse_id(&id, "id")?;
+        let ch = ctx.app().review_chapter(ctx.actor(), id, approve, &note);
+        Ok(ChapterNode(ch.await.gql()?))
+    }
+
+    /// Requires `groups.manage`.
+    async fn set_group_limits(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        trusted: bool,
+        max_megabytes: i32,
+        max_chapters_day: i32,
+    ) -> GqlResult<GroupNode> {
+        let id = parse_id(&id, "id")?;
+        let group = ctx
+            .app()
+            .set_group_limits(ctx.actor(), id, trusted, max_megabytes, max_chapters_day)
+            .await;
+        Ok(GroupNode(group.gql()?))
+    }
+
+    /// Asks for a work the group would like to translate. For its people.
+    async fn suggest_work(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        #[graphql(validator(max_length = 300))] title: String,
+        #[graphql(default, validator(max_length = 300))] link: String,
+        #[graphql(default, validator(max_length = 1000))] note: String,
+    ) -> GqlResult<WorkSuggestionNode> {
+        let id = parse_id(&id, "id")?;
+        let made = ctx
+            .app()
+            .suggest_work(ctx.actor(), id, &title, &link, &note)
+            .await;
+        Ok(WorkSuggestionNode(made.gql()?))
+    }
+
+    /// With `workId`, accepts it and lets the group translate that work.
+    /// Without it, refuses, with an `answer`. Requires `groups.manage`.
+    async fn answer_work_suggestion(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        work_id: Option<ID>,
+        #[graphql(default, validator(max_length = 1000))] answer: String,
+    ) -> GqlResult<WorkSuggestionNode> {
+        let id = parse_id(&id, "id")?;
+        let work = work_id
+            .as_ref()
+            .map(|w| parse_id(w, "workId"))
+            .transpose()?;
+        let made = ctx
+            .app()
+            .answer_work_suggestion(ctx.actor(), id, work, &answer)
+            .await;
+        Ok(WorkSuggestionNode(made.gql()?))
     }
 }

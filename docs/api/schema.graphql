@@ -401,6 +401,11 @@ type Chapter {
 	Who translated it, in the order they were credited.
 	"""
 	groups: [ScanGroup!]!
+	"""
+	The last time a group sent it. `null` for who is not in the group nor
+	has `groups.manage` or `chapters.manage`.
+	"""
+	review: ChapterReview
 	createdAt: DateTime!
 	updatedAt: DateTime!
 	deletedAt: DateTime
@@ -474,6 +479,38 @@ type ChapterReadState {
 	pageNumber: Int!
 	completed: Boolean!
 	lastReadAt: DateTime!
+}
+
+"""
+A chapter a group sent for the site to publish.
+"""
+type ChapterReview {
+	state: ReviewState!
+	"""
+	Why it was returned.
+	"""
+	note: String!
+	"""
+	When the group wants it out (`null`: when it is approved).
+	"""
+	publishAt: DateTime
+	submittedAt: DateTime!
+	"""
+	Display name of who sent it and declared there is authorization.
+	"""
+	submittedBy: String
+	decidedAt: DateTime
+	group: ScanGroup
+	chapter: Chapter
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type ChapterReviewConnection {
+	nodes: [ChapterReview!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
 }
 
 type ChapterStats {
@@ -1171,6 +1208,26 @@ input GroupInput {
 	Where people give to the group, outside of the site. Only https.
 	"""
 	donationUrl: String! = ""
+}
+
+"""
+How much a group may send, and has sent.
+"""
+type GroupLimits {
+	"""
+	Its chapters are published without a review.
+	"""
+	trusted: Boolean!
+	maxMegabytes: Int!
+	"""
+	Original files; removed ones count until they are really gone.
+	"""
+	usedMegabytes: Int!
+	maxChaptersDay: Int!
+	"""
+	Created in the last 24 hours.
+	"""
+	chaptersToday: Int!
 }
 
 type GroupLink {
@@ -1963,6 +2020,34 @@ type Mutation {
 	of these. Requires `groups.manage`.
 	"""
 	assignGroupWorks(id: ID!, workIds: [ID!]!, assigned: Boolean! = true): ScanGroup!
+	"""
+	Sends a draft of the viewer's group to be published, declaring what
+	`groupDeclaration` says. It waits for a review; from a trusted group it
+	goes out now, or `at` the time chosen.
+	"""
+	submitChapter(id: ID!, authorized: Boolean!, at: DateTime): Chapter!
+	"""
+	Takes back what waits for a review, to change it.
+	"""
+	withdrawChapter(id: ID!): Chapter!
+	"""
+	Approving publishes it, or schedules it for the date the group asked;
+	returning needs a `note`, which the group reads. Requires `groups.manage`.
+	"""
+	reviewChapter(id: ID!, approve: Boolean!, note: String! = ""): Chapter!
+	"""
+	Requires `groups.manage`.
+	"""
+	setGroupLimits(id: ID!, trusted: Boolean!, maxMegabytes: Int!, maxChaptersDay: Int!): ScanGroup!
+	"""
+	Asks for a work the group would like to translate. For its people.
+	"""
+	suggestWork(id: ID!, title: String!, link: String! = "", note: String! = ""): WorkSuggestion!
+	"""
+	With `workId`, accepts it and lets the group translate that work.
+	Without it, refuses, with an `answer`. Requires `groups.manage`.
+	"""
+	answerWorkSuggestion(id: ID!, workId: ID, answer: String! = ""): WorkSuggestion!
 	"""
 	Adds the work to the library or changes its status (idempotent).
 	"""
@@ -2777,6 +2862,20 @@ type Query {
 	"""
 	group(id: ID, slug: String): ScanGroup
 	"""
+	What whoever sends a chapter for a group declares, word for word.
+	"""
+	groupDeclaration: String!
+	"""
+	Chapters groups sent, the oldest first. Requires `groups.manage`, like
+	the two below.
+	"""
+	chaptersToReview(first: Int, after: String): ChapterReviewConnection!
+	"""
+	The ones to answer, the oldest first.
+	"""
+	workSuggestions: [WorkSuggestion!]!
+	waitingFromGroups: WaitingFromGroups!
+	"""
 	Library entries (most recently changed first by default).
 	"""
 	myLibrary(status: LibraryStatus, sort: LibrarySort! = UPDATED_DESC, first: Int, after: String): LibraryEntryConnection!
@@ -3367,6 +3466,15 @@ type ReportedChapterConnection {
 	totalCount: Int!
 }
 
+enum ReviewState {
+	WAITING
+	APPROVED
+	"""
+	The group fixes it and sends it again.
+	"""
+	RETURNED
+}
+
 type Role {
 	id: ID!
 	key: String!
@@ -3450,6 +3558,14 @@ type ScanGroup {
 	Everyone in the group. `null` for who is not in it nor has `groups.manage`.
 	"""
 	team: [GroupMember!]
+	"""
+	`null` for who is not in it nor has `groups.manage`.
+	"""
+	limits: GroupLimits
+	"""
+	The latest 50. `null` for who is not in it nor has `groups.manage`.
+	"""
+	suggestions: [WorkSuggestion!]
 	"""
 	Works the group translates, by title. `null` for who is not in it nor
 	has `groups.manage`.
@@ -3751,6 +3867,12 @@ type SubscriptionStats {
 	refunded: Int!
 }
 
+enum SuggestionStatus {
+	WAITING
+	ACCEPTED
+	REFUSED
+}
+
 type Takedown {
 	id: ID!
 	number: Int!
@@ -3989,6 +4111,14 @@ type Volume {
 input VolumeInput {
 	number: Int
 	title: String
+}
+
+"""
+What waits for the team of the site.
+"""
+type WaitingFromGroups {
+	chapters: Int!
+	suggestions: Int!
 }
 
 type Wallet {
@@ -4232,6 +4362,24 @@ enum WorkStatus {
 	HIATUS
 	CANCELLED
 	UPCOMING
+}
+
+"""
+A work a group would like to translate.
+"""
+type WorkSuggestion {
+	id: ID!
+	title: String!
+	"""
+	Where the original is. Always https.
+	"""
+	link: String
+	note: String!
+	status: SuggestionStatus!
+	answer: String!
+	workId: ID
+	createdAt: DateTime!
+	group: ScanGroup
 }
 
 enum WorkType {

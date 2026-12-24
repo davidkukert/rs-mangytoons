@@ -2,12 +2,16 @@
 
 use std::collections::HashMap;
 
+use chrono::Utc;
 use domain::{
-    content::{Chapter, MediaKind},
-    group::{GroupDraft, GroupRole, GroupStatus, ScanGroup, MAX_CREDITS, MAX_MEMBERS},
+    content::{Chapter, ChapterStatus, MediaKind},
+    group::{
+        is_public_url, ChapterReview, GroupDraft, GroupRole, GroupStatus, ReviewState, ScanGroup,
+        SuggestionStatus, WorkSuggestion, DECLARATION, MAX_CREDITS, MAX_MEMBERS,
+    },
     notification::NotificationKind,
     validation::validate_len,
-    Permission,
+    Permission, Timestamp,
 };
 use infrastructure::repos;
 pub use infrastructure::repos::groups::{Member, Membership};
@@ -17,7 +21,9 @@ use uuid::Uuid;
 
 use crate::{
     audit,
-    content::UploadFile,
+    content::{
+        lock_for_change, not_deleted, publish_locked, require_pages, schedule_locked, UploadFile,
+    },
     pagination::{encode_cursor, Page, PageRequest, TimeCursor},
     rate_limit::policy,
     Actor, App, AppError, AppResult,
@@ -404,13 +410,17 @@ impl App {
             return Ok(before);
         }
         let group = repos::groups::set_status(&mut *tx, id, status, note).await?;
+        let unscheduled = match status {
+            GroupStatus::Suspended => repos::groups::cancel_schedules(&mut *tx, id).await?,
+            _ => 0,
+        };
         audit::record(
             &mut *tx,
             actor,
             "group.status_changed",
             "group",
             Some(id),
-            json!({ "name": group.name, "status": { "before": before.status, "after": status }, "note": note }),
+            json!({ "name": group.name, "status": { "before": before.status, "after": status }, "note": note, "unscheduled": unscheduled }),
         )
         .await?;
         tx.commit().await?;
@@ -484,6 +494,332 @@ impl App {
         .await
     }
 
+    // ----- sending chapters -------------------------------------------------------
+
+    /// A group sends a chapter, declaring it has authorization: it waits for a
+    /// review or, from a trusted group, goes out now or when it is time.
+    pub async fn submit_chapter(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        authorized: bool,
+        at: Option<Timestamp>,
+    ) -> AppResult<Chapter> {
+        let me = actor.require_user()?;
+        if !authorized {
+            return Err(AppError::validation(
+                "authorized",
+                "say that the group has authorization",
+            ));
+        }
+        if at.is_some_and(|at| at <= Utc::now()) {
+            return Err(AppError::validation("at", "must be in the future"));
+        }
+        let mut tx = self.db.begin().await?;
+        let before = lock_for_change(&mut tx, actor, id).await?;
+        not_deleted(&before)?;
+        require_pages(&before)?;
+        if before.publication_status == ChapterStatus::Published {
+            return Err(AppError::Conflict("chapter is already published".into()));
+        }
+        // the team of the site publishes; only a group sends
+        let reach = repos::groups::reach(&mut *tx, &actor.group_ids(), id)
+            .await?
+            .ok_or(AppError::Forbidden)?;
+        let subject = repos::groups::chapter_subject(&mut *tx, id).await?;
+        repos::groups::declare(&mut *tx, id, reach.group_id, me, &subject, DECLARATION).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.submitted",
+            "chapter",
+            Some(id),
+            json!({ "groupId": reach.group_id, "subject": subject, "publishAt": at, "declared": true }),
+        )
+        .await?;
+        let ch = match (reach.trusted, at) {
+            (false, _) => {
+                repos::groups::submit(&mut *tx, id, reach.group_id, me, at).await?;
+                before
+            }
+            (true, Some(at)) => {
+                repos::groups::forget_review(&mut *tx, id).await?;
+                schedule_locked(&mut tx, actor, &before, at).await?
+            }
+            (true, None) => {
+                repos::groups::forget_review(&mut *tx, id).await?;
+                publish_locked(&mut tx, actor, &before).await?
+            }
+        };
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    /// The group takes back what waits for a review, to change it.
+    pub async fn withdraw_chapter(&self, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
+        let mut tx = self.db.begin().await?;
+        let ch = repos::content::lock_chapter(&mut tx, id).await?;
+        let reach = repos::groups::reach(&mut *tx, &actor.group_ids(), id).await?;
+        let (Some(ch), Some(reach)) = (ch, reach) else {
+            actor.require_user()?;
+            return Err(AppError::Forbidden);
+        };
+        if !reach.waiting {
+            return Err(AppError::Conflict("chapter is not under review".into()));
+        }
+        repos::groups::forget_review(&mut *tx, id).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "chapter.withdrawn",
+            "chapter",
+            Some(id),
+            json!({ "groupId": reach.group_id }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    /// Approving publishes it, or schedules it for the date the group asked.
+    /// Returning needs a reason, which the group reads.
+    pub async fn review_chapter(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        approve: bool,
+        note: &str,
+    ) -> AppResult<Chapter> {
+        actor.require(Permission::GroupsManage)?;
+        let note = note.trim();
+        if !approve {
+            validate_len("note", note, 5, 1000)?;
+        }
+        let mut tx = self.db.begin().await?;
+        let ch = repos::content::lock_chapter(&mut tx, id)
+            .await?
+            .ok_or(AppError::NotFound("chapter"))?;
+        not_deleted(&ch)?;
+        let waiting = repos::groups::reviews_of(&mut *tx, &[id])
+            .await?
+            .pop()
+            .filter(|r| r.state == ReviewState::Waiting)
+            .ok_or_else(|| AppError::Conflict("chapter is not under review".into()))?;
+        let ch = if approve {
+            require_pages(&ch)?;
+            match waiting.publish_at.filter(|at| *at > Utc::now()) {
+                Some(at) => schedule_locked(&mut tx, actor, &ch, at).await?,
+                None => publish_locked(&mut tx, actor, &ch).await?,
+            }
+        } else {
+            repos::groups::decide(&mut *tx, id, false, note, actor.user_id).await?;
+            tell_group(&mut tx, &waiting, NotificationKind::GroupReturned, note).await?;
+            audit::record(
+                &mut *tx,
+                actor,
+                "chapter.returned",
+                "chapter",
+                Some(id),
+                json!({ "groupId": waiting.group_id, "note": note }),
+            )
+            .await?;
+            ch
+        };
+        tx.commit().await?;
+        Ok(ch)
+    }
+
+    /// Chapters that wait for a review, the oldest first.
+    pub async fn chapters_to_review(
+        &self,
+        actor: &Actor,
+        page: PageRequest,
+    ) -> AppResult<Page<ChapterReview>> {
+        actor.require(Permission::GroupsManage)?;
+        let size = page.size()?;
+        let after = page.cursor::<TimeCursor>()?.map(|c| (c.0, c.1));
+        let (rows, total) = tokio::try_join!(
+            repos::groups::to_review(&self.db, after, size + 1),
+            repos::groups::count_to_review(&self.db),
+        )?;
+        Ok(Page::from_rows(
+            rows,
+            size,
+            total,
+            |r| encode_cursor(&TimeCursor(r.submitted_at, r.chapter_id)),
+            |r| r,
+        ))
+    }
+
+    /// What waits for the team of the site: chapters and suggested works.
+    pub async fn waiting_from_groups(&self, actor: &Actor) -> AppResult<(i64, i64)> {
+        actor.require(Permission::GroupsManage)?;
+        Ok(tokio::try_join!(
+            repos::groups::count_to_review(&self.db),
+            repos::groups::count_suggestions(&self.db),
+        )?)
+    }
+
+    pub async fn reviews_of_chapters(&self, ids: &[Uuid]) -> AppResult<Vec<ChapterReview>> {
+        Ok(repos::groups::reviews_of(&self.db, ids).await?)
+    }
+
+    /// Whether to look at what the group sends, and how much it may send.
+    pub async fn set_group_limits(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        trusted: bool,
+        max_megabytes: i32,
+        max_chapters_day: i32,
+    ) -> AppResult<ScanGroup> {
+        actor.require(Permission::GroupsManage)?;
+        let mut errs = domain::error::Validator::new();
+        errs.check(
+            (100..=100_000).contains(&max_megabytes),
+            "maxMegabytes",
+            "must be between 100 and 100000",
+        );
+        errs.check(
+            (1..=500).contains(&max_chapters_day),
+            "maxChaptersDay",
+            "must be between 1 and 500",
+        );
+        errs.finish()?;
+        let mut tx = self.db.begin().await?;
+        let b = repos::groups::lock(&mut tx, id)
+            .await?
+            .ok_or(AppError::NotFound("group"))?;
+        let bytes = i64::from(max_megabytes) * 1024 * 1024;
+        let group =
+            repos::groups::set_limits(&mut *tx, id, trusted, bytes, max_chapters_day).await?;
+        let of = |g: &ScanGroup| json!({ "trusted": g.trusted, "maxBytes": g.max_bytes, "maxChaptersDay": g.max_chapters_day });
+        let changes = domain::audit::diff(&of(&b), &of(&group));
+        audit::record(
+            &mut *tx,
+            actor,
+            "group.limits_changed",
+            "group",
+            Some(id),
+            changes,
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(group)
+    }
+
+    /// `(bytes used, chapters created in the last day)`, for its people and
+    /// `groups.manage`.
+    pub async fn group_usage(&self, actor: &Actor, group: Uuid) -> AppResult<Option<(i64, i64)>> {
+        if !actor.works_in(group) && !actor.has(Permission::GroupsManage) {
+            return Ok(None);
+        }
+        Ok(Some(repos::groups::usage(&self.db, group).await?))
+    }
+
+    // ----- suggested works ---------------------------------------------------------
+
+    pub async fn suggest_work(
+        &self,
+        actor: &Actor,
+        group: Uuid,
+        title: &str,
+        link: &str,
+        note: &str,
+    ) -> AppResult<WorkSuggestion> {
+        let me = actor.require_user()?;
+        if !actor.works_in(group) {
+            return Err(AppError::Forbidden);
+        }
+        let (title, link, note) = (title.trim(), link.trim(), note.trim());
+        let mut errs = domain::error::Validator::new();
+        errs.add(validate_len("title", title, 1, 300));
+        errs.add(validate_len("note", note, 0, 1000));
+        errs.check(
+            link.is_empty() || is_public_url(link),
+            "link",
+            "must be a complete https address",
+        );
+        errs.finish()?;
+        let id = domain::new_id();
+        let mut tx = self.db.begin().await?;
+        lock_active(&mut tx, group).await?;
+        let made = repos::groups::suggest(&mut *tx, id, group, me, (title, link, note), 10)
+            .await?
+            .ok_or_else(|| {
+                AppError::Conflict("10 suggestions already wait for an answer".into())
+            })?;
+        tx.commit().await?;
+        Ok(made)
+    }
+
+    /// The latest of a group, for its people and `groups.manage`.
+    pub async fn group_suggestions(
+        &self,
+        actor: &Actor,
+        group: Uuid,
+    ) -> AppResult<Option<Vec<WorkSuggestion>>> {
+        if !actor.works_in(group) && !actor.has(Permission::GroupsManage) {
+            return Ok(None);
+        }
+        Ok(Some(repos::groups::suggestions_of(&self.db, group).await?))
+    }
+
+    pub async fn work_suggestions(&self, actor: &Actor) -> AppResult<Vec<WorkSuggestion>> {
+        actor.require(Permission::GroupsManage)?;
+        Ok(repos::groups::waiting_suggestions(&self.db).await?)
+    }
+
+    /// With a work, accepts it and lets the group translate it; without one,
+    /// refuses, and needs to say why.
+    pub async fn answer_work_suggestion(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        work: Option<Uuid>,
+        answer: &str,
+    ) -> AppResult<WorkSuggestion> {
+        let me = actor.require(Permission::GroupsManage)?;
+        let answer = answer.trim();
+        validate_len("answer", answer, if work.is_some() { 0 } else { 5 }, 1000)?;
+        let (status, kind) = match work {
+            Some(_) => (
+                SuggestionStatus::Accepted,
+                NotificationKind::GroupWorkAccepted,
+            ),
+            None => (
+                SuggestionStatus::Refused,
+                NotificationKind::GroupWorkRefused,
+            ),
+        };
+        if let Some(w) = work {
+            let found = repos::works::find_by_id(&self.db, w).await?;
+            found
+                .filter(|w| w.deleted_at.is_none())
+                .ok_or(AppError::NotFound("work"))?;
+        }
+        let mut tx = self.db.begin().await?;
+        let (made, by) = repos::groups::answer_suggestion(&mut *tx, id, status, answer, work)
+            .await?
+            .ok_or_else(|| AppError::Conflict("it was already answered".into()))?;
+        if let Some(w) = work {
+            repos::groups::assign_works(&mut *tx, made.group_id, &[w], Some(me)).await?;
+        }
+        let people = repos::groups::to_warn(&mut *tx, made.group_id, by).await?;
+        repos::groups::notify(&mut *tx, &people, made.group_id, kind, &made.title, answer).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "group.work_suggestion_answered",
+            "group",
+            Some(made.group_id),
+            json!({ "title": made.title, "status": status, "workId": work, "answer": answer }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(made)
+    }
+
     /// Replaces who is credited in the chapters; without groups, nobody is.
     /// Credit alone gives no access to the chapter.
     pub async fn credit_chapters(
@@ -555,4 +891,17 @@ async fn lock_active(
         return Err(AppError::Conflict("the group is not active".into()));
     }
     Ok(found)
+}
+
+/// Who leads the group and who sent the chapter hear what was decided.
+pub(crate) async fn tell_group(
+    db: &mut infrastructure::db::PgConnection,
+    review: &ChapterReview,
+    kind: NotificationKind,
+    note: &str,
+) -> AppResult<()> {
+    let subject = repos::groups::chapter_subject(&mut *db, review.chapter_id).await?;
+    let people = repos::groups::to_warn(&mut *db, review.group_id, review.submitted_by).await?;
+    repos::groups::notify(&mut *db, &people, review.group_id, kind, &subject, note).await?;
+    Ok(())
 }

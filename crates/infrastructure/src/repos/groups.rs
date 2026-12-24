@@ -4,7 +4,10 @@ use std::collections::HashMap;
 
 use domain::{
     content::Chapter,
-    group::{GroupDraft, GroupRole, GroupStatus, ScanGroup, Seat},
+    group::{
+        ChapterReview, GroupDraft, GroupRole, GroupStatus, ScanGroup, Seat, SuggestionStatus,
+        WorkSuggestion,
+    },
     notification::NotificationKind,
     Timestamp,
 };
@@ -17,7 +20,7 @@ use super::{
 };
 
 pub const GROUP_COLUMNS: &str = "g.id, g.slug, g.name, g.description, g.links, g.donation_url, \
-    g.status, g.status_note, g.logo_media_id, g.created_at, g.updated_at";
+    g.status, g.status_note, g.logo_media_id, g.trusted, g.max_bytes, g.max_chapters_day, g.created_at, g.updated_at";
 
 /// By name; keyset on `(lower(name), id)`. Without a status, the ones readers see.
 pub async fn list<'e>(
@@ -553,6 +556,9 @@ pub struct Reach {
     pub group_id: Uuid,
     /// The chapter or its work is off the air for copyright.
     pub taken_down: bool,
+    pub trusted: bool,
+    /// Waits for a review.
+    pub waiting: bool,
 }
 
 /// Which of these groups takes care of the chapter: credited for it, and
@@ -563,7 +569,9 @@ pub async fn reach<'e>(
     chapter: Uuid,
 ) -> sqlx::Result<Option<Reach>> {
     sqlx::query_as(
-        "SELECT cg.group_id, (c.taken_down OR w.taken_down) AS taken_down FROM chapter_groups cg \
+        "SELECT cg.group_id, (c.taken_down OR w.taken_down) AS taken_down, g.trusted, \
+           EXISTS (SELECT 1 FROM chapter_reviews r WHERE r.chapter_id = c.id AND r.state = 'waiting') AS waiting \
+         FROM chapter_groups cg \
          JOIN chapters c ON c.id = cg.chapter_id JOIN works w ON w.id = c.work_id AND w.deleted_at IS NULL \
          JOIN group_works gw ON gw.group_id = cg.group_id AND gw.work_id = c.work_id \
          JOIN scan_groups g ON g.id = cg.group_id AND g.status = 'active' \
@@ -573,4 +581,291 @@ pub async fn reach<'e>(
     .bind(chapter)
     .fetch_optional(db)
     .await
+}
+
+// ----- limits ----------------------------------------------------------------
+
+pub async fn set_limits<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    trusted: bool,
+    max_bytes: i64,
+    max_chapters_day: i32,
+) -> sqlx::Result<ScanGroup> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "UPDATE scan_groups g SET trusted = $2, max_bytes = $3, max_chapters_day = $4, updated_at = now() \
+         WHERE g.id = $1 RETURNING {GROUP_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(trusted)
+    .bind(max_bytes)
+    .bind(max_chapters_day)
+    .fetch_one(db)
+    .await
+}
+
+/// `(bytes, chapters created in the last 24 hours)`. A removed file counts
+/// until it is really gone.
+pub async fn usage<'e>(db: impl PgExecutor<'e>, group: Uuid) -> sqlx::Result<(i64, i64)> {
+    sqlx::query_as(
+        "SELECT (SELECT COALESCE(sum(byte_size), 0)::bigint FROM media WHERE group_id = $1), \
+           (SELECT count(*) FROM chapter_groups cg JOIN chapters c ON c.id = cg.chapter_id \
+             WHERE cg.group_id = $1 AND c.created_at > now() - interval '1 day' AND EXISTS \
+               (SELECT 1 FROM group_members m WHERE m.group_id = $1 AND m.user_id = c.created_by))",
+    )
+    .bind(group)
+    .fetch_one(db)
+    .await
+}
+
+/// A suspended group publishes nothing more by itself. Returns how many
+/// schedules were cancelled.
+pub async fn cancel_schedules<'e>(db: impl PgExecutor<'e>, group: Uuid) -> sqlx::Result<u64> {
+    sqlx::query(
+        "UPDATE chapters c SET scheduled_at = NULL, updated_at = now() \
+         WHERE c.scheduled_at IS NOT NULL AND c.deleted_at IS NULL AND EXISTS \
+           (SELECT 1 FROM chapter_groups cg WHERE cg.chapter_id = c.id AND cg.group_id = $1)",
+    )
+    .bind(group)
+    .execute(db)
+    .await
+    .map(|r| r.rows_affected())
+}
+
+// ----- reviews ---------------------------------------------------------------
+
+const REVIEW_COLUMNS: &str = "r.chapter_id, r.group_id, r.state, r.note, r.publish_at, \
+    r.submitted_by, r.submitted_at, r.decided_at";
+/// Waits for the team of the site: from an active group, not in the trash.
+const TO_REVIEW: &str =
+    "FROM chapter_reviews r JOIN chapters c ON c.id = r.chapter_id AND c.deleted_at IS NULL \
+    JOIN scan_groups g ON g.id = r.group_id AND g.status = 'active' \
+    JOIN works w ON w.id = c.work_id AND w.deleted_at IS NULL WHERE r.state = 'waiting'";
+
+pub async fn submit<'e>(
+    db: impl PgExecutor<'e>,
+    chapter: Uuid,
+    group: Uuid,
+    by: Uuid,
+    publish_at: Option<Timestamp>,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO chapter_reviews (chapter_id, group_id, submitted_by, publish_at) VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (chapter_id) DO UPDATE SET group_id = $2, submitted_by = $3, publish_at = $4, \
+           state = 'waiting', note = '', submitted_at = now(), decided_by = NULL, decided_at = NULL",
+    )
+    .bind(chapter)
+    .bind(group)
+    .bind(by)
+    .bind(publish_at)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+pub async fn forget_review<'e>(db: impl PgExecutor<'e>, chapter: Uuid) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM chapter_reviews WHERE chapter_id = $1")
+        .bind(chapter)
+        .execute(db)
+        .await
+        .map(|_| ())
+}
+
+/// Decides what waits. `None` when nothing did.
+pub async fn decide<'e>(
+    db: impl PgExecutor<'e>,
+    chapter: Uuid,
+    approve: bool,
+    note: &str,
+    by: Option<Uuid>,
+) -> sqlx::Result<Option<ChapterReview>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "UPDATE chapter_reviews r SET state = CASE WHEN $2 THEN 'approved' ELSE 'returned' END, \
+           note = $3, decided_by = $4, decided_at = now() \
+         WHERE r.chapter_id = $1 AND r.state = 'waiting' RETURNING {REVIEW_COLUMNS}"
+    )))
+    .bind(chapter)
+    .bind(approve)
+    .bind(note)
+    .bind(by)
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn reviews_of<'e>(
+    db: impl PgExecutor<'e>,
+    chapters: &[Uuid],
+) -> sqlx::Result<Vec<ChapterReview>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {REVIEW_COLUMNS} FROM chapter_reviews r WHERE r.chapter_id = ANY($1)"
+    )))
+    .bind(chapters)
+    .fetch_all(db)
+    .await
+}
+
+/// Oldest first; keyset on `(submitted_at, chapter_id)`.
+pub async fn to_review<'e>(
+    db: impl PgExecutor<'e>,
+    after: Option<(Timestamp, Uuid)>,
+    limit: i64,
+) -> sqlx::Result<Vec<ChapterReview>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {REVIEW_COLUMNS} {TO_REVIEW} \
+           AND ($1::timestamptz IS NULL OR (r.submitted_at, r.chapter_id) > ($1, $2)) \
+         ORDER BY r.submitted_at, r.chapter_id LIMIT $3"
+    )))
+    .bind(after.map(|a| a.0))
+    .bind(after.map(|a| a.1).unwrap_or_default())
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
+pub async fn count_to_review<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<i64> {
+    sqlx::query_scalar(AssertSqlSafe(format!("SELECT count(*) {TO_REVIEW}")))
+        .fetch_one(db)
+        .await
+}
+
+/// "Work · Capítulo 5", for notices and records.
+pub async fn chapter_subject<'e>(db: impl PgExecutor<'e>, chapter: Uuid) -> sqlx::Result<String> {
+    sqlx::query_scalar(
+        "SELECT w.title || ' · Capítulo ' || replace(c.number::float8::text, '.', ',') \
+         FROM chapters c JOIN works w ON w.id = c.work_id WHERE c.id = $1",
+    )
+    .bind(chapter)
+    .fetch_one(db)
+    .await
+}
+
+/// Records that the person declared there is authorization.
+pub async fn declare<'e>(
+    db: impl PgExecutor<'e>,
+    chapter: Uuid,
+    group: Uuid,
+    user: Uuid,
+    subject: &str,
+    statement: &str,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO chapter_declarations (chapter_id, group_id, user_id, group_name, subject, statement) \
+         SELECT $1, g.id, $3, g.name, $4, $5 FROM scan_groups g WHERE g.id = $2",
+    )
+    .bind(chapter)
+    .bind(group)
+    .bind(user)
+    .bind(subject)
+    .bind(statement)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+/// Who leads the group, and `also` if they are still in it.
+pub async fn to_warn<'e>(
+    db: impl PgExecutor<'e>,
+    group: Uuid,
+    also: Option<Uuid>,
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar(
+        "SELECT user_id FROM group_members WHERE group_id = $1 AND joined_at IS NOT NULL \
+           AND (role = 'leader' OR user_id = $2)",
+    )
+    .bind(group)
+    .bind(also)
+    .fetch_all(db)
+    .await
+}
+
+// ----- suggested works -------------------------------------------------------
+
+const SUGGESTION_COLUMNS: &str = "s.id, s.group_id, s.title, s.link, s.note, s.status, s.answer, \
+    s.work_id, s.created_at, s.decided_at";
+
+/// `None` when the group already has `max` waiting for an answer.
+pub async fn suggest<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    group: Uuid,
+    by: Uuid,
+    text: (&str, &str, &str),
+    max: i64,
+) -> sqlx::Result<Option<WorkSuggestion>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "INSERT INTO work_suggestions AS s (id, group_id, suggested_by, title, link, note) \
+         SELECT $1, $2, $3, $4, $5, $6 WHERE \
+           (SELECT count(*) FROM work_suggestions WHERE group_id = $2 AND status = 'waiting') < $7 \
+         RETURNING {SUGGESTION_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(group)
+    .bind(by)
+    .bind(text.0)
+    .bind(text.1)
+    .bind(text.2)
+    .bind(max)
+    .fetch_optional(db)
+    .await
+}
+
+/// The latest of a group.
+pub async fn suggestions_of<'e>(
+    db: impl PgExecutor<'e>,
+    group: Uuid,
+) -> sqlx::Result<Vec<WorkSuggestion>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {SUGGESTION_COLUMNS} FROM work_suggestions s WHERE s.group_id = $1 \
+         ORDER BY s.created_at DESC LIMIT 50"
+    )))
+    .bind(group)
+    .fetch_all(db)
+    .await
+}
+
+/// Waiting for an answer, the oldest first.
+pub async fn waiting_suggestions<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Vec<WorkSuggestion>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {SUGGESTION_COLUMNS} FROM work_suggestions s \
+         JOIN scan_groups g ON g.id = s.group_id AND g.status = 'active' \
+         WHERE s.status = 'waiting' ORDER BY s.created_at LIMIT 100"
+    )))
+    .fetch_all(db)
+    .await
+}
+
+pub async fn count_suggestions<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<i64> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM work_suggestions s JOIN scan_groups g ON g.id = s.group_id \
+           AND g.status = 'active' WHERE s.status = 'waiting'",
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// `(suggestion, who made it)`. `None` when it was already answered.
+pub async fn answer_suggestion<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    status: SuggestionStatus,
+    answer: &str,
+    work: Option<Uuid>,
+) -> sqlx::Result<Option<(WorkSuggestion, Option<Uuid>)>> {
+    #[derive(sqlx::FromRow)]
+    struct Row {
+        #[sqlx(flatten)]
+        s: WorkSuggestion,
+        suggested_by: Option<Uuid>,
+    }
+    let row: Option<Row> = sqlx::query_as(AssertSqlSafe(format!(
+        "UPDATE work_suggestions s SET status = $2, answer = $3, work_id = $4, decided_at = now() \
+         WHERE s.id = $1 AND s.status = 'waiting' RETURNING {SUGGESTION_COLUMNS}, s.suggested_by"
+    )))
+    .bind(id)
+    .bind(status)
+    .bind(answer)
+    .bind(work)
+    .fetch_optional(db)
+    .await?;
+    Ok(row.map(|r| (r.s, r.suggested_by)))
 }

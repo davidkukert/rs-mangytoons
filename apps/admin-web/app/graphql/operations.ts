@@ -75,7 +75,7 @@ export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
 
 // ----- reports from readers -----
-export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!, $claims: Boolean!) { waitingClaimCount @include(if: $claims) openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) pendingListCount @include(if: $comments) pendingProfileCount @include(if: $comments) }'
+export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!, $claims: Boolean!, $groups: Boolean!) { waitingFromGroups @include(if: $groups) { chapters suggestions } waitingClaimCount @include(if: $claims) openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) pendingListCount @include(if: $comments) pendingProfileCount @include(if: $comments) }'
 export const REPORT_QUEUE = `query ReportQueue($s: ReportStatus!, $after: String) {
   reportQueue(status: $s, first: 20, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
@@ -171,12 +171,12 @@ export const UPDATE_CREATOR = `mutation UpdateCreator($id: ID!, $i: CreatorInput
 export const DELETE_CREATOR = `mutation DeleteCreator($id: ID!) { deleteCreator(id: $id) { ${CREATOR} } }`
 export const RESTORE_CREATOR = `mutation RestoreCreator($id: ID!) { restoreCreator(id: $id) { ${CREATOR} } }`
 
-/** 80 at a time: 100 of them pass the complexity the API accepts. */
+/** 70 at a time: 80 of them pass the complexity the API accepts. */
 export const WORK_CONTENT = `query WorkContent($id: ID!, $after: String) {
   work(id: $id) {
     id title slug
     volumes(includeDeleted: true) { id number title deletedAt }
-    chapters(first: 80, after: $after, includeHidden: true) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER} groups { id name } } }
+    chapters(first: 70, after: $after, includeHidden: true) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER} groups { id name } review { state } } }
   }
 }`
 export const CREATE_VOLUME = 'mutation CreateVolume($w: ID!, $i: VolumeInput!) { createVolume(workId: $w, input: $i) { id } }'
@@ -187,7 +187,7 @@ export const CREATE_CHAPTER = `mutation CreateChapter($w: ID!, $g: ID, $i: Chapt
 export const REORDER_CHAPTERS = 'mutation ReorderChapters($w: ID!, $ids: [ID!]!) { reorderChapters(workId: $w, chapterIds: $ids) { id } }'
 
 export const CHAPTER_DETAIL = `query ChapterDetail($id: ID!) {
-  chapter(id: $id) { ${CHAPTER} work { id title slug publicationStatus volumes { id number title } } pages { ${PAGE} } }
+  chapter(id: $id) { ${CHAPTER} review { state note publishAt submittedAt submittedBy group { id name } } work { id title slug publicationStatus volumes { id number title } } pages { ${PAGE} } }
 }`
 export const UPDATE_CHAPTER = `mutation UpdateChapter($id: ID!, $i: ChapterInputGql!) { updateChapter(id: $id, input: $i) { ${CHAPTER} } }`
 export const CHAPTER_ACTION = (name: 'publishChapter' | 'unpublishChapter' | 'deleteChapter' | 'restoreChapter' | 'unscheduleChapter') =>
@@ -320,3 +320,22 @@ export const INVITE_TO_GROUP = `mutation InviteToGroup($id: ID!, $u: String!, $r
 export const SET_GROUP_ROLE = `mutation SetGroupRole($id: ID!, $u: ID!, $r: GroupRole!) { setGroupRole(id: $id, userId: $u, role: $r) { id ${TEAM} } }`
 export const REMOVE_FROM_GROUP = 'mutation RemoveFromGroup($id: ID!, $u: ID) { removeFromGroup(id: $id, userId: $u) }'
 export const CREDIT_CHAPTERS = 'mutation CreditChapters($c: [ID!]!, $g: [ID!]!) { creditChapters(chapterIds: $c, groupIds: $g) { id } }'
+
+const LIMITS = 'limits { trusted maxMegabytes usedMegabytes maxChaptersDay chaptersToday }'
+const SUGGESTION = 'id title link note status answer workId createdAt'
+export const GROUP_LIMITS = `query GroupLimits($id: ID!) { group(id: $id) { id ${LIMITS} } }`
+export const SET_GROUP_LIMITS = `mutation SetGroupLimits($id: ID!, $t: Boolean!, $mb: Int!, $n: Int!) { setGroupLimits(id: $id, trusted: $t, maxMegabytes: $mb, maxChaptersDay: $n) { id ${LIMITS} } }`
+export const GROUP_DECLARATION = 'query GroupDeclaration { groupDeclaration }'
+export const SUBMIT_CHAPTER = 'mutation SubmitChapter($id: ID!, $a: Boolean!, $at: DateTime) { submitChapter(id: $id, authorized: $a, at: $at) { id } }'
+export const WITHDRAW_CHAPTER = 'mutation WithdrawChapter($id: ID!) { withdrawChapter(id: $id) { id } }'
+export const REVIEW_CHAPTER = 'mutation ReviewChapter($id: ID!, $a: Boolean!, $n: String!) { reviewChapter(id: $id, approve: $a, note: $n) { id } }'
+export const CHAPTERS_TO_REVIEW = `query ChaptersToReview($after: String) {
+  chaptersToReview(first: 30, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { publishAt submittedAt submittedBy group { id name } chapter { id displayNumber title pageCount work { id title } } }
+  }
+}`
+export const GROUP_SUGGESTIONS = `query GroupSuggestions($id: ID!) { group(id: $id) { id suggestions { ${SUGGESTION} } } }`
+export const SUGGEST_WORK = `mutation SuggestWork($id: ID!, $t: String!, $l: String!, $n: String!) { suggestWork(id: $id, title: $t, link: $l, note: $n) { id } }`
+export const WORK_SUGGESTIONS = `query WorkSuggestions { workSuggestions { ${SUGGESTION} group { id name } } }`
+export const ANSWER_WORK_SUGGESTION = 'mutation AnswerWorkSuggestion($id: ID!, $w: ID, $a: String!) { answerWorkSuggestion(id: $id, workId: $w, answer: $a) { id } }'

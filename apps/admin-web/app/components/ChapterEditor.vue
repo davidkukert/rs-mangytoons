@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { CircleAlert, CircleCheck, Eye, Info } from 'lucide-vue-next'
-import { CHAPTER_ACTION, CHAPTER_DETAIL, DELETE_PAGES, REORDER_PAGES, UPDATE_CHAPTER, UPLOAD_PAGES } from '~/graphql/operations'
+import { CHAPTER_ACTION, CHAPTER_DETAIL, DELETE_PAGES, GROUP_LIMITS, REORDER_PAGES, UPDATE_CHAPTER, UPLOAD_PAGES, WITHDRAW_CHAPTER } from '~/graphql/operations'
 import type { ChapterRow, PageRow } from '~/graphql/types'
 import { publishChecks } from '~/utils/reorder'
+import type { ChapterReview, GroupLimits } from '~/utils/groups'
 import { checkFiles } from '~/utils/upload'
 
-/** A chapter: its data and pages. The team of the site also publishes it; a group only changes its drafts. */
+/** A chapter: its data and pages. The team of the site also publishes it; a group changes its drafts and sends them. */
 const props = defineProps<{
   workId: string
   chapterId: string
@@ -19,7 +20,7 @@ const toast = useToast()
 const { upload } = useUpload()
 const { workId, chapterId } = props
 
-interface Detail { chapter: (ChapterRow & { work: { id: string, title: string, slug: string, publicationStatus: string, volumes: { id: string, number: number, title: string }[] } | null, pages: PageRow[] }) | null }
+interface Detail { chapter: (ChapterRow & { review: ChapterReview | null, work: { id: string, title: string, slug: string, publicationStatus: string, volumes: { id: string, number: number, title: string }[] } | null, pages: PageRow[] }) | null }
 const detail = useAsync(() => api.request<Detail>(CHAPTER_DETAIL, { id: chapterId }))
 const chapter = computed(() => detail.data.value?.chapter ?? null)
 useHead(() => ({ title: `${chapter.value ? chapterLabel(chapter.value) : 'Capítulo'} — Mangytoons Admin` }))
@@ -32,8 +33,24 @@ useTrail(() => [
 /** what a group sent out of its hands stays as it is */
 const editable = computed(() => {
   const c = chapter.value
-  return !!c && !c.deletedAt && (!props.group || (c.publicationStatus === 'DRAFT' && !c.scheduledAt))
+  if (!c || c.deletedAt) return false
+  if (!props.group) return true
+  return !waiting.value && (trusted.value || (c.publicationStatus === 'DRAFT' && !c.scheduledAt))
 })
+
+// ----- what a group sends -----
+const limits = useAsync(async () => (await api.request<{ group: { limits: GroupLimits } }>(GROUP_LIMITS, { id: props.group!.id })).group.limits, { immediate: !!props.group })
+const trusted = computed(() => limits.data.value?.trusted ?? false)
+const review = computed(() => chapter.value?.publicationStatus === 'DRAFT' ? chapter.value.review : null)
+const waiting = computed(() => review.value?.state === 'WAITING')
+const sending = ref(false)
+async function withdraw() {
+  if (!await confirm({ title: 'Retirar da revisão?', message: 'Você pode mudar o capítulo e enviar de novo depois.', confirmLabel: 'Retirar' })) return
+  await withFeedback(async () => {
+    await api.request(WITHDRAW_CHAPTER, { id: chapterId })
+    await detail.refresh()
+  }, 'Capítulo retirado da revisão.')
+}
 
 const pages = ref<PageRow[]>([])
 const savedOrder = ref<string[]>([])
@@ -182,6 +199,7 @@ const previewOpen = ref(false)
                 :status="chapter.publicationStatus"
                 :deleted="!!chapter.deletedAt"
                 :scheduled-at="chapter.scheduledAt"
+                :review="review?.state"
                 chapter
               />
               <span class="muted">{{ chapter.pageCount }} página(s) · posição {{ chapter.position }}</span>
@@ -196,7 +214,30 @@ const previewOpen = ref(false)
               Pré-visualizar
             </UiButton>
             <template v-if="!chapter.deletedAt">
-              <template v-if="can('works.publish') && chapter.publicationStatus === 'DRAFT'">
+              <template v-if="group && chapter.publicationStatus === 'DRAFT'">
+                <UiButton
+                  v-if="waiting"
+                  @click="withdraw"
+                >
+                  Retirar da revisão
+                </UiButton>
+                <UiButton
+                  v-if="trusted && chapter.scheduledAt"
+                  @click="act('unscheduleChapter', 'Cancelar agendamento', 'O capítulo continua como rascunho e não será publicado sozinho.')"
+                >
+                  Cancelar agendamento
+                </UiButton>
+                <UiButton
+                  v-if="editable"
+                  variant="primary"
+                  :disabled="blocked"
+                  aria-describedby="checklist"
+                  @click="sending = true"
+                >
+                  {{ trusted ? 'Publicar ou agendar' : 'Enviar para revisão' }}
+                </UiButton>
+              </template>
+              <template v-if="!group && can('works.publish') && chapter.publicationStatus === 'DRAFT'">
                 <UiButton
                   v-if="chapter.scheduledAt"
                   @click="act('unscheduleChapter', 'Cancelar agendamento', 'O capítulo continua como rascunho e não será publicado sozinho.')"
@@ -212,7 +253,7 @@ const previewOpen = ref(false)
                 </UiButton>
               </template>
               <UiButton
-                v-if="can('works.publish') && chapter.publicationStatus === 'DRAFT'"
+                v-if="!group && !(waiting && can('groups.manage')) && can('works.publish') && chapter.publicationStatus === 'DRAFT'"
                 variant="primary"
                 :disabled="blocked"
                 aria-describedby="checklist"
@@ -221,7 +262,7 @@ const previewOpen = ref(false)
                 Publicar
               </UiButton>
               <UiButton
-                v-if="can('works.publish') && chapter.publicationStatus === 'PUBLISHED'"
+                v-if="(group ? trusted : can('works.publish')) && chapter.publicationStatus === 'PUBLISHED'"
                 @click="act('unpublishChapter', 'Despublicar', 'O capítulo deixará de aparecer para os leitores.')"
               >
                 Despublicar
@@ -244,6 +285,20 @@ const previewOpen = ref(false)
           </div>
         </div>
 
+        <ReviewNote
+          v-if="review && review.state !== 'APPROVED'"
+          :chapter-id="chapterId"
+          :review="review"
+          :decide="!group && can('groups.manage') && !chapter.deletedAt"
+          @decided="detail.refresh"
+        />
+        <SubmitDialog
+          v-if="group"
+          v-model:open="sending"
+          :chapters="[chapter]"
+          :trusted="trusted"
+          @sent="detail.refresh"
+        />
         <ScheduleDialog
           v-model:open="scheduleOpen"
           :chapter-id="chapterId"
@@ -329,7 +384,7 @@ const previewOpen = ref(false)
               aria-labelledby="h-publicar"
             >
               <h2 id="h-publicar">
-                Antes de publicar
+                {{ group && !trusted ? 'Antes de enviar' : 'Antes de publicar' }}
               </h2>
               <ul
                 id="checklist"

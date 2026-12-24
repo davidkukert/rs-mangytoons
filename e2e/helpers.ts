@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto'
 import { deflateRawSync, deflateSync } from 'node:zlib'
 import { expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { API_URL } from './env'
+import { ADMIN_LOGIN, API_URL } from './env'
 
 /** Calls the GraphQL API directly (setup and cleanup only). */
 export async function gql<T = Record<string, unknown>>(query: string, variables: Record<string, unknown> = {}, token?: string, headers: Record<string, string> = {}): Promise<T> {
@@ -126,11 +126,20 @@ export function zip(files: { path: string, data: Buffer }[]): Buffer {
   return Buffer.concat([...local, index, end])
 }
 
-/** Access token of an account. */
+const signedIn = new Map<string, { token: Promise<string>, until: number }>()
+/**
+ * Access token of an account. The one of the panel is used again for five
+ * minutes: an account may only sign in ten times in fifteen.
+ */
 export async function apiToken(login: string, password: string): Promise<string> {
-  const d = await gql<{ login: { accessToken: string } }>(
+  const known = signedIn.get(login)
+  if (known && known.until > Date.now()) return known.token
+  const token = gql<{ login: { accessToken: string } }>(
     'mutation($l: String!, $p: String!) { login(input: { login: $l, password: $p }) { accessToken } }', { l: login, p: password }, undefined, otherAddress())
-  return d.login.accessToken
+    .then(d => d.login.accessToken)
+  if (login === ADMIN_LOGIN) signedIn.set(login, { token, until: Date.now() + 5 * 60_000 })
+  token.catch(() => signedIn.delete(login))
+  return token
 }
 
 /** Creates a chapter with one page, publishes it and returns its id. */

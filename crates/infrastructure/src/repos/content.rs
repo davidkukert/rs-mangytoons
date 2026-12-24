@@ -482,12 +482,14 @@ pub struct NewMedia<'a> {
     pub checksum_sha256: &'a str,
     pub original_filename: Option<&'a str>,
     pub created_by: Option<Uuid>,
+    /// Whose space it uses.
+    pub group_id: Option<Uuid>,
 }
 
 pub async fn insert_media<'e>(db: impl PgExecutor<'e>, m: &NewMedia<'_>) -> sqlx::Result<Media> {
     sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
         "INSERT INTO media AS m (id, kind, storage_key, content_type, byte_size, width, height, \
-           checksum_sha256, original_filename, created_by, copies_state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, \
+           checksum_sha256, original_filename, created_by, group_id, copies_state) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11, \
            CASE WHEN $2 = 'page' THEN 'waiting' ELSE 'none' END) \
          RETURNING {MEDIA_COLUMNS}"
     )))
@@ -501,6 +503,7 @@ pub async fn insert_media<'e>(db: impl PgExecutor<'e>, m: &NewMedia<'_>) -> sqlx
     .bind(m.checksum_sha256)
     .bind(m.original_filename)
     .bind(m.created_by)
+    .bind(m.group_id)
     .fetch_one(db)
     .await
 }

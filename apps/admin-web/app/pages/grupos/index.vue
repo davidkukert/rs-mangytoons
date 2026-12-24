@@ -6,6 +6,8 @@ import { GROUP_STATUS, type GroupRow, type GroupStatus } from '~/utils/groups'
 
 useHead({ title: 'Grupos — Mangytoons Admin' })
 const api = useApi()
+const { counts } = usePendingCounts()
+const waiting = computed(() => counts.value['/grupos'] ?? 0)
 const search = ref('')
 const debounced = useDebounced(search)
 const status = ref<GroupStatus>('ACTIVE')
@@ -49,6 +51,9 @@ async function create() {
   <div>
     <div class="page-head">
       <h1>Grupos</h1>
+      <UiButton to="/grupos/revisao">
+        Revisão{{ waiting ? ` (${waiting})` : '' }}
+      </UiButton>
       <UiButton
         variant="primary"
         :icon="Plus"

@@ -201,6 +201,23 @@ pub enum NotificationKind {
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::group::ReviewState")]
+pub enum ReviewState {
+    Waiting,
+    Approved,
+    /// The group fixes it and sends it again.
+    Returned,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::group::SuggestionStatus")]
+pub enum SuggestionStatus {
+    Waiting,
+    Accepted,
+    Refused,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(remote = "domain::group::GroupRole")]
 pub enum GroupRole {
     /// Also takes care of the people and the page of the group.

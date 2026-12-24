@@ -252,6 +252,27 @@ impl Loader<WorkGroupsKey> for CatalogLoader {
     }
 }
 
+/// What was said of a chapter a group sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ChapterReviewKey(pub Uuid);
+
+impl Loader<ChapterReviewKey> for CatalogLoader {
+    type Value = domain::group::ChapterReview;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ChapterReviewKey],
+    ) -> Result<HashMap<ChapterReviewKey, Self::Value>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.reviews_of_chapters(&ids).await.map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|r| (ChapterReviewKey(r.chapter_id), r))
+            .collect())
+    }
+}
+
 /// `(works, chapters)` readers see of a group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GroupTotalsKey(pub Uuid);

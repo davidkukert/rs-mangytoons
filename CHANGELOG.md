@@ -14,6 +14,11 @@ Grupos de tradução (scanlators).
 - **Equipe do grupo:** líderes e membros são convidados pelo nome de usuário e aceitam no perfil, com a
   conta do site. No painel, em **Meu grupo**, criam capítulos nas obras liberadas para o grupo e só mexem
   nos rascunhos dele. O líder cuida da equipe e da página, e precisa da verificação em duas etapas.
+- **Envio e revisão:** o grupo declara que tem autorização e envia um ou vários capítulos. Em
+  **Grupos → Revisão**, a equipe do site aprova ou devolve dizendo o que ajustar, e o grupo é avisado.
+  Grupos de confiança publicam e agendam sem revisão.
+- **Limites por grupo:** espaço (5 GB) e capítulos por dia (20), que podem ser mudados em cada um.
+- **Obras sugeridas:** o grupo sugere, a equipe do site aceita ou recusa com um motivo.
 
 ## [0.10.1] - 2026-12-24
 

@@ -51,6 +51,10 @@ const changing = ref(false)
         :group-id="id"
         manage
       />
+      <GroupLimitsForm
+        class="card"
+        :group-id="id"
+      />
       <GroupTeam
         class="card"
         :group-id="id"
