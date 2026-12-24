@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -32,6 +33,15 @@ private const val PUSH_WAIT_MS = 30_000L
 )
 class MangytoonsPlugin : Plugin() {
     private val main = Handler(Looper.getMainLooper())
+
+    /**
+     * The page to pay a donation opens in a frame of ours; without this, it would go to the browser. It is not an
+     * address of `allowNavigation`, so it can't call the app. Other links stay as they are (null).
+     */
+    override fun shouldOverrideLoad(url: Uri): Boolean? {
+        val toPay = url.scheme == "https" && url.host == "checkout.livepix.gg"
+        return if (toPay || url.path?.startsWith("/donations/") == true) false else null
+    }
 
     // ----- push ---------------------------------------------------------------
 

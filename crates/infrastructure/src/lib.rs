@@ -2,6 +2,7 @@
 
 pub mod crypto;
 pub mod db;
+pub mod donations;
 pub mod images;
 pub mod mailer;
 pub mod payments;

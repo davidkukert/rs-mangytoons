@@ -80,6 +80,7 @@ async fn visitors_count_only_in_what_is_open(pool: PgPool) {
 
     data(count(CH1, false).await);
     data(count(CH1, true).await);
+    sql(&app, "UPDATE billing_settings SET sales_enabled = true").await;
     // only for subscribers, a draft, and one that doesn't exist: no error, no sum
     sql(&app, "UPDATE chapters SET free_at = now() + interval '1 day' WHERE id = '0193f000-0000-7000-8000-000000000602'").await;
     data(count(CH2, false).await);

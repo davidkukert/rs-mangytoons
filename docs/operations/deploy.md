@@ -78,11 +78,25 @@ leia as regras em "Fontes de dados", no painel, antes de ligar.
 3. Em "Webhooks", cadastre `https://<API_DOMAIN>/payments/notice` com o evento
    "Pagamentos" e copie a assinatura secreta para `MERCADO_PAGO_WEBHOOK_SECRET`.
 4. `API_PUBLIC_URL` e `READER_PUBLIC_URL` precisam ser `https`.
-5. No painel, em "Assinaturas", crie os planos, preencha quem vende (opcional) e ligue as vendas.
+5. No painel, em "Vendas e doações", ligue "Assinaturas, moedas e capítulos pagos", crie os
+   planos e preencha quem vende (opcional). Desligado, nada disso aparece no site e todos leem
+   todos os capítulos; para devolver uma compra antiga pelo painel, ligue de novo.
 
 `PAYMENTS=pretend` mostra uma página de pagamento simulada e é recusado em produção.
 **Antes da primeira cobrança real**, um advogado precisa aprovar os termos
 (painel, "Páginas do site"), e um contador, os impostos.
+
+**Doações:** `DONATIONS=livepix` recebe por Pix sem dar nada em troca (as regras do LivePix são
+para gorjetas, não para vendas).
+
+1. No painel do LivePix, crie uma aplicação com os escopos `payments:read` e `payments:write`.
+2. Preencha `LIVEPIX_CLIENT_ID` e `LIVEPIX_CLIENT_SECRET` e reinicie a API. `API_PUBLIC_URL`
+   precisa ser `https`.
+3. No painel, em "Vendas e doações", ligue "Receber doações" e faça uma doação pequena de teste.
+
+A API oficial só devolve o endereço da página de pagamento, que abre num quadro dentro do leitor
+(`frame-src` da política de segurança). A API não guarda quem doou nem quanto: o histórico fica
+no LivePix.
 
 **Antes de ligar os anúncios** (painel, "Anúncios"), o advogado precisa aprovar também a
 parte deles nos termos, e os leitores precisam de um aviso (painel, Vitrine, "Avisos"):

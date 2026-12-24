@@ -42,7 +42,7 @@ for (const f of ['200.html', '404.html', 'sw.js', 'manifest.webmanifest']) rmSyn
 let html = readFileSync(`${www}/index.html`, 'utf8').replace(/<link rel="manifest"[^>]*>/, '').replace(/<link rel="preconnect" href="__MANGYTOONS[^>]*>/, '')
 const hashes = [...html.matchAll(/<script(?![^>]*(?:\ssrc=|application\/json))[^>]*>([^<]+)<\/script>/g)]
   .map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)
-const policy = `default-src 'self'; script-src 'self' ${[...new Set(hashes)].join(' ')}; style-src 'self'; img-src 'self' data: blob: ${media}; connect-src 'self' ${new URL(api).origin} ${new URL(site).origin}/app/release.json; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`
+const policy = `default-src 'self'; script-src 'self' ${[...new Set(hashes)].join(' ')}; style-src 'self'; img-src 'self' data: blob: ${media}; connect-src 'self' ${new URL(api).origin} ${new URL(site).origin}/app/release.json; font-src 'self'; frame-src https://checkout.livepix.gg ${new URL(api).origin}; object-src 'none'; base-uri 'self'; form-action 'self'`
 html = html.replace('<head>', `<head><meta http-equiv="Content-Security-Policy" content="${policy}">`)
 if (!html.includes(policy)) throw new Error('could not write the policy')
 writeFileSync(`${www}/index.html`, html)

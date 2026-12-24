@@ -27,7 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/direitos-autorais', label: 'Direitos autorais', icon: Copyright, group: 'Conteúdo', anyOf: ['copyright.manage'] },
   { to: '/paginas', label: 'Páginas do site', icon: FileText, group: 'Conteúdo', anyOf: ['pages.manage'] },
   { to: '/usuarios', label: 'Usuários', icon: Users, group: 'Pessoas', anyOf: ['users.read'] },
-  { to: '/assinaturas', label: 'Assinaturas', icon: BadgeCheck, group: 'Pessoas', anyOf: ['billing.manage'] },
+  { to: '/assinaturas', label: 'Vendas e doações', icon: BadgeCheck, group: 'Pessoas', anyOf: ['billing.manage'] },
   { to: '/cargos', label: 'Cargos e permissões', icon: ShieldCheck, group: 'Pessoas', anyOf: ['roles.manage'] },
   { to: '/fontes', label: 'Fontes de dados', icon: DatabaseZap, group: 'Sistema', anyOf: ['sources.manage'] },
   { to: '/envios', label: 'Envios', icon: Send, group: 'Sistema', anyOf: ['deliveries.manage'] },

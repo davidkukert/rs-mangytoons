@@ -20,6 +20,7 @@ pub mod copyright;
 pub mod dashboard;
 pub mod deliveries;
 pub mod discovery;
+pub mod donations;
 pub mod downloads;
 pub mod error;
 pub mod library;
@@ -43,6 +44,6 @@ pub mod two_factor;
 pub mod users;
 
 pub use actor::Actor;
-pub use app::{App, Settings};
+pub use app::{App, Money, Settings};
 pub use error::{AppError, AppResult};
 pub use pagination::{Page, PageRequest};

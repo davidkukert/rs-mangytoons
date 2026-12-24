@@ -301,10 +301,55 @@ impl From<Subscription> for SubscriptionNode {
     }
 }
 
+/// What the panel turned on.
+#[derive(SimpleObject)]
+pub struct SiteParts {
+    /// Subscriptions, coins and paid chapters.
+    pub sales: bool,
+    pub donations: bool,
+    /// The server has who takes the payments, for each one.
+    pub can_charge: bool,
+    pub can_donate: bool,
+    /// Donations are pretended: no money moves.
+    pub donations_test: bool,
+}
+
+impl From<application::donations::SiteParts> for SiteParts {
+    fn from(p: application::donations::SiteParts) -> Self {
+        Self {
+            sales: p.sales,
+            donations: p.donations,
+            can_charge: p.can_charge,
+            can_donate: p.can_donate,
+            donations_test: p.donations_test,
+        }
+    }
+}
+
+/// A gift waiting for the payment.
+#[derive(SimpleObject)]
+#[graphql(name = "Donation")]
+pub struct DonationNode {
+    /// To ask whether it arrived.
+    pub reference: String,
+    /// The page to pay, to open inside the site.
+    pub url: String,
+}
+
+impl From<application::donations::Donation> for DonationNode {
+    fn from(d: application::donations::Donation) -> Self {
+        Self {
+            reference: d.reference,
+            url: d.url,
+        }
+    }
+}
+
 #[derive(SimpleObject)]
 #[graphql(name = "BillingSettings")]
 pub struct BillingSettingsNode {
     pub sales_enabled: bool,
+    pub donations_enabled: bool,
     pub seller: Seller,
 }
 
@@ -312,6 +357,7 @@ impl From<BillingSettings> for BillingSettingsNode {
     fn from(s: BillingSettings) -> Self {
         Self {
             sales_enabled: s.sales_enabled,
+            donations_enabled: s.donations_enabled,
             seller: s.into(),
         }
     }

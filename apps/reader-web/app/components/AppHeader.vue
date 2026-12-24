@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { initials } from '~/utils/account'
-import { BadgeCheck, Coins, BookMarked, Download, LogOut, Monitor, Moon, Palette, Search, Sun, User } from 'lucide-vue-next'
+import { BadgeCheck, Coins, BookMarked, Download, Heart, LogOut, Monitor, Moon, Palette, Search, Sun, User } from 'lucide-vue-next'
 
 /**
  * Site header.
@@ -13,6 +13,7 @@ import { BadgeCheck, Coins, BookMarked, Download, LogOut, Monitor, Moon, Palette
  */
 const { user, signedIn, logout } = useSession()
 const { preference, preferences, set: setTheme } = useTheme()
+const { parts } = useSiteParts()
 const route = useRoute()
 const router = useRouter()
 const searchOpen = ref(false)
@@ -33,8 +34,10 @@ const userItems = computed<UiMenuEntry[]>(() => [
   { label: 'Perfil', icon: User, to: '/perfil' },
   { label: 'Biblioteca', icon: BookMarked, to: '/biblioteca' },
   { label: 'Downloads', icon: Download, to: '/downloads' },
-  { label: 'Assinatura', icon: BadgeCheck, to: '/assinatura' },
-  { label: 'Minhas moedas', icon: Coins, to: '/moedas' },
+  ...(parts.value.sales
+    ? [{ label: 'Assinatura', icon: BadgeCheck, to: '/assinatura' }, { label: 'Minhas moedas', icon: Coins, to: '/moedas' }]
+    : []),
+  ...(parts.value.donations ? [{ label: 'Apoiar o site', icon: Heart, to: '/apoiar' }] : []),
   ...themeItems.value.map((t, i) => ({ ...t, separated: i === 0 })),
   { label: 'Sair', icon: LogOut, danger: true, separated: true, onSelect: signOut },
 ])

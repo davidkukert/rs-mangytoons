@@ -104,7 +104,11 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - `POST /payments/notice` exige a assinatura do Mercado Pago. Mesmo assim, o aviso só diz
   qual pagamento mudou; valor, situação e pedido são lidos do provedor.
 - As páginas de um capítulo de assinante não recebem URL assinada para quem não pode ler.
-- `PAYMENTS=pretend` é recusado em produção.
+- `PAYMENTS=pretend` e `DONATIONS=pretend` são recusados em produção.
+- A página de doação do LivePix abre num quadro com `sandbox`, sem poder tirar a pessoa do site. A
+  API só aceita endereços de `https://checkout.livepix.gg/`, o único de fora liberado na política
+  do leitor. No aplicativo, essa página não tem acesso às funções nativas.
+- Doações não deixam registro no banco. Cada IP tem limite de doações iniciadas e de conferências.
 - Fontes públicas de dados: o endereço da capa nunca vem do navegador. A API o lê da
   própria fonte, só aceita o servidor de imagens dela, por HTTPS e sem seguir
   redirecionamentos, e limita tamanho e tempo. A imagem só é guardada se for enviada com a

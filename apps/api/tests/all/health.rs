@@ -21,7 +21,10 @@ async fn app(pool: PgPool) -> axum::Router {
         pool,
         Arc::new(NoopMailer),
         Arc::new(infrastructure::push::NoPush),
-        Arc::new(infrastructure::payments::NoPayments),
+        application::Money {
+            payments: Arc::new(infrastructure::payments::NoPayments),
+            donations: Arc::new(infrastructure::donations::NoDonations),
+        },
         Arc::new(infrastructure::sources::PretendSources),
         Arc::new(MemoryStorage::default()),
     )

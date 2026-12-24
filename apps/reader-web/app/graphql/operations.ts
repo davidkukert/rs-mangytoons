@@ -280,4 +280,7 @@ export const APPEARS_IN = `query AppearsIn($w: ID!) {
 export const CLAIM_COPYRIGHT = 'mutation ClaimCopyright($i: CopyrightClaimInput!) { claimCopyright(input: $i) }'
 export const CONFIRM_CLAIM = 'mutation ConfirmClaim($t: String!) { confirmCopyrightClaim(token: $t) { number dueAt } }'
 
+export const SITE_PARTS = 'query SiteParts { siteParts { sales donations donationsTest } }'
+export const START_DONATION = 'mutation StartDonation($c: Int!) { startDonation(amountCents: $c) { reference url } }'
+export const DONATION_PAID = 'query DonationPaid($r: String!) { donationPaid(reference: $r) }'
 export const SITE_PAGE = 'query SitePage($p: SitePage!) { sitePage(page: $p) { body updatedAt } }'

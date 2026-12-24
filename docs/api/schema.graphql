@@ -276,11 +276,16 @@ type AuthPayload {
 
 type BillingSettings {
 	salesEnabled: Boolean!
+	donationsEnabled: Boolean!
 	seller: Seller!
 }
 
 input BillingSettingsInput {
 	salesEnabled: Boolean!
+	"""
+	Omitted: stays as it is.
+	"""
+	donationsEnabled: Boolean
 	sellerName: String!
 	"""
 	CPF or CNPJ.
@@ -1103,6 +1108,20 @@ type DeliveryTotal {
 }
 
 """
+A gift waiting for the payment.
+"""
+type Donation {
+	"""
+	To ask whether it arrived.
+	"""
+	reference: String!
+	"""
+	The page to pay, to open inside the site.
+	"""
+	url: String!
+}
+
+"""
 What the browser may go on keeping for offline reading.
 """
 type DownloadCheck {
@@ -1726,6 +1745,11 @@ type Mutation {
 	"""
 	setDownloadsAllowed(workId: ID!, allowed: Boolean!): Boolean!
 	"""
+	Starts a gift to the site, with or without an account. It gives nothing
+	in return, and nothing about it is kept.
+	"""
+	startDonation(amountCents: Int!): Donation!
+	"""
 	Starts a purchase, or goes on with the same one. The person pays at
 	`checkoutUrl`. `renew`: make the next charge before the access ends.
 	"""
@@ -1753,7 +1777,7 @@ type Mutation {
 	"""
 	setRenewal(planId: ID): Boolean!
 	"""
-	Selling needs who sells filled in. Requires `billing.manage`, like
+	The parts of the site about money, and who sells. Requires `billing.manage`, like
 	everything below.
 	"""
 	saveBillingSettings(input: BillingSettingsInput!): BillingSettings!
@@ -2788,6 +2812,14 @@ type Query {
 	What can be bought, and from whom.
 	"""
 	offer: Offer!
+	"""
+	The parts of the site that are on now.
+	"""
+	siteParts: SiteParts!
+	"""
+	Whether a donation arrived.
+	"""
+	donationPaid(reference: String!): Boolean!
 	mySubscription: ReaderSubscription!
 	myCoins: Wallet!
 	"""
@@ -3281,6 +3313,26 @@ type SitePageText {
 	Empty while it is the text that comes with the site.
 	"""
 	updatedAt: DateTime
+}
+
+"""
+What the panel turned on.
+"""
+type SiteParts {
+	"""
+	Subscriptions, coins and paid chapters.
+	"""
+	sales: Boolean!
+	donations: Boolean!
+	"""
+	The server has who takes the payments, for each one.
+	"""
+	canCharge: Boolean!
+	canDonate: Boolean!
+	"""
+	Donations are pretended: no money moves.
+	"""
+	donationsTest: Boolean!
 }
 
 """

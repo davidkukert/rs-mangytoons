@@ -6,10 +6,12 @@ const props = defineProps<{ page: 'ABOUT' | 'TERMS' | 'PRIVACY' | 'COPYRIGHT', t
 useHead({ title: `${props.title} — Mangytoons` })
 const api = useApi()
 const route = useRoute()
+const { parts, known } = useSiteParts()
+const source = computed(() => textParts(text.data.value?.body ?? '', { vendas: parts.value.sales, doacoes: parts.value.donations }))
 const text = useAsync(async () => (await api.request<{ sitePage: { body: string, updatedAt: string | null } }>(SITE_PAGE, { p: props.page }, { anonymous: true })).sitePage)
 
 // the part asked in the address only exists after the text arrives
-watch(() => text.data.value, async (t) => {
+watch([text.data, known], async ([t]) => {
   if (!t || !route.hash) return
   await nextTick()
   document.getElementById(decodeURIComponent(route.hash.slice(1)))?.scrollIntoView()
@@ -34,7 +36,7 @@ watch(() => text.data.value, async (t) => {
         >
           Atualizada em {{ new Date(text.data.value.updatedAt).toLocaleDateString('pt-BR', { dateStyle: 'long' }) }}.
         </p>
-        <UiRichText :source="text.data.value?.body ?? ''">
+        <UiRichText :source="source">
           <template #contact>
             <SellerContact />
           </template>

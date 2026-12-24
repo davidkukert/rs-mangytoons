@@ -9,4 +9,4 @@ O Mangytoons é uma plataforma para ler mangás, manhwas, manhuas e outros quadr
 
 ## Conteúdo
 
-Publicamos apenas obras próprias, licenciadas ou com autorização dos autores. Encontrou algo publicado sem autorização? Veja [como denunciar](/termos#denuncias).
+As obras pertencem aos seus autores e titulares. Encontrou uma obra sua publicada sem autorização? Veja [como pedir a retirada](/direitos-autorais).

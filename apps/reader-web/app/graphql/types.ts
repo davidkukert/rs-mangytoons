@@ -206,6 +206,14 @@ export interface CoinEntry {
 export interface Wallet { balance: { total: number, bought: number, given: number }, orders: Order[] }
 
 export interface Plan { id: string, name: string, days: number, priceCents: number, isActive: boolean }
+/** what the panel turned on */
+export interface SiteParts {
+  /** subscriptions, coins and paid chapters */
+  sales: boolean
+  donations: boolean
+  /** donations are pretended */
+  donationsTest: boolean
+}
 export interface Offer {
   open: boolean
   /** payments are pretended */

@@ -4,6 +4,7 @@ import { Download, Smartphone } from 'lucide-vue-next'
 /** Where to get the Android app, when this site offers it (docs/frontend/android.md). */
 useHead({ title: 'Aplicativo — Mangytoons' })
 const inApp = isApp()
+const { parts } = useSiteParts()
 const offered = offeredApp()
 const release = useAsync(async () => (offered ? parseRelease(await (await fetch('/app/release.json', { cache: 'no-store', signal: AbortSignal.timeout(20_000) })).json()) : null))
 const r = computed(() => release.data.value)
@@ -40,7 +41,7 @@ async function copy(text: string) {
       @retry="release.refresh"
     >
       <template v-if="r">
-        <p>O mesmo site, com avisos no celular e leitura sem internet para assinantes. Precisa do Android 8 ou mais novo.</p>
+        <p>O mesmo site, com avisos no celular{{ parts.sales ? ' e leitura sem internet para assinantes' : '' }}. Precisa do Android 8 ou mais novo.</p>
         <div>
           <a
             class="btn btn-primary btn-lg"

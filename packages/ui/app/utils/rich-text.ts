@@ -45,6 +45,20 @@ export function anchorOf(title: string): string {
 /** Ids of the layout around the text: the skip link and the search. */
 const TAKEN = ['conteudo', 'busca']
 
+/**
+ * Leaves out the lines between `{vendas}` or `{doacoes}` and `{fim}` when that
+ * part of the site is off. The marks go away either way.
+ */
+export function textParts(source: string, on: { vendas: boolean, doacoes: boolean }): string {
+  let hidden = false
+  return source.split(/\r?\n/).filter((raw) => {
+    const mark = /^\{(vendas|doacoes|fim)\}$/.exec(raw.trim())?.[1]
+    if (!mark) return !hidden
+    hidden = mark !== 'fim' && !on[mark as keyof typeof on]
+    return false
+  }).join('\n')
+}
+
 export function parseRichText(source: string): RichBlock[] {
   const blocks: RichBlock[] = []
   const used = new Set<string>(TAKEN)

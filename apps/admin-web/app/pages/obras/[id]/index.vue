@@ -10,6 +10,8 @@ import type { WorkFormPayload } from '~/components/WorkForm.vue'
 const api = useApi()
 const route = useRoute()
 const { can } = useSession()
+const { parts, refresh: refreshParts } = useSiteParts()
+onMounted(() => void refreshParts().catch(() => undefined))
 const { confirm } = useConfirm()
 const toast = useToast()
 const { upload } = useUpload()
@@ -438,7 +440,7 @@ onMounted(() => {
             </section>
 
             <PaidChapters
-              v-if="can('billing.manage') && !work.deletedAt"
+              v-if="can('billing.manage') && !work.deletedAt && parts?.sales"
               :work-id="id"
               :chapters="live"
               @changed="content.refresh"

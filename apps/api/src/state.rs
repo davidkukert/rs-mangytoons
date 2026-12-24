@@ -15,4 +15,6 @@ pub struct AppState {
     pub metrics: Arc<Metrics>,
     /// The pretended page to pay; never in production.
     pub pretend: Option<Arc<infrastructure::payments::PretendPayments>>,
+    /// The same for donations.
+    pub pretend_donations: Option<Arc<infrastructure::donations::PretendDonations>>,
 }

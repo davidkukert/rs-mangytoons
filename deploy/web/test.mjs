@@ -42,6 +42,7 @@ try {
   assert.match(page.csp, /script-src 'self' 'sha256-/)
   assert.doesNotMatch(page.text, /__MANGYTOONS|<!--#/)
   assert.doesNotMatch(page.csp, /nonce|cloudflare/)
+  assert.match(page.csp, /frame-src https:\/\/checkout\.livepix\.gg https:\/\/api\.example\.com;/, 'donations')
   // no Android app to offer
   assert.match(page.text, /<meta name="mt-app" content="">/)
   for (const path of ['app/release.json', '.well-known/assetlinks.json']) assert.equal((await get(`${plain}/${path}`)).status, 404)

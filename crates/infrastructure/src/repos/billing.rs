@@ -20,7 +20,7 @@ const PLAN: &str = "id, name, days, price_cents, is_active, created_at";
 
 pub async fn settings<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<BillingSettings> {
     sqlx::query_as(
-        "SELECT sales_enabled, seller_name, seller_document, seller_address, seller_email FROM billing_settings",
+        "SELECT sales_enabled, donations_enabled, seller_name, seller_document, seller_address, seller_email FROM billing_settings",
     )
     .fetch_one(db)
     .await
@@ -29,13 +29,14 @@ pub async fn settings<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<BillingSettin
 pub async fn save_settings<'e>(db: impl PgExecutor<'e>, s: &BillingSettings) -> sqlx::Result<()> {
     sqlx::query(
         "UPDATE billing_settings SET sales_enabled = $1, seller_name = $2, seller_document = $3, \
-         seller_address = $4, seller_email = $5",
+         seller_address = $4, seller_email = $5, donations_enabled = $6",
     )
     .bind(s.sales_enabled)
     .bind(&s.seller_name)
     .bind(&s.seller_document)
     .bind(&s.seller_address)
     .bind(&s.seller_email)
+    .bind(s.donations_enabled)
     .execute(db)
     .await
     .map(|_| ())

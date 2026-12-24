@@ -85,6 +85,7 @@ pub struct Config {
     /// Without it nobody can turn on the sign-in in two steps.
     pub two_factor_key: Option<Redacted>,
     pub payments: PaymentsConfig,
+    pub donations: DonationsConfig,
     /// Made-up works instead of the public catalogs (development).
     pub pretend_work_sources: bool,
     pub reader_public_url: String,
@@ -110,6 +111,18 @@ pub enum PaymentsConfig {
     MercadoPago {
         token: Redacted,
         secret: Redacted,
+    },
+}
+
+/// Who takes the donations.
+#[derive(Debug, Clone)]
+pub enum DonationsConfig {
+    Disabled,
+    /// As in [`PaymentsConfig::Pretend`].
+    Pretend,
+    LivePix {
+        client_id: String,
+        client_secret: Redacted,
     },
 }
 
@@ -383,6 +396,20 @@ impl Config {
                 })
             }
         };
+        let donations = match src.get("DONATIONS").as_deref().map(str::trim) {
+            None | Some("disabled") => DonationsConfig::Disabled,
+            Some("pretend") if !app_env.is_production() => DonationsConfig::Pretend,
+            Some("livepix") => DonationsConfig::LivePix {
+                client_id: required(src, "LIVEPIX_CLIENT_ID")?,
+                client_secret: Redacted(required(src, "LIVEPIX_CLIENT_SECRET")?),
+            },
+            Some(_) => {
+                return Err(ConfigError::Invalid {
+                    name: "DONATIONS",
+                    reason: "use disabled|livepix (or pretend, in development)".into(),
+                })
+            }
+        };
         let pretend_work_sources = match src.get("WORK_SOURCES").as_deref().map(str::trim) {
             None | Some("live") => false,
             Some("pretend") if !app_env.is_production() => true,
@@ -480,6 +507,7 @@ impl Config {
                 .get("TWO_FACTOR_KEY")
                 .map(|k| Redacted(k.trim().to_string())),
             payments,
+            donations,
             pretend_work_sources,
             api_public_url,
             reader_public_url,

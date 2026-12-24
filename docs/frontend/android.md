@@ -27,6 +27,8 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 
 - **Não vende assinaturas** nem diz onde comprar, por causa das regras da Play Store.
   Quem já é assinante tem o acesso normal.
+- As doações funcionam como no site. A página do LivePix abre num quadro, sem acesso às funções
+  do aplicativo (`shouldOverrideLoad`, em `MangytoonsPlugin.kt`).
 - Push pelos serviços do Google, sem projeto no Firebase: o aplicativo pede um endereço
   de Web Push com a chave do site ([UnifiedPush](https://unifiedpush.org)), e a API envia
   como envia aos navegadores, cifrado. Aparelhos sem os serviços do Google não recebem.

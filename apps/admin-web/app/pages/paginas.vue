@@ -16,7 +16,7 @@ const TABS: (UiTab & { value: Key })[] = [
 ]
 const NOTES: Record<Key, string> = {
   ABOUT: 'O botão “Explorar o catálogo” fica sempre no fim da página.',
-  TERMS: 'Quem compra aceita a versão que estiver no ar, e as versões antigas ficam guardadas. Os títulos “Convivência”, “Denúncias”, “Assinatura”, “Moedas” e “Contato” recebem links de outras telas: se mudar um deles, o link abre o começo da página.',
+  TERMS: 'Quem compra aceita a versão que estiver no ar, e as versões antigas ficam guardadas. Os títulos “Convivência”, “Denúncias”, “Assinatura”, “Moedas”, “Doações” e “Contato” recebem links de outras telas: se mudar um deles, o link abre o começo da página.',
   PRIVACY: 'O título “Anúncios” recebe um link do aviso de anúncios.',
   COPYRIGHT: 'O formulário do pedido de retirada fica sempre depois do texto.',
 }
@@ -148,7 +148,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                   <dt><code>[texto](/termos#moedas)</code></dt>
                   <dd>link para uma página do site, outro site (<code>https://</code>) ou e-mail (<code>mailto:</code>)</dd>
                   <dt><code>{contato}</code></dt>
-                  <dd>sozinho na linha, mostra os dados preenchidos em Assinaturas, na aba Configuração</dd>
+                  <dd>sozinho na linha, mostra os dados preenchidos em Vendas e doações, na aba Configuração</dd>
+                  <dt><code>{vendas}</code> … <code>{fim}</code></dt>
+                  <dd>as linhas entre as duas só aparecem com as assinaturas e moedas ligadas. Para as doações, use <code>{doacoes}</code>. A prévia mostra tudo.</dd>
                 </dl>
                 <p>Uma linha em branco separa os parágrafos.</p>
               </details>
@@ -160,7 +162,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
                 class="card"
                 inert
               >
-                <UiRichText :source="drafts[t.value]">
+                <UiRichText :source="textParts(drafts[t.value], { vendas: true, doacoes: true })">
                   <template #contact>
                     <p class="muted">
                       [Contato do site]

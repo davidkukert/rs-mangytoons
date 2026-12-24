@@ -4,7 +4,12 @@ Guardamos só o necessário, e cada dado tem um motivo:
 - **Leitura** (biblioteca, favoritos, notas, listas, progresso e histórico): para o site funcionar como você pediu e sugerir obras parecidas em “Para você”, que você pode desligar no perfil. Você pode limpar o histórico quando quiser.
 - **O que você publica** (comentários, listas públicas e perfil público): para mostrar às outras pessoas. Relatos e denúncias só a equipe vê.
 - **Pedidos de direitos autorais** (nome, e-mail, obra e provas): para analisar, responder e comprovar a decisão. Só quem decide os pedidos vê esses dados. Pedidos sem confirmação do e-mail são apagados depois de 3 dias.
-- **Compras** (plano ou pacote, valor, data, situação e número do pagamento), **moedas e capítulos liberados**: para entregar o que você comprou e cumprir a lei. O Mercado Pago recebe o número do pedido, o plano ou pacote e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.
+{vendas}
+- **Compras** (plano ou pacote, valor, data, situação e número do pagamento), **moedas e capítulos liberados**: para entregar o que você comprou e cumprir a lei. O provedor de pagamento recebe o número do pedido, o plano ou pacote e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.
+{fim}
+{doacoes}
+- **Doações**: não guardamos quem doou nem quanto. O pagamento abre dentro do site, numa página do LivePix, que recebe o valor, os dados do Pix, o endereço IP e o navegador, e trata esses dados conforme [as regras dele](https://livepix.gg/institucional/termos). Ela só é carregada quando você toca em “Doar com Pix”.
+{fim}
 - **Avisos**: se você ligar o push, o endereço que o navegador ou o aplicativo cria para recebê-lo, até você desligar ou sair da conta. A mensagem passa cifrada pelo serviço do navegador (no aplicativo, o do Google). O resumo por e-mail só é enviado se você pedir e confirmar o endereço, e todo resumo tem um link para parar.
 - **Segurança** (endereço IP, navegador, aparelhos usados e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.
 
@@ -18,7 +23,11 @@ O site pode usar a rede do Cloudflare para abrir mais rápido, barrar robôs e a
 
 ## Anúncios
 
-O site pode mostrar anúncios no início, no catálogo, na página da obra e no fim do capítulo, sempre com a etiqueta “Publicidade” e nunca entre as páginas da leitura. Quem é assinante não vê anúncios.
+O site pode mostrar anúncios no início, no catálogo, na página da obra e no fim do capítulo, sempre com a etiqueta “Publicidade” e nunca entre as páginas da leitura.
+
+{vendas}
+Quem é assinante não vê anúncios.
+{fim}
 
 O anúncio é escolhido só pelo lugar em que aparece e pelo gênero da obra. Não usamos sua idade, seu histórico nem nenhum outro dado seu para isso. Contamos quantas vezes cada anúncio foi visto e clicado, sem guardar por quem. Ao abrir um anúncio, você sai do site, e valem as regras do anunciante.
 

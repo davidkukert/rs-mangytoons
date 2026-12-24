@@ -8,16 +8,17 @@ const api = useApi()
 const toast = useUiToast()
 const push = usePush()
 const { user } = useSession()
+const { parts } = useSiteParts()
 
 const settings = useAsync(() => api.request<{ notificationPreferences: NotificationPreference[], deliveryOptions: DeliveryOptions }>(NOTICE_SETTINGS))
 const options = computed(() => settings.data.value?.deliveryOptions)
 
-const TOPICS: { topic: NotificationPreference['topic'], label: string }[] = [
+const TOPICS = computed<{ topic: NotificationPreference['topic'], label: string }[]>(() => [
   { topic: 'NEW_CHAPTER', label: 'Capítulos novos do que leio ou favoritei' },
   { topic: 'COMMENT_REPLY', label: 'Respostas aos meus comentários' },
   { topic: 'NEW_LIST', label: 'Listas novas de quem sigo' },
-  { topic: 'ACCESS_ENDING', label: 'Fim da minha assinatura' },
-]
+  ...(parts.value.sales ? [{ topic: 'ACCESS_ENDING' as const, label: 'Fim da minha assinatura' }] : []),
+])
 const CHANNEL_LABEL: Record<NotificationPreference['channel'], string> = { BELL: 'Sino', PUSH: 'Push', EMAIL: 'E-mail' }
 const channels = computed(() => (['BELL', 'PUSH', 'EMAIL'] as const).filter(c =>
   c === 'BELL' || (c === 'PUSH' ? options.value?.pushPublicKey : options.value?.emailAvailable)))

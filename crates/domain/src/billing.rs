@@ -21,14 +21,20 @@ text_enum! {
 pub const REGRET_DAYS: i64 = 7;
 /// Version of the original terms (`application/src/pages/terms.md`); change it
 /// with the text. Terms written in the panel use the moment they were saved.
-pub const TERMS_VERSION: &str = "2026-12-24.2";
+pub const TERMS_VERSION: &str = "2026-12-24.3";
 
-/// Who sells. Optional: readers see what is filled in. Decreto 7.962/2013,
-/// art. 2, asks stores to show it; that choice is of who runs the site.
+/// The parts of the site about money, each turned on in the panel, and who
+/// sells. The seller is optional: readers see what is filled in. Decreto
+/// 7.962/2013, art. 2, asks stores to show it; that choice is of who runs the
+/// site.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
 pub struct BillingSettings {
+    /// Subscriptions and coins. Off: they are nowhere, and everyone reads
+    /// every published chapter.
     pub sales_enabled: bool,
+    /// Gifts to the site, for nothing in return.
+    pub donations_enabled: bool,
     pub seller_name: String,
     /// CPF or CNPJ.
     pub seller_document: String,

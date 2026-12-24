@@ -1,6 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use infrastructure::{
+    donations::Donations,
     mailer::Mailer,
     payments::Payments,
     push::PushSender,
@@ -57,6 +58,7 @@ pub struct App {
     pub mailer: Arc<dyn Mailer>,
     pub push: Arc<dyn PushSender>,
     pub payments: Arc<dyn Payments>,
+    pub donations: Arc<dyn Donations>,
     pub rate_limiter: Arc<RateLimiter>,
     pub storage: Arc<dyn ObjectStorage>,
     /// Live (non-deleted) genres, categories and tags; see [`crate::cache`].
@@ -68,13 +70,19 @@ pub struct App {
     pub source_thumbs: Arc<TtlCache<String, Option<SourceCover>>>,
 }
 
+/// Who takes what is bought and what is given.
+pub struct Money {
+    pub payments: Arc<dyn Payments>,
+    pub donations: Arc<dyn Donations>,
+}
+
 impl App {
     pub fn new(
         db: Db,
         settings: Settings,
         mailer: Arc<dyn Mailer>,
         push: Arc<dyn PushSender>,
-        payments: Arc<dyn Payments>,
+        money: Money,
         sources: Arc<dyn WorkSources>,
         storage: Arc<dyn ObjectStorage>,
     ) -> Self {
@@ -83,7 +91,8 @@ impl App {
             settings: Arc::new(settings),
             mailer,
             push,
-            payments,
+            payments: money.payments,
+            donations: money.donations,
             rate_limiter: Arc::new(RateLimiter::default()),
             storage,
             term_cache: Arc::new(TtlCache::new(Duration::from_secs(300))),

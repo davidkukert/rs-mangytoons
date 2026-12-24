@@ -5,6 +5,16 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+Uma migração aditiva. Configuração nova: `DONATIONS`, `LIVEPIX_CLIENT_ID` e `LIVEPIX_CLIENT_SECRET`
+(sem elas, o site não oferece doações).
+
+- **Doações:** página **Apoie o Mangytoons**, para doar por Pix com o LivePix sem sair do site nem
+  ter conta. Não dá nada em troca, e o site não guarda quem doou nem quanto.
+- **Painel:** "Assinaturas" virou **Vendas e doações**, com um botão para cada parte. Com assinaturas
+  e moedas desligadas, elas somem do site e todos os capítulos ficam grátis; planos, preços e saldos
+  ficam guardados.
+- Nos textos das páginas, `{vendas}` ou `{doacoes}` até `{fim}` marcam trechos que só aparecem com
+  aquela parte ligada. Os termos originais já usam isso.
 - **Painel:** nova seção **Páginas do site**, para editar os textos de Sobre, Termos de uso,
   Privacidade e Direitos autorais, com prévia e volta ao texto original. As versões antigas ficam
   guardadas, e cada compra registra qual versão dos termos foi aceita. Permissão nova:

@@ -4,6 +4,7 @@
 #![recursion_limit = "256"]
 
 pub mod config;
+pub mod donations;
 pub mod downloads;
 pub mod graphql_http;
 pub mod health;
@@ -20,6 +21,7 @@ use std::{sync::Arc, time::Duration};
 use anyhow::Context;
 use infrastructure::{
     db::DbConfig,
+    donations::{Donations, LivePix, NoDonations, PretendDonations},
     mailer::{FileMailer, Mailer, NoopMailer, SmtpMailer},
     payments::{MercadoPago, NoPayments, Payments, PretendPayments},
     push::{NoPush, PushSender, WebPush},
@@ -91,14 +93,38 @@ pub async fn build_state(config: config::Config, db: Db) -> anyhow::Result<state
             Arc::new(MercadoPago::new(&token.0, &secret.0, notice).map_err(anyhow::Error::msg)?)
         }
     };
+    let mut pretend_donations = None;
+    let donations: Arc<dyn Donations> = match &config.donations {
+        config::DonationsConfig::Disabled => Arc::new(NoDonations),
+        config::DonationsConfig::Pretend => {
+            let d = Arc::new(PretendDonations::at(&config.api_public_url));
+            pretend_donations = Some(d.clone());
+            d
+        }
+        config::DonationsConfig::LivePix {
+            client_id,
+            client_secret,
+        } => {
+            let done = format!(
+                "{}/donations/done",
+                config.api_public_url.trim_end_matches('/')
+            );
+            Arc::new(LivePix::new(client_id, &client_secret.0, done).map_err(anyhow::Error::msg)?)
+        }
+    };
+    let money = application::Money {
+        payments,
+        donations,
+    };
     let sources: Arc<dyn WorkSources> = if config.pretend_work_sources {
         Arc::new(PretendSources)
     } else {
         Arc::new(PublicSources::new().map_err(anyhow::Error::msg)?)
     };
     let storage = connect_storage(&config).await?;
-    let mut state = build_state_with(config, db, mailer, push, payments, sources, storage).await?;
+    let mut state = build_state_with(config, db, mailer, push, money, sources, storage).await?;
     state.pretend = pretend;
+    state.pretend_donations = pretend_donations;
     Ok(state)
 }
 
@@ -108,7 +134,7 @@ pub async fn build_state_with(
     db: Db,
     mailer: Arc<dyn Mailer>,
     push: Arc<dyn PushSender>,
-    payments: Arc<dyn Payments>,
+    money: application::Money,
     sources: Arc<dyn WorkSources>,
     storage: Arc<dyn ObjectStorage>,
 ) -> anyhow::Result<state::AppState> {
@@ -128,15 +154,7 @@ pub async fn build_state_with(
         two_factor_key,
         ..Default::default()
     };
-    let app = application::App::new(
-        db.clone(),
-        settings,
-        mailer,
-        push,
-        payments,
-        sources,
-        storage,
-    );
+    let app = application::App::new(db.clone(), settings, mailer, push, money, sources, storage);
     let schema = graphql::build_schema(
         app.clone(),
         &graphql::SchemaOptions {
@@ -151,6 +169,7 @@ pub async fn build_state_with(
         schema,
         metrics: Arc::default(),
         pretend: None,
+        pretend_donations: None,
     })
 }
 

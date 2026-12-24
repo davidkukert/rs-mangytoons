@@ -388,6 +388,9 @@ Débito automático de verdade (Pix Automático) exige que quem recebe tenha CNP
 | Operação | Observação |
 |----------|------------|
 | `offer` | planos à venda, prazo para desistir, dados de quem vende e se o pagamento é simulado; pública |
+| `siteParts` | o que está ligado: `sales` (assinaturas, moedas e capítulos pagos) e `donations`; e se o servidor tem como cobrar; pública |
+| `startDonation(amountCents)` | sem conta, de 100 a 100000; devolve `reference` e o `url` da página de pagamento, para abrir num quadro |
+| `donationPaid(reference)` | pergunta ao LivePix se chegou; pública |
 | `mySubscription` | até quando vai o acesso, renovação e pedidos |
 | `buy(planId, renew, acceptsTerms)` | cria o pedido e devolve `checkoutUrl`; repetir com um pedido igual em aberto devolve o mesmo |
 | `buyCoins(packageId, acceptsTerms)` | o mesmo, para um pacote de moedas |
@@ -398,7 +401,7 @@ Débito automático de verdade (Pix Automático) exige que quem recebe tenha CNP
 | `regretOrder(id)` | até 7 dias depois do pagamento: devolve tudo e encerra o acesso da compra |
 | `Chapter.freeAt` / `Chapter.locked` | quando fica grátis para todos; `locked`: quem pergunta ainda não pode ler, e `pages` vem vazio |
 | `billingSettings`, `plans`, `billingTotals`, `sales`, `courtesies`, `paidChapters(workId)`, `coinPackages`, `readerCoins(username)`, `mostOpenedChapters` | consultas do painel; `billing.manage`, como as mutações abaixo, todas com auditoria |
-| `saveBillingSettings(input)` / `savePlan(input)` | dados de quem vende e vendas ligadas ou não / criar ou mudar um plano |
+| `saveBillingSettings(input)` / `savePlan(input)` | dados de quem vende, vendas e doações ligadas ou não. Com as vendas desligadas, nenhum capítulo é pago / criar ou mudar um plano |
 | `refundOrder(id, reason)` | devolve tudo e encerra o acesso da compra |
 | `grantCourtesy(username, days, note)` / `endCourtesy(id)` | acesso sem compra |
 | `setPaidChapters(workId, input)` | `input: { days, coins, authorized }`: `days` nulo, sem data para ficar grátis; `coins` nulo, só assinantes; exige confirmar a autorização do titular. `input` nulo desliga |

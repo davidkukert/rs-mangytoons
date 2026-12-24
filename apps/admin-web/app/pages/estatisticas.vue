@@ -38,7 +38,9 @@ const total = computed(() => (stats.value?.days ?? []).reduce((t, d) => ({
   ended: t.ended + (d.subscriptions?.ended ?? 0),
   refunded: t.refunded + (d.subscriptions?.refunded ?? 0),
 }), { reads: 0, finishes: 0, visitors: 0, accounts: 0, sold: 0, ended: 0, refunded: 0 }))
-const sales = computed(() => !!stats.value?.days[0]?.subscriptions)
+const { parts, refresh: refreshParts } = useSiteParts()
+onMounted(() => void refreshParts().catch(() => undefined))
+const sales = computed(() => !!stats.value?.days[0]?.subscriptions && !!parts.value?.sales)
 const accounts = computed(() => typeof stats.value?.days[0]?.newAccounts === 'number')
 
 const tiles = computed(() => {

@@ -541,6 +541,9 @@ impl App {
                 }
             }
         }
+        if !repos::billing::settings(&self.db).await?.sales_enabled {
+            return Ok(());
+        }
         for (user, end) in repos::billing::ending(&self.db, RENEW_DAYS).await? {
             if let Err(e) = self.warn_ending(user, end).await {
                 tracing::warn!(error = %e, "renewal not ready");
@@ -600,11 +603,6 @@ impl App {
         if !wrong.is_empty() {
             return Err(AppError::Validation(wrong));
         }
-        if s.sales_enabled && !self.payments.available() {
-            return Err(AppError::Conflict(
-                "no payment provider is configured".into(),
-            ));
-        }
         let mut tx = self.db.begin().await?;
         let before = repos::billing::settings(&mut *tx).await?;
         repos::billing::save_settings(&mut *tx, &s).await?;
@@ -615,7 +613,10 @@ impl App {
             "billing",
             None,
             // whoever reads the audit doesn't need the document and address
-            json!({ "salesEnabled": { "from": before.sales_enabled, "to": s.sales_enabled } }),
+            json!({
+                "salesEnabled": { "from": before.sales_enabled, "to": s.sales_enabled },
+                "donationsEnabled": { "from": before.donations_enabled, "to": s.donations_enabled },
+            }),
         )
         .await?;
         tx.commit().await?;

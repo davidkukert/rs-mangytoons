@@ -107,7 +107,7 @@ function submit() {
           Pagar {{ money(option.priceCents) }} com Pix
         </UiButton>
         <p class="muted">
-          O pagamento abre na página do Mercado Pago. Não recebemos os dados do seu banco.
+          O pagamento abre na página do provedor de pagamento. Não recebemos os dados do seu banco.
         </p>
       </div>
     </template>

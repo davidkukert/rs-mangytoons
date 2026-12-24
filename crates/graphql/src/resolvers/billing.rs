@@ -9,8 +9,8 @@ use crate::{
     types::{
         billing::{
             BalanceNode, BillingSettingsNode, BillingTotals, CoinEntryNode, CoinPackageNode,
-            CourtesyNode, OfferNode, OpenedChapterNode, OrderNode, PaidChaptersNode, PlanNode,
-            ReaderCoins, SaleNode, SubscriptionNode, WalletNode,
+            CourtesyNode, DonationNode, OfferNode, OpenedChapterNode, OrderNode, PaidChaptersNode,
+            PlanNode, ReaderCoins, SaleNode, SiteParts, SubscriptionNode, WalletNode,
         },
         content::ChapterNode,
         enums::OrderStatus,
@@ -26,6 +26,16 @@ impl BillingQuery {
     /// What can be bought, and from whom.
     async fn offer(&self, ctx: &Context<'_>) -> GqlResult<OfferNode> {
         Ok(ctx.app().offer().await.gql()?.into())
+    }
+
+    /// The parts of the site that are on now.
+    async fn site_parts(&self, ctx: &Context<'_>) -> GqlResult<SiteParts> {
+        Ok(ctx.app().site_parts().await.gql()?.into())
+    }
+
+    /// Whether a donation arrived.
+    async fn donation_paid(&self, ctx: &Context<'_>, reference: String) -> GqlResult<bool> {
+        ctx.app().donation_paid(ctx.actor(), &reference).await.gql()
     }
 
     async fn my_subscription(&self, ctx: &Context<'_>) -> GqlResult<SubscriptionNode> {
@@ -138,6 +148,8 @@ impl BillingQuery {
 #[derive(InputObject)]
 pub struct BillingSettingsInput {
     pub sales_enabled: bool,
+    /// Omitted: stays as it is.
+    pub donations_enabled: Option<bool>,
     pub seller_name: String,
     /// CPF or CNPJ.
     pub seller_document: String,
@@ -189,6 +201,17 @@ pub struct BillingMutation;
 
 #[Object]
 impl BillingMutation {
+    /// Starts a gift to the site, with or without an account. It gives nothing
+    /// in return, and nothing about it is kept.
+    async fn start_donation(
+        &self,
+        ctx: &Context<'_>,
+        amount_cents: i32,
+    ) -> GqlResult<DonationNode> {
+        let donation = ctx.app().start_donation(ctx.actor(), amount_cents).await;
+        Ok(donation.gql()?.into())
+    }
+
     /// Starts a purchase, or goes on with the same one. The person pays at
     /// `checkoutUrl`. `renew`: make the next charge before the access ends.
     async fn buy(
@@ -252,15 +275,26 @@ impl BillingMutation {
         Ok(true)
     }
 
-    /// Selling needs who sells filled in. Requires `billing.manage`, like
+    /// The parts of the site about money, and who sells. Requires `billing.manage`, like
     /// everything below.
     async fn save_billing_settings(
         &self,
         ctx: &Context<'_>,
         input: BillingSettingsInput,
     ) -> GqlResult<BillingSettingsNode> {
+        let app = ctx.app();
+        let donations_enabled = match input.donations_enabled {
+            Some(on) => on,
+            None => {
+                app.billing_settings(ctx.actor())
+                    .await
+                    .gql()?
+                    .donations_enabled
+            }
+        };
         let s = BillingSettings {
             sales_enabled: input.sales_enabled,
+            donations_enabled,
             seller_name: input.seller_name,
             seller_document: input.seller_document,
             seller_address: input.seller_address,

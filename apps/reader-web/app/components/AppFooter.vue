@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Site footer: brand, useful links and the content notice. */
 const { signedIn } = useSession()
+const { parts } = useSiteParts()
 const { choice, offered, asking } = useAdNetwork()
 const app = !isApp() && offeredApp()
 const year = new Date().getFullYear()
@@ -40,8 +41,10 @@ const year = new Date().getFullYear()
           Sua conta
         </h2>
         <NuxtLink to="/biblioteca">Biblioteca</NuxtLink>
-        <NuxtLink to="/assinatura">Assinatura</NuxtLink>
-        <NuxtLink to="/moedas">Moedas</NuxtLink>
+        <template v-if="parts.sales">
+          <NuxtLink to="/assinatura">Assinatura</NuxtLink>
+          <NuxtLink to="/moedas">Moedas</NuxtLink>
+        </template>
         <template v-if="signedIn">
           <NuxtLink to="/perfil">Perfil</NuxtLink>
         </template>
@@ -58,6 +61,10 @@ const year = new Date().getFullYear()
           Mangytoons
         </h2>
         <NuxtLink to="/sobre">Sobre</NuxtLink>
+        <NuxtLink
+          v-if="parts.donations"
+          to="/apoiar"
+        >Apoie o site</NuxtLink>
         <NuxtLink to="/termos">Termos de uso</NuxtLink>
         <NuxtLink to="/privacidade">Privacidade</NuxtLink>
         <NuxtLink to="/direitos-autorais">Direitos autorais</NuxtLink>

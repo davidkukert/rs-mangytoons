@@ -1300,6 +1300,16 @@
         "pendingProfileCount": 0,
         "waitingClaimCount": 0
       }
+    },
+    "7b82933dfb91760643cb": {
+      "data": {
+        "siteParts": {
+          "sales": true,
+          "donations": false,
+          "canCharge": true,
+          "canDonate": true
+        }
+      }
     }
   },
   "media": {

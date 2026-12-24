@@ -18,6 +18,7 @@ mod copyright;
 mod dashboard;
 mod deliveries;
 mod discovery;
+mod donations;
 mod downloads;
 mod graphql_foundation;
 mod health;

@@ -12,8 +12,11 @@ use uuid::Uuid;
 
 const VOLUME_COLUMNS: &str =
     "v.id, v.work_id, v.number, v.title, v.created_at, v.updated_at, v.deleted_at";
+/// With the sales off, no chapter is paid; turning them on again brings it back.
 pub const CHAPTER_COLUMNS: &str = "c.id, c.work_id, c.volume_id, c.number, c.title, c.language, \
-    c.position, c.publication_status, c.page_count, c.published_at, c.scheduled_at, c.free_at, c.held, c.created_by, c.updated_by, \
+    c.position, c.publication_status, c.page_count, c.published_at, c.scheduled_at, \
+    CASE WHEN (SELECT sales_enabled FROM billing_settings) THEN c.free_at END AS free_at, \
+    (c.held AND (SELECT sales_enabled FROM billing_settings)) AS held, c.created_by, c.updated_by, \
     c.created_at, c.updated_at, c.deleted_at";
 pub(crate) const MEDIA_COLUMNS: &str =
     "m.id, m.kind, m.storage_key, m.content_type, m.byte_size, m.width, \

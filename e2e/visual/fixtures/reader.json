@@ -1792,6 +1792,15 @@
           "updatedAt": null
         }
       }
+    },
+    "c3e936252c0d83677569": {
+      "data": {
+        "siteParts": {
+          "sales": true,
+          "donations": false,
+          "donationsTest": false
+        }
+      }
     }
   },
   "media": {

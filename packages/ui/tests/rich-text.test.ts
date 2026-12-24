@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRichText, richInline, safeHref } from '../app/utils/rich-text'
+import { parseRichText, richInline, safeHref, textParts } from '../app/utils/rich-text'
 
 describe('rich text', () => {
   it('reads titles, paragraphs, lists and the contact', () => {
@@ -11,6 +11,14 @@ describe('rich text', () => {
       { kind: 'contact' },
       { kind: 'h3', id: 'convivencia-2', text: ['Convivência'] },
     ])
+  })
+
+  it('leaves out what is off', () => {
+    const t = '- a\n{vendas}\n- b\n{fim}\n- c\n{doacoes}\n## D\n{fim}\n\nfim'
+    expect(textParts(t, { vendas: false, doacoes: false })).toBe('- a\n- c\n\nfim')
+    expect(textParts(t, { vendas: true, doacoes: true })).toBe('- a\n- b\n- c\n## D\n\nfim')
+    // without the end: until the next mark, or the end of the text
+    expect(textParts('a\n{vendas}\nb\n{doacoes}\nc', { vendas: false, doacoes: true })).toBe('a\nc')
   })
 
   it('does not take the ids of the layout', () => {

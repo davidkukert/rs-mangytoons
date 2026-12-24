@@ -10,6 +10,7 @@ const works = computed(() => byWork(items.value))
 const open = computed(() => accessOn(accessUntil.value))
 
 const inApp = isApp()
+const { parts } = useSiteParts()
 const confirming = ref(false)
 async function erase(ids: string[], done: string) {
   try {
@@ -84,11 +85,11 @@ async function erase(ids: string[], done: string) {
     <UiEmptyState
       v-if="!items.length && !waiting.length"
       title="Nenhum capítulo baixado"
-      description="Assinantes podem baixar capítulos na página da obra e ler sem internet."
+      :description="parts.sales ? 'Assinantes podem baixar capítulos na página da obra e ler sem internet.' : 'Os downloads não estão abertos para todos agora. Quando você puder baixar, o botão aparece na lista de capítulos da obra.'"
       :icon="DownloadIcon"
     >
       <UiButton
-        v-if="!inApp"
+        v-if="!inApp && parts.sales"
         to="/assinatura"
       >
         Ver a assinatura

@@ -10,6 +10,7 @@ const toast = useUiToast()
 const { signedIn } = useSession()
 /** The rules of the store: the app sells nothing and doesn't say where to buy. */
 const inApp = isApp()
+const { parts } = useSiteParts()
 
 const offer = useAsync(async () => (await api.request<{ offer: Offer }>(OFFER)).offer)
 const mine = useAsync(async () => (signedIn.value ? (await api.request<{ mySubscription: ReaderSubscription }>(MY_SUBSCRIPTION)).mySubscription : null), { watch: [signedIn] })
@@ -72,7 +73,7 @@ const setRenewal = (p: string | null) => run('Não foi possível salvar', () => 
   <div class="page">
     <h1>Assinatura</h1>
     <p
-      v-if="!inApp"
+      v-if="!inApp && parts.sales"
       class="lead"
     >
       Leia todos os capítulos pagos, inclusive os novos, que saem antes para assinantes. Em muitas obras, eles ficam grátis para todos depois de alguns dias. Baixe capítulos para ler sem internet, nas obras que permitem. E navegue sem anúncios.

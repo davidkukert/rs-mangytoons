@@ -49,6 +49,9 @@ pub mod policy {
     pub const UNLOCKS_PER_USER: Limit = Limit::per(300, 3600);
     pub const PURCHASES_PER_USER: Limit = Limit::per(20, 3600);
     pub const ORDER_CHECKS_PER_USER: Limit = Limit::per(120, 3600);
+    /// Donations started, and asked about while the page to pay is open.
+    pub const DONATIONS_PER_IP: Limit = Limit::per(20, 3600);
+    pub const DONATION_CHECKS_PER_IP: Limit = Limit::per(900, 3600);
     pub const SOURCES_PER_USER: Limit = Limit::per(200, 3600);
     /// Beyond these, an address stops counting in the results of the ads.
     pub const AD_VIEWS_PER_IP: Limit = Limit::per(600, 3600);

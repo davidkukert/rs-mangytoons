@@ -12,11 +12,13 @@ Você é responsável pela sua conta e pela senha usada nela. Use uma senha excl
 
 ## Idade
 
-Crianças menores de 12 anos não podem criar conta. Dos 12 aos 17 anos, é preciso ter a autorização de um dos pais ou do responsável legal, que também faz as compras. A página de cada obra mostra a classificação: Livre, Sugestivo ou Adulto. Obras marcadas como Adulto são só para maiores de 18 anos.
+Crianças menores de 12 anos não podem criar conta. Dos 12 aos 17 anos, é preciso ter a autorização de um dos pais ou do responsável legal. A página de cada obra mostra a classificação: Livre, Sugestivo ou Adulto. Obras marcadas como Adulto são só para maiores de 18 anos.
 
 ## Conteúdo
 
-As obras pertencem aos seus autores e são publicadas com autorização. Não é permitido copiar, redistribuir ou publicar o conteúdo em outros lugares sem permissão dos titulares.
+As obras pertencem aos seus autores e titulares. Se uma obra sua está aqui sem autorização, peça a retirada na página [Direitos autorais](/direitos-autorais). Respondemos em até 5 dias.
+
+Não é permitido copiar, redistribuir ou publicar o conteúdo em outros lugares sem permissão dos titulares.
 
 ## Denúncias
 
@@ -46,12 +48,14 @@ O perfil público vem desligado. Se você ligar, ele mostra seu nome de exibiç�
 
 Contas usadas para abuso, automação excessiva ou tentativa de acesso indevido podem ser suspensas.
 
+{vendas}
+
 ## Assinatura
 
 A assinatura é um acesso por período, pago de uma vez. Ela libera os capítulos pagos de todas as obras enquanto durar. Os que têm data para ficar grátis mostram essa data. Também permite baixar capítulos para ler sem internet, nas obras que autorizam.
 
 - O preço total e a duração aparecem antes de você pagar. Mudanças de preço não afetam o que você já comprou.
-- O pagamento é por Pix, na página do Mercado Pago. O acesso é liberado quando ele confirma o pagamento, em geral em segundos.
+- O pagamento é por Pix, na página do provedor de pagamento. O acesso é liberado quando o pagamento é confirmado, em geral em segundos.
 - Comprar de novo antes do fim soma os dias aos que você já tem.
 - **Não há cobrança automática.** Se você ligar a renovação, preparamos o próximo Pix 5 dias antes do fim e avisamos. Você decide se paga e pode desligar quando quiser.
 - **Você pode desistir em até 7 dias** do pagamento, sem dar motivo, no botão “Desistir da compra” da página Assinatura. Devolvemos o valor todo, pelo mesmo meio do pagamento.
@@ -65,7 +69,7 @@ A assinatura é um acesso por período, pago de uma vez. Ela libera os capítulo
 
 Moedas liberam capítulos pagos, um de cada vez, sem assinatura. Só valem neste site e no aplicativo dele.
 
-- A quantidade de moedas e o preço do pacote aparecem antes de você pagar, por Pix, na página do Mercado Pago. O preço de cada capítulo aparece antes de você liberá-lo.
+- A quantidade de moedas e o preço do pacote aparecem antes de você pagar, por Pix, na página do provedor de pagamento. O preço de cada capítulo aparece antes de você liberá-lo.
 - **As moedas não vencem.** Mudanças de preço valem só para as próximas compras e liberações.
 - **O capítulo liberado fica na sua conta** enquanto a obra estiver no site, mesmo que o preço mude. Liberar não permite baixar: isso é da assinatura.
 - **Um capítulo pago pode ficar grátis depois.** Se houver data, ela aparece antes de você confirmar. Nesse caso, as moedas usadas não voltam.
@@ -76,9 +80,30 @@ Moedas liberam capítulos pagos, um de cada vez, sem assinatura. Só valem neste
 - **Menores de 18 anos só podem comprar com a autorização dos responsáveis.**
 - **Excluir a conta apaga as moedas e os capítulos liberados.** Se o serviço falhar ou deixar de ser oferecido, seus direitos continuam valendo: fale com a gente.
 
+{fim}
+
+{doacoes}
+
+## Doações
+
+Doar é voluntário e ajuda a manter o site no ar.
+
+- **A doação não é uma compra.** Ela não libera capítulos, não dá vantagens e não muda a sua conta. Quem não doa lê do mesmo jeito.
+- Você escolhe o valor e paga por Pix sem sair do site. Quem processa o pagamento é o LivePix, e valem também [os termos dele](https://livepix.gg/institucional/termos).
+- **Só maiores de 18 anos podem doar.** Menores precisam que o responsável legal faça a doação.
+- **Pelas regras do LivePix, a doação é definitiva.** Confira o valor antes de pagar. Se houve engano, fale com a gente pelo [contato](#contato).
+
+{fim}
+
 ## Direitos autorais
 
-Se uma obra sua está aqui sem autorização, peça a retirada na página [Direitos autorais](/direitos-autorais). Respondemos em até 5 dias. Se um capítulo que você liberou com moedas sair do site por esse motivo, elas voltam para a sua carteira.
+Se uma obra sua está aqui sem autorização, peça a retirada na página [Direitos autorais](/direitos-autorais). Respondemos em até 5 dias.
+
+{vendas}
+
+Se um capítulo que você liberou com moedas sair do site por esse motivo, elas voltam para a sua carteira.
+
+{fim}
 
 ## Privacidade
 

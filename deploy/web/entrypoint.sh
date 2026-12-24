@@ -89,7 +89,9 @@ if [ -n "$CLOUDFLARE_SCRIPTS" ]; then
   referrer="same-origin"
   find "$html" -name '*.html' -exec sed -i 's#<meta name="referrer" content="no-referrer">#<meta name="referrer" content="same-origin">#' {} +
 fi
-csp="default-src 'self'; script-src 'self'${hashes}; style-src 'self'; img-src 'self' data: blob:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+# the page to pay a donation opens inside the site, and ends in one of the API
+frames="https://checkout.livepix.gg ${api_origin}"
+csp="default-src 'self'; script-src 'self'${hashes}; style-src 'self'; img-src 'self' data: blob:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin}; font-src 'self'; frame-src ${frames}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 # links of e-mails and invites have a secret in the address: nothing from
 # outside runs where they open

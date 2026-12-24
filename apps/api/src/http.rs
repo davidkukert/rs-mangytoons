@@ -16,7 +16,9 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{downloads, graphql_http, health, metrics, payments, share, state::AppState};
+use crate::{
+    donations, downloads, graphql_http, health, metrics, payments, share, state::AppState,
+};
 
 /// Maximum size of a JSON GraphQL request body.
 pub const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
@@ -39,6 +41,11 @@ pub fn router(state: AppState) -> Router {
         .route(
             "/payments/pretend",
             get(payments::pretend_page).post(payments::pretend_pay),
+        )
+        .route("/donations/done", get(donations::done))
+        .route(
+            "/donations/pretend",
+            get(donations::pretend_page).post(donations::pretend_pay),
         )
         .route(
             "/graphql",

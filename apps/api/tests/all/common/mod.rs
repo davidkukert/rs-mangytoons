@@ -7,8 +7,8 @@ use axum::{
     Router,
 };
 use infrastructure::{
-    mailer::MemoryMailer, payments::PretendPayments, push::MemoryPush, sources::PretendSources,
-    storage::MemoryStorage,
+    donations::PretendDonations, mailer::MemoryMailer, payments::PretendPayments, push::MemoryPush,
+    sources::PretendSources, storage::MemoryStorage,
 };
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -21,6 +21,7 @@ pub struct TestApp {
     pub mailer: Arc<MemoryMailer>,
     pub push: Arc<MemoryPush>,
     pub payments: Arc<PretendPayments>,
+    pub donations: Arc<PretendDonations>,
     pub storage: Arc<MemoryStorage>,
     /// Use cases, for maintenance commands (`media-gc`, `media-variants`).
     pub app: application::App,
@@ -65,13 +66,17 @@ impl TestApp {
         let mailer = Arc::new(MemoryMailer::default());
         let push = Arc::new(MemoryPush::default());
         let payments = Arc::new(PretendPayments::default());
+        let donations = Arc::new(PretendDonations::at("http://localhost:8787/"));
         let storage = Arc::new(MemoryStorage::default());
         let state = api::build_state_with(
             config,
             pool.clone(),
             mailer.clone(),
             push.clone(),
-            payments.clone(),
+            application::Money {
+                payments: payments.clone(),
+                donations: donations.clone(),
+            },
             Arc::new(PretendSources),
             storage.clone(),
         )
@@ -84,6 +89,7 @@ impl TestApp {
             mailer,
             push,
             payments,
+            donations,
             storage,
         }
     }
