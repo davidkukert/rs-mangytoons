@@ -164,8 +164,13 @@ reverse_proxy @cloudflare mangytoons-api:8787 {
 reverse_proxy mangytoons-api:8787
 ```
 
-- SSL/TLS em **Full (strict)** e Bot Fight Mode desligado: ele pode bloquear o aplicativo e os
-  avisos do Mercado Pago.
+- SSL/TLS em **Full (strict)**, ou automático.
+- **Bot Fight Mode** vale para o domínio todo e não aceita exceções. Com ele ligado, deixe a API
+  fora do proxy: ele pode bloquear o aplicativo e os avisos do Mercado Pago.
+- `CLOUDFLARE_SCRIPTS=on` no `.env` do deploy deixa funcionar no leitor a verificação contra robôs
+  e o Web Analytics. O painel continua sem scripts de fora.
+- Sem IPv6 na rede do Docker, apague os registros AAAA: por eles, todo visitante chega com o mesmo
+  endereço interno.
 - Deixe o domínio das imagens fora do proxy: os termos do CDN limitam sites que servem uma
   proporção grande de imagens, a não ser que elas estejam no R2.
 - Confira as faixas de IP de tempos em tempos. Uma faixa que falte junta os visitantes dela

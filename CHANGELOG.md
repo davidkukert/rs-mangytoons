@@ -11,6 +11,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   `pages.manage`, só do administrador.
 - **Privacidade** agora tem página própria. Os links antigos continuam funcionando.
 - Os dados de quem vende deixaram de ser obrigatórios. Só o que for preenchido aparece no site.
+- **Operação:** o leitor pode ficar atrás do proxy do Cloudflare, com a proteção contra robôs e a
+  contagem de visitas dele (`CLOUDFLARE_SCRIPTS=on`). A página de Privacidade explica o uso.
 - Frase nova no rodapé: "Sua próxima história começa aqui."
 
 ## [0.9.0] - 2026-12-24

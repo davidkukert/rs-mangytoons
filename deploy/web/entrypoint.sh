@@ -24,6 +24,13 @@ ADSENSE_CLIENT="${ADSENSE_CLIENT:-}"
 if [ -n "$ADSENSE_CLIENT" ] && ! printf '%s' "$ADSENSE_CLIENT" | grep -Eq '^ca-pub-[0-9]{16}$'; then
   echo "ADSENSE_CLIENT must be ca-pub- and 16 digits" >&2; exit 1
 fi
+# Behind the proxy of Cloudflare (reader only, optional): lets in what it adds
+# to the pages, the check against robots and the count of visits
+CLOUDFLARE_SCRIPTS="${CLOUDFLARE_SCRIPTS:-}"
+case "$CLOUDFLARE_SCRIPTS" in
+  ""|on) ;;
+  *) echo "CLOUDFLARE_SCRIPTS must be on or empty" >&2; exit 1 ;;
+esac
 # Address of the API inside the network (reader only, optional): it gives the
 # tags of each page, for search engines and previews of links
 API_INTERNAL_URL="${API_INTERNAL_URL:-}"
@@ -74,7 +81,23 @@ for f in "$html/200.html" "$html/index.html"; do
   done < /tmp/inline-scripts
 done
 
+# Cloudflare finds the nonce in this header and puts it in its own scripts
+cloudflare="" referrer="no-referrer"
+if [ -n "$CLOUDFLARE_SCRIPTS" ]; then
+  cloudflare=" 'nonce-\$request_id' https://static.cloudflareinsights.com"
+  # the count of visits is sent to this same site, and refused without it
+  referrer="same-origin"
+  find "$html" -name '*.html' -exec sed -i 's#<meta name="referrer" content="no-referrer">#<meta name="referrer" content="same-origin">#' {} +
+fi
 csp="default-src 'self'; script-src 'self'${hashes}; style-src 'self'; img-src 'self' data: blob:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+# links of e-mails and invites have a secret in the address: nothing from
+# outside runs where they open
+secret=""
+if [ -n "$cloudflare" ]; then
+  secret="\"~^/(redefinir-senha|convite|emails|direitos-autorais)\" \"${csp}\";"
+  csp=$(printf '%s' "$csp" | sed "s#; style-src#${cloudflare}; style-src#")
+fi
 
 mkdir -p /tmp/nginx
 : > /tmp/nginx/html.inc
@@ -86,7 +109,7 @@ if [ -n "$ADSENSE_CLIENT" ]; then
   open="default-src 'self'; script-src 'nonce-\$request_id' 'strict-dynamic' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin} https:; frame-src https:; font-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
   pages='"~^/(catalogo|obras/[^/?]+)?/?(\?|$)"'
   cat > /tmp/nginx/policy.inc <<CONF
-map \$request_uri \$mt_csp { default "${csp}"; ${pages} "${open}"; }
+map \$request_uri \$mt_csp { default "${csp}"; ${secret} ${pages} "${open}"; }
 map \$request_uri \$mt_nonce { default ""; ${pages} \$request_id; }
 CONF
   # a page kept by the browser would have the nonce of another visit
@@ -100,7 +123,11 @@ CONF
 else
   # an empty nonce tells the reader not to offer the network
   find "$html" -name '*.html' -exec sed -i 's#<script#<script nonce=""#g' {} +
-  echo "map \$request_uri \$mt_csp { default \"${csp}\"; }" > /tmp/nginx/policy.inc
+  echo "map \$request_uri \$mt_csp { default \"${csp}\"; ${secret} }" > /tmp/nginx/policy.inc
+fi
+if [ -n "$CLOUDFLARE_SCRIPTS" ] && [ -z "$ADSENSE_CLIENT" ]; then
+  # as above: the nonce is of one visit only
+  printf 'etag off;\nif_modified_since off;\n' >> /tmp/nginx/html.inc
 fi
 
 : > /tmp/nginx/share.inc
@@ -148,8 +175,8 @@ cat > /tmp/nginx/security-headers.inc <<CONF
 add_header Content-Security-Policy \$mt_csp always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header X-Frame-Options "DENY" always;
-add_header Referrer-Policy "no-referrer" always;
+add_header Referrer-Policy "${referrer}" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 CONF
-echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} share=${API_INTERNAL_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"
+echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} cloudflare=${CLOUDFLARE_SCRIPTS:-off} share=${API_INTERNAL_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"

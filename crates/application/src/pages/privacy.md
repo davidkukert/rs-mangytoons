@@ -10,7 +10,11 @@ Guardamos só o necessário, e cada dado tem um motivo:
 
 Também somamos quantas vezes cada capítulo é lido por dia, com ou sem conta. São só somas, que não dizem quem leu; para não contar duas vezes, o seu navegador lembra, até o dia seguinte, o que já contou.
 
-Não vendemos seus dados e, sem você aceitar, não usamos cookies nem rastreadores de outras empresas (veja [Anúncios](#anuncios)). No seu navegador ou aplicativo ficam só a sessão, suas preferências, a leitura ainda não enviada e os capítulos que você baixar.
+Não vendemos seus dados e, sem você aceitar, não usamos cookies nem rastreadores de publicidade (veja [Anúncios](#anuncios)). No seu navegador ou aplicativo ficam só a sessão, suas preferências, a leitura ainda não enviada e os capítulos que você baixar.
+
+## Proteção e visitas
+
+O site pode usar a rede do Cloudflare para abrir mais rápido, barrar robôs e ataques e contar visitas. Nesse caso, o Cloudflare recebe o endereço IP, o navegador e a página aberta, e trata esses dados conforme [a política dele](https://www.cloudflare.com/pt-br/privacypolicy/). Para separar pessoas de robôs, ele pode guardar um cookie de segurança no seu navegador. A contagem de visitas não usa cookies nem serve para publicidade.
 
 ## Anúncios
 

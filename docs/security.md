@@ -115,6 +115,9 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - A escolha do anúncio não usa nada sobre a pessoa, só o lugar e o gênero da obra (ECA
   Digital, Lei 15.211/2025). A assinatura só decide se há anúncio. Os resultados são somas;
   o IP serve para limitar repetições, só na memória, e não é gravado com elas.
+- `CLOUDFLARE_SCRIPTS=on` aceita no leitor os scripts que o Cloudflare acrescenta, por um nonce de
+  cada visita e o endereço do Web Analytics. As páginas abertas por links com código secreto
+  (senha, convite, e-mails, direitos autorais) e o painel continuam fechados para eles.
 - Rede de anúncios (Google AdSense), desligada até alguém ligar no painel **e** definir
   `ADSENSE_CLIENT` no leitor. O Google só aceita uma CSP com nonce, não uma lista de
   endereços; por isso, no início, no catálogo e nas páginas de obras, ela passa a permitir o

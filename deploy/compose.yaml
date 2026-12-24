@@ -77,6 +77,7 @@ services:
       API_URL: https://${API_DOMAIN}${PUBLIC_PORT_SUFFIX:-}/graphql
       MEDIA_ORIGIN: https://${MEDIA_DOMAIN}${PUBLIC_PORT_SUFFIX:-}
       ADSENSE_CLIENT: ${ADSENSE_CLIENT:-}
+      CLOUDFLARE_SCRIPTS: ${CLOUDFLARE_SCRIPTS:-}
       API_INTERNAL_URL: http://api:8787
     volumes:
       # the Android app to download; empty: the site doesn't offer it

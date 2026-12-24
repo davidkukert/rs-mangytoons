@@ -41,9 +41,19 @@ try {
   assert.equal(title(page.text), 'Mangytoons')
   assert.match(page.csp, /script-src 'self' 'sha256-/)
   assert.doesNotMatch(page.text, /__MANGYTOONS|<!--#/)
+  assert.doesNotMatch(page.csp, /nonce|cloudflare/)
   // no Android app to offer
   assert.match(page.text, /<meta name="mt-app" content="">/)
   for (const path of ['app/release.json', '.well-known/assetlinks.json']) assert.equal((await get(`${plain}/${path}`)).status, 404)
+
+  const proxied = await reader('proxied', { CLOUDFLARE_SCRIPTS: 'on' })
+  page = await get(`${proxied}/obras/x`)
+  assert.match(page.csp, /script-src 'self' 'sha256-.* 'nonce-[0-9a-f]{32}' https:\/\/static\.cloudflareinsights\.com;/)
+  assert.doesNotMatch(page.csp, /unsafe/)
+  assert.notEqual((await get(`${proxied}/obras/x`)).csp, page.csp, 'a new nonce every time')
+  assert.match(page.text, /<meta name="referrer" content="same-origin">/)
+  assert.doesNotMatch((await get(`${proxied}/redefinir-senha`)).csp, /nonce|cloudflare/, 'secret in the address')
+  assert.equal((await fetch(`${proxied}/`)).headers.get('etag'), null)
 
   const certificate = Array(32).fill('AB').join(':')
   writeFileSync(join(app, 'release.json'), JSON.stringify({ version: '1.2.3', file: 'mangytoons-1.2.3.apk', size: 3, sha256: 'x', certificate }))
