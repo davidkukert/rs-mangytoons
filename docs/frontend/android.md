@@ -20,6 +20,8 @@ dentro do aplicativo, que só busca dados na API. Por isso ele abre sem internet
 >
 > Para testar avisos, não force a parada do aplicativo: o Android só volta a entregá-los depois
 > que alguém o abre.
+> A 0.9.0 foi instalada por cima da 0.8.1: conta mantida, leitura, saldo de moedas e direitos autorais
+> conferidos com a API pública. Liberar com moedas e ler sem internet não foram repetidos no aparelho.
 
 ## O que muda dentro do aplicativo
 

@@ -2,7 +2,7 @@
 
 **Objetivo:** o leitor compra moedas com Pix e libera capítulos, um a um, sem precisar assinar.
 
-> **Situação:** aprovado em 2026-12-23 e lançado na 0.9.0. Falta testar o aplicativo assinado no celular e oferecê-lo no site. Recebimento em criptomoedas: a planejar na v0.10.
+> **Situação:** aprovado em 2026-12-23 e lançado na 0.9.0. O aplicativo assinado foi conferido no celular e está no site. Recebimento em criptomoedas: a planejar na v0.10.
 
 ## Como funciona
 - **Capítulo bloqueado:** hoje só o assinante lê. Passa a oferecer também "Liberar por N moedas".
