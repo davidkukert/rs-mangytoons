@@ -212,7 +212,7 @@ reverse_proxy mangytoons-api:8787
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.8.1/:0.9.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.9.0/:0.10.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -291,6 +291,14 @@ São três migrações aditivas: cópias das páginas, busca tolerante (usa a ex
 `fuzzystrmatch`, que já vem com o PostgreSQL; em banco gerenciado, confira se é permitida) e a
 versão mínima do aplicativo. O Compose do leitor passa a montar a pasta `APP_DIR` (`./app`), onde
 fica o aplicativo Android a oferecer. Vazia, nada muda no site.
+
+A 0.10 traz duas migrações aditivas. As variáveis novas são opcionais; sem elas, o site só não
+oferece doações. O aplicativo 0.9.0 já instalado continua funcionando, sem a página de doação.
+
+- Com as vendas desligadas, **todos os capítulos pagos ficam grátis**. Quem já vende não precisa
+  mudar nada: o botão continua como estava.
+- Num rollback para a 0.9, os capítulos pagos voltam a fechar mesmo com as vendas desligadas, os
+  textos editados no painel dão lugar aos originais, e o painel volta a exigir os dados de quem vende.
 
 A 0.9 traz duas migrações aditivas e nenhuma variável de ambiente nova. Atualize a API antes ou
 junto dos frontends; o aplicativo 0.8.1 já instalado continua funcionando.

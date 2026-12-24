@@ -5,11 +5,14 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
-Uma migração aditiva. Configuração nova: `DONATIONS`, `LIVEPIX_CLIENT_ID` e `LIVEPIX_CLIENT_SECRET`
-(sem elas, o site não oferece doações).
+## [0.10.0] - 2026-12-24
 
-- **Doações:** página **Apoie o Mangytoons**, para doar por Pix com o LivePix sem sair do site nem
-  ter conta. Não dá nada em troca, e o site não guarda quem doou nem quanto.
+Doações sem sair do site, vendas que ligam e desligam no painel e textos das páginas editáveis. Duas
+migrações aditivas. Configuração nova e opcional: `DONATIONS`, `LIVEPIX_CLIENT_ID`,
+`LIVEPIX_CLIENT_SECRET` e `CLOUDFLARE_SCRIPTS`.
+
+- **Doações:** página **Apoie o Mangytoons**, para doar por Pix com o LivePix sem sair do site ou
+  do aplicativo e sem ter conta. Não dá nada em troca, e o site não guarda quem doou nem quanto.
 - **Painel:** "Assinaturas" virou **Vendas e doações**, com um botão para cada parte. Com assinaturas
   e moedas desligadas, elas somem do site e todos os capítulos ficam grátis; planos, preços e saldos
   ficam guardados.
@@ -807,7 +810,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.9.0...HEAD
+[Não publicado]: ../../compare/v0.10.0...HEAD
+[0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.1...v0.9.0
 [0.8.1]: ../../compare/v0.8.0...v0.8.1
 [0.8.0]: ../../compare/v0.7.2...v0.8.0
