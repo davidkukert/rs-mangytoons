@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, READER_URL } from '../env'
-import { apiToken, confirmDialog, expectAccessible, gql, png, publishChapter, registerReader, trackErrors, uniqueName } from '../helpers'
+import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, API_URL, READER_URL } from '../env'
+import { apiToken, confirmDialog, expectAccessible, gql, png, publishChapter, registerReader, trackErrors, uniqueName, useOwnAddress } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required to open the panel')
 
@@ -18,6 +18,7 @@ async function signIn(page: Page, login: string, password: string) {
 test('groups: created in the panel, credited in many chapters, shown to readers', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = trackErrors(page)
+  await useOwnAddress(page)
   const token = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD!)
   const title = uniqueName('Creditada ')
   const { createWork: work } = await gql<{ createWork: { id: string, slug: string } }>(
@@ -101,6 +102,7 @@ test('groups: created in the panel, credited in many chapters, shown to readers'
 test('groups: someone is invited, accepts, and works only on what is theirs', async ({ page, browser }) => {
   test.setTimeout(120_000)
   const errors = trackErrors(page)
+  await useOwnAddress(page)
   const token = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD!)
   const title = uniqueName('Do grupo ')
   const { createWork: work } = await gql<{ createWork: { id: string } }>(
@@ -129,6 +131,7 @@ test('groups: someone is invited, accepts, and works only on what is theirs', as
 
   // the person can't open the panel before accepting
   const person = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await useOwnAddress(person)
   const personErrors = trackErrors(person)
   await person.goto(`${ADMIN_URL}/entrar`)
   await person.getByLabel('E-mail ou usuário').fill(reader.login)
@@ -183,6 +186,7 @@ test('groups: someone is invited, accepts, and works only on what is theirs', as
 test('groups: a chapter is sent, returned, approved, and a work suggested', async ({ page, browser }) => {
   test.setTimeout(120_000)
   const errors = trackErrors(page)
+  await useOwnAddress(page)
   const token = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD!)
   const title = uniqueName('Revisada ')
   const { createWork: work } = await gql<{ createWork: { id: string, slug: string } }>(
@@ -200,6 +204,7 @@ test('groups: a chapter is sent, returned, approved, and a work suggested', asyn
 
   // the group uploads, declares and sends
   const person = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await useOwnAddress(person)
   const personErrors = trackErrors(person)
   await signIn(person, reader.login, reader.password)
   await expect(person.getByText('A equipe do site revisa cada capítulo antes de publicar.')).toBeVisible()
@@ -286,5 +291,102 @@ test('groups: a chapter is sent, returned, approved, and a work suggested', asyn
   await fits(page)
   await person.reload()
   await expect(person.getByText('O grupo publica sem revisão.')).toBeVisible()
+  expect([...errors, ...personErrors]).toEqual([])
+})
+
+test('groups: readers ask for one, follow it, open its page and report it', async ({ page, browser }) => {
+  test.setTimeout(120_000)
+  const errors = trackErrors(page)
+  await useOwnAddress(page)
+  const token = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD!)
+  const name = uniqueName('Pedido ')
+  const title = uniqueName('Seguida ')
+  await gql('mutation { openGroupRequests(open: true) }', {}, token)
+  const reader = await registerReader()
+
+  // the reader asks
+  const person = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await useOwnAddress(person)
+  const personErrors = trackErrors(person)
+  await person.goto(`${READER_URL}/grupos`)
+  await person.getByRole('link', { name: 'Peça o cadastro' }).click()
+  await person.getByRole('link', { name: 'Entrar para pedir' }).click()
+  await person.getByLabel('E-mail ou usuário').fill(reader.login)
+  await person.getByLabel('Senha', { exact: true }).fill(reader.password)
+  await person.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await person.getByLabel('Nome do grupo').fill(name)
+  await person.getByLabel('Sobre o grupo').fill('Somos três pessoas e temos autorização do autor.')
+  await expectAccessible(person, 'asking for a group')
+  await fits(person)
+  await person.getByRole('button', { name: 'Enviar pedido' }).click()
+  await expect(person.getByText(/Recebemos seu pedido/)).toBeVisible()
+
+  // accepted in the panel
+  await page.setViewportSize(PHONE)
+  await signIn(page, ADMIN_LOGIN, ADMIN_PASSWORD!)
+  await page.goto(`${ADMIN_URL}/grupos/revisao`)
+  await expect(page.getByLabel(/^Receber pedidos/)).toBeChecked()
+  await expectAccessible(page, 'requests')
+  await fits(page)
+  await page.getByRole('button', { name: `Aceitar ${name}` }).click()
+  await confirmDialog(page, 'Criar grupo')
+  await expect(page.getByText('Grupo criado.', { exact: true })).toBeVisible()
+  const { groups } = await gql<{ groups: { nodes: { id: string, slug: string }[] } }>('query($n: String!) { groups(search: $n) { nodes { id slug } } }', { n: name })
+  const group = groups.nodes[0]!
+  await gql('mutation($id: ID!, $i: GroupInput!) { saveGroup(id: $id, input: $i) { id } }', { id: group.id, i: { name, description: 'Mangás de terror.', links: [{ label: 'Discord', url: 'https://example.com/discord' }], donationUrl: 'https://example.com/doar' } }, token)
+
+  // the page of the group, followed
+  await person.goto(`${READER_URL}/grupos`)
+  await person.getByLabel('Buscar grupo').fill(name)
+  await expect(person.getByRole('list', { name: 'Grupos' }).getByRole('listitem')).toHaveCount(1)
+  await expectAccessible(person, 'groups')
+  await fits(person)
+  await person.getByRole('link', { name }).click()
+  await expect(person.getByText('A doação é feita fora do Mangytoons e vai direto para o grupo. Não nos responsabilizamos por sites e links externos.')).toBeVisible()
+  await person.getByRole('button', { name: 'Seguir', exact: true }).click()
+  await expect(person.getByText(/1 seguidor/)).toBeVisible()
+
+  // a new chapter of the group: a notice, and a place on the page and in the catalog
+  const { createWork: work } = await gql<{ createWork: { id: string } }>('mutation($t: String!) { createWork(input: { title: $t, type: MANGA }) { id } }', { t: title }, token)
+  await gql('mutation($id: ID!) { publishWork(id: $id) { id } }', { id: work.id }, token)
+  const { createChapter: chapter } = await gql<{ createChapter: { id: string } }>('mutation($w: ID!) { createChapter(workId: $w, input: { number: 1 }) { id } }', { w: work.id }, token)
+  await gql('mutation($c: ID!, $g: ID!) { creditChapters(chapterIds: [$c], groupIds: [$g]) { id } }', { c: chapter.id, g: group.id }, token)
+  const form = new FormData()
+  form.set('operations', JSON.stringify({ query: 'mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { id } }', variables: { c: chapter.id, f: [null] } }))
+  form.set('map', JSON.stringify({ 0: ['variables.f.0'] }))
+  form.set('0', new Blob([new Uint8Array(png(400, 600, [120, 60, 90]))], { type: 'image/png' }), '1.png')
+  expect((await fetch(API_URL, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form })).ok).toBe(true)
+  await gql('mutation($id: ID!) { publishChapter(id: $id) { id } }', { id: chapter.id }, token)
+  await person.goto(`${READER_URL}/notificacoes`)
+  await expect(person.getByRole('link', { name: new RegExp(title) })).toBeVisible()
+  await person.goto(`${READER_URL}/grupos/${group.slug}`)
+  await expect(person.getByRole('link', { name: `${title} · Capítulo 1` })).toBeVisible()
+  for (const theme of ['light', 'sepia', 'dark']) {
+    await person.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme)
+    await expectAccessible(person, `page of a group, ${theme}`)
+  }
+  await fits(person)
+  await person.getByRole('link', { name: 'Ver no catálogo' }).click()
+  await expect(person.getByRole('button', { name: new RegExp(`Traduzido por ${name}`) })).toBeVisible()
+  await expect(person.getByRole('link', { name: new RegExp(title) }).first()).toBeVisible()
+
+  // reported, and seen to
+  await person.goto(`${READER_URL}/grupos/${group.slug}`)
+  await person.getByRole('button', { name: 'Denunciar' }).click()
+  await person.getByRole('dialog').getByLabel('Detalhes (opcional)').fill('O Discord saiu do ar.')
+  await expectAccessible(person, 'reporting a group')
+  await person.getByRole('dialog').getByRole('button', { name: 'Denunciar' }).click()
+  await expect(person.getByText('Denúncia enviada', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('listitem').filter({ hasText: name })).toContainText('O Discord saiu do ar.')
+  await page.getByRole('button', { name: `Encerrar as denúncias de ${name}` }).click()
+  await expect(page.getByText('Denúncias encerradas.')).toBeVisible()
+  await page.goto(`${ADMIN_URL}/grupos/${group.id}`)
+  await expect(page.getByRole('heading', { name: 'Leituras' })).toBeVisible()
+  await expectAccessible(page, 'reading of a group')
+  await fits(page)
+  await page.goto(`${ADMIN_URL}/grupos/revisao`)
+  await page.getByLabel(/^Receber pedidos/).uncheck()
+  await expect(page.getByText('Pedidos fechados.')).toBeVisible()
   expect([...errors, ...personErrors]).toEqual([])
 })

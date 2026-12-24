@@ -915,3 +915,175 @@ async fn a_group_suggests_works(pool: PgPool) {
         .collect();
     assert!(kinds.contains(&"GROUP_WORK_ACCEPTED") && kinds.contains(&"GROUP_WORK_REFUSED"));
 }
+
+// ----- readers ----------------------------------------------------------------------
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn who_follows_a_group_hears_once(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let (g, ana, id) = ready(&app, &admin).await;
+    let fan = app.register("fan").await;
+    let follow = "mutation($g: ID!, $f: Boolean!) { followGroup(id: $g, follow: $f) { followerCount following } }";
+    let r = app.gql(follow, json!({ "g": g, "f": true })).await;
+    assert_eq!(error_code(&r), "UNAUTHENTICATED");
+    for _ in 0..2 {
+        let d = data(
+            app.as_user(&fan, follow, json!({ "g": g, "f": true }))
+                .await,
+        );
+        assert_eq!(
+            d["followGroup"],
+            json!({ "followerCount": 1, "following": true })
+        );
+    }
+    // reads the work too: still one notice
+    sqlx::query("INSERT INTO favorites (user_id, work_id) SELECT id, $1::uuid FROM users WHERE username = 'fan'")
+        .bind(WORK)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    data(
+        app.as_user(&ana, SEND, json!({ "id": id, "a": true }))
+            .await,
+    );
+    data(
+        app.as_user(&admin, REVIEW, json!({ "id": id, "a": true }))
+            .await,
+    );
+    let n = notices(&app, &fan).await;
+    assert_eq!(n.as_array().unwrap().len(), 1, "{n}");
+    assert_eq!(n[0]["kind"], "NEW_CHAPTER");
+
+    let mine = "{ groups(followed: true) { totalCount nodes { name } } }";
+    let d = data(app.as_user(&fan, mine, json!({})).await);
+    assert_eq!(d["groups"]["nodes"][0]["name"], "Grupo A");
+    let d = data(app.as_user(&admin, mine, json!({})).await);
+    assert_eq!(d["groups"]["totalCount"], 0);
+
+    // only who chose to appears on the page
+    let page = "query($g: ID!) { group(id: $g) { people { displayName role } team { username } stats { days { reads } } } }";
+    let d = data(app.gql(page, json!({ "g": g })).await);
+    assert_eq!(
+        d["group"],
+        json!({ "people": [], "team": null, "stats": null })
+    );
+    let show = "mutation($g: ID!) { showInGroup(id: $g, shown: true) }";
+    data(app.as_user(&ana, show, json!({ "g": g })).await);
+    let d = data(app.gql(page, json!({ "g": g })).await);
+    assert_eq!(d["group"]["people"][0]["role"], "MEMBER");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_group_sees_what_is_read_of_its_chapters_only(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let (g, ana, id) = ready(&app, &admin).await;
+    // someone else's chapter was read too
+    sqlx::query("INSERT INTO reading_days (chapter_id, day, visitors, work_id, reads, finishes) \
+         SELECT id, (now() AT TIME ZONE 'America/Sao_Paulo')::date, false, work_id, CASE WHEN id = $1::uuid THEN 3 ELSE 50 END, 1 \
+         FROM chapters WHERE work_id = $2::uuid")
+        .bind(&id)
+        .bind(WORK)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let q = "query($g: ID!) { group(id: $g) { stats(days: 7) { days { reads finishes } chapters { displayNumber reads } } } }";
+    for who in [&ana, &admin] {
+        let d = data(app.as_user(who, q, json!({ "g": g })).await);
+        let s = &d["group"]["stats"];
+        assert_eq!(s["days"].as_array().unwrap().len(), 7);
+        assert_eq!(s["days"][6], json!({ "reads": 3, "finishes": 1 }));
+        assert_eq!(
+            s["chapters"],
+            json!([{ "displayNumber": "77.5", "reads": 3 }])
+        );
+    }
+    let other = app.register("outra").await;
+    let d = data(app.as_user(&other, q, json!({ "g": g })).await);
+    assert_eq!(d["group"]["stats"], Value::Null);
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn readers_ask_for_a_group_when_it_is_open(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let ana = app.register("ana").await;
+    let bia = app.register("bia").await;
+    let ask = "mutation($n: String!) { requestGroup(name: $n, note: \"Traduzimos desde 2020.\") { id status } }";
+    let r = app.as_user(&ana, ask, json!({ "n": "Lua Scan" })).await;
+    assert_eq!(error_code(&r), "NOT_FOUND", "off until the panel opens it");
+    let open = "mutation { openGroupRequests(open: true) }";
+    assert_eq!(
+        error_code(&app.as_user(&ana, open, json!({})).await),
+        "FORBIDDEN"
+    );
+    data(app.as_user(&admin, open, json!({})).await);
+    let d = data(app.gql("{ siteParts { groupRequests } }", json!({})).await);
+    assert_eq!(d["siteParts"]["groupRequests"], true);
+
+    data(app.as_user(&ana, ask, json!({ "n": "Lua Scan" })).await);
+    let r = app.as_user(&ana, ask, json!({ "n": "Outra" })).await;
+    assert_eq!(error_code(&r), "CONFLICT", "one at a time");
+    data(app.as_user(&bia, ask, json!({ "n": "Lua Scan" })).await);
+    let list = "{ groupRequests { id name username } waitingFromGroups { requests } }";
+    assert_eq!(
+        error_code(&app.as_user(&ana, list, json!({})).await),
+        "FORBIDDEN"
+    );
+    let d = data(app.as_user(&admin, list, json!({})).await);
+    assert_eq!(d["waitingFromGroups"]["requests"], 2);
+    assert_eq!(d["groupRequests"][0]["username"], "ana");
+
+    let answer = "mutation($id: ID!, $y: Boolean!, $a: String! = \"\") { answerGroupRequest(id: $id, accept: $y, answer: $a) { slug } }";
+    let first = &d["groupRequests"][0]["id"];
+    let second = &d["groupRequests"][1]["id"];
+    let made = data(
+        app.as_user(&admin, answer, json!({ "id": first, "y": true }))
+            .await,
+    );
+    assert_eq!(made["answerGroupRequest"]["slug"], "lua-scan");
+    let r = app
+        .as_user(&admin, answer, json!({ "id": second, "y": true }))
+        .await;
+    assert_eq!(error_code(&r), "CONFLICT", "the name is taken");
+    let no = json!({ "id": second, "y": false, "a": "Já existe um grupo com este nome." });
+    data(app.as_user(&admin, answer, no).await);
+
+    // who asked leads it, after turning on two steps
+    let me = "{ me { groups { role joinedAt ready group { name } } } myGroupRequest { status } }";
+    let d = data(app.as_user(&ana, me, json!({})).await);
+    assert_eq!(d["me"]["groups"][0]["role"], "LEADER");
+    assert_eq!(d["me"]["groups"][0]["ready"], false);
+    assert_eq!(notices(&app, &ana).await[0]["kind"], "GROUP_CREATED");
+    let n = notices(&app, &bia).await;
+    assert_eq!(n[0]["kind"], "GROUP_REFUSED");
+    assert_eq!(n[0]["subject"], "Lua Scan");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_group_can_be_reported(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let ana = app.register("ana").await;
+    let g = new_group(&app, &admin, "Grupo A").await;
+    let say = "mutation($g: ID!, $d: String!) { reportGroup(id: $g, reason: LINK, details: $d) }";
+    for d in ["Leva a um vírus.", "O Discord leva a um vírus."] {
+        data(app.as_user(&ana, say, json!({ "g": g, "d": d })).await);
+    }
+    let q = "{ groupReports { reason details group { name } } waitingFromGroups { reports } }";
+    assert_eq!(
+        error_code(&app.as_user(&ana, q, json!({})).await),
+        "FORBIDDEN"
+    );
+    let d = data(app.as_user(&admin, q, json!({})).await);
+    assert_eq!(d["waitingFromGroups"]["reports"], 1);
+    assert_eq!(
+        d["groupReports"],
+        json!([{ "reason": "LINK", "details": "O Discord leva a um vírus.", "group": { "name": "Grupo A" } }])
+    );
+    let close = "mutation($g: ID!) { closeGroupReports(id: $g) }";
+    data(app.as_user(&admin, close, json!({ "g": g })).await);
+    let d = data(app.as_user(&admin, q, json!({})).await);
+    assert_eq!(d["groupReports"], json!([]));
+}

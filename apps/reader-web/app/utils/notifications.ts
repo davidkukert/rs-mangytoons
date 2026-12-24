@@ -42,6 +42,8 @@ const GROUP_NOTICE = {
   GROUP_WORK_ACCEPTED: 'Obra sugerida aceita',
   GROUP_WORK_REFUSED: 'Obra sugerida não aceita',
   GROUP_TAKEN_DOWN: 'Fora do ar por direitos autorais',
+  GROUP_CREATED: 'O grupo que você pediu foi criado. Veja no seu perfil como começar',
+  GROUP_REFUSED: 'Seu pedido de grupo não foi aceito',
 }
 
 /** The page its push message opens (`describe` in deliveries.rs); the others have no message. */
@@ -76,8 +78,9 @@ function toGroup(items: NotificationItem[]): NotificationGroup {
     return { key: n.id, title: 'Seu perfil público', cover: null, text: PROFILE_NOTICE[n.kind as keyof typeof PROFILE_NOTICE], to: '/perfil#h-publico', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
   }
   if (n.kind in GROUP_NOTICE) {
-    const said = [GROUP_NOTICE[n.kind as keyof typeof GROUP_NOTICE], n.subject, n.note].filter(Boolean).join(': ')
-    return { key: n.id, title: n.group!.name, cover: null, text: said, to: '/perfil#h-grupos', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
+    const refused = n.kind === 'GROUP_REFUSED'
+    const said = [GROUP_NOTICE[n.kind as keyof typeof GROUP_NOTICE], refused ? '' : n.subject, n.note].filter(Boolean).join(': ')
+    return { key: n.id, title: refused ? n.subject! : n.group!.name, cover: null, text: said, to: refused ? '/grupos/pedir' : '/perfil#h-grupos', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
   }
   if (n.kind === 'ACCESS_ENDING') {
     return { key: n.id, title: 'Sua assinatura', cover: null, text: 'O acesso termina em breve. Veja como continuar.', to: '/assinatura', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
@@ -114,7 +117,7 @@ function toGroup(items: NotificationItem[]): NotificationGroup {
 
 /** Notices (newest first) by local day, then by work. */
 export function groupNotifications(items: NotificationItem[], now = new Date()): { label: string, groups: NotificationGroup[] }[] {
-  const shown = items.filter(i => i.list || i.kind in PROFILE_NOTICE || (i.kind in GROUP_NOTICE && i.group) || i.kind === 'ACCESS_ENDING' || (i.work && i.chapter))
+  const shown = items.filter(i => i.list || i.kind in PROFILE_NOTICE || (i.kind in GROUP_NOTICE && (i.group || i.kind === 'GROUP_REFUSED')) || i.kind === 'ACCESS_ENDING' || (i.work && i.chapter))
   return groupByDay(shown, i => i.createdAt, now).map((day) => {
     const works = new Map<string, NotificationItem[]>()
     for (const i of day.items) {

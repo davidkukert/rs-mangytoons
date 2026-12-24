@@ -587,4 +587,10 @@ sozinho não dá acesso. O líder só trabalha com a verificação em duas etapa
 | `setGroupLimits(id, trusted, maxMegabytes, maxChaptersDay)`, `ScanGroup.limits` | `groups.manage` muda; as pessoas do grupo veem |
 | `suggestWork(id, title, link, note)`, `ScanGroup.suggestions` | pessoas do grupo; até 10 esperando resposta |
 | `workSuggestions`, `answerWorkSuggestion(id, workId, answer)` | `groups.manage`; com `workId`, aceita e libera a obra |
-| `waitingFromGroups` | `groups.manage`; quantos capítulos e sugestões esperam |
+| `waitingFromGroups` | `groups.manage`; quantos capítulos, sugestões, pedidos e grupos denunciados esperam |
+| `groups(followed)`, `followGroup(id, follow)`, `ScanGroup.following`, `followerCount` | seguir avisa de cada capítulo novo do grupo; um aviso só para quem também acompanha a obra, e obras silenciadas continuam em silêncio |
+| `ScanGroup.people` | quem escolheu aparecer na página; público |
+| `ScanGroup.stats(days)` | somas das leituras dos capítulos do grupo; pessoas do grupo e `groups.manage` |
+| `requestGroup(name, link, note)`, `myGroupRequest` | leitor; só com `siteParts.groupRequests` ligado (`openGroupRequests`, `groups.manage`) |
+| `groupRequests`, `answerGroupRequest(id, accept, answer)` | `groups.manage`; aceitar cria o grupo e torna a pessoa líder |
+| `reportGroup(id, reason, details)`, `groupReports`, `closeGroupReports(id)` | leitor denuncia; `groups.manage` vê (sem saber quem) e encerra |

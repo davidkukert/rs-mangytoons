@@ -43,6 +43,7 @@
                 <data android:pathPrefix="/listas/" />
                 <data android:pathPrefix="/pessoas/" />
                 <data android:pathPrefix="/colecoes" />
+                <data android:pathPrefix="/grupos" />
                 <data android:path="/calendario" />
                 <data android:path="/catalogo" />
                 <data android:path="/convite" />

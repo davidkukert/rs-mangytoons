@@ -62,6 +62,7 @@ pub mod policy {
     pub const CLAIMS_PER_IP: Limit = Limit::per(5, 3600);
     pub const CLAIMS_PER_EMAIL: Limit = Limit::per(3, 3600);
     pub const GROUP_INVITES_PER_USER: Limit = Limit::per(30, 3600);
+    pub const GROUP_REQUESTS_PER_USER: Limit = Limit::per(3, 86_400);
     pub const REPORTS_PER_USER: Limit = Limit::per(20, 3600);
     pub const PASSWORD_CHANGE_PER_USER: Limit = Limit::per(10, 3600);
 }

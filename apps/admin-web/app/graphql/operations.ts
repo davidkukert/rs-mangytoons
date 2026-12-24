@@ -75,7 +75,7 @@ export const SET_COVER = `mutation SetCover($w: ID!, $f: Upload!) { setWorkCover
 export const REMOVE_COVER = 'mutation RemoveCover($w: ID!) { removeWorkCover(workId: $w) { id } }'
 
 // ----- reports from readers -----
-export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!, $claims: Boolean!, $groups: Boolean!) { waitingFromGroups @include(if: $groups) { chapters suggestions } waitingClaimCount @include(if: $claims) openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) pendingListCount @include(if: $comments) pendingProfileCount @include(if: $comments) }'
+export const PENDING_COUNTS = 'query PendingCounts($reports: Boolean!, $comments: Boolean!, $claims: Boolean!, $groups: Boolean!) { waitingFromGroups @include(if: $groups) { chapters suggestions requests reports } waitingClaimCount @include(if: $claims) openReportCount @include(if: $reports) pendingCommentCount @include(if: $comments) pendingListCount @include(if: $comments) pendingProfileCount @include(if: $comments) }'
 export const REPORT_QUEUE = `query ReportQueue($s: ReportStatus!, $after: String) {
   reportQueue(status: $s, first: 20, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
@@ -339,3 +339,11 @@ export const GROUP_SUGGESTIONS = `query GroupSuggestions($id: ID!) { group(id: $
 export const SUGGEST_WORK = `mutation SuggestWork($id: ID!, $t: String!, $l: String!, $n: String!) { suggestWork(id: $id, title: $t, link: $l, note: $n) { id } }`
 export const WORK_SUGGESTIONS = `query WorkSuggestions { workSuggestions { ${SUGGESTION} group { id name } } }`
 export const ANSWER_WORK_SUGGESTION = 'mutation AnswerWorkSuggestion($id: ID!, $w: ID, $a: String!) { answerWorkSuggestion(id: $id, workId: $w, answer: $a) { id } }'
+export const GROUP_STATS = `query GroupStats($id: ID!, $d: Int!) {
+  group(id: $id) { id stats(days: $d) { days { day reads finishes } chapters { chapterId workTitle displayNumber title reads finishes } } }
+}`
+export const GROUP_REQUESTS = 'query GroupRequests { siteParts { groupRequests } groupRequests { id name link note username createdAt } }'
+export const OPEN_GROUP_REQUESTS = 'mutation OpenGroupRequests($o: Boolean!) { openGroupRequests(open: $o) }'
+export const ANSWER_GROUP_REQUEST = 'mutation AnswerGroupRequest($id: ID!, $y: Boolean!, $a: String!) { answerGroupRequest(id: $id, accept: $y, answer: $a) { id } }'
+export const GROUP_REPORTS = 'query GroupReports { groupReports { reason details createdAt group { id name } } }'
+export const CLOSE_GROUP_REPORTS = 'mutation CloseGroupReports($id: ID!) { closeGroupReports(id: $id) }'

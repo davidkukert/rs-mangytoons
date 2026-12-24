@@ -45,11 +45,13 @@ pub struct ReadingDay {
     pub visitor_reads: i64,
 }
 
-/// One row for each of the last `days` days, oldest first.
+/// One row for each of the last `days` days, oldest first: the site, a work
+/// or the chapters of a group.
 pub async fn days<'e>(
     db: impl PgExecutor<'e>,
     days: i32,
     work: Option<Uuid>,
+    group: Option<Uuid>,
 ) -> sqlx::Result<Vec<ReadingDay>> {
     sqlx::query_as(AssertSqlSafe(format!(
         "SELECT d::date AS day, coalesce(sum(r.reads), 0)::bigint AS reads, \
@@ -57,10 +59,12 @@ pub async fn days<'e>(
            coalesce(sum(r.reads) FILTER (WHERE r.visitors), 0)::bigint AS visitor_reads \
          FROM generate_series({TODAY} - ($1 - 1), {TODAY}, interval '1 day') d \
          LEFT JOIN reading_days r ON r.day = d::date AND ($2::uuid IS NULL OR r.work_id = $2) \
+           AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM chapter_groups cg WHERE cg.chapter_id = r.chapter_id AND cg.group_id = $3)) \
          GROUP BY d ORDER BY d"
     )))
     .bind(days)
     .bind(work)
+    .bind(group)
     .fetch_all(db)
     .await
 }
@@ -104,11 +108,13 @@ pub struct ChapterReading {
     pub stopped: Option<i64>,
 }
 
-/// The most read chapters of the site, or every one of a work, in order.
+/// The most read chapters of the site or of a group, or every one of a work,
+/// in order.
 pub async fn chapters<'e>(
     db: impl PgExecutor<'e>,
     days: i32,
     work: Option<Uuid>,
+    group: Option<Uuid>,
     limit: i64,
 ) -> sqlx::Result<Vec<ChapterReading>> {
     sqlx::query_as(AssertSqlSafe(format!(
@@ -118,12 +124,14 @@ pub async fn chapters<'e>(
          LEFT JOIN reading_days r ON r.chapter_id = c.id AND r.day > {TODAY} - $1 \
          WHERE w.deleted_at IS NULL AND c.deleted_at IS NULL \
            AND ((c.work_id = $2 AND c.publication_status = 'published') OR ($2 IS NULL AND r.reads > 0)) \
+           AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM chapter_groups cg WHERE cg.chapter_id = c.id AND cg.group_id = $4)) \
          GROUP BY c.id, w.id \
          ORDER BY CASE WHEN $2 IS NULL THEN sum(r.reads) END DESC, c.position, c.id LIMIT $3"
     )))
     .bind(days)
     .bind(work)
     .bind(limit)
+    .bind(group)
     .fetch_all(db)
     .await
 }

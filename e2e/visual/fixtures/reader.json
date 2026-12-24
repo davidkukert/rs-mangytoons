@@ -185,89 +185,6 @@
         }
       }
     },
-    "112d88e7837dcedd6fdf": {
-      "data": {
-        "genres": [
-          {
-            "id": "0193f000-0000-7000-8000-000000000102",
-            "slug": "aventura",
-            "name": "Aventura"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000101",
-            "slug": "acao",
-            "name": "Ação"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000103",
-            "slug": "comedia",
-            "name": "Comédia"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000104",
-            "slug": "drama",
-            "name": "Drama"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000105",
-            "slug": "fantasia",
-            "name": "Fantasia"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000107",
-            "slug": "ficcao-cientifica",
-            "name": "Ficção científica"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000109",
-            "slug": "misterio",
-            "name": "Mistério"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000106",
-            "slug": "romance",
-            "name": "Romance"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000108",
-            "slug": "slice-of-life",
-            "name": "Slice of life"
-          }
-        ],
-        "tags": [
-          {
-            "id": "0193f000-0000-7000-8000-000000000303",
-            "slug": "artes-marciais",
-            "name": "Artes marciais"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000305",
-            "slug": "culinaria",
-            "name": "Culinária"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000304",
-            "slug": "cyberpunk",
-            "name": "Cyberpunk"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000306",
-            "slug": "dragoes",
-            "name": "Dragões"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000302",
-            "slug": "escola",
-            "name": "Escola"
-          },
-          {
-            "id": "0193f000-0000-7000-8000-000000000301",
-            "slug": "magia",
-            "name": "Magia"
-          }
-        ]
-      }
-    },
     "1134064bbeedaa6dc149": {
       "data": {
         "works": {
@@ -1641,16 +1558,64 @@
         }
       }
     },
-    "c3e936252c0d83677569": {
+    "38f6c97c561ebb523ad4": {
       "data": {
-        "siteParts": {
-          "sales": true,
-          "donations": false,
-          "donationsTest": false
+        "work": {
+          "chapters": {
+            "totalCount": 3,
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": "WzEsIjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDYzMSJd"
+            },
+            "nodes": [
+              {
+                "id": "0193f000-0000-7000-8000-000000000633",
+                "displayNumber": "3",
+                "title": "Capítulo 3",
+                "number": 3,
+                "volumeId": null,
+                "pageCount": 6,
+                "publishedAt": "2026-12-14T10:35:26.048790+00:00",
+                "readState": null,
+                "freeAt": null,
+                "paid": false,
+                "coins": null,
+                "groups": []
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000632",
+                "displayNumber": "2",
+                "title": "Capítulo 2",
+                "number": 2,
+                "volumeId": null,
+                "pageCount": 6,
+                "publishedAt": "2026-12-13T10:35:26.048790+00:00",
+                "readState": null,
+                "freeAt": null,
+                "paid": false,
+                "coins": null,
+                "groups": []
+              },
+              {
+                "id": "0193f000-0000-7000-8000-000000000631",
+                "displayNumber": "1",
+                "title": "Capítulo 1",
+                "number": 1,
+                "volumeId": null,
+                "pageCount": 6,
+                "publishedAt": "2026-12-12T10:35:26.048790+00:00",
+                "readState": null,
+                "freeAt": null,
+                "paid": false,
+                "coins": null,
+                "groups": []
+              }
+            ]
+          }
         }
       }
     },
-    "f7385d30659e8dbf8295": {
+    "0c3226e867b535503e92": {
       "data": {
         "chapter": {
           "id": "0193f000-0000-7000-8000-000000000631",
@@ -1749,60 +1714,100 @@
         }
       }
     },
-    "38f6c97c561ebb523ad4": {
+    "d100ed9b989684bbf10b": {
       "data": {
-        "work": {
-          "chapters": {
-            "totalCount": 3,
-            "pageInfo": {
-              "hasNextPage": false,
-              "endCursor": "WzEsIjAxOTNmMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDYzMSJd"
-            },
-            "nodes": [
-              {
-                "id": "0193f000-0000-7000-8000-000000000633",
-                "displayNumber": "3",
-                "title": "Capítulo 3",
-                "number": 3,
-                "volumeId": null,
-                "pageCount": 6,
-                "publishedAt": "2026-12-14T10:35:26.048790+00:00",
-                "readState": null,
-                "freeAt": null,
-                "paid": false,
-                "coins": null,
-                "groups": []
-              },
-              {
-                "id": "0193f000-0000-7000-8000-000000000632",
-                "displayNumber": "2",
-                "title": "Capítulo 2",
-                "number": 2,
-                "volumeId": null,
-                "pageCount": 6,
-                "publishedAt": "2026-12-13T10:35:26.048790+00:00",
-                "readState": null,
-                "freeAt": null,
-                "paid": false,
-                "coins": null,
-                "groups": []
-              },
-              {
-                "id": "0193f000-0000-7000-8000-000000000631",
-                "displayNumber": "1",
-                "title": "Capítulo 1",
-                "number": 1,
-                "volumeId": null,
-                "pageCount": 6,
-                "publishedAt": "2026-12-12T10:35:26.048790+00:00",
-                "readState": null,
-                "freeAt": null,
-                "paid": false,
-                "coins": null,
-                "groups": []
-              }
-            ]
+        "siteParts": {
+          "sales": true,
+          "donations": false,
+          "donationsTest": false,
+          "groups": false,
+          "groupRequests": false
+        }
+      }
+    },
+    "1806224f3aac6a09bfcb": {
+      "data": {
+        "genres": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000102",
+            "slug": "aventura",
+            "name": "Aventura"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000101",
+            "slug": "acao",
+            "name": "Ação"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000103",
+            "slug": "comedia",
+            "name": "Comédia"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000104",
+            "slug": "drama",
+            "name": "Drama"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000105",
+            "slug": "fantasia",
+            "name": "Fantasia"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000107",
+            "slug": "ficcao-cientifica",
+            "name": "Ficção científica"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000109",
+            "slug": "misterio",
+            "name": "Mistério"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000106",
+            "slug": "romance",
+            "name": "Romance"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000108",
+            "slug": "slice-of-life",
+            "name": "Slice of life"
           }
+        ],
+        "tags": [
+          {
+            "id": "0193f000-0000-7000-8000-000000000303",
+            "slug": "artes-marciais",
+            "name": "Artes marciais"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000305",
+            "slug": "culinaria",
+            "name": "Culinária"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000304",
+            "slug": "cyberpunk",
+            "name": "Cyberpunk"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000306",
+            "slug": "dragoes",
+            "name": "Dragões"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000302",
+            "slug": "escola",
+            "name": "Escola"
+          },
+          {
+            "id": "0193f000-0000-7000-8000-000000000301",
+            "slug": "magia",
+            "name": "Magia"
+          }
+        ],
+        "groups": {
+          "nodes": []
         }
       }
     }

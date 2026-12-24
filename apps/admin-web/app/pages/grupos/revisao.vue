@@ -170,6 +170,9 @@ async function accept() {
       </StateBlock>
     </section>
 
+    <GroupRequests />
+    <GroupReports />
+
     <ReasonDialog
       v-model:open="refuseOpen"
       title="Recusar a sugestão"

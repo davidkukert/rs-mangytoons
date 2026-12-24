@@ -210,6 +210,10 @@ export interface Wallet { balance: { total: number, bought: number, given: numbe
 export interface Plan { id: string, name: string, days: number, priceCents: number, isActive: boolean }
 /** what the panel turned on */
 export interface SiteParts {
+  /** there are groups that translate to show */
+  groups: boolean
+  /** readers can ask for one */
+  groupRequests: boolean
   /** subscriptions, coins and paid chapters */
   sales: boolean
   donations: boolean
@@ -245,7 +249,7 @@ export interface ReaderSubscription { accessUntil: string | null, renewal: Plan 
 
 export interface ReaderChapter extends ChapterRef {
   /** who translated it (chapters downloaded before 0.11 don't say) */
-  groups?: { name: string }[]
+  groups?: { slug: string, name: string }[]
   /** when a paid chapter will be free, if it has a date */
   freeAt: string | null
   /** to open it for good (null: only subscribers) */
@@ -324,4 +328,23 @@ export interface CommentSpace {
   enabled: boolean
   count: number
   suspension: { until: string | null } | null
+}
+
+/** A group that translates. */
+export interface GroupCard {
+  id: string
+  slug: string
+  name: string
+  status: 'ACTIVE' | 'CLOSED'
+  workCount: number
+  chapterCount: number
+  logo: Image | null
+}
+export interface GroupPage extends GroupCard {
+  description: string
+  links: { label: string, url: string }[]
+  donationUrl: string | null
+  followerCount: number
+  following: boolean
+  people: { displayName: string, role: 'LEADER' | 'MEMBER' }[]
 }

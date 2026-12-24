@@ -8,7 +8,7 @@ let asked: Promise<void> | undefined
  * without one, both are off, so nothing appears just to go away.
  */
 export function useSiteParts() {
-  const parts = useState<SiteParts>('site-parts', () => ({ sales: false, donations: false, donationsTest: false }))
+  const parts = useState<SiteParts>('site-parts', () => ({ sales: false, donations: false, donationsTest: false, groups: false, groupRequests: false }))
   const known = useState('site-parts-known', () => false)
   const api = useApi()
   asked ??= api.request<{ siteParts: SiteParts }>(SITE_PARTS, {}, { anonymous: true })

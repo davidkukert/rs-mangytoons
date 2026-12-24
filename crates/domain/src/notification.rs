@@ -36,6 +36,9 @@ text_enum! {
         GroupWorkRefused => "group_work_refused",
         /// Something of their group is off the air for copyright.
         GroupTakenDown => "group_taken_down",
+        /// About the group the person asked for.
+        GroupCreated => "group_created",
+        GroupRefused => "group_refused",
     }
 }
 

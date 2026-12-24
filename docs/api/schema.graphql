@@ -1191,6 +1191,14 @@ type FavoriteConnection {
 }
 
 """
+Someone who chose to appear on the page of the group.
+"""
+type GroupCreditedPerson {
+	displayName: String!
+	role: GroupRole!
+}
+
+"""
 Everything that is written about a group: what is left out is cleared.
 """
 input GroupInput {
@@ -1283,12 +1291,90 @@ type GroupMembership {
 	ready: Boolean!
 }
 
+type GroupReadingChapter {
+	chapterId: ID!
+	workTitle: String!
+	displayNumber: String!
+	title: String!
+	reads: Int!
+	finishes: Int!
+}
+
+type GroupReadingDay {
+	day: NaiveDate!
+	"""
+	Chapters opened.
+	"""
+	reads: Int!
+	"""
+	Read to the end.
+	"""
+	finishes: Int!
+}
+
+enum GroupReason {
+	"""
+	A link goes somewhere dangerous or deceiving.
+	"""
+	LINK
+	"""
+	Pretends to be another group.
+	"""
+	IMPERSONATION
+	"""
+	Its name, description or image.
+	"""
+	CONTENT
+	OTHER
+}
+
+"""
+Something wrong with a group, without who said it.
+"""
+type GroupReport {
+	group: ScanGroup
+	reason: GroupReason!
+	details: String!
+	createdAt: DateTime!
+}
+
+"""
+Someone asked for a group of theirs in the site.
+"""
+type GroupRequest {
+	id: ID!
+	name: String!
+	"""
+	Always https.
+	"""
+	link: String
+	note: String!
+	status: SuggestionStatus!
+	answer: String!
+	createdAt: DateTime!
+	username: String
+}
+
 enum GroupRole {
 	"""
 	Also takes care of the people and the page of the group.
 	"""
 	LEADER
 	MEMBER
+}
+
+"""
+What was read of the chapters credited to the group. Never who read.
+"""
+type GroupStats {
+	"""
+	Oldest first, one for each day.
+	"""
+	days: [GroupReadingDay!]!
+	"""
+	The 50 most read.
+	"""
+	chapters: [GroupReadingChapter!]!
 }
 
 enum GroupStatus {
@@ -2049,6 +2135,29 @@ type Mutation {
 	"""
 	answerWorkSuggestion(id: ID!, workId: ID, answer: String! = ""): WorkSuggestion!
 	"""
+	Who follows hears of every new chapter of the group.
+	"""
+	followGroup(id: ID!, follow: Boolean!): ScanGroup!
+	reportGroup(id: ID!, reason: GroupReason!, details: String! = ""): Boolean!
+	"""
+	Everything said of the group was seen to. Requires `groups.manage`.
+	"""
+	closeGroupReports(id: ID!): Boolean!
+	"""
+	Whether readers can ask for a group (`siteParts.groupRequests`).
+	Requires `groups.manage`.
+	"""
+	openGroupRequests(open: Boolean!): Boolean!
+	"""
+	Asks for a group of the viewer. One at a time.
+	"""
+	requestGroup(name: String!, link: String! = "", note: String!): GroupRequest!
+	"""
+	Accepting makes the group, led by who asked, and returns it; refusing
+	needs an `answer`. Requires `groups.manage`.
+	"""
+	answerGroupRequest(id: ID!, accept: Boolean!, answer: String! = ""): ScanGroup
+	"""
 	Adds the work to the library or changes its status (idempotent).
 	"""
 	setLibraryStatus(workId: ID!, status: LibraryStatus! = READING): LibraryEntry!
@@ -2332,6 +2441,17 @@ type MyProfile {
 }
 
 """
+ISO 8601 calendar date without timezone.
+Format: %Y-%m-%d
+
+# Examples
+
+* `1994-11-13`
+* `2000-02-24`
+"""
+scalar NaiveDate
+
+"""
 An ad unit of the network (Google AdSense).
 """
 type NetworkUnit {
@@ -2461,6 +2581,11 @@ enum NotificationKind {
 	Something of the group is off the air for copyright.
 	"""
 	GROUP_TAKEN_DOWN
+	"""
+	About the group the reader asked for: `subject` is its name.
+	"""
+	GROUP_CREATED
+	GROUP_REFUSED
 }
 
 type NotificationPreference {
@@ -2855,7 +2980,12 @@ type Query {
 	"""
 	Groups that translate, by name. A `status` requires `groups.manage`.
 	"""
-	groups(search: String! = "", status: GroupStatus, first: Int, after: String): ScanGroupConnection!
+	groups(		search: String! = "",		status: GroupStatus,
+		"""
+		Only the ones the viewer follows.
+		"""
+		followed: Boolean! = false,		first: Int,		after: String
+	): ScanGroupConnection!
 	"""
 	By `id` or `slug`. `null` when missing, or suspended (except for
 	`groups.manage`).
@@ -2875,6 +3005,18 @@ type Query {
 	"""
 	workSuggestions: [WorkSuggestion!]!
 	waitingFromGroups: WaitingFromGroups!
+	"""
+	Requires `groups.manage`.
+	"""
+	groupReports: [GroupReport!]!
+	"""
+	The ones to answer, the oldest first. Requires `groups.manage`.
+	"""
+	groupRequests: [GroupRequest!]!
+	"""
+	The latest one of the viewer.
+	"""
+	myGroupRequest: GroupRequest
 	"""
 	Library entries (most recently changed first by default).
 	"""
@@ -3554,6 +3696,20 @@ type ScanGroup {
 	"""
 	chapterCount: Int!
 	createdAt: DateTime!
+	followerCount: Int!
+	"""
+	The viewer follows it.
+	"""
+	following: Boolean!
+	"""
+	Who chose to appear, leaders first.
+	"""
+	people: [GroupCreditedPerson!]!
+	"""
+	The last `days` (1 to 366). `null` for who is not in it nor has
+	`groups.manage`.
+	"""
+	stats(days: Int! = 30): GroupStats
 	"""
 	Everyone in the group. `null` for who is not in it nor has `groups.manage`.
 	"""
@@ -3690,6 +3846,14 @@ type SiteParts {
 	Donations are pretended: no money moves.
 	"""
 	donationsTest: Boolean!
+	"""
+	Readers can ask for a group that translates.
+	"""
+	groupRequests: Boolean!
+	"""
+	There are groups that translate to show.
+	"""
+	groups: Boolean!
 }
 
 """
@@ -4118,7 +4282,18 @@ What waits for the team of the site.
 """
 type WaitingFromGroups {
 	chapters: Int!
+	"""
+	Works to add.
+	"""
 	suggestions: Int!
+	"""
+	Groups people asked for.
+	"""
+	requests: Int!
+	"""
+	Groups with reports.
+	"""
+	reports: Int!
 }
 
 type Wallet {

@@ -46,7 +46,7 @@ export const SEARCH_SUGGESTIONS = `query SearchSuggestions($q: String!) {
   works(filter: { search: $q }, sort: POPULAR, first: 6) { totalCount nodes { id slug title type cover { ${IMAGE} } } }
 }`
 
-export const TAXONOMIES = `query Taxonomies { genres { id slug name } tags { id slug name } }`
+export const TAXONOMIES = `query Taxonomies { genres { id slug name } tags { id slug name } groups(first: 100) { nodes { id name } } }`
 
 /** Name of the author/artist in the catalog's "by creator" filter. */
 export const CREATOR_NAME = `query CreatorName($id: ID!) { creator(id: $id) { id name } }`
@@ -79,7 +79,7 @@ export const FIRST_CHAPTER = `query FirstChapter($id: ID!) { work(id: $id) { cha
 
 export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
   chapter(id: $id) {
-    ${CHAPTER_REF} pageCount freeAt locked coins groups { name }
+    ${CHAPTER_REF} pageCount freeAt locked coins groups { slug name }
     pages { number image { ${IMAGE} } }
     readState { pageNumber completed }
     previous { ${CHAPTER_REF} }
@@ -280,7 +280,7 @@ export const APPEARS_IN = `query AppearsIn($w: ID!) {
 export const CLAIM_COPYRIGHT = 'mutation ClaimCopyright($i: CopyrightClaimInput!) { claimCopyright(input: $i) }'
 export const CONFIRM_CLAIM = 'mutation ConfirmClaim($t: String!) { confirmCopyrightClaim(token: $t) { number dueAt } }'
 
-export const SITE_PARTS = 'query SiteParts { siteParts { sales donations donationsTest } }'
+export const SITE_PARTS = 'query SiteParts { siteParts { sales donations donationsTest groups groupRequests } }'
 export const START_DONATION = 'mutation StartDonation($c: Int!) { startDonation(amountCents: $c) { reference url } }'
 export const DONATION_PAID = 'query DonationPaid($r: String!) { donationPaid(reference: $r) }'
 export const SITE_PAGE = 'query SitePage($p: SitePage!) { sitePage(page: $p) { body updatedAt } }'
@@ -290,3 +290,19 @@ export const MY_GROUPS = 'query MyGroups { me { groups { role joinedAt shown rea
 export const ANSWER_GROUP_INVITE = 'mutation AnswerGroupInvite($id: ID!, $a: Boolean!) { answerGroupInvite(id: $id, accept: $a) }'
 export const SHOW_IN_GROUP = 'mutation ShowInGroup($id: ID!, $s: Boolean!) { showInGroup(id: $id, shown: $s) }'
 export const LEAVE_GROUP = 'mutation LeaveGroup($id: ID!) { removeFromGroup(id: $id) }'
+const GROUP_CARD = `id slug name status workCount chapterCount logo { ${IMAGE} }`
+export const GROUPS = `query Groups($q: String!, $f: Boolean!, $after: String) {
+  groups(search: $q, followed: $f, first: 30, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${GROUP_CARD} } }
+}`
+export const GROUP = `query Group($slug: String!) {
+  group(slug: $slug) { ${GROUP_CARD} description links { label url } donationUrl followerCount following people { displayName role } }
+}`
+export const GROUP_CHAPTERS = `query GroupChapters($slug: String!, $after: String) {
+  group(slug: $slug) {
+    chapters(first: 20, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER_REF} publishedAt work { title slug cover { ${IMAGE} } } } }
+  }
+}`
+export const FOLLOW_GROUP = 'mutation FollowGroup($id: ID!, $f: Boolean!) { followGroup(id: $id, follow: $f) { followerCount following } }'
+export const REPORT_GROUP = 'mutation ReportGroup($id: ID!, $r: GroupReason!, $d: String!) { reportGroup(id: $id, reason: $r, details: $d) }'
+export const MY_GROUP_REQUEST = 'query MyGroupRequest { siteParts { groupRequests } myGroupRequest { name status answer createdAt } }'
+export const REQUEST_GROUP = 'mutation RequestGroup($n: String!, $l: String!, $t: String!) { requestGroup(name: $n, link: $l, note: $t) { name status answer createdAt } }'

@@ -59,6 +59,10 @@ const changing = ref(false)
         class="card"
         :group-id="id"
       />
+      <GroupStats
+        class="card"
+        :group-id="id"
+      />
       <GroupStatusDialog
         v-model:open="changing"
         :group="group"

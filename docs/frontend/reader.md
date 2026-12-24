@@ -18,6 +18,9 @@ pela API.
 | `/biblioteca` | abas biblioteca (por status), favoritos, listas e histórico — exige login |
 | `/listas/:id` | lista feita pelo leitor: obras em ordem, organizar (cada mudança é salva na hora), editar, excluir e tornar pública; as públicas abrem para todos, com link para compartilhar e denúncia |
 | `/convite#código` | aceita o convite para editar uma lista; o código vem depois de `#` para não aparecer nos registros do servidor |
+| `/grupos` | grupos de tradução, com busca e "Só os que sigo". O link no rodapé aparece quando há grupos ou quando o pedido está ligado (`siteParts.groups`, `groupRequests`) |
+| `/grupos/:slug` | página do grupo: obras, lançamentos, equipe, links (com o aviso de sites externos), seguir e denunciar |
+| `/grupos/pedir` | pedido de cadastro de um grupo; só quando ligado no painel |
 | `/pessoas/:id` | perfil público: texto, listas, seguir, bloquear e denunciar. A pessoa liga e escolhe o que mostrar em `/perfil` |
 | `/notificacoes` | capítulos novos das obras em "Lendo" ou favoritas, por dia e obra, respostas a comentários e decisões sobre listas — exige login. A resposta abre `/ler/:id?comentario=`, já na conversa. O sino do cabeçalho (`NotificationBell`) mostra os recentes e atualiza a contagem ao abrir, ao voltar para a aba e a cada 2 min com ela visível |
 | `/perfil` | estatísticas, nome, senha, verificação em duas etapas (`UiTwoFactor`), sugestões (liga e desliga "Para você"), notificações (`NoticeSettings`: sino, push e e-mail por assunto), sessões e "Seus dados" (baixar a cópia, excluir a conta) — exige login |

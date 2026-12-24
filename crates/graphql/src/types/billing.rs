@@ -312,6 +312,10 @@ pub struct SiteParts {
     pub can_donate: bool,
     /// Donations are pretended: no money moves.
     pub donations_test: bool,
+    /// Readers can ask for a group that translates.
+    pub group_requests: bool,
+    /// There are groups that translate to show.
+    pub groups: bool,
 }
 
 impl From<application::donations::SiteParts> for SiteParts {
@@ -322,6 +326,8 @@ impl From<application::donations::SiteParts> for SiteParts {
             can_charge: p.can_charge,
             can_donate: p.can_donate,
             donations_test: p.donations_test,
+            group_requests: p.group_requests,
+            groups: p.groups,
         }
     }
 }

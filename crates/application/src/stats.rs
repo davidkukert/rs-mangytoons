@@ -37,11 +37,12 @@ impl App {
         actor.require(Permission::StatsView)?;
         let days = days.clamp(1, MAX_DAYS);
         let (by_day, mut chapters) = tokio::try_join!(
-            repos::stats::days(&self.db, days, work),
+            repos::stats::days(&self.db, days, work, None),
             repos::stats::chapters(
                 &self.db,
                 days,
                 work,
+                None,
                 if work.is_some() { 5000 } else { MAX_ROWS }
             ),
         )?;

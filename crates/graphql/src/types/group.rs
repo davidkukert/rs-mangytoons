@@ -1,16 +1,16 @@
 use application::{
-    groups::{Member, Membership},
+    groups::{GroupReport, Member, Membership},
     PageRequest,
 };
 use async_graphql::{Context, Object, SimpleObject, ID};
 use domain::{
-    group::{ChapterReview, ScanGroup, WorkSuggestion},
+    group::{ChapterReview, GroupRequest, ScanGroup, WorkSuggestion},
     Permission,
 };
 
 use super::{
     content::{ChapterNode, ImageNode},
-    enums::{GroupRole, GroupStatus, ReviewState, SuggestionStatus},
+    enums::{GroupReason, GroupRole, GroupStatus, ReviewState, SuggestionStatus},
     pagination::Connection,
     work::WorkNode,
 };
@@ -154,7 +154,133 @@ pub struct GroupLimits {
 #[derive(SimpleObject)]
 pub struct WaitingFromGroups {
     pub chapters: i64,
+    /// Works to add.
     pub suggestions: i64,
+    /// Groups people asked for.
+    pub requests: i64,
+    /// Groups with reports.
+    pub reports: i64,
+}
+
+/// Someone who chose to appear on the page of the group.
+#[derive(SimpleObject)]
+pub struct GroupCreditedPerson {
+    pub display_name: String,
+    pub role: GroupRole,
+}
+
+#[derive(SimpleObject)]
+pub struct GroupReadingDay {
+    pub day: chrono::NaiveDate,
+    /// Chapters opened.
+    pub reads: i64,
+    /// Read to the end.
+    pub finishes: i64,
+}
+
+#[derive(SimpleObject)]
+pub struct GroupReadingChapter {
+    pub chapter_id: ID,
+    pub work_title: String,
+    pub display_number: String,
+    pub title: String,
+    pub reads: i64,
+    pub finishes: i64,
+}
+
+/// What was read of the chapters credited to the group. Never who read.
+#[derive(SimpleObject)]
+pub struct GroupStats {
+    /// Oldest first, one for each day.
+    pub days: Vec<GroupReadingDay>,
+    /// The 50 most read.
+    pub chapters: Vec<GroupReadingChapter>,
+}
+
+impl From<application::groups::GroupStats> for GroupStats {
+    fn from(s: application::groups::GroupStats) -> Self {
+        Self {
+            days: s
+                .days
+                .into_iter()
+                .map(|d| GroupReadingDay {
+                    day: d.day,
+                    reads: d.reads,
+                    finishes: d.finishes,
+                })
+                .collect(),
+            chapters: s
+                .chapters
+                .into_iter()
+                .map(|c| GroupReadingChapter {
+                    chapter_id: id_of(c.id),
+                    work_title: c.work_title,
+                    display_number: c.number.to_string(),
+                    title: c.title,
+                    reads: c.reads,
+                    finishes: c.finishes,
+                })
+                .collect(),
+        }
+    }
+}
+
+pub struct GroupReportNode(pub GroupReport);
+
+/// Something wrong with a group, without who said it.
+#[Object(name = "GroupReport")]
+impl GroupReportNode {
+    async fn group(&self, ctx: &Context<'_>) -> GqlResult<Option<GroupNode>> {
+        let found = ctx.app().get_group(ctx.actor(), self.0.group_id).await;
+        Ok(found.gql()?.map(GroupNode))
+    }
+    async fn reason(&self) -> GroupReason {
+        self.0.reason.into()
+    }
+    async fn details(&self) -> &str {
+        &self.0.details
+    }
+    async fn created_at(&self) -> DateTime {
+        self.0.created_at
+    }
+}
+
+pub struct GroupRequestNode(pub GroupRequest);
+
+/// Someone asked for a group of theirs in the site.
+#[Object(name = "GroupRequest")]
+impl GroupRequestNode {
+    async fn id(&self) -> ID {
+        id_of(self.0.id)
+    }
+    async fn name(&self) -> &str {
+        &self.0.name
+    }
+    /// Always https.
+    async fn link(&self) -> Option<&str> {
+        Some(self.0.link.as_str()).filter(|l| !l.is_empty())
+    }
+    async fn note(&self) -> &str {
+        &self.0.note
+    }
+    async fn status(&self) -> SuggestionStatus {
+        self.0.status.into()
+    }
+    async fn answer(&self) -> &str {
+        &self.0.answer
+    }
+    async fn created_at(&self) -> DateTime {
+        self.0.created_at
+    }
+    async fn username(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
+        let user = ctx
+            .loaders()
+            .users
+            .load_one(UserKey(self.0.user_id))
+            .await
+            .map_err(load_err)?;
+        Ok(user.map(|u| u.username))
+    }
 }
 
 pub struct GroupMemberNode(pub Member);
@@ -276,6 +402,49 @@ impl GroupNode {
     }
     async fn created_at(&self) -> DateTime {
         self.0.created_at
+    }
+    async fn follower_count(&self, ctx: &Context<'_>) -> GqlResult<i64> {
+        let (count, _) = ctx
+            .app()
+            .group_followers(ctx.actor(), self.0.id)
+            .await
+            .gql()?;
+        Ok(count)
+    }
+    /// The viewer follows it.
+    async fn following(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let (_, mine) = ctx
+            .app()
+            .group_followers(ctx.actor(), self.0.id)
+            .await
+            .gql()?;
+        Ok(mine)
+    }
+    /// Who chose to appear, leaders first.
+    async fn people(&self, ctx: &Context<'_>) -> GqlResult<Vec<GroupCreditedPerson>> {
+        let list = ctx.app().shown_members(self.0.id).await.gql()?;
+        Ok(list
+            .into_iter()
+            .map(|(display_name, role)| GroupCreditedPerson {
+                display_name,
+                role: role.into(),
+            })
+            .collect())
+    }
+    /// The last `days` (1 to 366). `null` for who is not in it nor has
+    /// `groups.manage`.
+    #[graphql(complexity = "100")]
+    async fn stats(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(default = 30)] days: i32,
+    ) -> GqlResult<Option<GroupStats>> {
+        let stats = ctx
+            .app()
+            .group_stats(ctx.actor(), self.0.id, days)
+            .await
+            .gql()?;
+        Ok(stats.map(Into::into))
     }
     /// Everyone in the group. `null` for who is not in it nor has `groups.manage`.
     async fn team(&self, ctx: &Context<'_>) -> GqlResult<Option<Vec<GroupMemberNode>>> {

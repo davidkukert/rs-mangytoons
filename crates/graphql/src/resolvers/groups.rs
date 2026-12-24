@@ -9,8 +9,11 @@ use crate::{
     scalars::{parse_id, parse_ids, DateTime},
     types::{
         content::ChapterNode,
-        enums::{GroupRole, GroupStatus},
-        group::{GroupNode, ReviewNode, WaitingFromGroups, WorkSuggestionNode},
+        enums::{GroupReason, GroupRole, GroupStatus},
+        group::{
+            GroupNode, GroupReportNode, GroupRequestNode, ReviewNode, WaitingFromGroups,
+            WorkSuggestionNode,
+        },
         pagination::Connection,
     },
 };
@@ -27,6 +30,7 @@ impl GroupQuery {
         ctx: &Context<'_>,
         #[graphql(default, validator(max_length = 80))] search: String,
         status: Option<GroupStatus>,
+        #[graphql(default, desc = "Only the ones the viewer follows.")] followed: bool,
         first: Option<i32>,
         after: Option<String>,
     ) -> GqlResult<Connection<GroupNode>> {
@@ -36,6 +40,7 @@ impl GroupQuery {
                 ctx.actor(),
                 &search,
                 status.map(Into::into),
+                followed,
                 PageRequest::new(first, after),
             )
             .await
@@ -89,11 +94,31 @@ impl GroupQuery {
     }
 
     async fn waiting_from_groups(&self, ctx: &Context<'_>) -> GqlResult<WaitingFromGroups> {
-        let (chapters, suggestions) = ctx.app().waiting_from_groups(ctx.actor()).await.gql()?;
+        let w = ctx.app().waiting_from_groups(ctx.actor()).await.gql()?;
         Ok(WaitingFromGroups {
-            chapters,
-            suggestions,
+            chapters: w.chapters,
+            suggestions: w.suggestions,
+            requests: w.requests,
+            reports: w.reports,
         })
+    }
+
+    /// Requires `groups.manage`.
+    async fn group_reports(&self, ctx: &Context<'_>) -> GqlResult<Vec<GroupReportNode>> {
+        let list = ctx.app().group_reports(ctx.actor()).await.gql()?;
+        Ok(list.into_iter().map(GroupReportNode).collect())
+    }
+
+    /// The ones to answer, the oldest first. Requires `groups.manage`.
+    async fn group_requests(&self, ctx: &Context<'_>) -> GqlResult<Vec<GroupRequestNode>> {
+        let list = ctx.app().group_requests(ctx.actor()).await.gql()?;
+        Ok(list.into_iter().map(GroupRequestNode).collect())
+    }
+
+    /// The latest one of the viewer.
+    async fn my_group_request(&self, ctx: &Context<'_>) -> GqlResult<Option<GroupRequestNode>> {
+        let found = ctx.app().my_group_request(ctx.actor()).await.gql()?;
+        Ok(found.map(GroupRequestNode))
     }
 }
 
@@ -394,5 +419,73 @@ impl GroupMutation {
             .answer_work_suggestion(ctx.actor(), id, work, &answer)
             .await;
         Ok(WorkSuggestionNode(made.gql()?))
+    }
+
+    /// Who follows hears of every new chapter of the group.
+    async fn follow_group(&self, ctx: &Context<'_>, id: ID, follow: bool) -> GqlResult<GroupNode> {
+        let id = parse_id(&id, "id")?;
+        let group = ctx.app().follow_group(ctx.actor(), id, follow).await;
+        Ok(GroupNode(group.gql()?))
+    }
+
+    async fn report_group(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        reason: GroupReason,
+        #[graphql(default, validator(max_length = 500))] details: String,
+    ) -> GqlResult<bool> {
+        let id = parse_id(&id, "id")?;
+        let app = ctx.app();
+        app.report_group(ctx.actor(), id, reason.into(), &details)
+            .await
+            .gql()?;
+        Ok(true)
+    }
+
+    /// Everything said of the group was seen to. Requires `groups.manage`.
+    async fn close_group_reports(&self, ctx: &Context<'_>, id: ID) -> GqlResult<bool> {
+        let id = parse_id(&id, "id")?;
+        ctx.app().close_group_reports(ctx.actor(), id).await.gql()?;
+        Ok(true)
+    }
+
+    /// Whether readers can ask for a group (`siteParts.groupRequests`).
+    /// Requires `groups.manage`.
+    async fn open_group_requests(&self, ctx: &Context<'_>, open: bool) -> GqlResult<bool> {
+        ctx.app()
+            .open_group_requests(ctx.actor(), open)
+            .await
+            .gql()?;
+        Ok(open)
+    }
+
+    /// Asks for a group of the viewer. One at a time.
+    async fn request_group(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(max_length = 80))] name: String,
+        #[graphql(default, validator(max_length = 300))] link: String,
+        #[graphql(validator(max_length = 1000))] note: String,
+    ) -> GqlResult<GroupRequestNode> {
+        let made = ctx.app().request_group(ctx.actor(), &name, &link, &note);
+        Ok(GroupRequestNode(made.await.gql()?))
+    }
+
+    /// Accepting makes the group, led by who asked, and returns it; refusing
+    /// needs an `answer`. Requires `groups.manage`.
+    async fn answer_group_request(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        accept: bool,
+        #[graphql(default, validator(max_length = 1000))] answer: String,
+    ) -> GqlResult<Option<GroupNode>> {
+        let id = parse_id(&id, "id")?;
+        let group = ctx
+            .app()
+            .answer_group_request(ctx.actor(), id, accept, &answer)
+            .await;
+        Ok(group.gql()?.map(GroupNode))
     }
 }

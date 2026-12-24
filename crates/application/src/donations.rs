@@ -16,6 +16,8 @@ pub struct SiteParts {
     pub can_charge: bool,
     pub can_donate: bool,
     pub donations_test: bool,
+    pub group_requests: bool,
+    pub groups: bool,
 }
 
 fn provider_error(e: String) -> AppError {
@@ -33,6 +35,8 @@ impl App {
             can_charge: self.payments.available(),
             can_donate,
             donations_test: self.donations.pretends(),
+            group_requests: repos::groups::requests_open(&self.db).await?,
+            groups: repos::groups::any_shown(&self.db).await?,
         })
     }
 

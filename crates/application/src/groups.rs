@@ -6,15 +6,17 @@ use chrono::Utc;
 use domain::{
     content::{Chapter, ChapterStatus, MediaKind},
     group::{
-        is_public_url, ChapterReview, GroupDraft, GroupRole, GroupStatus, ReviewState, ScanGroup,
-        SuggestionStatus, WorkSuggestion, DECLARATION, MAX_CREDITS, MAX_MEMBERS,
+        is_public_url, ChapterReview, GroupDraft, GroupReason, GroupRequest, GroupRole,
+        GroupStatus, ReviewState, ScanGroup, SuggestionStatus, WorkSuggestion, DECLARATION,
+        MAX_CREDITS, MAX_MEMBERS,
     },
     notification::NotificationKind,
     validation::validate_len,
     Permission, Timestamp,
 };
 use infrastructure::repos;
-pub use infrastructure::repos::groups::{Member, Membership};
+pub use infrastructure::repos::groups::{GroupReport, Member, Membership};
+use infrastructure::repos::stats::{ChapterReading, ReadingDay};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -42,6 +44,21 @@ fn taken(e: infrastructure::db::SqlxError) -> AppError {
     }
 }
 
+pub struct Waiting {
+    pub chapters: i64,
+    pub suggestions: i64,
+    pub requests: i64,
+    /// Groups with reports.
+    pub reports: i64,
+}
+
+/// What was read of the chapters of a group. Never who read.
+pub struct GroupStats {
+    pub days: Vec<ReadingDay>,
+    /// The most read.
+    pub chapters: Vec<ChapterReading>,
+}
+
 impl App {
     /// By name. Readers see the active and the closed ones; asking for a
     /// status requires `groups.manage`.
@@ -50,8 +67,10 @@ impl App {
         actor: &Actor,
         search: &str,
         status: Option<GroupStatus>,
+        followed: bool,
         page: PageRequest,
     ) -> AppResult<Page<ScanGroup>> {
+        let by = followed.then(|| actor.require_user()).transpose()?;
         if status.is_some() {
             actor.require(Permission::GroupsManage)?;
         }
@@ -63,8 +82,8 @@ impl App {
         let size = page.size()?;
         let after = page.cursor::<NameCursor>()?.map(|c| (c.0, c.1));
         let (rows, total) = tokio::try_join!(
-            repos::groups::list(&self.db, search, &statuses, after, size + 1),
-            repos::groups::count(&self.db, search, &statuses),
+            repos::groups::list(&self.db, search, &statuses, by, after, size + 1),
+            repos::groups::count(&self.db, search, &statuses, by),
         )?;
         Ok(Page::from_rows(
             rows,
@@ -178,7 +197,7 @@ impl App {
             ));
         }
         let kind = NotificationKind::GroupInvite;
-        repos::groups::notify(&mut *tx, &[user], group, kind, "", "").await?;
+        repos::groups::notify(&mut *tx, &[user], Some(group), kind, "", "").await?;
         self.audit_member(&mut tx, actor, &found, user, "group.member_invited", role)
             .await?;
         tx.commit().await?;
@@ -651,13 +670,20 @@ impl App {
         ))
     }
 
-    /// What waits for the team of the site: chapters and suggested works.
-    pub async fn waiting_from_groups(&self, actor: &Actor) -> AppResult<(i64, i64)> {
+    /// What waits for the team of the site.
+    pub async fn waiting_from_groups(&self, actor: &Actor) -> AppResult<Waiting> {
         actor.require(Permission::GroupsManage)?;
-        Ok(tokio::try_join!(
+        let (chapters, suggestions, (requests, reports)) = tokio::try_join!(
             repos::groups::count_to_review(&self.db),
             repos::groups::count_suggestions(&self.db),
-        )?)
+            repos::groups::count_requests(&self.db),
+        )?;
+        Ok(Waiting {
+            chapters,
+            suggestions,
+            requests,
+            reports,
+        })
     }
 
     pub async fn reviews_of_chapters(&self, ids: &[Uuid]) -> AppResult<Vec<ChapterReview>> {
@@ -806,7 +832,15 @@ impl App {
             repos::groups::assign_works(&mut *tx, made.group_id, &[w], Some(me)).await?;
         }
         let people = repos::groups::to_warn(&mut *tx, made.group_id, by).await?;
-        repos::groups::notify(&mut *tx, &people, made.group_id, kind, &made.title, answer).await?;
+        repos::groups::notify(
+            &mut *tx,
+            &people,
+            Some(made.group_id),
+            kind,
+            &made.title,
+            answer,
+        )
+        .await?;
         audit::record(
             &mut *tx,
             actor,
@@ -818,6 +852,231 @@ impl App {
         .await?;
         tx.commit().await?;
         Ok(made)
+    }
+
+    // ----- readers -------------------------------------------------------------------
+
+    /// A group readers see, for what they do with it.
+    async fn open_group(&self, id: Uuid) -> AppResult<ScanGroup> {
+        repos::groups::find(&self.db, id)
+            .await?
+            .filter(|g| g.status != GroupStatus::Suspended)
+            .ok_or(AppError::NotFound("group"))
+    }
+
+    /// Who follows hears of every new chapter of the group.
+    pub async fn follow_group(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        follow: bool,
+    ) -> AppResult<ScanGroup> {
+        let me = actor.require_user()?;
+        let group = self.open_group(id).await?;
+        repos::groups::set_follow(&self.db, id, me, follow).await?;
+        Ok(group)
+    }
+
+    /// `(how many follow it, the viewer does)`.
+    pub async fn group_followers(&self, actor: &Actor, id: Uuid) -> AppResult<(i64, bool)> {
+        Ok(repos::groups::followers(&self.db, id, actor.user_id).await?)
+    }
+
+    /// Who chose to appear on the page of the group.
+    pub async fn shown_members(&self, id: Uuid) -> AppResult<Vec<(String, GroupRole)>> {
+        Ok(repos::groups::shown_members(&self.db, id).await?)
+    }
+
+    pub async fn report_group(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        reason: GroupReason,
+        details: &str,
+    ) -> AppResult<()> {
+        let me = actor.require_user()?;
+        let details = details.trim();
+        validate_len("details", details, 0, 500)?;
+        self.rate_limiter
+            .hit(&format!("report:{me}"), policy::REPORTS_PER_USER)?;
+        self.open_group(id).await?;
+        repos::groups::report(&self.db, id, me, reason, details).await?;
+        Ok(())
+    }
+
+    /// Open reports, the oldest first, without who made them.
+    pub async fn group_reports(&self, actor: &Actor) -> AppResult<Vec<GroupReport>> {
+        actor.require(Permission::GroupsManage)?;
+        Ok(repos::groups::reports(&self.db).await?)
+    }
+
+    /// Everything said of a group was seen to.
+    pub async fn close_group_reports(&self, actor: &Actor, id: Uuid) -> AppResult<()> {
+        actor.require(Permission::GroupsManage)?;
+        let mut tx = self.db.begin().await?;
+        let count = repos::groups::close_reports(&mut *tx, id).await?;
+        if count > 0 {
+            audit::record(
+                &mut *tx,
+                actor,
+                "group.reports_closed",
+                "group",
+                Some(id),
+                json!({ "count": count }),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    /// What was read, for the people of the group and `groups.manage`.
+    pub async fn group_stats(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        days: i32,
+    ) -> AppResult<Option<GroupStats>> {
+        if !actor.works_in(id) && !actor.has(Permission::GroupsManage) {
+            return Ok(None);
+        }
+        let days = days.clamp(1, crate::stats::MAX_DAYS);
+        let (by_day, chapters) = tokio::try_join!(
+            repos::stats::days(&self.db, days, None, Some(id)),
+            repos::stats::chapters(&self.db, days, None, Some(id), 50),
+        )?;
+        Ok(Some(GroupStats {
+            days: by_day,
+            chapters,
+        }))
+    }
+
+    // ----- asking for a group ----------------------------------------------------------
+
+    pub async fn open_group_requests(&self, actor: &Actor, open: bool) -> AppResult<()> {
+        actor.require(Permission::GroupsManage)?;
+        let mut tx = self.db.begin().await?;
+        if repos::groups::open_requests(&mut *tx, open).await? {
+            audit::record(
+                &mut *tx,
+                actor,
+                "group.requests_toggled",
+                "settings",
+                None,
+                json!({ "open": open }),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn request_group(
+        &self,
+        actor: &Actor,
+        name: &str,
+        link: &str,
+        note: &str,
+    ) -> AppResult<GroupRequest> {
+        let me = actor.require_user()?;
+        if !repos::groups::requests_open(&self.db).await? {
+            return Err(AppError::NotFound("group requests"));
+        }
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        let (link, note) = (link.trim(), note.trim());
+        let mut errs = domain::error::Validator::new();
+        errs.add(validate_len("name", &name, 2, 80));
+        errs.add(validate_len("note", note, 10, 1000));
+        errs.check(
+            link.is_empty() || is_public_url(link),
+            "link",
+            "must be a complete https address",
+        );
+        errs.finish()?;
+        self.rate_limiter.hit(
+            &format!("group-request:{me}"),
+            policy::GROUP_REQUESTS_PER_USER,
+        )?;
+        repos::groups::request(&self.db, domain::new_id(), me, (&name, link, note))
+            .await?
+            .ok_or_else(|| AppError::Conflict("a request already waits for an answer".into()))
+    }
+
+    pub async fn my_group_request(&self, actor: &Actor) -> AppResult<Option<GroupRequest>> {
+        match actor.user_id {
+            Some(me) => Ok(repos::groups::latest_request(&self.db, me).await?),
+            None => Ok(None),
+        }
+    }
+
+    pub async fn group_requests(&self, actor: &Actor) -> AppResult<Vec<GroupRequest>> {
+        actor.require(Permission::GroupsManage)?;
+        Ok(repos::groups::waiting_requests(&self.db).await?)
+    }
+
+    /// Accepting makes the group, led by who asked. Refusing needs a reason.
+    pub async fn answer_group_request(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        accept: bool,
+        answer: &str,
+    ) -> AppResult<Option<ScanGroup>> {
+        let me = actor.require(Permission::GroupsManage)?;
+        let answer = answer.trim();
+        validate_len("answer", answer, if accept { 0 } else { 5 }, 1000)?;
+        let status = if accept {
+            SuggestionStatus::Accepted
+        } else {
+            SuggestionStatus::Refused
+        };
+        let mut tx = self.db.begin().await?;
+        let asked = repos::groups::answer_request(&mut *tx, id, status, answer)
+            .await?
+            .ok_or_else(|| AppError::Conflict("it was already answered".into()))?;
+        let to = [asked.user_id];
+        if !accept {
+            let kind = NotificationKind::GroupRefused;
+            repos::groups::notify(&mut *tx, &to, None, kind, &asked.name, answer).await?;
+            audit::record(
+                &mut *tx,
+                actor,
+                "group.request_refused",
+                "user",
+                Some(asked.user_id),
+                json!({ "name": asked.name, "answer": answer }),
+            )
+            .await?;
+            tx.commit().await?;
+            return Ok(None);
+        }
+        let mut draft = GroupDraft {
+            slug: String::new(),
+            name: asked.name.clone(),
+            description: String::new(),
+            links: Vec::new(),
+            donation_url: String::new(),
+        };
+        draft.normalize_and_validate()?;
+        let group = repos::groups::upsert(&mut *tx, domain::new_id(), &draft, Some(me))
+            .await
+            .map_err(taken)?;
+        repos::groups::link_request(&mut *tx, id, group.id).await?;
+        repos::groups::invite(&mut *tx, group.id, asked.user_id, GroupRole::Leader, me).await?;
+        repos::groups::join(&mut *tx, group.id, asked.user_id).await?;
+        let kind = NotificationKind::GroupCreated;
+        repos::groups::notify(&mut *tx, &to, Some(group.id), kind, "", answer).await?;
+        audit::record(
+            &mut *tx,
+            actor,
+            "group.created",
+            "group",
+            Some(group.id),
+            json!({ "name": group.name, "slug": group.slug, "askedBy": asked.user_id }),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(Some(group))
     }
 
     /// Replaces who is credited in the chapters; without groups, nobody is.
@@ -902,6 +1161,14 @@ pub(crate) async fn tell_group(
 ) -> AppResult<()> {
     let subject = repos::groups::chapter_subject(&mut *db, review.chapter_id).await?;
     let people = repos::groups::to_warn(&mut *db, review.group_id, review.submitted_by).await?;
-    repos::groups::notify(&mut *db, &people, review.group_id, kind, &subject, note).await?;
+    repos::groups::notify(
+        &mut *db,
+        &people,
+        Some(review.group_id),
+        kind,
+        &subject,
+        note,
+    )
+    .await?;
     Ok(())
 }

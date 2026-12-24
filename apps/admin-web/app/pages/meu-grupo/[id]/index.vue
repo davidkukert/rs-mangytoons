@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpen, FileText, Users } from 'lucide-vue-next'
+import { BookOpen, ChartColumn, FileText, Users } from 'lucide-vue-next'
 import { GROUP, GROUP_LIMITS } from '~/graphql/operations'
 import { megabytes, type GroupFull, type GroupLimits } from '~/utils/groups'
 
@@ -10,6 +10,7 @@ const tab = ref<string>('obras')
 const TABS: UiTab[] = [
   { value: 'obras', label: 'Obras', icon: BookOpen },
   { value: 'equipe', label: 'Equipe', icon: Users },
+  { value: 'leituras', label: 'Leituras', icon: ChartColumn },
   ...(mine.leader ? [{ value: 'pagina', label: 'Página', icon: FileText }] : []),
 ]
 const detail = useAsync(async () => (await useApi().request<{ group: GroupFull }>(GROUP, { id: mine.id })).group, { immediate: mine.leader })
@@ -43,6 +44,9 @@ const limits = useAsync(async () => (await useApi().request<{ group: { limits: G
           :group-id="mine.id"
           :leader="mine.leader"
         />
+      </template>
+      <template #leituras>
+        <GroupStats :group-id="mine.id" />
       </template>
       <template #pagina>
         <StateBlock

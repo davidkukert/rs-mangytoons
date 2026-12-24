@@ -17,6 +17,12 @@ Grupos de tradução (scanlators).
 - **Envio e revisão:** o grupo declara que tem autorização e envia um ou vários capítulos. Em
   **Grupos → Revisão**, a equipe do site aprova ou devolve dizendo o que ajustar, e o grupo é avisado.
   Grupos de confiança publicam e agendam sem revisão.
+- **Leitor e aplicativo:** lista e página dos grupos, com obras, lançamentos, equipe (só quem escolheu
+  aparecer) e links; filtro “Traduzido por” no catálogo; seguir um grupo avisa de cada capítulo novo, uma
+  vez só para quem já acompanha a obra; denunciar um grupo.
+- **Pedido de cadastro:** formulário para o leitor pedir um grupo, com fila em **Grupos → Revisão**.
+  Começa **desligado**; ligue em “Receber pedidos”.
+- **Leituras do grupo:** o grupo vê as somas dos capítulos dele, nunca quem leu.
 - **Limites por grupo:** espaço (5 GB) e capítulos por dia (20), que podem ser mudados em cada um.
 - **Obras sugeridas:** o grupo sugere, a equipe do site aceita ou recusa com um motivo.
 

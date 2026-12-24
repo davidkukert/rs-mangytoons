@@ -57,6 +57,30 @@ pub struct ChapterReview {
     pub decided_at: Option<Timestamp>,
 }
 
+text_enum! {
+    /// Why someone reported a group.
+    pub enum GroupReason {
+        Link => "link",
+        Impersonation => "impersonation",
+        Content => "content",
+        Other => "other",
+    }
+}
+
+/// Someone asks for a group of theirs in the site.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct GroupRequest {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub name: String,
+    pub link: String,
+    pub note: String,
+    pub status: SuggestionStatus,
+    pub answer: String,
+    pub created_at: Timestamp,
+}
+
 /// A work a group would like to translate.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]

@@ -42,8 +42,8 @@ pub(super) fn enqueue_push(topic: NotificationTopic) -> String {
     )
 }
 
-/// Notifies everyone who reads or favorited the chapter's work and did not
-/// mute it. Does nothing while the work itself is hidden from readers.
+/// Notifies, once each, everyone who reads or favorited the chapter's work or
+/// follows a group that translated it, and did not mute the work. Does nothing while the work itself is hidden from readers.
 pub async fn notify_followers<'e>(
     db: impl PgExecutor<'e>,
     work_id: Uuid,
@@ -55,7 +55,10 @@ pub async fn notify_followers<'e>(
         "WITH n AS (INSERT INTO notifications (user_id, work_id, chapter_id, in_bell) \
          SELECT f.user_id, w.id, $2, {bell} FROM works w \
          JOIN (SELECT user_id FROM library_entries WHERE work_id = $1 AND status = 'reading' \
-               UNION SELECT user_id FROM favorites WHERE work_id = $1) f ON true \
+               UNION SELECT user_id FROM favorites WHERE work_id = $1 \
+               UNION SELECT gf.user_id FROM group_follows gf \
+                 JOIN chapter_groups cg ON cg.group_id = gf.group_id AND cg.chapter_id = $2 \
+                 JOIN scan_groups g ON g.id = gf.group_id AND g.status <> 'suspended') f ON true \
          WHERE w.id = $1 AND {VISIBLE_WORK} \
            AND NOT EXISTS (SELECT 1 FROM notification_mutes m WHERE m.user_id = f.user_id AND m.work_id = $1) AND {any} \
          ON CONFLICT (chapter_id, user_id) DO NOTHING RETURNING id, user_id) {push}"

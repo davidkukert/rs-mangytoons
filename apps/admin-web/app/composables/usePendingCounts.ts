@@ -20,11 +20,11 @@ export function usePendingCounts() {
       counts.value = {}
       return
     }
-    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number, pendingProfileCount?: number, waitingClaimCount?: number, waitingFromGroups?: { chapters: number, suggestions: number } }>(PENDING_COUNTS, { reports, comments, claims, groups }).catch(() => null)
+    const d = await api.request<{ openReportCount?: number, pendingCommentCount?: number, pendingListCount?: number, pendingProfileCount?: number, waitingClaimCount?: number, waitingFromGroups?: { chapters: number, suggestions: number, requests: number, reports: number } }>(PENDING_COUNTS, { reports, comments, claims, groups }).catch(() => null)
     if (!d) return
     const [relatos, comentarios, listas, perfis] = [d.openReportCount ?? 0, d.pendingCommentCount ?? 0, d.pendingListCount ?? 0, d.pendingProfileCount ?? 0]
     const sent = d.waitingFromGroups
-    counts.value = { '/grupos': (sent?.chapters ?? 0) + (sent?.suggestions ?? 0), '/direitos-autorais': d.waitingClaimCount ?? 0, '/relatos': relatos + comentarios + listas + perfis, relatos, comentarios, listas, perfis }
+    counts.value = { '/grupos': sent ? sent.chapters + sent.suggestions + sent.requests + sent.reports : 0, '/direitos-autorais': d.waitingClaimCount ?? 0, '/relatos': relatos + comentarios + listas + perfis, relatos, comentarios, listas, perfis }
   }
   return { counts, refresh }
 }

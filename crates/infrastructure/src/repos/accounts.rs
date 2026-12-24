@@ -34,6 +34,7 @@ pub async fn export<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<ser
           ('denuncias', (SELECT jsonb_agg(d.x) FROM ( \
                SELECT jsonb_build_object('sobre', 'comentario', 'motivo', reason, 'em', created_at) AS x FROM comment_reports WHERE user_id = $1 \
                UNION ALL SELECT jsonb_build_object('sobre', 'lista', 'motivo', reason, 'em', created_at) FROM list_reports WHERE user_id = $1 \
+               UNION ALL SELECT jsonb_build_object('sobre', 'grupo', 'motivo', reason, 'texto', details, 'em', created_at) FROM group_reports WHERE user_id = $1 \
                UNION ALL SELECT jsonb_build_object('sobre', 'perfil', 'motivo', reason, 'em', created_at) FROM profile_reports WHERE user_id = $1) d)), \
           ('perfil_publico', (SELECT jsonb_agg(jsonb_build_object('ligado', p.is_public, 'texto', p.bio, 'mostra_listas', p.show_lists, 'mostra_desde_quando', p.show_since)) \
              FROM profiles p WHERE p.user_id = $1)), \
@@ -41,6 +42,10 @@ pub async fn export<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<ser
              FROM follows f JOIN users u ON u.id = f.user_id WHERE f.follower_id = $1)), \
           ('grupos_de_traducao', (SELECT jsonb_agg(jsonb_build_object('grupo', g.name, 'papel', m.role, 'desde', m.joined_at, 'aparece_na_pagina', m.shown) ORDER BY m.created_at) \
              FROM group_members m JOIN scan_groups g ON g.id = m.group_id WHERE m.user_id = $1)), \
+          ('segue_grupos', (SELECT jsonb_agg(jsonb_build_object('grupo', g.name, 'desde', f.created_at) ORDER BY f.created_at) \
+             FROM group_follows f JOIN scan_groups g ON g.id = f.group_id WHERE f.user_id = $1)), \
+          ('pedidos_de_grupo', (SELECT jsonb_agg(jsonb_build_object('nome', name, 'endereco', link, 'texto', note, 'situacao', status, 'em', created_at) ORDER BY created_at) \
+             FROM group_requests WHERE user_id = $1)), \
           ('bloqueou', (SELECT jsonb_agg(jsonb_build_object('nome', u.display_name, 'desde', b.created_at) ORDER BY b.created_at) \
              FROM user_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = $1)), \
           ('escolhas_de_avisos', (SELECT jsonb_agg(jsonb_build_object('assunto', topic, 'onde', channel, 'ligado', enabled)) \

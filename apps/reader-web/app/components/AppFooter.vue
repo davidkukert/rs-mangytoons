@@ -29,6 +29,10 @@ const year = new Date().getFullYear()
         <NuxtLink to="/calendario">Calendário</NuxtLink>
         <NuxtLink to="/colecoes">Coleções</NuxtLink>
         <NuxtLink
+          v-if="parts.groups || parts.groupRequests"
+          to="/grupos"
+        >Grupos de tradução</NuxtLink>
+        <NuxtLink
           v-if="app"
           to="/aplicativo"
         >Aplicativo Android</NuxtLink>

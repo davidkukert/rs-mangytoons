@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use domain::{
     content::Chapter,
     group::{
-        ChapterReview, GroupDraft, GroupRole, GroupStatus, ScanGroup, Seat, SuggestionStatus,
-        WorkSuggestion,
+        ChapterReview, GroupDraft, GroupReason, GroupRequest, GroupRole, GroupStatus, ScanGroup,
+        Seat, SuggestionStatus, WorkSuggestion,
     },
     notification::NotificationKind,
     Timestamp,
@@ -27,6 +27,7 @@ pub async fn list<'e>(
     db: impl PgExecutor<'e>,
     search: &str,
     statuses: &[&str],
+    followed_by: Option<Uuid>,
     after: Option<(String, Uuid)>,
     limit: i64,
 ) -> sqlx::Result<Vec<ScanGroup>> {
@@ -34,6 +35,7 @@ pub async fn list<'e>(
         "SELECT {GROUP_COLUMNS} FROM scan_groups g WHERE g.status = ANY($1) \
            AND search_fold(g.name) LIKE '%' || search_fold($2) || '%' \
            AND ($3::text IS NULL OR (lower(g.name), g.id) > ($3, $4)) \
+           AND ($6::uuid IS NULL OR EXISTS (SELECT 1 FROM group_follows f WHERE f.group_id = g.id AND f.user_id = $6)) \
          ORDER BY lower(g.name), g.id LIMIT $5"
     )))
     .bind(statuses)
@@ -41,6 +43,7 @@ pub async fn list<'e>(
     .bind(after.as_ref().map(|a| a.0.clone()))
     .bind(after.map(|a| a.1).unwrap_or_default())
     .bind(limit)
+    .bind(followed_by)
     .fetch_all(db)
     .await
 }
@@ -49,13 +52,16 @@ pub async fn count<'e>(
     db: impl PgExecutor<'e>,
     search: &str,
     statuses: &[&str],
+    followed_by: Option<Uuid>,
 ) -> sqlx::Result<i64> {
     sqlx::query_scalar(
         "SELECT count(*) FROM scan_groups g WHERE g.status = ANY($1) \
-           AND search_fold(g.name) LIKE '%' || search_fold($2) || '%'",
+           AND search_fold(g.name) LIKE '%' || search_fold($2) || '%' \
+           AND ($3::uuid IS NULL OR EXISTS (SELECT 1 FROM group_follows f WHERE f.group_id = g.id AND f.user_id = $3))",
     )
     .bind(statuses)
     .bind(search)
+    .bind(followed_by)
     .fetch_one(db)
     .await
 }
@@ -469,7 +475,7 @@ pub async fn set_shown<'e>(
 pub async fn notify<'e>(
     db: impl PgExecutor<'e>,
     users: &[Uuid],
-    group: Uuid,
+    group: Option<Uuid>,
     kind: NotificationKind,
     subject: &str,
     note: &str,
@@ -868,4 +874,204 @@ pub async fn answer_suggestion<'e>(
     .fetch_optional(db)
     .await?;
     Ok(row.map(|r| (r.s, r.suggested_by)))
+}
+
+// ----- readers -----------------------------------------------------------------
+
+pub async fn set_follow<'e>(
+    db: impl PgExecutor<'e>,
+    group: Uuid,
+    user: Uuid,
+    follow: bool,
+) -> sqlx::Result<()> {
+    sqlx::query(if follow {
+        "INSERT INTO group_follows (group_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"
+    } else {
+        "DELETE FROM group_follows WHERE group_id = $1 AND user_id = $2"
+    })
+    .bind(group)
+    .bind(user)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+/// `(how many follow it, the user does)`.
+pub async fn followers<'e>(
+    db: impl PgExecutor<'e>,
+    group: Uuid,
+    user: Option<Uuid>,
+) -> sqlx::Result<(i64, bool)> {
+    sqlx::query_as(
+        "SELECT count(*), COALESCE(bool_or(user_id = $2), false) FROM group_follows WHERE group_id = $1",
+    )
+    .bind(group)
+    .bind(user)
+    .fetch_one(db)
+    .await
+}
+
+/// Who chose to appear on its page, leaders first.
+pub async fn shown_members<'e>(
+    db: impl PgExecutor<'e>,
+    group: Uuid,
+) -> sqlx::Result<Vec<(String, GroupRole)>> {
+    sqlx::query_as(
+        "SELECT u.display_name, m.role FROM group_members m JOIN users u ON u.id = m.user_id \
+         WHERE m.group_id = $1 AND m.joined_at IS NOT NULL AND m.shown AND u.status = 'active' AND u.deleted_at IS NULL \
+         ORDER BY m.role <> 'leader', lower(u.display_name)",
+    )
+    .bind(group)
+    .fetch_all(db)
+    .await
+}
+
+/// Reporting again replaces what the person said.
+pub async fn report<'e>(
+    db: impl PgExecutor<'e>,
+    group: Uuid,
+    user: Uuid,
+    reason: GroupReason,
+    details: &str,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "INSERT INTO group_reports (group_id, user_id, reason, details) VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (group_id, user_id) DO UPDATE SET reason = $3, details = $4, created_at = now()",
+    )
+    .bind(group)
+    .bind(user)
+    .bind(reason)
+    .bind(details)
+    .execute(db)
+    .await
+    .map(|_| ())
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct GroupReport {
+    pub group_id: Uuid,
+    pub reason: GroupReason,
+    pub details: String,
+    pub created_at: Timestamp,
+}
+
+/// Never says who reported.
+pub async fn reports<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Vec<GroupReport>> {
+    sqlx::query_as(
+        "SELECT group_id, reason, details, created_at FROM group_reports ORDER BY created_at LIMIT 200",
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn close_reports<'e>(db: impl PgExecutor<'e>, group: Uuid) -> sqlx::Result<u64> {
+    sqlx::query("DELETE FROM group_reports WHERE group_id = $1")
+        .bind(group)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected())
+}
+
+// ----- asking for a group --------------------------------------------------------
+
+pub async fn requests_open<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<bool> {
+    sqlx::query_scalar("SELECT group_requests FROM site_settings")
+        .fetch_one(db)
+        .await
+}
+
+/// Readers have a group to see.
+pub async fn any_shown<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<bool> {
+    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM scan_groups WHERE status <> 'suspended')")
+        .fetch_one(db)
+        .await
+}
+
+/// `false` when it was already so.
+pub async fn open_requests<'e>(db: impl PgExecutor<'e>, open: bool) -> sqlx::Result<bool> {
+    sqlx::query("UPDATE site_settings SET group_requests = $1 WHERE group_requests <> $1")
+        .bind(open)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected() > 0)
+}
+
+const REQUEST_COLUMNS: &str = "id, user_id, name, link, note, status, answer, created_at";
+
+/// `None` when the person already waits for an answer.
+pub async fn request<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    user: Uuid,
+    text: (&str, &str, &str),
+) -> sqlx::Result<Option<GroupRequest>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "INSERT INTO group_requests (id, user_id, name, link, note) VALUES ($1, $2, $3, $4, $5) \
+         ON CONFLICT DO NOTHING RETURNING {REQUEST_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(user)
+    .bind(text.0)
+    .bind(text.1)
+    .bind(text.2)
+    .fetch_optional(db)
+    .await
+}
+
+/// The latest of a person.
+pub async fn latest_request<'e>(
+    db: impl PgExecutor<'e>,
+    user: Uuid,
+) -> sqlx::Result<Option<GroupRequest>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {REQUEST_COLUMNS} FROM group_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1"
+    )))
+    .bind(user)
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn waiting_requests<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Vec<GroupRequest>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {REQUEST_COLUMNS} FROM group_requests WHERE status = 'waiting' ORDER BY created_at LIMIT 100"
+    )))
+    .fetch_all(db)
+    .await
+}
+
+/// `(requests, reported groups)` that wait.
+pub async fn count_requests<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<(i64, i64)> {
+    sqlx::query_as(
+        "SELECT (SELECT count(*) FROM group_requests WHERE status = 'waiting'), \
+           (SELECT count(DISTINCT group_id) FROM group_reports)",
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// `None` when it was already answered.
+pub async fn answer_request<'e>(
+    db: impl PgExecutor<'e>,
+    id: Uuid,
+    status: SuggestionStatus,
+    answer: &str,
+) -> sqlx::Result<Option<GroupRequest>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "UPDATE group_requests SET status = $2, answer = $3, decided_at = now() \
+         WHERE id = $1 AND status = 'waiting' RETURNING {REQUEST_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(status)
+    .bind(answer)
+    .fetch_optional(db)
+    .await
+}
+
+pub async fn link_request<'e>(db: impl PgExecutor<'e>, id: Uuid, group: Uuid) -> sqlx::Result<()> {
+    sqlx::query("UPDATE group_requests SET group_id = $2 WHERE id = $1")
+        .bind(id)
+        .bind(group)
+        .execute(db)
+        .await
+        .map(|_| ())
 }

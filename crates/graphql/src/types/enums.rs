@@ -198,6 +198,9 @@ pub enum NotificationKind {
     GroupWorkRefused,
     /// Something of the group is off the air for copyright.
     GroupTakenDown,
+    /// About the group the reader asked for: `subject` is its name.
+    GroupCreated,
+    GroupRefused,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -215,6 +218,18 @@ pub enum SuggestionStatus {
     Waiting,
     Accepted,
     Refused,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::group::GroupReason")]
+pub enum GroupReason {
+    /// A link goes somewhere dangerous or deceiving.
+    Link,
+    /// Pretends to be another group.
+    Impersonation,
+    /// Its name, description or image.
+    Content,
+    Other,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

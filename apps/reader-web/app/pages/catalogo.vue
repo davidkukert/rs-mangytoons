@@ -24,6 +24,8 @@ const without = computed(() => asList(route.query.sem).filter(id => UUID.test(id
 const tags = computed(() => asList(route.query.tag).filter(id => UUID.test(id)))
 const creator = computed(() => (typeof route.query.autor === 'string' && UUID.test(route.query.autor) ? route.query.autor : undefined))
 
+const group = computed(() => (typeof route.query.grupo === 'string' && UUID.test(route.query.grupo) ? route.query.grupo : ''))
+
 function setQuery(patch: Record<string, string | string[] | undefined>) {
   const merged = { ...route.query, ...patch }
   const query = Object.fromEntries(
@@ -50,7 +52,7 @@ watch(() => route.query.q, (q) => {
   if (q === undefined && search.value.trim()) search.value = ''
 })
 
-const taxonomies = useAsync(() => api.request<{ genres: Term[], tags: Term[] }>(TAXONOMIES))
+const taxonomies = useAsync(() => api.request<{ genres: Term[], tags: Term[], groups: { nodes: { id: string, name: string }[] } }>(TAXONOMIES))
 const creatorInfo = useAsync(
   () => creator.value ? api.request<{ creator: { id: string, name: string } | null }>(CREATOR_NAME, { id: creator.value }).catch(() => null) : Promise.resolve(null),
   { watch: [creator] },
@@ -70,6 +72,7 @@ const filter = computed(() => ({
   withoutGenreIds: without.value.length ? without.value : undefined,
   tagIds: tags.value.length ? tags.value : undefined,
   creatorId: creator.value,
+  groupId: group.value || undefined,
 }))
 
 // the same one while the person filters
@@ -105,8 +108,8 @@ async function loadMore() {
   }
 }
 
-const hasFilters = computed(() => !!(filter.value.search || types.value.length || statuses.value.length || genres.value.length || without.value.length || tags.value.length || creator.value))
-const filterCount = computed(() => types.value.length + statuses.value.length + genres.value.length + without.value.length + tags.value.length + (creator.value ? 1 : 0) + (filter.value.search ? 1 : 0))
+const hasFilters = computed(() => !!(filter.value.search || types.value.length || statuses.value.length || genres.value.length || without.value.length || tags.value.length || creator.value || group.value))
+const filterCount = computed(() => types.value.length + statuses.value.length + genres.value.length + without.value.length + tags.value.length + (creator.value ? 1 : 0) + (group.value ? 1 : 0) + (filter.value.search ? 1 : 0))
 
 function clearSearch() {
   search.value = ''
@@ -115,11 +118,12 @@ function clearSearch() {
 
 function clearAll() {
   search.value = ''
-  setQuery({ q: undefined, tipo: undefined, status: undefined, genero: undefined, sem: undefined, tag: undefined, autor: undefined })
+  setQuery({ q: undefined, tipo: undefined, status: undefined, genero: undefined, sem: undefined, tag: undefined, autor: undefined, grupo: undefined })
 }
 
 const genreOptions = computed(() => taxonomies.data.value?.genres ?? [])
 const tagOptions = computed(() => taxonomies.data.value?.tags ?? [])
+const groupOptions = computed(() => taxonomies.data.value?.groups.nodes ?? [])
 const genreName = (id: string) => genreOptions.value.find(g => g.id === id)?.name ?? 'Gênero'
 
 /** Active filters as removable chips above the results. */
@@ -131,6 +135,7 @@ const activeChips = computed(() => [
   ...without.value.map(g => ({ key: `sem-${g}`, label: `Sem ${genreName(g)}`, remove: () => setQuery({ sem: without.value.filter(x => x !== g) }) })),
   ...tags.value.map(t => ({ key: `tag-${t}`, label: `#${tagOptions.value.find(x => x.id === t)?.name ?? 'tag'}`, remove: () => setQuery({ tag: tags.value.filter(x => x !== t) }) })),
   ...(creator.value ? [{ key: 'autor', label: `Por ${creatorInfo.data.value?.creator?.name ?? 'autor(a)'}`, remove: () => setQuery({ autor: undefined }) }] : []),
+  ...(group.value ? [{ key: 'grupo', label: `Traduzido por ${groupOptions.value.find(g => g.id === group.value)?.name ?? 'grupo'}`, remove: () => setQuery({ grupo: undefined }) }] : []),
 ])
 
 // grid or list, kept in the URL like the filters
@@ -188,8 +193,11 @@ function onFiltersButton() {
           :tags="tags"
           :genre-options="genreOptions"
           :tag-options="tagOptions"
+          :group="group"
+          :group-options="groupOptions"
           @update:without="v => setQuery({ sem: v })"
           @update:tags="v => setQuery({ tag: v })"
+          @update:group="v => setQuery({ grupo: v || undefined })"
           @toggle="(k, v) => toggle(k, k === 'tipo' ? types : k === 'status' ? statuses : genres, v)"
         />
       </aside>
@@ -363,8 +371,11 @@ function onFiltersButton() {
         :tags="tags"
         :genre-options="genreOptions"
         :tag-options="tagOptions"
+        :group="group"
+        :group-options="groupOptions"
         @update:without="v => setQuery({ sem: v })"
         @update:tags="v => setQuery({ tag: v })"
+        @update:group="v => setQuery({ grupo: v || undefined })"
         @toggle="(k, v) => toggle(k, k === 'tipo' ? types : k === 'status' ? statuses : genres, v)"
       />
       <template #footer>

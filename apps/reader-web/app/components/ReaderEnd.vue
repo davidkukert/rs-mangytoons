@@ -58,7 +58,13 @@ onBeforeUnmount(stop)
       v-if="chapter.groups?.length"
       class="credit"
     >
-      Traduzido por {{ groupNames(chapter.groups) }}
+      Traduzido por
+      <template
+        v-for="(g, i) in chapter.groups"
+        :key="g.slug"
+      >
+        {{ i ? ' e ' : '' }}<NuxtLink :to="`/grupos/${g.slug}`">{{ g.name }}</NuxtLink>
+      </template>
     </p>
     <template v-if="chapter.next">
       <div class="next">

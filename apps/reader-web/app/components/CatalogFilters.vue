@@ -10,12 +10,15 @@ const search = defineModel<string>('search', { required: true })
 /** genres to leave out */
 const without = defineModel<string[]>('without', { required: true })
 const tags = defineModel<string[]>('tags', { required: true })
+/** who translated */
+const group = defineModel<string>('group', { required: true })
 const props = defineProps<{
   types: string[]
   statuses: string[]
   genres: string[]
   genreOptions: Term[]
   tagOptions: Term[]
+  groupOptions: { id: string, name: string }[]
 }>()
 const emit = defineEmits<{ toggle: [key: 'tipo' | 'status' | 'genero', value: string] }>()
 const otherGenres = computed(() => props.genreOptions.filter(g => !props.genres.includes(g.id)))
@@ -94,6 +97,31 @@ const otherGenres = computed(() => props.genreOptions.filter(g => !props.genres.
       placeholder="Escolher tags…"
       noun="tag"
     />
+    <div
+      v-if="groupOptions.length"
+      class="field"
+    >
+      <label
+        class="label"
+        for="grupo"
+      >Traduzido por</label>
+      <select
+        id="grupo"
+        v-model="group"
+        class="input"
+      >
+        <option value="">
+          Qualquer grupo
+        </option>
+        <option
+          v-for="g in groupOptions"
+          :key="g.id"
+          :value="g.id"
+        >
+          {{ g.name }}
+        </option>
+      </select>
+    </div>
   </div>
 </template>
 

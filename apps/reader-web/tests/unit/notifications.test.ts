@@ -82,6 +82,19 @@ describe('groupNotifications', () => {
     expect(day!.groups.map(g => [g.title, g.to, g.unreadIds])).toEqual([['Férias', '/listas/l1', ['2']], ['Férias', '/listas/l1', ['1']]])
   })
 
+  it('says what happened in a translation group', () => {
+    const about = (id: string, hour: number, kind: NotificationItem['kind'], more: Partial<NotificationItem>): NotificationItem => ({ ...item(id, 'a', 1, 21, hour), kind, chapter: null, work: null, ...more })
+    const [day] = groupNotifications([
+      about('3', 14, 'GROUP_RETURNED', { group: { name: 'Lua' }, subject: 'Obra · Capítulo 5', note: 'Falta a página 2.' }),
+      about('2', 13, 'GROUP_REFUSED', { subject: 'Meu grupo', note: 'Nome repetido.' }),
+      about('1', 12, 'GROUP_INVITE', { group: null }),
+    ], NOW)
+    expect(day!.groups.map(g => [g.title, g.text, g.to])).toEqual([
+      ['Lua', 'Capítulo devolvido para ajustes: Obra · Capítulo 5: Falta a página 2.', '/perfil#h-grupos'],
+      ['Meu grupo', 'Seu pedido de grupo não foi aceito: Nome repetido.', '/grupos/pedir'],
+    ])
+  })
+
   it('skips notices whose chapter or work is gone', () => {
     expect(groupNotifications([{ ...item('1', 'a', 1, 21, 10), chapter: null }, { ...item('2', 'a', 2, 21, 9), work: null }], NOW)).toEqual([])
   })

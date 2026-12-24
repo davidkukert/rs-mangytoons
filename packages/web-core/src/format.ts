@@ -71,6 +71,8 @@ const KNOWN: Record<string, string> = {
   'chapter is not under review': 'O capítulo não está mais em revisão. Atualize a página.',
   'chapter is already published': 'O capítulo já está publicado. Atualize a página.',
   'chapter is paid': 'Leitores pagaram por este capítulo: só a equipe do site pode tirá-lo do ar.',
+  'a request already waits for an answer': 'Você já tem um pedido esperando resposta.',
+  'another group has this name or address': 'Já existe um grupo com este nome.',
   '10 suggestions already wait for an answer': 'O grupo já tem 10 sugestões esperando resposta.',
   'it was already answered': 'Esta sugestão já foi respondida. Atualize a página.',
   'the order was not paid': 'Esta compra não está paga.',

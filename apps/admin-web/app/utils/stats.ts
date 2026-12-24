@@ -21,7 +21,7 @@ export const YEAR = 364
 export const STATS_PERIODS = [7, 30, 90, YEAR]
 
 /** Too many days for one column each become weeks, named by their first day. */
-export function chartPoints(days: StatsDay[]): { day: string, value: number }[] {
+export function chartPoints(days: Pick<StatsDay, 'day' | 'reads'>[]): { day: string, value: number }[] {
   if (days.length <= 90) return days.map(d => ({ day: d.day, value: d.reads }))
   const weeks = []
   for (let i = days.length % 7; i < days.length; i += 7) {
