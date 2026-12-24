@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.10.1] - 2026-12-24
+
+- **Aplicativo:** as imagens não carregavam na 0.10.0, assinada com o endereço errado. A assinatura agora
+  compara os endereços com os do site e para se forem diferentes.
+
 ## [0.10.0] - 2026-12-24
 
 Doações sem sair do site, vendas que ligam e desligam no painel e textos das páginas editáveis. Duas
@@ -810,7 +815,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.10.0...HEAD
+[Não publicado]: ../../compare/v0.10.1...HEAD
+[0.10.1]: ../../compare/v0.10.0...v0.10.1
 [0.10.0]: ../../compare/v0.9.0...v0.10.0
 [0.9.0]: ../../compare/v0.8.1...v0.9.0
 [0.8.1]: ../../compare/v0.8.0...v0.8.1

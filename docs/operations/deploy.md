@@ -212,7 +212,7 @@ reverse_proxy mangytoons-api:8787
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.9.0/:0.10.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.10.0/:0.10.1/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação

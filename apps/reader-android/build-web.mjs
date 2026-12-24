@@ -22,6 +22,13 @@ const need = (name, fallback) => {
 const api = need('API_URL', 'http://localhost:8787/graphql')
 const media = need('MEDIA_ORIGIN', 'http://127.0.0.1:59000')
 const site = need('SITE_URL', 'http://localhost:3000')
+if (release) {
+  // a wrong address only shows up in the phone, as images that don't load: the site says which ones it uses
+  const live = (await fetch(site, { signal: AbortSignal.timeout(20_000) })).headers.get('content-security-policy') ?? ''
+  const allows = (directive, origin) => live.split(';').some(d => d.trim().startsWith(`${directive} `) && d.trim().split(/\s+/).includes(origin))
+  if (!allows('img-src', new URL(media).origin)) throw new Error(`the site ${site} doesn't take images from MEDIA_ORIGIN (${media})`)
+  if (!allows('connect-src', new URL(api).origin)) throw new Error(`the site ${site} doesn't use API_URL (${api})`)
+}
 const version = readFileSync(`${here}../../Cargo.toml`, 'utf8').match(/^version = "(.+)"$/m)[1]
 
 execFileSync('npx', ['nuxt', 'generate'], {

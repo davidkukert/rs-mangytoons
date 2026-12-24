@@ -87,6 +87,9 @@ export ANDROID_KEYSTORE_PASSWORD=...
 scripts/android.sh release        # .apk e .aab assinados
 ```
 
+`MEDIA_ORIGIN` é `https://` mais o `MEDIA_DOMAIN` do servidor. O comando compara esses endereços com os
+do site no ar e para se forem diferentes. Antes de oferecer, abra um capítulo no aplicativo assinado.
+
 ### Oferecer no site
 
 Assinado, o `scripts/android.sh release` deixa em `apps/reader-android/release` o arquivo e o
