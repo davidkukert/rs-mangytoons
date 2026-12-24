@@ -153,6 +153,24 @@ No outro proxy, repita as regras do `deploy/Caddyfile` (`/metrics` bloqueado, im
 GET e HEAD, `Host` sem alteração). Ele precisa acrescentar o endereço de quem acessa no fim de
 `X-Forwarded-For`; atrás de uma CDN, sem isso, o limite de tentativas vale para todos juntos.
 
+**Com o proxy do Cloudflare** (nuvem laranja), na API do outro proxy:
+
+```caddyfile
+# todas as faixas de https://www.cloudflare.com/ips/
+@cloudflare remote_ip 173.245.48.0/20 103.21.244.0/22 ...
+reverse_proxy @cloudflare mangytoons-api:8787 {
+	header_up X-Forwarded-For {header.CF-Connecting-IP}
+}
+reverse_proxy mangytoons-api:8787
+```
+
+- SSL/TLS em **Full (strict)** e Bot Fight Mode desligado: ele pode bloquear o aplicativo e os
+  avisos do Mercado Pago.
+- Deixe o domínio das imagens fora do proxy: os termos do CDN limitam sites que servem uma
+  proporção grande de imagens, a não ser que elas estejam no R2.
+- Confira as faixas de IP de tempos em tempos. Uma faixa que falte junta os visitantes dela
+  num mesmo limite de tentativas.
+
 ## Migrações no deploy
 
 - As migrações são **sempre** executadas pelo job `migrate`, com a imagem da nova
