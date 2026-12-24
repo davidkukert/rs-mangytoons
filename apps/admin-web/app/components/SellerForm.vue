@@ -100,7 +100,7 @@ async function save() {
           type="checkbox"
         >
         <span>
-          Vender assinaturas
+          Vender assinaturas e moedas
           <span class="muted">Desligar não tira o acesso de quem já pagou. Antes da primeira venda real, peça a um advogado para revisar os termos.</span>
         </span>
       </label>

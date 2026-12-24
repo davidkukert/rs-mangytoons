@@ -13,6 +13,7 @@ pub mod billing;
 pub mod cache;
 pub mod catalog;
 pub mod catalog_admin;
+pub mod coins;
 pub mod comments;
 pub mod content;
 pub mod dashboard;

@@ -129,7 +129,9 @@ export interface PublicListCard {
 export interface ScheduledChapter {
   displayNumber: string
   scheduledAt: string
-  /** when everyone can read it, if subscribers read it first */
+  /** paid at first */
+  paid: boolean
+  /** when everyone can read it, if it is paid and has a date */
   freeAt: string | null
   work: WorkCard
 }
@@ -178,10 +180,30 @@ export interface ChapterListItem extends ChapterRef {
   volumeId: string | null
   pageCount: number
   publishedAt: string | null
-  /** until then only subscribers read it (null: everyone does) */
+  /** not free for everyone (yet) */
+  paid: boolean
+  /** paid, and the reader can't read it */
+  locked: boolean
+  /** to open it for good (null: only subscribers) */
+  coins: number | null
+  /** when a paid chapter will be free, if it has a date */
   freeAt: string | null
   readState: { pageNumber: number, completed: boolean } | null
 }
+
+export interface CoinPackage { id: string, name: string, coins: number, priceCents: number }
+export interface CoinEntry {
+  id: string
+  kind: 'PURCHASE' | 'REFUND' | 'UNLOCK' | 'UNLOCK_RETURNED' | 'COURTESY' | 'CORRECTION'
+  /** below zero when they left */
+  coins: number
+  note: string
+  createdAt: string
+  item: string | null
+  displayNumber: string | null
+  workTitle: string | null
+}
+export interface Wallet { balance: { total: number, bought: number, given: number }, orders: Order[] }
 
 export interface Plan { id: string, name: string, days: number, priceCents: number, isActive: boolean }
 export interface Offer {
@@ -191,12 +213,16 @@ export interface Offer {
   /** to give up and get everything back */
   regretDays: number
   plans: Plan[]
+  packages: CoinPackage[]
   seller: { name: string, document: string, address: string, email: string } | null
 }
 export interface Order {
   id: string
+  /** of the plan or the package */
   planName: string
   days: number
+  /** zero for a plan */
+  coins: number
   priceCents: number
   status: 'OPEN' | 'PAID' | 'EXPIRED' | 'REFUNDING' | 'REFUNDED'
   isRenewal: boolean
@@ -208,8 +234,11 @@ export interface Order {
 export interface ReaderSubscription { accessUntil: string | null, renewal: Plan | null, orders: Order[] }
 
 export interface ReaderChapter extends ChapterRef {
+  /** when a paid chapter will be free, if it has a date */
   freeAt: string | null
-  /** only for subscribers yet: no pages */
+  /** to open it for good (null: only subscribers) */
+  coins: number | null
+  /** paid, and the reader can't read it: no pages */
   locked: boolean
   pageCount: number
   pages: { number: number, image: Image }[]

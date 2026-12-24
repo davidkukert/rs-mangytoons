@@ -307,6 +307,14 @@ type BillingTotals {
 	Refunds the provider has not done yet.
 	"""
 	refunding: Int!
+	"""
+	Coins in the wallets now, still to be used.
+	"""
+	coins: Int!
+	"""
+	Coins used in the last 30 days.
+	"""
+	coinsUsed: Int!
 }
 
 """
@@ -369,13 +377,21 @@ type Chapter {
 	"""
 	scheduledAt: DateTime
 	"""
-	Until then only subscribers read it (`null`: everyone does).
+	When everyone will read it, if it is `paid` and has a date.
 	"""
 	freeAt: DateTime
 	"""
-	Only for subscribers yet, and the viewer isn't one.
+	Not free for everyone (yet): for subscribers and whoever opens it.
+	"""
+	paid: Boolean!
+	"""
+	`paid`, and the viewer can't read it.
 	"""
 	locked: Boolean!
+	"""
+	Coins to open it for good, while `paid` (`null`: only subscribers).
+	"""
+	coins: Int
 	createdAt: DateTime!
 	updatedAt: DateTime!
 	deletedAt: DateTime
@@ -469,6 +485,102 @@ type ChapterStats {
 enum ChapterStatus {
 	DRAFT
 	PUBLISHED
+}
+
+"""
+Coins of a person. Below zero when the money of a purchase went back after
+they were used.
+"""
+type CoinBalance {
+	total: Int!
+	bought: Int!
+	given: Int!
+}
+
+"""
+A line of the statement of someone.
+"""
+type CoinEntry {
+	id: ID!
+	kind: CoinEntryKind!
+	"""
+	Below zero when they left.
+	"""
+	coins: Int!
+	note: String!
+	createdAt: DateTime!
+	"""
+	The package, in purchases and refunds.
+	"""
+	item: String
+	chapterId: ID
+	displayNumber: String
+	workTitle: String
+	"""
+	Who of the team made it; only in the panel.
+	"""
+	madeBy: String
+}
+
+"""
+Cursor-paginated list. All list fields share this shape.
+"""
+type CoinEntryConnection {
+	nodes: [CoinEntry!]!
+	pageInfo: PageInfo!
+	totalCount: Int!
+}
+
+"""
+Why the coins of someone changed.
+"""
+enum CoinEntryKind {
+	PURCHASE
+	"""
+	The money of a purchase went back.
+	"""
+	REFUND
+	"""
+	A chapter was opened.
+	"""
+	UNLOCK
+	"""
+	The chapter was removed while it was still paid.
+	"""
+	UNLOCK_RETURNED
+	"""
+	Given by the team.
+	"""
+	COURTESY
+	"""
+	Taken by the team.
+	"""
+	CORRECTION
+}
+
+"""
+Coins for a price.
+"""
+type CoinPackage {
+	id: ID!
+	name: String!
+	coins: Int!
+	priceCents: Int!
+	"""
+	On sale.
+	"""
+	isActive: Boolean!
+}
+
+input CoinPackageInput {
+	"""
+	Omitted for a new one.
+	"""
+	id: ID
+	name: String!
+	coins: Int!
+	priceCents: Int!
+	isActive: Boolean!
 }
 
 """
@@ -1514,11 +1626,21 @@ type Mutation {
 	"""
 	buy(planId: ID!, renew: Boolean!, acceptsTerms: Boolean!): Order!
 	"""
+	Starts a purchase of coins, or goes on with the same one.
+	"""
+	buyCoins(packageId: ID!, acceptsTerms: Boolean!): Order!
+	"""
+	Opens a paid chapter for the viewer, for good. `coins`: the price the
+	person agreed with. Repeating it doesn't charge again.
+	"""
+	unlockChapter(id: ID!, coins: Int!): UnlockResult!
+	"""
 	Asks the provider whether a purchase of the viewer was paid.
 	"""
 	checkOrder(id: ID!): Order!
 	"""
-	Up to 7 days after paying: ends the access and gives everything back.
+	Up to 7 days after paying: ends the access, or takes the coins if none
+	is missing, and gives everything back.
 	"""
 	regretOrder(id: ID!): Order!
 	"""
@@ -1535,7 +1657,8 @@ type Mutation {
 	"""
 	savePlan(input: PlanInput!): Plan!
 	"""
-	Ends the access and gives everything back, at any time.
+	Ends the access or takes the coins, also the ones already used, and
+	gives everything back, at any time.
 	"""
 	refundOrder(id: ID!, reason: String!): Order!
 	"""
@@ -1544,11 +1667,23 @@ type Mutation {
 	grantCourtesy(username: String!, days: Int!, note: String!): Boolean!
 	endCourtesy(id: ID!): Boolean!
 	"""
-	New chapters go first to subscribers for some days; `null` turns it
-	off and frees the ones waiting. `authorized`: the owner of the work
-	allows paid use.
+	New chapters are paid; `null` turns it off and frees the ones waiting.
 	"""
-	setEarlyAccess(workId: ID!, days: Int, authorized: Boolean!): Boolean!
+	setPaidChapters(workId: ID!, input: PaidChaptersInput): Boolean!
+	"""
+	Makes published chapters paid, as the new ones are. Whoever had started
+	one goes on reading it. Returns how many changed.
+	"""
+	holdChapters(workId: ID!, chapterIds: [ID!]!): Int!
+	"""
+	What was already sold keeps its coins and price.
+	"""
+	saveCoinPackage(input: CoinPackageInput!): CoinPackage!
+	"""
+	Gives coins to a person, or takes them when below zero. Returns what
+	is left.
+	"""
+	adjustCoins(username: String!, coins: Int!, note: String!): CoinBalance!
 	"""
 	Everyone can read the chapter from now on.
 	"""
@@ -1930,7 +2065,7 @@ enum NotificationTopic {
 
 type Offer {
 	"""
-	Subscriptions are being sold.
+	Subscriptions or coins are being sold.
 	"""
 	open: Boolean!
 	"""
@@ -1938,6 +2073,7 @@ type Offer {
 	"""
 	test: Boolean!
 	plans: [Plan!]!
+	packages: [CoinPackage!]!
 	seller: Seller
 	termsVersion: String!
 	"""
@@ -1946,13 +2082,32 @@ type Offer {
 	regretDays: Int!
 }
 
+type OpenedChapter {
+	chapterId: ID!
+	workId: ID!
+	workTitle: String!
+	displayNumber: String!
+	times: Int!
+	coins: Int!
+}
+
 """
 A purchase, with what was sold at the time.
 """
 type Order {
 	id: ID!
+	"""
+	Of the plan or the package.
+	"""
 	planName: String!
+	"""
+	Zero for coins.
+	"""
 	days: Int!
+	"""
+	Zero for a plan.
+	"""
+	coins: Int!
 	priceCents: Int!
 	status: OrderStatus!
 	"""
@@ -1968,7 +2123,8 @@ type Order {
 	paidAt: DateTime
 	refundedAt: DateTime
 	"""
-	The buyer can still give up and get everything back.
+	The buyer can still give up and get everything back. For coins, only
+	while all of them are there.
 	"""
 	canRegret: Boolean!
 }
@@ -2009,6 +2165,35 @@ type PageInfo {
 	Pass as `after` to fetch the next page.
 	"""
 	endCursor: String
+}
+
+"""
+How the new chapters of a work are sold.
+"""
+type PaidChapters {
+	"""
+	Free for everyone after these days (`null`: when someone frees them).
+	"""
+	days: Int
+	"""
+	Price of each one (`null`: only for subscribers).
+	"""
+	coins: Int
+}
+
+input PaidChaptersInput {
+	"""
+	Free for everyone after these days (`null`: when someone frees them).
+	"""
+	days: Int
+	"""
+	Price of each one (`null`: only for subscribers).
+	"""
+	coins: Int
+	"""
+	The owner of the work allows paid use.
+	"""
+	authorized: Boolean!
 }
 
 type Permission {
@@ -2449,6 +2634,11 @@ type Query {
 	"""
 	offer: Offer!
 	mySubscription: ReaderSubscription!
+	myCoins: Wallet!
+	"""
+	What happened to the coins of the viewer, the latest first.
+	"""
+	myCoinEntries(first: Int, after: String): CoinEntryConnection!
 	"""
 	Requires `billing.manage`, like everything below.
 	"""
@@ -2465,9 +2655,21 @@ type Query {
 	sales(status: OrderStatus, search: String, first: Int, after: String): SaleConnection!
 	courtesies: [Courtesy!]!
 	"""
-	How many days new chapters of the work are only for subscribers.
+	How the new chapters of the work are sold (`null`: they are free).
 	"""
-	earlyAccess(workId: ID!): Int
+	paidChapters(workId: ID!): PaidChapters
+	"""
+	Also the ones not on sale.
+	"""
+	coinPackages: [CoinPackage!]!
+	"""
+	The coins of a person, by username.
+	"""
+	readerCoins(username: String!, first: Int, after: String): ReaderCoins!
+	"""
+	Chapters most opened with coins in the last 30 days.
+	"""
+	mostOpenedChapters: [OpenedChapter!]!
 	"""
 	Operational indicators. Requires `dashboard.read`.
 	"""
@@ -2508,6 +2710,14 @@ type Query {
 	Requires `works.manage`.
 	"""
 	downloadsAllowed(workId: ID!): Boolean!
+}
+
+"""
+What the team sees of the coins of a person.
+"""
+type ReaderCoins {
+	balance: CoinBalance!
+	entries: CoinEntryConnection!
 }
 
 type ReaderSubscription {
@@ -2840,6 +3050,10 @@ type ScheduledChapter {
 	When everyone can read it, if subscribers read it first.
 	"""
 	freeAt: DateTime
+	"""
+	It will be paid at first; with `freeAt` null, with no date to be free.
+	"""
+	paid: Boolean!
 }
 
 type SecurityEvent {
@@ -3131,6 +3345,14 @@ type TwoFactorSetup {
 	uri: String!
 }
 
+type UnlockResult {
+	chapter: Chapter!
+	"""
+	What is left.
+	"""
+	balance: CoinBalance!
+}
+
 """
 A draft waiting for its scheduled publication.
 """
@@ -3278,6 +3500,14 @@ type Volume {
 input VolumeInput {
 	number: Int
 	title: String
+}
+
+type Wallet {
+	balance: CoinBalance!
+	"""
+	Purchases of coins.
+	"""
+	orders: [Order!]!
 }
 
 """

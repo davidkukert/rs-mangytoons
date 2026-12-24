@@ -6,6 +6,7 @@ pub mod ads;
 pub mod audit;
 pub mod billing;
 pub mod calendar;
+pub mod coins;
 pub mod comments;
 pub mod content;
 pub mod creators;

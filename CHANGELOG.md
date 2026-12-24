@@ -5,6 +5,21 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+### Moedas
+
+- O leitor compra pacotes de moedas com Pix e libera capítulos pagos, um a um, sem assinar. A página
+  **Minhas moedas** mostra o saldo, os pacotes, o extrato e as compras. Liberar sempre pede confirmação.
+- Assinantes continuam lendo tudo sem gastar moedas. O aplicativo usa o saldo, mas não vende.
+- Em cada obra, o capítulo pago pode ficar grátis depois de alguns dias, como antes, ou não ter data.
+  Também dá para tornar pagos capítulos já publicados; quem já tinha começado a ler continua lendo.
+- **Painel:** aba Moedas em "Assinaturas e moedas", com pacotes, a carteira de cada leitor (dar ou
+  retirar moedas, com motivo) e os capítulos mais liberados.
+- As moedas voltam sozinhas se um capítulo ainda pago for para a lixeira. Desistir da compra em até
+  7 dias devolve tudo, se nenhuma moeda dela tiver sido usada.
+- **API:** `earlyAccess` e `setEarlyAccess` viraram `paidChapters` e `setPaidChapters`.
+
+### Operação
+
 - `deploy/scripts/backup.sh` e `restore.sh` voltam a funcionar: o `rclone` recusava duas opções
   juntas, e as imagens não eram copiadas nem restauradas.
 - Novo `deploy/scripts/offsite.sh`: mantém uma cópia dos backups fora do servidor, num bucket

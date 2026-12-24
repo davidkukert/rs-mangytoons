@@ -1,6 +1,6 @@
-use application::{billing::PlanInput, PageRequest};
-use async_graphql::{Context, InputObject, Object, ID};
-use domain::billing::BillingSettings;
+use application::{billing::PlanInput, coins::PackageInput, PageRequest};
+use async_graphql::{Context, InputObject, Object, SimpleObject, ID};
+use domain::billing::{BillingSettings, PaidChapters};
 
 use crate::{
     context::CtxExt,
@@ -8,9 +8,11 @@ use crate::{
     scalars::parse_id,
     types::{
         billing::{
-            BillingSettingsNode, BillingTotals, CourtesyNode, OfferNode, OrderNode, PlanNode,
-            SaleNode, SubscriptionNode,
+            BalanceNode, BillingSettingsNode, BillingTotals, CoinEntryNode, CoinPackageNode,
+            CourtesyNode, OfferNode, OpenedChapterNode, OrderNode, PaidChaptersNode, PlanNode,
+            ReaderCoins, SaleNode, SubscriptionNode, WalletNode,
         },
+        content::ChapterNode,
         enums::OrderStatus,
         pagination::Connection,
     },
@@ -28,6 +30,23 @@ impl BillingQuery {
 
     async fn my_subscription(&self, ctx: &Context<'_>) -> GqlResult<SubscriptionNode> {
         Ok(ctx.app().my_subscription(ctx.actor()).await.gql()?.into())
+    }
+
+    async fn my_coins(&self, ctx: &Context<'_>) -> GqlResult<WalletNode> {
+        Ok(ctx.app().my_coins(ctx.actor()).await.gql()?.into())
+    }
+
+    /// What happened to the coins of the viewer, the latest first.
+    #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
+    async fn my_coin_entries(
+        &self,
+        ctx: &Context<'_>,
+        first: Option<i32>,
+        after: Option<String>,
+    ) -> GqlResult<Connection<CoinEntryNode>> {
+        let page = PageRequest::new(first, after);
+        let page = ctx.app().my_coin_entries(ctx.actor(), page).await.gql()?;
+        Ok(Connection::from_page(page, CoinEntryNode::from))
     }
 
     /// Requires `billing.manage`, like everything below.
@@ -74,10 +93,45 @@ impl BillingQuery {
         Ok(all.into_iter().map(Into::into).collect())
     }
 
-    /// How many days new chapters of the work are only for subscribers.
-    async fn early_access(&self, ctx: &Context<'_>, work_id: ID) -> GqlResult<Option<i32>> {
+    /// How the new chapters of the work are sold (`null`: they are free).
+    async fn paid_chapters(
+        &self,
+        ctx: &Context<'_>,
+        work_id: ID,
+    ) -> GqlResult<Option<PaidChaptersNode>> {
         let id = parse_id(&work_id, "workId")?;
-        ctx.app().early_access(ctx.actor(), id).await.gql()
+        let paid = ctx.app().paid_chapters(ctx.actor(), id).await.gql()?;
+        Ok(paid.map(Into::into))
+    }
+
+    /// Also the ones not on sale.
+    async fn coin_packages(&self, ctx: &Context<'_>) -> GqlResult<Vec<CoinPackageNode>> {
+        let all = ctx.app().all_packages(ctx.actor()).await.gql()?;
+        Ok(all.into_iter().map(Into::into).collect())
+    }
+
+    /// The coins of a person, by username.
+    #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]
+    async fn reader_coins(
+        &self,
+        ctx: &Context<'_>,
+        username: String,
+        first: Option<i32>,
+        after: Option<String>,
+    ) -> GqlResult<ReaderCoins> {
+        let page = PageRequest::new(first, after);
+        let app = ctx.app();
+        let (balance, page) = app.coins_of(ctx.actor(), &username, page).await.gql()?;
+        Ok(ReaderCoins {
+            balance: balance.into(),
+            entries: Connection::from_page(page, CoinEntryNode::from),
+        })
+    }
+
+    /// Chapters most opened with coins in the last 30 days.
+    async fn most_opened_chapters(&self, ctx: &Context<'_>) -> GqlResult<Vec<OpenedChapterNode>> {
+        let all = ctx.app().most_opened(ctx.actor()).await.gql()?;
+        Ok(all.into_iter().map(Into::into).collect())
     }
 }
 
@@ -102,6 +156,34 @@ pub struct PlanInputGql {
     pub is_active: bool,
 }
 
+#[derive(InputObject)]
+#[graphql(name = "CoinPackageInput")]
+pub struct CoinPackageInputGql {
+    /// Omitted for a new one.
+    pub id: Option<ID>,
+    pub name: String,
+    pub coins: i32,
+    pub price_cents: i32,
+    pub is_active: bool,
+}
+
+#[derive(InputObject)]
+pub struct PaidChaptersInput {
+    /// Free for everyone after these days (`null`: when someone frees them).
+    pub days: Option<i32>,
+    /// Price of each one (`null`: only for subscribers).
+    pub coins: Option<i32>,
+    /// The owner of the work allows paid use.
+    pub authorized: bool,
+}
+
+#[derive(SimpleObject)]
+pub struct UnlockResult {
+    pub chapter: ChapterNode,
+    /// What is left.
+    pub balance: BalanceNode,
+}
+
 #[derive(Default)]
 pub struct BillingMutation;
 
@@ -121,13 +203,43 @@ impl BillingMutation {
         Ok(order.gql()?.into())
     }
 
+    /// Starts a purchase of coins, or goes on with the same one.
+    async fn buy_coins(
+        &self,
+        ctx: &Context<'_>,
+        package_id: ID,
+        accepts_terms: bool,
+    ) -> GqlResult<OrderNode> {
+        let id = parse_id(&package_id, "packageId")?;
+        let order = ctx.app().buy_coins(ctx.actor(), id, accepts_terms).await;
+        Ok(order.gql()?.into())
+    }
+
+    /// Opens a paid chapter for the viewer, for good. `coins`: the price the
+    /// person agreed with. Repeating it doesn't charge again.
+    async fn unlock_chapter(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        coins: i32,
+    ) -> GqlResult<UnlockResult> {
+        let id = parse_id(&id, "id")?;
+        let done = ctx.app().unlock_chapter(ctx.actor(), id, coins).await;
+        let (chapter, balance) = done.gql()?;
+        Ok(UnlockResult {
+            chapter: ChapterNode(chapter),
+            balance: balance.into(),
+        })
+    }
+
     /// Asks the provider whether a purchase of the viewer was paid.
     async fn check_order(&self, ctx: &Context<'_>, id: ID) -> GqlResult<OrderNode> {
         let id = parse_id(&id, "id")?;
         Ok(ctx.app().check_order(ctx.actor(), id).await.gql()?.into())
     }
 
-    /// Up to 7 days after paying: ends the access and gives everything back.
+    /// Up to 7 days after paying: ends the access, or takes the coins if none
+    /// is missing, and gives everything back.
     async fn regret_order(&self, ctx: &Context<'_>, id: ID) -> GqlResult<OrderNode> {
         let id = parse_id(&id, "id")?;
         Ok(ctx.app().regret_order(ctx.actor(), id).await.gql()?.into())
@@ -170,7 +282,8 @@ impl BillingMutation {
         Ok(ctx.app().save_plan(ctx.actor(), input).await.gql()?.into())
     }
 
-    /// Ends the access and gives everything back, at any time.
+    /// Ends the access or takes the coins, also the ones already used, and
+    /// gives everything back, at any time.
     async fn refund_order(
         &self,
         ctx: &Context<'_>,
@@ -203,22 +316,72 @@ impl BillingMutation {
         Ok(true)
     }
 
-    /// New chapters go first to subscribers for some days; `null` turns it
-    /// off and frees the ones waiting. `authorized`: the owner of the work
-    /// allows paid use.
-    async fn set_early_access(
+    /// New chapters are paid; `null` turns it off and frees the ones waiting.
+    async fn set_paid_chapters(
         &self,
         ctx: &Context<'_>,
         work_id: ID,
-        days: Option<i32>,
-        authorized: bool,
+        input: Option<PaidChaptersInput>,
     ) -> GqlResult<bool> {
         let id = parse_id(&work_id, "workId")?;
+        let authorized = input.as_ref().is_some_and(|i| i.authorized);
+        let paid = input.map(|i| PaidChapters {
+            days: i.days,
+            coins: i.coins,
+        });
         let app = ctx.app();
-        app.set_early_access(ctx.actor(), id, days, authorized)
+        app.set_paid_chapters(ctx.actor(), id, paid, authorized)
             .await
             .gql()?;
         Ok(true)
+    }
+
+    /// Makes published chapters paid, as the new ones are. Whoever had started
+    /// one goes on reading it. Returns how many changed.
+    async fn hold_chapters(
+        &self,
+        ctx: &Context<'_>,
+        work_id: ID,
+        chapter_ids: Vec<ID>,
+    ) -> GqlResult<i32> {
+        let work = parse_id(&work_id, "workId")?;
+        let ids = chapter_ids
+            .iter()
+            .map(|i| parse_id(i, "chapterIds"))
+            .collect::<Result<Vec<_>, _>>()?;
+        let held = ctx.app().hold_chapters(ctx.actor(), work, &ids).await;
+        Ok(held.gql()? as i32)
+    }
+
+    /// What was already sold keeps its coins and price.
+    async fn save_coin_package(
+        &self,
+        ctx: &Context<'_>,
+        input: CoinPackageInputGql,
+    ) -> GqlResult<CoinPackageNode> {
+        let input = PackageInput {
+            id: input.id.map(|i| parse_id(&i, "id")).transpose()?,
+            name: input.name,
+            coins: input.coins,
+            price_cents: input.price_cents,
+            is_active: input.is_active,
+        };
+        let saved = ctx.app().save_package(ctx.actor(), input).await;
+        Ok(saved.gql()?.into())
+    }
+
+    /// Gives coins to a person, or takes them when below zero. Returns what
+    /// is left.
+    async fn adjust_coins(
+        &self,
+        ctx: &Context<'_>,
+        username: String,
+        coins: i32,
+        note: String,
+    ) -> GqlResult<BalanceNode> {
+        let app = ctx.app();
+        let left = app.adjust_coins(ctx.actor(), &username, coins, &note).await;
+        Ok(left.gql()?.into())
     }
 
     /// Everyone can read the chapter from now on.

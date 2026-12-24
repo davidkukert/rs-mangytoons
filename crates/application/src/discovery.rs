@@ -12,6 +12,7 @@ pub struct ScheduledChapter {
     pub number: f64,
     pub scheduled_at: Timestamp,
     pub free_at: Option<Timestamp>,
+    pub paid: bool,
 }
 
 pub struct Recommendation {
@@ -53,6 +54,7 @@ impl App {
                     number: r.number,
                     scheduled_at: r.scheduled_at,
                     free_at: r.free_at,
+                    paid: r.paid,
                 })
             })
             .collect())

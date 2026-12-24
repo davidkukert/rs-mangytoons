@@ -468,6 +468,7 @@ const countLabel = computed(() => (shown.value.length > 1 ? `${shown.value[0]}â€
       <LockedChapter
         v-if="chapter?.locked"
         :chapter="chapter"
+        @open="detail.refresh"
       />
       <template v-else-if="chapter">
         <!-- thin progress line, visible even when the bars are hidden -->

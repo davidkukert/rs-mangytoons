@@ -150,13 +150,38 @@ impl ChapterNode {
     async fn scheduled_at(&self) -> Option<DateTime> {
         self.0.scheduled_at
     }
-    /// Until then only subscribers read it (`null`: everyone does).
+    /// When everyone will read it, if it is `paid` and has a date.
     async fn free_at(&self) -> Option<DateTime> {
         self.0.free_at.filter(|f| *f > chrono::Utc::now())
     }
-    /// Only for subscribers yet, and the viewer isn't one.
+    /// Not free for everyone (yet): for subscribers and whoever opens it.
+    async fn paid(&self) -> bool {
+        self.0.is_paid()
+    }
+    /// `paid`, and the viewer can't read it.
     async fn locked(&self, ctx: &Context<'_>) -> GqlResult<bool> {
-        ctx.app().chapter_locked(ctx.actor(), &self.0).await.gql()
+        if !self.0.is_paid() || ctx.actor().has(domain::Permission::ChaptersManage) {
+            return Ok(false);
+        }
+        let Some(loader) = &ctx.loaders().viewer else {
+            return Ok(true);
+        };
+        let open = loader
+            .load_one(crate::loaders::ViewerOpenKey(self.0.id))
+            .await
+            .map_err(crate::loaders::load_err)?;
+        Ok(open.is_none())
+    }
+    /// Coins to open it for good, while `paid` (`null`: only subscribers).
+    async fn coins(&self, ctx: &Context<'_>) -> GqlResult<Option<i32>> {
+        if !self.0.is_paid() {
+            return Ok(None);
+        }
+        ctx.loaders()
+            .catalog
+            .load_one(crate::loaders::WorkCoinsKey(self.0.work_id))
+            .await
+            .map_err(crate::loaders::load_err)
     }
     async fn created_at(&self) -> DateTime {
         self.0.created_at

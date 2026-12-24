@@ -44,7 +44,7 @@ test('paid access: selling, buying with Pix, reading first and giving up', async
   await admin.getByLabel('CPF ou CNPJ').fill('111')
   await admin.getByLabel('Endereço').fill('Rua de Teste, 1, São Paulo, SP')
   await admin.getByLabel('E-mail de atendimento').fill('loja@example.com')
-  await admin.getByLabel('Vender assinaturas').check()
+  await admin.getByLabel('Vender assinaturas e moedas').check()
   await admin.getByRole('button', { name: 'Salvar' }).click()
   await expect(admin.getByText('Informe um CPF')).toBeVisible()
   await admin.getByLabel('CPF ou CNPJ').fill('529.982.247-25')
@@ -54,10 +54,10 @@ test('paid access: selling, buying with Pix, reading first and giving up', async
 
   // new chapters of the work first for subscribers
   await admin.goto(`${ADMIN_URL}/obras/${work.id}?aba=conteudo`)
-  const early = admin.getByRole('region', { name: 'Acesso antecipado' })
+  const early = admin.getByRole('region', { name: 'Capítulos pagos' })
   await early.getByLabel('Confirmo que o titular').check()
   await early.getByRole('button', { name: 'Ligar' }).click()
-  await expect(early.getByText('7 dias')).toBeVisible()
+  await expect(early.getByText('Só assinantes · grátis em 7 dias')).toBeVisible()
   const chapter = await publishChapter(token, work.id, 1)
   await gql('mutation($id: ID!) { publishWork(id: $id) { id } }', { id: work.id }, token)
   expect(await width(admin)).toBe(PHONE.width)

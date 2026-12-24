@@ -26,6 +26,10 @@ impl ScheduledChapterNode {
     async fn free_at(&self) -> Option<DateTime> {
         self.0.free_at
     }
+    /// It will be paid at first; with `freeAt` null, with no date to be free.
+    async fn paid(&self) -> bool {
+        self.0.paid
+    }
 }
 
 pub struct RecommendationNode(Recommendation);

@@ -308,7 +308,7 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
             />
             <span>
               Próximo capítulo ({{ work.nextRelease.displayNumber }}) <strong>{{ releaseIn(work.nextRelease.scheduledAt) }}</strong>:
-              {{ releaseDate(work.nextRelease.scheduledAt) }}<template v-if="work.nextRelease.freeAt"> para assinantes; para todos, {{ releaseDate(work.nextRelease.freeAt) }}</template>.
+              {{ releaseDate(work.nextRelease.scheduledAt) }}<template v-if="work.nextRelease.paid"> para assinantes</template><template v-if="work.nextRelease.freeAt">; para todos, {{ releaseDate(work.nextRelease.freeAt) }}</template>.
               <NuxtLink to="/calendario">Calendário</NuxtLink>
             </span>
           </p>

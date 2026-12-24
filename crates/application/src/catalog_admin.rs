@@ -436,6 +436,13 @@ impl App {
                     e.into()
                 }
             })?;
+        let coins_returned = match deleted {
+            true => {
+                let chapters = repos::content::live_chapter_ids(&mut *tx, id).await?;
+                repos::coins::return_unlocks(&mut *tx, &chapters, false, "").await?
+            }
+            false => 0,
+        };
         let action = if deleted {
             "work.deleted"
         } else {
@@ -447,7 +454,7 @@ impl App {
             action,
             "work",
             Some(id),
-            json!({ "title": before.title }),
+            json!({ "title": before.title, "coinsReturnedTo": coins_returned }),
         )
         .await?;
         tx.commit().await?;

@@ -20,7 +20,7 @@ text_enum! {
 /// Defesa do Consumidor, art. 49).
 pub const REGRET_DAYS: i64 = 7;
 /// Version of the page of terms the buyer accepts; change it with the text.
-pub const TERMS_VERSION: &str = "2026-12-23";
+pub const TERMS_VERSION: &str = "2026-12-24";
 
 /// Who sells. Buyers must be able to see it (Decreto 7.962/2013, art. 2).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -46,15 +46,83 @@ pub struct Plan {
     pub created_at: Timestamp,
 }
 
+/// Coins for a price.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct CoinPackage {
+    pub id: Uuid,
+    pub name: String,
+    pub coins: i32,
+    pub price_cents: i32,
+    pub is_active: bool,
+    pub created_at: Timestamp,
+}
+
+text_enum! {
+    /// Why the coins of someone changed.
+    pub enum CoinEntryKind {
+        Purchase => "purchase",
+        /// The money of a purchase went back.
+        Refund => "refund",
+        /// A chapter was opened.
+        Unlock => "unlock",
+        /// The chapter was removed while it was still paid.
+        UnlockReturned => "unlock_returned",
+        /// Given by the team.
+        Courtesy => "courtesy",
+        /// Taken by the team.
+        Correction => "correction",
+    }
+}
+
+/// Coins of someone. Below zero when money went back after they were used.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct Balance {
+    pub bought: i64,
+    pub given: i64,
+}
+
+impl Balance {
+    pub fn total(&self) -> i64 {
+        self.bought + self.given
+    }
+
+    /// What `price` takes from the bought and from the given coins, the given
+    /// ones first. `None`: not enough.
+    pub fn split(&self, price: i32) -> Option<(i32, i32)> {
+        let price64 = i64::from(price);
+        if price < 0 || self.total() < price64 {
+            return None;
+        }
+        let given = self.given.clamp(0, price64) as i32;
+        Some((price - given, given))
+    }
+}
+
+/// How the new chapters of a work are sold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct PaidChapters {
+    /// Free for everyone after these days; `None`: when someone frees them.
+    pub days: Option<i32>,
+    /// Price of each one; `None`: only for subscribers.
+    pub coins: Option<i32>,
+}
+
 /// A purchase, with what was sold at the time.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
 pub struct Order {
     pub id: Uuid,
     pub user_id: Option<Uuid>,
-    pub plan_id: Uuid,
+    /// One of the two: a plan or a package of coins.
+    pub plan_id: Option<Uuid>,
+    pub package_id: Option<Uuid>,
+    /// Of the plan or the package.
     pub plan_name: String,
     pub days: i32,
+    pub coins: i32,
     pub price_cents: i32,
     pub status: OrderStatus,
     pub is_renewal: bool,
@@ -66,12 +134,15 @@ pub struct Order {
     pub paid_at: Option<Timestamp>,
     pub refund_reason: Option<String>,
     pub refunded_at: Option<Timestamp>,
+    /// Its coins are still in the wallet (always, for a plan).
+    pub unspent: bool,
 }
 
 impl Order {
     /// The buyer can still give up and get the money back.
     pub fn can_regret(&self, now: Timestamp) -> bool {
         self.status == OrderStatus::Paid
+            && self.unspent
             && self
                 .paid_at
                 .is_some_and(|p| now < p + chrono::Duration::days(REGRET_DAYS))
@@ -109,6 +180,20 @@ pub fn is_valid_document(text: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_coins_go_first() {
+        let b = |bought, given| Balance { bought, given };
+        assert_eq!(b(10, 3).split(5), Some((2, 3)));
+        assert_eq!(b(10, 8).split(5), Some((0, 5)));
+        assert_eq!(b(5, 0).split(5), Some((5, 0)));
+        assert_eq!(b(4, 0).split(5), None);
+        // a debt is covered before anything else
+        assert_eq!(b(-10, 12).split(5), None);
+        assert_eq!(b(-10, 15).split(5), Some((0, 5)));
+        assert_eq!(b(9, -3).split(6), Some((6, 0)));
+        assert_eq!(b(9, 0).split(-1), None);
+    }
 
     #[test]
     fn documents() {

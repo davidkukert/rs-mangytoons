@@ -5,12 +5,15 @@
 
 use chrono::{Duration, Utc};
 use domain::{
-    billing::{is_valid_document, BillingSettings, Order, OrderStatus, Plan, TERMS_VERSION},
-    content::Chapter,
+    billing::{
+        is_valid_document, BillingSettings, CoinEntryKind, CoinPackage, Order, OrderStatus,
+        PaidChapters, Plan, TERMS_VERSION,
+    },
     validation::validate_len,
     FieldError, Permission, Timestamp,
 };
 pub use infrastructure::repos::billing::{Courtesy, Sale, Totals};
+use infrastructure::repos::{billing::Item, coins::NewEntry};
 use infrastructure::{
     mailer::Email,
     payments::{Checkout, Payment, PaymentState},
@@ -38,6 +41,7 @@ pub struct Offer {
     /// Payments are pretended: no money moves.
     pub test: bool,
     pub plans: Vec<Plan>,
+    pub packages: Vec<CoinPackage>,
     pub seller: Option<BillingSettings>,
 }
 
@@ -84,30 +88,22 @@ fn missing(s: &BillingSettings) -> Vec<FieldError> {
 impl App {
     // ----- reading ----------------------------------------------------------
 
-    /// Whether the chapter is still only for subscribers and the actor isn't one.
-    pub async fn chapter_locked(&self, actor: &Actor, chapter: &Chapter) -> AppResult<bool> {
-        if chapter.free_at.is_none_or(|f| f <= Utc::now()) || actor.has(Permission::ChaptersManage)
-        {
-            return Ok(false);
-        }
-        let Some(user) = actor.user_id else {
-            return Ok(true);
-        };
-        Ok(repos::billing::access_until(&self.db, user)
-            .await?
-            .is_none())
-    }
-
     // ----- buying -----------------------------------------------------------
 
     pub async fn offer(&self) -> AppResult<Offer> {
         let s = repos::billing::settings(&self.db).await?;
-        let plans = repos::billing::plans(&self.db, false).await?;
-        let open = s.sales_enabled && self.payments.available() && !plans.is_empty();
+        let (plans, packages) = tokio::try_join!(
+            repos::billing::plans(&self.db, false),
+            repos::coins::packages(&self.db, false),
+        )?;
+        let open = s.sales_enabled
+            && self.payments.available()
+            && !(plans.is_empty() && packages.is_empty());
         Ok(Offer {
             open,
             test: self.payments.pretends(),
             plans: if open { plans } else { Vec::new() },
+            packages: if open { packages } else { Vec::new() },
             // also with the sales off: who bought before can still need them
             seller: Some(s).filter(|s| missing(s).is_empty()),
         })
@@ -118,7 +114,7 @@ impl App {
         let (access_until, renewal, orders) = tokio::try_join!(
             repos::billing::access_until(&self.db, user),
             repos::billing::renewal(&self.db, user),
-            repos::billing::orders_of(&self.db, user),
+            repos::billing::orders_of(&self.db, user, false),
         )?;
         Ok(Subscription {
             access_until,
@@ -140,10 +136,10 @@ impl App {
     async fn new_order(
         &self,
         user: Uuid,
-        plan: &Plan,
+        item: Item<'_>,
         renewal_until: Option<Timestamp>,
     ) -> AppResult<Order> {
-        if let Some(o) = repos::billing::reusable_order(&self.db, user, plan).await? {
+        if let Some(o) = repos::billing::reusable_order(&self.db, user, item).await? {
             return Ok(o);
         }
         let expires_at =
@@ -153,20 +149,24 @@ impl App {
             &self.db,
             id,
             user,
-            plan,
+            item,
             renewal_until.is_some(),
             TERMS_VERSION,
             expires_at,
         )
         .await?;
+        let page = match item {
+            Item::Plan(_) => "assinatura",
+            Item::Coins(_) => "moedas",
+        };
         let page = self
             .payments
             .checkout(&Checkout {
                 order_id: id,
-                title: format!("Mangytoons: {}", plan.name),
+                title: format!("Mangytoons: {}", item.name()),
                 amount_cents: order.price_cents,
                 expires_at,
-                back_url: self.reader_url(&format!("/assinatura?pedido={id}")),
+                back_url: self.reader_url(&format!("/{page}?pedido={id}")),
             })
             .await;
         match page {
@@ -193,9 +193,27 @@ impl App {
         self.rate_limiter
             .hit(&format!("buy:{user}"), policy::PURCHASES_PER_USER)?;
         let plan = self.plan_on_sale(plan).await?;
-        let order = self.new_order(user, &plan, None).await?;
+        let order = self.new_order(user, Item::Plan(&plan), None).await?;
         repos::billing::set_renewal(&self.db, user, renew.then_some(plan.id)).await?;
         Ok(order)
+    }
+
+    pub async fn buy_coins(
+        &self,
+        actor: &Actor,
+        package: Uuid,
+        accepts_terms: bool,
+    ) -> AppResult<Order> {
+        let user = actor.require_user()?;
+        if !accepts_terms {
+            return Err(AppError::validation("acceptsTerms", "required"));
+        }
+        self.rate_limiter
+            .hit(&format!("buy:{user}"), policy::PURCHASES_PER_USER)?;
+        let offer = self.offer().await?;
+        let package = offer.packages.into_iter().find(|p| p.id == package);
+        let package = package.ok_or(AppError::NotFound("package"))?;
+        self.new_order(user, Item::Coins(&package), None).await
     }
 
     /// Asks the provider about a purchase of the actor.
@@ -234,16 +252,26 @@ impl App {
             return Ok(order);
         }
         if !order.can_regret(Utc::now()) {
-            return Err(AppError::Conflict("the time to give up is over".into()));
+            return Err(AppError::Conflict(
+                "the time to give up is over, or the coins were used".into(),
+            ));
         }
-        self.refund(actor, id, "desistência em até 7 dias").await
+        self.refund(actor, id, "desistência em até 7 dias", true)
+            .await
     }
 
     // ----- money --------------------------------------------------------------
 
     /// Ends the access and sends the money back; if the provider fails, the
     /// periodic job insists.
-    async fn refund(&self, actor: &Actor, id: Uuid, reason: &str) -> AppResult<Order> {
+    /// `unspent`: only if the coins of the purchase are still there.
+    async fn refund(
+        &self,
+        actor: &Actor,
+        id: Uuid,
+        reason: &str,
+        unspent: bool,
+    ) -> AppResult<Order> {
         let mut tx = self.db.begin().await?;
         let order = repos::billing::lock_order(&mut tx, id)
             .await?
@@ -253,7 +281,17 @@ impl App {
             OrderStatus::Refunding | OrderStatus::Refunded => return Ok(order),
             _ => return Err(AppError::Conflict("the order was not paid".into())),
         }
-        self.end_access(&mut tx, &order).await?;
+        if unspent && order.coins > 0 {
+            // nobody spends them from here on
+            if let Some(user) = order.user_id {
+                repos::billing::lock_user(&mut tx, user).await?;
+                let have = repos::coins::balance(&mut *tx, user).await?.bought;
+                if have < i64::from(order.coins) {
+                    return Err(AppError::Conflict("the coins were used".into()));
+                }
+            }
+        }
+        self.take_back(&mut tx, &order).await?;
         let order =
             repos::billing::set_refund(&mut *tx, id, OrderStatus::Refunding, Some(reason)).await?;
         audit::record(
@@ -274,13 +312,24 @@ impl App {
             .ok_or(AppError::NotFound("order"))
     }
 
-    async fn end_access(
+    /// Ends the access or takes the coins, also the ones already used: the
+    /// balance may go below zero.
+    async fn take_back(
         &self,
         tx: &mut infrastructure::db::PgConnection,
         order: &Order,
     ) -> AppResult<()> {
         if let Some(user) = order.user_id {
             repos::billing::lock_user(tx, user).await?;
+            if order.coins > 0 {
+                let entry = NewEntry {
+                    bought: -order.coins,
+                    order: Some(order.id),
+                    ..Default::default()
+                };
+                repos::coins::add_entry(tx, user, CoinEntryKind::Refund, entry).await?;
+                return Ok(());
+            }
             // what comes back is not bought again by itself
             repos::billing::set_renewal(&mut *tx, user, None).await?;
         }
@@ -363,7 +412,17 @@ impl App {
                     tracing::warn!(order = %id, "payment returned: no account or wrong amount");
                     return self.finish_refund(&order).await;
                 };
-                repos::billing::add_period(&mut tx, user, order.days, Some(id), None, "").await?;
+                if order.coins > 0 {
+                    let entry = NewEntry {
+                        bought: order.coins,
+                        order: Some(id),
+                        ..Default::default()
+                    };
+                    repos::coins::add_entry(&mut *tx, user, CoinEntryKind::Purchase, entry).await?;
+                } else {
+                    repos::billing::add_period(&mut tx, user, order.days, Some(id), None, "")
+                        .await?;
+                }
                 tx.commit().await?;
                 self.receipt(&paid, false).await;
             }
@@ -378,7 +437,7 @@ impl App {
             }
             // by hand at the provider, or a dispute
             (PaymentState::Returned, OrderStatus::Paid) if same => {
-                self.end_access(&mut tx, &order).await?;
+                self.take_back(&mut tx, &order).await?;
                 repos::billing::set_refund(
                     &mut *tx,
                     id,
@@ -407,7 +466,16 @@ impl App {
             return;
         };
         let price = money(order.price_cents);
-        let page = self.reader_url("/assinatura");
+        let coins = order.coins > 0;
+        let page = self.reader_url(if coins { "/moedas" } else { "/assinatura" });
+        let what = match coins {
+            true => format!("{} moedas", order.coins),
+            false => format!("{} dias de acesso", order.days),
+        };
+        let condition = match coins {
+            true => ", se ainda tiver todas as moedas desta compra,",
+            false => "",
+        };
         let (subject, text) = if refunded {
             (
                 "Seu dinheiro foi devolvido",
@@ -420,10 +488,9 @@ impl App {
             (
                 "Pagamento confirmado",
                 format!(
-                    "Recebemos {price} por \"{}\": {} dias de acesso.\n\nVocê pode desistir em até 7 dias e \
+                    "Recebemos {price} por \"{}\": {what}.\n\nVocê pode desistir em até 7 dias{condition} e \
                      receber tudo de volta, na mesma página da compra: {page}\n\nTermos: {}",
                     order.plan_name,
-                    order.days,
                     self.reader_url("/termos"),
                 ),
             )
@@ -484,7 +551,7 @@ impl App {
             match self.plan_on_sale(plan.id).await {
                 // some days after the end too
                 Ok(plan) => {
-                    self.new_order(user, &plan, Some(end + Duration::days(3)))
+                    self.new_order(user, Item::Plan(&plan), Some(end + Duration::days(3)))
                         .await?;
                 }
                 // not sold any more: the person just hears about the end
@@ -640,7 +707,7 @@ impl App {
                 "must have 1 to 200 characters",
             ));
         }
-        self.refund(actor, id, reason).await
+        self.refund(actor, id, reason, false).await
     }
 
     pub async fn courtesies(&self, actor: &Actor) -> AppResult<Vec<Courtesy>> {
@@ -706,44 +773,92 @@ impl App {
         Ok(())
     }
 
-    pub async fn early_access(&self, actor: &Actor, work: Uuid) -> AppResult<Option<i32>> {
-        actor.require(Permission::BillingManage)?;
-        Ok(repos::billing::early_days(&self.db, work).await?)
-    }
-
-    /// New chapters of the work go first to subscribers, for some days.
-    /// `authorized`: the owner of the work allows paid use.
-    pub async fn set_early_access(
+    pub async fn paid_chapters(
         &self,
         actor: &Actor,
         work: Uuid,
-        days: Option<i32>,
+    ) -> AppResult<Option<PaidChapters>> {
+        actor.require(Permission::BillingManage)?;
+        Ok(repos::billing::paid_chapters(&self.db, work).await?)
+    }
+
+    /// New chapters of the work are paid: for some days, or until someone
+    /// frees them. `authorized`: the owner of the work allows paid use.
+    pub async fn set_paid_chapters(
+        &self,
+        actor: &Actor,
+        work: Uuid,
+        paid: Option<PaidChapters>,
         authorized: bool,
     ) -> AppResult<()> {
         let by = actor.require(Permission::BillingManage)?;
-        if days.is_some_and(|d| !(1..=90).contains(&d)) {
-            return Err(AppError::validation("days", "must be 1 to 90"));
-        }
-        if days.is_some() && !authorized {
-            return Err(AppError::validation("authorized", "required"));
+        if let Some(p) = paid {
+            if p.days.is_some_and(|d| !(1..=90).contains(&d)) {
+                return Err(AppError::validation("days", "must be 1 to 90"));
+            }
+            if p.coins.is_some_and(|c| !(1..=10_000).contains(&c)) {
+                return Err(AppError::validation("coins", "must be 1 to 10000"));
+            }
+            if !authorized {
+                return Err(AppError::validation("authorized", "required"));
+            }
         }
         repos::works::find_by_id(&self.db, work)
             .await?
             .ok_or(AppError::NotFound("work"))?;
         let mut tx = self.db.begin().await?;
-        let before = repos::billing::early_days(&mut *tx, work).await?;
-        repos::billing::set_early_days(&mut tx, work, days, by).await?;
+        let before = repos::billing::paid_chapters(&mut *tx, work).await?;
+        repos::billing::set_paid_chapters(&mut tx, work, paid, by).await?;
         audit::record(
             &mut *tx,
             actor,
             "work.early_access_changed",
             "work",
             Some(work),
-            json!({ "days": { "from": before, "to": days } }),
+            json!({ "paid": { "from": before, "to": paid } }),
         )
         .await?;
         tx.commit().await?;
         Ok(())
+    }
+
+    /// Published chapters become paid as the new ones are. Returns how many.
+    pub async fn hold_chapters(
+        &self,
+        actor: &Actor,
+        work: Uuid,
+        chapters: &[Uuid],
+    ) -> AppResult<usize> {
+        actor.require(Permission::BillingManage)?;
+        if chapters.is_empty() || chapters.len() > 500 {
+            return Err(AppError::validation("chapterIds", "must have 1 to 500"));
+        }
+        if repos::billing::paid_chapters(&self.db, work)
+            .await?
+            .is_none()
+        {
+            return Err(AppError::Conflict(
+                "the work does not have paid chapters".into(),
+            ));
+        }
+        if !repos::billing::settings(&self.db).await?.sales_enabled {
+            return Err(AppError::Conflict("the sales are off".into()));
+        }
+        let mut tx = self.db.begin().await?;
+        let held = repos::billing::hold_published(&mut tx, work, chapters).await?;
+        if !held.is_empty() {
+            audit::record(
+                &mut *tx,
+                actor,
+                "work.chapters_held",
+                "work",
+                Some(work),
+                json!({ "chapters": held }),
+            )
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(held.len())
     }
 
     pub async fn free_chapter(&self, actor: &Actor, id: Uuid) -> AppResult<()> {

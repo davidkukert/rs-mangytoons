@@ -3,7 +3,7 @@ import { Receipt } from 'lucide-vue-next'
 import { BILLING, REFUND_ORDER, SALES } from '~/graphql/operations'
 import type { Connection } from '~/graphql/types'
 
-interface Totals { subscribers: number, courtesies: number, renewing: number, sales: number, receivedCents: number, refundedCents: number, refunding: number }
+interface Totals { subscribers: number, courtesies: number, renewing: number, sales: number, receivedCents: number, refundedCents: number, refunding: number, coins: number, coinsUsed: number }
 type Status = 'PAID' | 'REFUNDING' | 'REFUNDED'
 interface Sale {
   username: string | null
@@ -25,13 +25,14 @@ const cards = computed(() => {
     { label: 'Assinantes agora', value: String(t.subscribers), note: `${t.courtesies} por cortesia, ${t.renewing} com renovação` },
     { label: 'Vendas em 30 dias', value: String(t.sales), note: `${money(t.receivedCents)} recebidos` },
     { label: 'Devolvido em 30 dias', value: money(t.refundedCents), note: t.refunding ? `${t.refunding} a caminho` : 'Nada pendente' },
+    { label: 'Moedas usadas em 30 dias', value: t.coinsUsed.toLocaleString('pt-BR'), note: `${t.coins.toLocaleString('pt-BR')} ainda nas carteiras` },
   ]
 })
 const STATUS: Record<Status, string> = { PAID: 'Paga', REFUNDING: 'Devolvendo', REFUNDED: 'Devolvida' }
 const COLUMNS: UiColumn[] = [
   { key: 'paidAt', label: 'Quando' },
   { key: 'username', label: 'Quem' },
-  { key: 'plan', label: 'Plano' },
+  { key: 'plan', label: 'O que' },
   { key: 'price', label: 'Valor' },
   { key: 'status', label: 'Situação', block: true },
   { key: 'actions', label: 'Ações' },
@@ -71,7 +72,7 @@ async function refund() {
         v-if="!billing.data.value?.offer.open"
         class="note"
       >
-        As assinaturas não estão à venda. Crie um plano e ligue as vendas em “Configuração”.
+        Nada está à venda. Crie um plano ou um pacote de moedas e ligue as vendas em “Configuração”.
       </p>
       <p
         v-else-if="billing.data.value.offer.test"

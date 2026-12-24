@@ -91,9 +91,7 @@ async function leave() {
         Sua biblioteca, listas, comentários, notas e histórico são apagados agora. Não dá para desfazer.
       </p>
       <p>
-        Se você é assinante, perde os dias que faltam. Comprou há menos de 7 dias e quer o dinheiro de volta? <NuxtLink
-          to="/assinatura"
-        >Desista da compra</NuxtLink> antes de excluir a conta.
+        <strong>Você perde o que comprou:</strong> os dias de assinatura que faltam, as moedas da carteira e os capítulos liberados. Comprou há menos de 7 dias e quer o dinheiro de volta? Desista da compra em <NuxtLink to="/assinatura">Assinatura</NuxtLink> ou em <NuxtLink to="/moedas">Minhas moedas</NuxtLink> antes de excluir a conta.
       </p>
       <UiField
         id="excluir-senha"

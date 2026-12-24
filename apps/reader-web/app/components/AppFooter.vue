@@ -41,6 +41,7 @@ const year = new Date().getFullYear()
         </h2>
         <NuxtLink to="/biblioteca">Biblioteca</NuxtLink>
         <NuxtLink to="/assinatura">Assinatura</NuxtLink>
+        <NuxtLink to="/moedas">Moedas</NuxtLink>
         <template v-if="signedIn">
           <NuxtLink to="/perfil">Perfil</NuxtLink>
         </template>

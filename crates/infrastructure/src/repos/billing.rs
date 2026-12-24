@@ -1,17 +1,19 @@
 //! Plans, purchases, periods of access and chapters read first by subscribers.
 
 use domain::{
-    billing::{BillingSettings, Order, OrderStatus, Plan},
+    billing::{BillingSettings, CoinPackage, Order, OrderStatus, PaidChapters, Plan},
     notification::{NotificationKind, NotificationTopic},
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
 use uuid::Uuid;
 
+pub use super::coins::*;
 use super::notifications::{enqueue_push, wanted};
 
-const ORDER: &str = "o.id, o.user_id, o.plan_id, o.plan_name, o.days, o.price_cents, o.status, o.is_renewal, \
-    o.checkout_url, o.payment_ref, o.expires_at, o.checks, o.created_at, o.paid_at, o.refund_reason, o.refunded_at";
+const ORDER: &str = "o.id, o.user_id, o.plan_id, o.package_id, o.plan_name, o.days, o.coins, o.price_cents, o.status, o.is_renewal, \
+    o.checkout_url, o.payment_ref, o.expires_at, o.checks, o.created_at, o.paid_at, o.refund_reason, o.refunded_at, \
+    (o.coins = 0 OR COALESCE((SELECT sum(e.bought) FROM coin_entries e WHERE e.user_id = o.user_id), 0) >= o.coins) AS unspent";
 const PLAN: &str = "id, name, days, price_cents, is_active, created_at";
 
 // ----- settings and plans ---------------------------------------------------------
@@ -216,25 +218,51 @@ pub async fn courtesy_user<'e>(
 
 // ----- purchases -------------------------------------------------------------------
 
+/// What a purchase is of.
+#[derive(Debug, Clone, Copy)]
+pub enum Item<'a> {
+    Plan(&'a Plan),
+    Coins(&'a CoinPackage),
+}
+
+impl Item<'_> {
+    pub fn name(&self) -> &str {
+        match self {
+            Item::Plan(p) => &p.name,
+            Item::Coins(c) => &c.name,
+        }
+    }
+    /// Plan, package, days, coins and price.
+    fn columns(&self) -> (Option<Uuid>, Option<Uuid>, i32, i32, i32) {
+        match self {
+            Item::Plan(p) => (Some(p.id), None, p.days, 0, p.price_cents),
+            Item::Coins(c) => (None, Some(c.id), 0, c.coins, c.price_cents),
+        }
+    }
+}
+
 pub async fn insert_order<'e>(
     db: impl PgExecutor<'e>,
     id: Uuid,
     user: Uuid,
-    plan: &Plan,
+    item: Item<'_>,
     renewal: bool,
     terms: &str,
     expires_at: Timestamp,
 ) -> sqlx::Result<Order> {
+    let (plan, package, days, coins, price) = item.columns();
     sqlx::query_as(AssertSqlSafe(format!(
-        "INSERT INTO orders AS o (id, user_id, plan_id, plan_name, days, price_cents, is_renewal, terms_version, expires_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING {ORDER}"
+        "INSERT INTO orders AS o (id, user_id, plan_id, package_id, plan_name, days, coins, price_cents, is_renewal, terms_version, expires_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING {ORDER}"
     )))
     .bind(id)
     .bind(user)
-    .bind(plan.id)
-    .bind(&plan.name)
-    .bind(plan.days)
-    .bind(plan.price_cents)
+    .bind(plan)
+    .bind(package)
+    .bind(item.name())
+    .bind(days)
+    .bind(coins)
+    .bind(price)
     .bind(renewal)
     .bind(terms)
     .bind(expires_at)
@@ -283,28 +311,37 @@ pub async fn lock_order(conn: &mut PgConnection, id: Uuid) -> sqlx::Result<Optio
 pub async fn reusable_order<'e>(
     db: impl PgExecutor<'e>,
     user: Uuid,
-    plan: &Plan,
+    item: Item<'_>,
 ) -> sqlx::Result<Option<Order>> {
+    let (plan, package, days, coins, price) = item.columns();
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT {ORDER} FROM orders o WHERE o.user_id = $1 AND o.plan_id = $2 AND o.status = 'open' \
-           AND o.price_cents = $3 AND o.days = $4 AND o.checkout_url IS NOT NULL \
+        "SELECT {ORDER} FROM orders o WHERE o.user_id = $1 AND (o.plan_id = $2 OR o.package_id = $5) AND o.status = 'open' \
+           AND o.price_cents = $3 AND o.days = $4 AND o.coins = $6 AND o.checkout_url IS NOT NULL \
            AND o.expires_at > now() + interval '15 minutes' ORDER BY o.created_at DESC LIMIT 1"
     )))
     .bind(user)
-    .bind(plan.id)
-    .bind(plan.price_cents)
-    .bind(plan.days)
+    .bind(plan)
+    .bind(price)
+    .bind(days)
+    .bind(package)
+    .bind(coins)
     .fetch_optional(db)
     .await
 }
 
-/// The latest purchases of the user; the ones never paid only while open.
-pub async fn orders_of<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<Vec<Order>> {
+/// The latest purchases of the user, of coins or of access; the ones never
+/// paid only while open.
+pub async fn orders_of<'e>(
+    db: impl PgExecutor<'e>,
+    user: Uuid,
+    coins: bool,
+) -> sqlx::Result<Vec<Order>> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT {ORDER} FROM orders o WHERE o.user_id = $1 AND o.checkout_url IS NOT NULL \
+        "SELECT {ORDER} FROM orders o WHERE o.user_id = $1 AND (o.coins > 0) = $2 AND o.checkout_url IS NOT NULL \
            AND o.status <> 'expired' ORDER BY o.created_at DESC, o.id DESC LIMIT 50"
     )))
     .bind(user)
+    .bind(coins)
     .fetch_all(db)
     .await
 }
@@ -462,29 +499,34 @@ pub async fn warn_ending(conn: &mut PgConnection, user: Uuid) -> sqlx::Result<bo
 
 // ----- chapters for subscribers first ------------------------------------------------
 
-/// How long new chapters of the work are only for subscribers.
-pub async fn early_days<'e>(db: impl PgExecutor<'e>, work: Uuid) -> sqlx::Result<Option<i32>> {
-    sqlx::query_scalar("SELECT days FROM early_access WHERE work_id = $1")
+/// How new chapters of the work are sold (`None`: they are free).
+pub async fn paid_chapters<'e>(
+    db: impl PgExecutor<'e>,
+    work: Uuid,
+) -> sqlx::Result<Option<PaidChapters>> {
+    sqlx::query_as("SELECT days, coins FROM early_access WHERE work_id = $1")
         .bind(work)
         .fetch_optional(db)
         .await
 }
 
-/// `None` turns it off and frees the chapters that were waiting.
-pub async fn set_early_days(
+/// `None` turns it off and frees the chapters that were waiting. Another
+/// number of days is for the next chapters; another price is for all.
+pub async fn set_paid_chapters(
     conn: &mut PgConnection,
     work: Uuid,
-    days: Option<i32>,
+    paid: Option<PaidChapters>,
     by: Uuid,
 ) -> sqlx::Result<()> {
-    if let Some(days) = days {
+    if let Some(p) = paid {
         return sqlx::query(
-            "INSERT INTO early_access (work_id, days, authorized_by) VALUES ($1, $2, $3) \
-             ON CONFLICT (work_id) DO UPDATE SET days = EXCLUDED.days, authorized_by = EXCLUDED.authorized_by, \
-               authorized_at = now()",
+            "INSERT INTO early_access (work_id, days, coins, authorized_by) VALUES ($1, $2, $3, $4) \
+             ON CONFLICT (work_id) DO UPDATE SET days = EXCLUDED.days, coins = EXCLUDED.coins, \
+               authorized_by = EXCLUDED.authorized_by, authorized_at = now()",
         )
         .bind(work)
-        .bind(days)
+        .bind(p.days)
+        .bind(p.coins)
         .bind(by)
         .execute(conn)
         .await
@@ -494,20 +536,22 @@ pub async fn set_early_days(
         .bind(work)
         .execute(&mut *conn)
         .await?;
-    sqlx::query("UPDATE chapters SET free_at = NULL WHERE work_id = $1 AND free_at > now()")
-        .bind(work)
-        .execute(conn)
-        .await
-        .map(|_| ())
+    sqlx::query(
+        "UPDATE chapters SET free_at = NULL, held = false WHERE work_id = $1 AND (held OR free_at > now())",
+    )
+    .bind(work)
+    .execute(conn)
+    .await
+    .map(|_| ())
 }
 
+/// Until when the chapter is paid (`None`: no date), if it is.
+pub type Hold = Option<Option<Timestamp>>;
+
 /// On the first publication, while sales are on.
-pub async fn hold_chapter<'e>(
-    db: impl PgExecutor<'e>,
-    chapter: Uuid,
-) -> sqlx::Result<Option<Timestamp>> {
+pub async fn hold_chapter<'e>(db: impl PgExecutor<'e>, chapter: Uuid) -> sqlx::Result<Hold> {
     sqlx::query_scalar(
-        "UPDATE chapters c SET free_at = now() + make_interval(days => e.days) \
+        "UPDATE chapters c SET free_at = now() + make_interval(days => e.days), held = e.days IS NULL \
          FROM early_access e, billing_settings s \
          WHERE c.id = $1 AND e.work_id = c.work_id AND s.sales_enabled RETURNING c.free_at",
     )
@@ -516,13 +560,43 @@ pub async fn hold_chapter<'e>(
     .await
 }
 
+/// Makes published chapters of the work paid, as the new ones are. Whoever
+/// had started one goes on reading it. Returns the ones that changed.
+pub async fn hold_published(
+    conn: &mut PgConnection,
+    work: Uuid,
+    chapters: &[Uuid],
+) -> sqlx::Result<Vec<Uuid>> {
+    let held: Vec<Uuid> = sqlx::query_scalar(
+        "UPDATE chapters c SET free_at = now() + make_interval(days => e.days), held = e.days IS NULL \
+         FROM early_access e, billing_settings s \
+         WHERE c.id = ANY($2) AND c.work_id = $1 AND e.work_id = c.work_id AND s.sales_enabled \
+           AND c.publication_status = 'published' AND c.deleted_at IS NULL \
+           AND NOT c.held AND (c.free_at IS NULL OR c.free_at <= now()) RETURNING c.id",
+    )
+    .bind(work)
+    .bind(chapters)
+    .fetch_all(&mut *conn)
+    .await?;
+    sqlx::query(
+        "INSERT INTO chapter_unlocks (user_id, chapter_id) \
+         SELECT user_id, chapter_id FROM reading_history WHERE chapter_id = ANY($1) ON CONFLICT DO NOTHING",
+    )
+    .bind(&held)
+    .execute(conn)
+    .await?;
+    Ok(held)
+}
+
 /// Everyone can read it from now on.
 pub async fn free_chapter<'e>(db: impl PgExecutor<'e>, chapter: Uuid) -> sqlx::Result<bool> {
-    sqlx::query("UPDATE chapters SET free_at = NULL WHERE id = $1 AND free_at > now()")
-        .bind(chapter)
-        .execute(db)
-        .await
-        .map(|r| r.rows_affected() == 1)
+    sqlx::query(
+        "UPDATE chapters SET free_at = NULL, held = false WHERE id = $1 AND (held OR free_at > now())",
+    )
+    .bind(chapter)
+    .execute(db)
+    .await
+    .map(|r| r.rows_affected() == 1)
 }
 
 // ----- the panel ---------------------------------------------------------------------
@@ -539,6 +613,10 @@ pub struct Totals {
     pub refunded_cents: i64,
     /// Refunds the provider has not done yet.
     pub refunding: i64,
+    /// Coins in the wallets now, still to be used.
+    pub coins: i64,
+    /// Coins used in the last 30 days.
+    pub coins_used: i64,
 }
 
 pub async fn totals<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Totals> {
@@ -552,7 +630,10 @@ pub async fn totals<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Totals> {
            (SELECT COALESCE(sum(price_cents), 0)::int8 FROM o) AS received_cents, \
            (SELECT COALESCE(sum(price_cents), 0)::int8 FROM orders \
              WHERE refunded_at > now() - interval '30 days') AS refunded_cents, \
-           (SELECT count(*) FROM orders WHERE status = 'refunding') AS refunding",
+           (SELECT count(*) FROM orders WHERE status = 'refunding') AS refunding, \
+           (SELECT COALESCE(sum(bought + given), 0)::int8 FROM coin_entries) AS coins, \
+           (SELECT COALESCE(-sum(bought + given), 0)::int8 FROM coin_entries \
+             WHERE kind = 'unlock' AND created_at > now() - interval '30 days') AS coins_used",
     )
     .fetch_one(db)
     .await

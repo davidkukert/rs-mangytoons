@@ -48,6 +48,8 @@ pub struct Chapter {
     pub scheduled_at: Option<Timestamp>,
     /// Until then only subscribers read it.
     pub free_at: Option<Timestamp>,
+    /// Paid with no date to be free.
+    pub held: bool,
     pub created_by: Option<Uuid>,
     pub updated_by: Option<Uuid>,
     pub created_at: Timestamp,
@@ -56,6 +58,11 @@ pub struct Chapter {
 }
 
 impl Chapter {
+    /// Not free for everyone yet.
+    pub fn is_paid(&self) -> bool {
+        self.held || self.free_at.is_some_and(|f| f > chrono::Utc::now())
+    }
+
     /// Human friendly chapter number: `12` or `12.5`.
     pub fn display_number(&self) -> String {
         display_number(self.number)

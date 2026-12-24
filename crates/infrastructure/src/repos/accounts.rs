@@ -48,9 +48,14 @@ pub async fn export<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<ser
              FROM email_settings WHERE user_id = $1)), \
           ('enderecos_de_push', (SELECT jsonb_agg(jsonb_build_object('endereco', p.endpoint, 'desde', p.created_at)) \
              FROM push_subscriptions p JOIN sessions s ON s.id = p.session_id WHERE s.user_id = $1)), \
-          ('compras', (SELECT jsonb_agg(jsonb_build_object('pedido', id, 'plano', plan_name, 'dias', days, 'centavos', price_cents, 'situacao', status, \
+          ('compras', (SELECT jsonb_agg(jsonb_build_object('pedido', id, 'item', plan_name, 'dias', days, 'moedas', coins, 'centavos', price_cents, 'situacao', status, \
                'pagamento', payment_ref, 'termos_aceitos', terms_version, 'criado_em', created_at, 'pago_em', paid_at, 'devolvido_em', refunded_at) ORDER BY created_at) \
              FROM orders WHERE user_id = $1)), \
+          ('moedas', (SELECT jsonb_agg(jsonb_build_object('tipo', e.kind, 'compradas', e.bought, 'de_cortesia', e.given, 'pedido', e.order_id, \
+               'obra', w.title, 'capitulo', c.number, 'motivo', e.note, 'em', e.created_at) ORDER BY e.created_at) \
+             FROM coin_entries e LEFT JOIN chapters c ON c.id = e.chapter_id LEFT JOIN works w ON w.id = c.work_id WHERE e.user_id = $1)), \
+          ('capitulos_liberados', (SELECT jsonb_agg(jsonb_build_object('obra', w.title, 'capitulo', c.number, 'em', k.created_at) ORDER BY k.created_at) \
+             FROM chapter_unlocks k JOIN chapters c ON c.id = k.chapter_id JOIN works w ON w.id = c.work_id WHERE k.user_id = $1)), \
           ('renovacao', (SELECT jsonb_agg(jsonb_build_object('plano', p.name, 'desde', r.created_at)) \
              FROM renewals r JOIN plans p ON p.id = r.plan_id WHERE r.user_id = $1)), \
           ('acesso_de_assinante', (SELECT jsonb_agg(jsonb_build_object('de', starts_at, 'ate', ends_at, 'cortesia', order_id IS NULL) ORDER BY starts_at) \

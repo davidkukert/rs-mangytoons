@@ -17,6 +17,7 @@ com o seed de desenvolvimento aplicado.
 | `tests/ratings.spec.ts` | avaliar só depois de ler um capítulo, dar nota por teclado a 320 px, mudar e remover, ordenar por nota; aba "Desempenho" do painel no celular e no computador; axe |
 | `tests/showcase.spec.ts` | destaques, coleção e aviso criados no painel a 320 px e vistos no início do leitor; fechar o aviso; axe |
 | `tests/comments.spec.ts` | comentar, responder, denunciar, palavra proibida, moderar, suspender e desligar; 320 px e axe |
+| `tests/coins.spec.ts` | moedas (exige `PAYMENTS=pretend` na API): pacote e preço por obra no painel, tornar pago um capítulo já publicado, comprar, liberar com confirmação, preço que muda no meio, extrato, moedas da equipe e devolução quando a obra sai; 320 px e axe |
 | `tests/reports.spec.ts` | relatar um problema no leitor a 320 px, resolver no painel e receber o aviso no sino; axe |
 | `tests/ads.spec.ts` | anúncios próprios no painel: erros do formulário, imagens fora da medida, prévia, pausar, mudar e desligar todos; no leitor, cada lugar, sem mover a página, fim do capítulo, somas, assinante sem anúncios, CSV; rede do Google simulada: painel, aceite, recusa, mudar de ideia e páginas sem o código dela; 320 px e axe |
 | `tests/sources.spec.ts` | fontes públicas de dados (exige `WORK_SOURCES=pretend` na API): ligar, buscar por nome e link, fonte fora do ar, preencher uma obra nova com a capa, comparar e atualizar uma existente, crédito no leitor; 320 px e axe |

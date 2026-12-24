@@ -41,7 +41,10 @@ fn admin_operations() -> Vec<String> {
         "query { billingTotals { sales } }".into(),
         "query { sales { totalCount } }".into(),
         "query { courtesies { id } }".into(),
-        format!("query {{ earlyAccess(workId: \"{w}\") }}"),
+        format!("query {{ paidChapters(workId: \"{w}\") {{ days }} }}"),
+        "query { coinPackages { id } }".into(),
+        "query { readerCoins(username: \"x\") { balance { total } } }".into(),
+        "query { mostOpenedChapters { times } }".into(),
         format!("query {{ downloadsAllowed(workId: \"{w}\") }}"),
         format!("mutation {{ setDownloadsAllowed(workId: \"{w}\", allowed: false) }}"),
         // deliveries and paid access
@@ -52,7 +55,10 @@ fn admin_operations() -> Vec<String> {
         format!("mutation {{ refundOrder(id: \"{n}\", reason: \"x\") {{ id }} }}"),
         "mutation { grantCourtesy(username: \"leitora\", days: 1, note: \"\") }".into(),
         format!("mutation {{ endCourtesy(id: \"{n}\") }}"),
-        format!("mutation {{ setEarlyAccess(workId: \"{w}\", days: 7, authorized: true) }}"),
+        format!("mutation {{ setPaidChapters(workId: \"{w}\", input: {{ days: 7, authorized: true }}) }}"),
+        format!("mutation {{ holdChapters(workId: \"{w}\", chapterIds: [\"{w}\"]) }}"),
+        "mutation { saveCoinPackage(input: { name: \"x\", coins: 1, priceCents: 100, isActive: true }) { id } }".into(),
+        "mutation { adjustCoins(username: \"x\", coins: 1, note: \"x\") { total } }".into(),
         format!("mutation {{ freeChapter(id: \"{c}\") }}"),
         // users and roles
         format!("mutation {{ updateUserStatus(userId: \"{n}\", status: SUSPENDED) {{ id }} }}"),

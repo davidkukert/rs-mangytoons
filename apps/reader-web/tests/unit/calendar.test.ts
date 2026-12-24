@@ -4,7 +4,7 @@ import { byDay, releaseDate, releaseIn, releaseLine } from '../../app/utils/cale
 
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString()
 const chapter = (day: number, hour: number, freeAt: string | null = null) =>
-  ({ displayNumber: String(day), scheduledAt: at(day, hour), freeAt }) as ScheduledChapter
+  ({ displayNumber: String(day), scheduledAt: at(day, hour), paid: !!freeAt, freeAt }) as ScheduledChapter
 
 describe('calendar', () => {
   it('has the days with something, named from today', () => {

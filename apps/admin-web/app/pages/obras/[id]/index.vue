@@ -436,7 +436,7 @@ onMounted(() => {
               </p>
             </section>
 
-            <EarlyAccess
+            <PaidChapters
               v-if="can('billing.manage') && !work.deletedAt"
               :work-id="id"
               :chapters="live"

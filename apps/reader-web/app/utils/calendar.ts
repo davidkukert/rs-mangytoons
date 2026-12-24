@@ -25,9 +25,10 @@ export function byDay(list: ScheduledChapter[], now = new Date()): CalendarDay[]
 const time = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 
-export function releaseLine(c: Pick<ScheduledChapter, 'displayNumber' | 'scheduledAt' | 'freeAt'>): string {
+export function releaseLine(c: Pick<ScheduledChapter, 'displayNumber' | 'scheduledAt' | 'paid' | 'freeAt'>): string {
   const line = `Cap. ${c.displayNumber} · ${time(c.scheduledAt)}`
-  return c.freeAt ? `${line} para assinantes · ${shortDate(c.freeAt)} para todos` : line
+  if (!c.paid) return line
+  return `${line} para assinantes${c.freeAt ? ` · ${shortDate(c.freeAt)} para todos` : ''}`
 }
 
 /** "hoje", "amanhã", "em 5 dias": by days of the calendar, not by hours. */

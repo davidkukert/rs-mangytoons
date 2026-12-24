@@ -199,6 +199,23 @@ pub enum CommentReason {
     Other,
 }
 
+/// Why the coins of someone changed.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::billing::CoinEntryKind")]
+pub enum CoinEntryKind {
+    Purchase,
+    /// The money of a purchase went back.
+    Refund,
+    /// A chapter was opened.
+    Unlock,
+    /// The chapter was removed while it was still paid.
+    UnlockReturned,
+    /// Given by the team.
+    Courtesy,
+    /// Taken by the team.
+    Correction,
+}
+
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(remote = "domain::billing::OrderStatus")]
 pub enum OrderStatus {

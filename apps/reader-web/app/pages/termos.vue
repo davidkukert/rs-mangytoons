@@ -102,10 +102,10 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       Assinatura
     </h2>
     <p>
-      A assinatura é um acesso por período, pago de uma vez. Ela libera antes
-      os capítulos novos das obras com acesso antecipado. Depois do prazo
-      mostrado em cada capítulo, eles ficam grátis para todos. Também permite
-      baixar capítulos para ler sem internet, nas obras que autorizam.
+      A assinatura é um acesso por período, pago de uma vez. Ela libera os
+      capítulos pagos de todas as obras enquanto durar. Os que têm data para
+      ficar grátis mostram essa data. Também permite baixar capítulos para ler
+      sem internet, nas obras que autorizam.
     </p>
     <ul>
       <li>O preço total e a duração aparecem antes de você pagar. Mudanças de preço não afetam o que você já comprou.</li>
@@ -120,6 +120,26 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li>A confirmação da compra e estes termos ficam na página Assinatura e, quando o site tem e-mail, vão para o seu endereço.</li>
     </ul>
 
+    <h2 id="moedas">
+      Moedas
+    </h2>
+    <p>
+      Moedas liberam capítulos pagos, um de cada vez, sem assinatura. Só valem
+      neste site e no aplicativo dele.
+    </p>
+    <ul>
+      <li>A quantidade de moedas e o preço do pacote aparecem antes de você pagar, por Pix, na página do Mercado Pago. O preço de cada capítulo aparece antes de você liberá-lo.</li>
+      <li><strong>As moedas não vencem.</strong> Mudanças de preço valem só para as próximas compras e liberações.</li>
+      <li><strong>O capítulo liberado fica na sua conta</strong> enquanto a obra estiver no site, mesmo que o preço mude. Liberar não permite baixar: isso é da assinatura.</li>
+      <li><strong>Um capítulo pago pode ficar grátis depois.</strong> Se houver data, ela aparece antes de você confirmar. Nesse caso, as moedas usadas não voltam.</li>
+      <li><strong>Se um capítulo for retirado do site enquanto ainda é pago</strong>, as moedas que você usou nele voltam para a sua carteira.</li>
+      <li><strong>Você pode desistir em até 7 dias</strong> do pagamento, no botão “Desistir da compra” da página Minhas moedas, se ainda tiver na carteira todas as moedas da compra. Se já usou alguma, fale com a gente.</li>
+      <li><strong>Se o pagamento for desfeito depois que as moedas foram usadas</strong>, o saldo fica negativo, e você só volta a liberar capítulos quando ele for coberto.</li>
+      <li>Moedas de presente são usadas primeiro e não têm valor em dinheiro. Moedas não podem ser vendidas nem passadas para outra conta.</li>
+      <li><strong>Menores de 18 anos só podem comprar com a autorização dos responsáveis.</strong></li>
+      <li><strong>Excluir a conta apaga as moedas e os capítulos liberados.</strong> Se o serviço falhar ou deixar de ser oferecido, seus direitos continuam valendo: fale com a gente.</li>
+    </ul>
+
     <h2 id="privacidade">
       Privacidade
     </h2>
@@ -128,7 +148,7 @@ useHead({ title: 'Termos de uso e privacidade — Mangytoons' })
       <li><strong>Conta</strong> (e-mail, nome de usuário, nome de exibição e senha embaralhada): para você entrar e ser reconhecido. A senha não pode ser lida por ninguém.</li>
       <li><strong>Leitura</strong> (biblioteca, favoritos, notas, listas, progresso e histórico): para o site funcionar como você pediu e sugerir obras parecidas em “Para você”, que você pode desligar no perfil. Você pode limpar o histórico quando quiser.</li>
       <li><strong>O que você publica</strong> (comentários, listas públicas e perfil público): para mostrar às outras pessoas. Relatos e denúncias só a equipe vê.</li>
-      <li><strong>Compras</strong> (plano, valor, data, situação e número do pagamento): para entregar o acesso e cumprir a lei. O Mercado Pago recebe o número do pedido, o plano e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.</li>
+      <li><strong>Compras</strong> (plano ou pacote, valor, data, situação e número do pagamento), <strong>moedas e capítulos liberados</strong>: para entregar o que você comprou e cumprir a lei. O Mercado Pago recebe o número do pedido, o plano ou pacote e o valor, e trata os dados do pagamento conforme a política dele. Não recebemos os dados do seu banco.</li>
       <li><strong>Avisos</strong>: se você ligar o push, o endereço que o navegador ou o aplicativo cria para recebê-lo, até você desligar ou sair da conta. A mensagem passa cifrada pelo serviço do navegador (no aplicativo, o do Google). O resumo por e-mail só é enviado se você pedir e confirmar o endereço, e todo resumo tem um link para parar.</li>
       <li><strong>Segurança</strong> (endereço IP, navegador, aparelhos usados e horário dos acessos): para proteger as contas e cumprir a lei. São apagados depois de seis meses; a sessão que você ainda usa continua até sair.</li>
     </ul>

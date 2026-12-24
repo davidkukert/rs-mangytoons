@@ -146,18 +146,20 @@ async fn publish_locked(
     .await?;
     repos::content::refresh_work_last_chapter(&mut *conn, ch.work_id).await?;
     // only the first publication: fixing and republishing is not news
-    let mut free_at = None;
+    let mut hold = None;
     if before.published_at.is_none() {
-        free_at = repos::billing::hold_chapter(&mut *conn, ch.id).await?;
+        hold = repos::billing::hold_chapter(&mut *conn, ch.id).await?;
         repos::notifications::notify_followers(&mut *conn, ch.work_id, ch.id).await?;
     }
     let ch = Chapter {
-        free_at: free_at.or(ch.free_at),
+        free_at: hold.unwrap_or(ch.free_at),
+        held: hold.map_or(ch.held, |until| until.is_none()),
         ..ch
     };
     let mut changes = json!({ "workId": ch.work_id });
-    if free_at.is_some() {
-        changes["freeAt"] = json!(free_at);
+    if let Some(until) = hold {
+        changes["paid"] = json!(true);
+        changes["freeAt"] = json!(until);
     }
     // no user behind it: the periodic job
     if actor.user_id.is_none() {
@@ -727,6 +729,10 @@ impl App {
                 }
             })?;
         repos::content::refresh_work_last_chapter(&mut *tx, ch.work_id).await?;
+        let coins_returned = match deleted {
+            true => repos::coins::return_unlocks(&mut *tx, &[id], false, "").await?,
+            false => 0,
+        };
         let action = if deleted {
             "chapter.deleted"
         } else {
@@ -738,7 +744,7 @@ impl App {
             action,
             "chapter",
             Some(id),
-            json!({ "workId": ch.work_id, "number": ch.number }),
+            json!({ "workId": ch.work_id, "number": ch.number, "coinsReturnedTo": coins_returned }),
         )
         .await?;
         tx.commit().await?;

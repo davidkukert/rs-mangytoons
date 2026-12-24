@@ -6,7 +6,7 @@ const WORK_FULL = `${WORK_ROW} altTitles synopsis shareTitle shareDescription sh
   genres { id name } categories { id name } tags { id name } authors { id name } artists { id name } sources { source externalId url }`
 const TERM = 'id slug name description deletedAt'
 const CREATOR = 'id slug name altNames bio deletedAt'
-const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt scheduledAt freeAt updatedAt deletedAt'
+const CHAPTER = 'id number displayNumber title language position volumeId publicationStatus pageCount publishedAt scheduledAt paid freeAt updatedAt deletedAt'
 const PAGE = 'id number image { url width height contentType byteSize }'
 const USER_ROW = 'id email username displayName status roles createdAt lastLoginAt'
 const ROLE = 'id key name description isSystem permissions'
@@ -171,11 +171,12 @@ export const UPDATE_CREATOR = `mutation UpdateCreator($id: ID!, $i: CreatorInput
 export const DELETE_CREATOR = `mutation DeleteCreator($id: ID!) { deleteCreator(id: $id) { ${CREATOR} } }`
 export const RESTORE_CREATOR = `mutation RestoreCreator($id: ID!) { restoreCreator(id: $id) { ${CREATOR} } }`
 
+/** 80 at a time: 100 of them pass the complexity the API accepts. */
 export const WORK_CONTENT = `query WorkContent($id: ID!, $after: String) {
   work(id: $id) {
     id title slug
     volumes(includeDeleted: true) { id number title deletedAt }
-    chapters(first: 100, after: $after, includeHidden: true) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER} } }
+    chapters(first: 80, after: $after, includeHidden: true) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER} } }
   }
 }`
 export const CREATE_VOLUME = 'mutation CreateVolume($w: ID!, $i: VolumeInput!) { createVolume(workId: $w, input: $i) { id } }'
@@ -246,7 +247,7 @@ export const SEND_TEST_EMAIL = 'mutation SendTestEmail { sendTestEmail }'
 
 // ----- subscriptions -----
 export const BILLING = `query Billing {
-  billingTotals { subscribers courtesies renewing sales receivedCents refundedCents refunding }
+  billingTotals { subscribers courtesies renewing sales receivedCents refundedCents refunding coins coinsUsed }
   offer { open test }
 }`
 export const SALES = `query Sales($s: OrderStatus, $q: String, $after: String) {
@@ -263,8 +264,22 @@ export const GRANT_COURTESY = 'mutation GrantCourtesy($u: String!, $d: Int!, $n:
 export const END_COURTESY = 'mutation EndCourtesy($id: ID!) { endCourtesy(id: $id) }'
 export const BILLING_SETTINGS = 'query BillingSettings { billingSettings { salesEnabled seller { name document address email } } }'
 export const SAVE_BILLING_SETTINGS = 'mutation SaveBillingSettings($i: BillingSettingsInput!) { saveBillingSettings(input: $i) { salesEnabled } }'
-export const EARLY_ACCESS = 'query EarlyAccess($id: ID!) { earlyAccess(workId: $id) }'
-export const SET_EARLY_ACCESS = 'mutation SetEarlyAccess($id: ID!, $d: Int, $a: Boolean!) { setEarlyAccess(workId: $id, days: $d, authorized: $a) }'
+export const COIN_PACKAGES = 'query CoinPackages { coinPackages { id name coins priceCents isActive } }'
+export const SAVE_COIN_PACKAGE = 'mutation SaveCoinPackage($i: CoinPackageInput!) { saveCoinPackage(input: $i) { id } }'
+export const READER_COINS = `query ReaderCoins($u: String!, $after: String) {
+  readerCoins(username: $u, first: 20, after: $after) {
+    balance { total bought given }
+    entries {
+      totalCount pageInfo { hasNextPage endCursor }
+      nodes { id kind coins note createdAt item displayNumber workTitle madeBy }
+    }
+  }
+}`
+export const ADJUST_COINS = 'mutation AdjustCoins($u: String!, $c: Int!, $n: String!) { adjustCoins(username: $u, coins: $c, note: $n) { total } }'
+export const MOST_OPENED = 'query MostOpened { mostOpenedChapters { chapterId workId workTitle displayNumber times coins } }'
+export const PAID_CHAPTERS = 'query PaidChapters($id: ID!) { paidChapters(workId: $id) { days coins } }'
+export const SET_PAID_CHAPTERS = 'mutation SetPaidChapters($id: ID!, $i: PaidChaptersInput) { setPaidChapters(workId: $id, input: $i) }'
+export const HOLD_CHAPTERS = 'mutation HoldChapters($id: ID!, $c: [ID!]!) { holdChapters(workId: $id, chapterIds: $c) }'
 export const DOWNLOADS_ALLOWED = 'query DownloadsAllowed($w: ID!) { downloadsAllowed(workId: $w) }'
 export const SET_DOWNLOADS_ALLOWED = 'mutation SetDownloadsAllowed($w: ID!, $a: Boolean!) { setDownloadsAllowed(workId: $w, allowed: $a) }'
 export const FREE_CHAPTER = 'mutation FreeChapter($id: ID!) { freeChapter(id: $id) }'

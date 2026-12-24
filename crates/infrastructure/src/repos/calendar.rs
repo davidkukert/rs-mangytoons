@@ -14,13 +14,16 @@ pub struct Release {
     pub scheduled_at: Timestamp,
     /// When everyone can read it, if subscribers read it first.
     pub free_at: Option<Timestamp>,
+    /// It will be paid, with or without a date to be free.
+    pub paid: bool,
 }
 
 fn select() -> String {
     format!(
         "c.work_id, c.number, c.scheduled_at, \
            CASE WHEN c.published_at IS NULL AND (SELECT sales_enabled FROM billing_settings) \
-             THEN c.scheduled_at + make_interval(days => e.days) END AS free_at \
+             THEN c.scheduled_at + make_interval(days => e.days) END AS free_at, \
+           (c.published_at IS NULL AND e.work_id IS NOT NULL AND (SELECT sales_enabled FROM billing_settings)) AS paid \
          FROM chapters c JOIN works w ON w.id = c.work_id LEFT JOIN early_access e ON e.work_id = w.id \
          WHERE {VISIBLE_WORK} AND w.show_schedule AND c.deleted_at IS NULL \
            AND c.publication_status = 'draft' AND c.scheduled_at > now()"

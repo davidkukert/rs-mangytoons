@@ -101,9 +101,12 @@ async fn new_chapter(app: &TestApp, admin: &Session, number: f64) -> String {
 }
 
 async fn early(app: &TestApp, admin: &Session, days: Value, authorized: bool) -> Value {
-    let q = "mutation($w: ID!, $d: Int, $a: Boolean!) { setEarlyAccess(workId: $w, days: $d, authorized: $a) }";
-    app.as_user(admin, q, json!({ "w": WORK, "d": days, "a": authorized }))
-        .await
+    let q = "mutation($w: ID!, $i: PaidChaptersInput) { setPaidChapters(workId: $w, input: $i) }";
+    let i = match days {
+        Value::Null => days,
+        d => json!({ "days": d, "authorized": authorized }),
+    };
+    app.as_user(admin, q, json!({ "w": WORK, "i": i })).await
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]
@@ -437,4 +440,309 @@ async fn chapters_for_subscribers_first(pool: PgPool) {
     }
     let r = early(&app, &editor, json!(7), true).await;
     assert_eq!(error_code(&r), "FORBIDDEN");
+}
+
+// ----- coins -----------------------------------------------------------------------
+
+async fn package(app: &TestApp, admin: &Session, coins: i32, cents: i32) -> String {
+    let q = "mutation($i: CoinPackageInput!) { saveCoinPackage(input: $i) { id } }";
+    let i = json!({ "name": format!("{coins} moedas"), "coins": coins, "priceCents": cents, "isActive": true });
+    let d = call(app, admin, q, json!({ "i": i })).await;
+    d["saveCoinPackage"]["id"].as_str().unwrap().to_string()
+}
+
+/// How the new chapters of the work are sold.
+async fn sell(app: &TestApp, admin: &Session, days: Value, coins: Value) {
+    let q = "mutation($w: ID!, $i: PaidChaptersInput) { setPaidChapters(workId: $w, input: $i) }";
+    let i = json!({ "days": days, "coins": coins, "authorized": true });
+    call(app, admin, q, json!({ "w": WORK, "i": i })).await;
+}
+
+/// Buys and pays.
+async fn buy_coins(app: &TestApp, s: &Session, package: &str) -> Value {
+    let q = "mutation($p: ID!) { buyCoins(packageId: $p, acceptsTerms: true) { id checkoutUrl coins days } }";
+    let order = call(app, s, q, json!({ "p": package })).await["buyCoins"].clone();
+    pay(app, &order);
+    check(app, s, &order).await;
+    order
+}
+
+async fn coins(app: &TestApp, s: &Session) -> (i64, i64) {
+    let d = call(
+        app,
+        s,
+        "{ myCoins { balance { total bought given } } }",
+        json!({}),
+    )
+    .await;
+    let b = &d["myCoins"]["balance"];
+    let (bought, given) = (b["bought"].as_i64().unwrap(), b["given"].as_i64().unwrap());
+    assert_eq!(b["total"], bought + given);
+    (bought, given)
+}
+
+async fn give(app: &TestApp, admin: &Session, coins: i32) -> Value {
+    let q = "mutation($c: Int!) { adjustCoins(username: \"alice\", coins: $c, note: \"teste\") { total } }";
+    app.as_user(admin, q, json!({ "c": coins })).await
+}
+
+const UNLOCK: &str = "mutation($id: ID!, $c: Int!) { unlockChapter(id: $id, coins: $c) { balance { total } chapter { locked pages { number } } } }";
+
+async fn unlock(app: &TestApp, s: &Session, chapter: &str, coins: i32) -> Value {
+    app.as_user(s, UNLOCK, json!({ "id": chapter, "c": coins }))
+        .await
+}
+
+async fn see(app: &TestApp, s: Option<&Session>, chapter: &str) -> Value {
+    let q = "query($id: ID!) { chapter(id: $id) { locked paid freeAt coins pages { number } } }";
+    let r = app
+        .gql_with(q, json!({ "id": chapter }), s.map(|s| s.access.as_str()))
+        .await;
+    let c = data(r)["chapter"].clone();
+    assert_eq!(
+        c["locked"] == true,
+        c["pages"].as_array().unwrap().is_empty()
+    );
+    c
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn chapters_opened_with_coins(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let (admin, plan) = shop(&app).await;
+    let pack = package(&app, &admin, 10, 500).await;
+    sell(&app, &admin, json!(null), json!(4)).await;
+    let c = new_chapter(&app, &admin, 11.0).await;
+    let alice = app.register("alice").await;
+    let v = see(&app, Some(&alice), &c).await;
+    assert_eq!(
+        v,
+        json!({ "locked": true, "paid": true, "freeAt": null, "coins": 4, "pages": [] })
+    );
+    assert_eq!(see(&app, None, &c).await["locked"], true);
+
+    // without an account, without coins
+    let r = app.gql(UNLOCK, json!({ "id": c, "c": 4 })).await;
+    assert_eq!(error_code(&r), "UNAUTHENTICATED");
+    assert_eq!(error_code(&unlock(&app, &alice, &c, 4).await), "CONFLICT");
+
+    let order = buy_coins(&app, &alice, &pack).await;
+    assert_eq!((&order["coins"], &order["days"]), (&json!(10), &json!(0)));
+    assert!(app.mailer.sent()[0].body.contains("10 moedas"));
+    assert_eq!(coins(&app, &alice).await, (10, 0));
+    // not a subscription
+    assert_eq!(days_left(&app, &alice).await, 0);
+    assert_eq!(mine(&app, &alice).await["orders"], json!([]));
+    data(give(&app, &admin, 3).await);
+    assert_eq!(coins(&app, &alice).await, (10, 3));
+
+    // the price the person saw
+    assert_eq!(error_code(&unlock(&app, &alice, &c, 3).await), "CONFLICT");
+    // several at the same time: charged once, the given ones first
+    let (a, b, d) = tokio::join!(
+        unlock(&app, &alice, &c, 4),
+        unlock(&app, &alice, &c, 4),
+        unlock(&app, &alice, &c, 4)
+    );
+    for r in [a, b, d] {
+        let r = data(r)["unlockChapter"].clone();
+        assert_eq!(r["balance"]["total"], 9);
+        assert_eq!(r["chapter"]["locked"], false);
+        assert_eq!(r["chapter"]["pages"].as_array().unwrap().len(), 1);
+    }
+    assert_eq!(coins(&app, &alice).await, (9, 0));
+    assert_eq!(see(&app, Some(&alice), &c).await["locked"], false);
+    let bruno = app.register("bruno").await;
+    assert_eq!(see(&app, Some(&bruno), &c).await["locked"], true);
+
+    // different chapters at the same time never spend more than there is
+    let mut chapters = Vec::new();
+    for n in 12..16 {
+        chapters.push(new_chapter(&app, &admin, n as f64).await);
+    }
+    let all = futures_join(&app, &alice, &chapters).await;
+    assert_eq!(all, 2);
+    assert_eq!(coins(&app, &alice).await, (1, 0));
+
+    // in a list too, each with its own answer
+    let q =
+        "query($id: ID!) { work(id: $id) { chapters(first: 100) { nodes { id locked coins } } } }";
+    let d = call(&app, &alice, q, json!({ "id": WORK })).await;
+    let locked = d["work"]["chapters"]["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["locked"] == true)
+        .count();
+    assert_eq!(locked, 2);
+
+    // the statement, without who of the team did it
+    let q = "{ myCoinEntries { totalCount nodes { kind coins displayNumber item note madeBy } } }";
+    let d = call(&app, &alice, q, json!({})).await["myCoinEntries"].clone();
+    assert_eq!(d["totalCount"], 5);
+    assert_eq!(d["nodes"][4]["item"], "10 moedas");
+    assert_eq!(
+        d["nodes"][3],
+        json!({ "kind": "COURTESY", "coins": 3, "displayNumber": null, "item": null, "note": "teste", "madeBy": null })
+    );
+    assert_eq!(d["nodes"][2]["displayNumber"], "11");
+    let q = "{ readerCoins(username: \"alice\") { balance { total } entries { nodes { madeBy } } } mostOpenedChapters { displayNumber times coins } billingTotals { coins coinsUsed sales } }";
+    let d = call(&app, &admin, q, json!({})).await;
+    assert_eq!(d["readerCoins"]["entries"]["nodes"][3]["madeBy"], "chefe");
+    assert_eq!(d["mostOpenedChapters"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        d["billingTotals"],
+        json!({ "coins": 1, "coinsUsed": 12, "sales": 1 })
+    );
+
+    // removed while still paid: the coins come back, to where they came from
+    let q = "mutation($id: ID!) { deleteChapter(id: $id) { id } }";
+    call(&app, &admin, q, json!({ "id": c })).await;
+    assert_eq!(coins(&app, &alice).await, (2, 3));
+    let q = "mutation($id: ID!) { restoreChapter(id: $id) { id } }";
+    call(&app, &admin, q, json!({ "id": c })).await;
+    assert_eq!(see(&app, Some(&alice), &c).await["locked"], true);
+
+    // the team takes only what there is
+    assert_eq!(error_code(&give(&app, &admin, -6).await), "CONFLICT");
+    data(give(&app, &admin, -4).await);
+    assert_eq!(coins(&app, &alice).await, (1, 0));
+
+    // subscribers read it without coins
+    let order = buy(&app, &bruno, &plan, false).await;
+    pay(&app, &order);
+    check(&app, &bruno, &order).await;
+    assert_eq!(see(&app, Some(&bruno), &c).await["locked"], false);
+    assert_eq!(error_code(&unlock(&app, &bruno, &c, 4).await), "CONFLICT");
+
+    // free for everyone: nothing to sell
+    let q = "mutation($id: ID!) { freeChapter(id: $id) }";
+    call(&app, &admin, q, json!({ "id": c })).await;
+    let v = see(&app, None, &c).await;
+    assert_eq!((&v["locked"], &v["coins"]), (&json!(false), &json!(null)));
+    assert_eq!(error_code(&unlock(&app, &alice, &c, 4).await), "CONFLICT");
+
+    // everything of the person goes with the account
+    sql(&app, "DELETE FROM users WHERE username = 'alice'").await;
+}
+
+/// Opens them all at once; how many worked.
+async fn futures_join(app: &TestApp, s: &Session, chapters: &[String]) -> usize {
+    let [a, b, c, d] = chapters else {
+        panic!("four")
+    };
+    let r = tokio::join!(
+        unlock(app, s, a, 4),
+        unlock(app, s, b, 4),
+        unlock(app, s, c, 4),
+        unlock(app, s, d, 4)
+    );
+    [r.0, r.1, r.2, r.3]
+        .iter()
+        .filter(|r| r["data"]["unlockChapter"].is_object())
+        .count()
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn giving_coins_back(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let (admin, _) = shop(&app).await;
+    let pack = package(&app, &admin, 10, 500).await;
+    sell(&app, &admin, json!(7), json!(4)).await;
+    let c = new_chapter(&app, &admin, 11.0).await;
+    let alice = app.register("alice").await;
+    let can = async |app: &TestApp, i: usize| {
+        let d = call(
+            app,
+            &alice,
+            "{ myCoins { orders { id canRegret status } } }",
+            json!({}),
+        )
+        .await;
+        d["myCoins"]["orders"][i]["canRegret"] == true
+    };
+    let regret = "mutation($id: ID!) { regretOrder(id: $id) { status } }";
+
+    // all there: everything goes back, once
+    let first = buy_coins(&app, &alice, &pack).await;
+    assert!(can(&app, 0).await);
+    let v = json!({ "id": first["id"] });
+    let (a, b) = tokio::join!(
+        app.as_user(&alice, regret, v.clone()),
+        app.as_user(&alice, regret, v.clone())
+    );
+    data(a);
+    data(b);
+    assert_eq!(coins(&app, &alice).await, (0, 0));
+    assert_eq!(app.payments.refunds().len(), 1);
+
+    // one coin short: not by themselves, but the team can
+    let second = buy_coins(&app, &alice, &pack).await;
+    data(unlock(&app, &alice, &c, 4).await);
+    assert!(!can(&app, 0).await);
+    let v = json!({ "id": second["id"] });
+    let r = app.as_user(&alice, regret, v.clone()).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    // nor the latest purchase, when what is left is less than it
+    let third = buy_coins(&app, &alice, &pack).await;
+    let other = new_chapter(&app, &admin, 12.0).await;
+    data(give(&app, &admin, -4).await);
+    data(unlock(&app, &alice, &other, 4).await);
+    // 8 left of 20
+    assert_eq!(coins(&app, &alice).await, (8, 0));
+    let r = app
+        .as_user(&alice, regret, json!({ "id": third["id"] }))
+        .await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    let q = "mutation($id: ID!) { refundOrder(id: $id, reason: \"pedido\") { status } }";
+    call(&app, &admin, q, v).await;
+    assert_eq!(coins(&app, &alice).await, (-2, 0));
+
+    // in debt: nothing opens until it is covered; what was opened stays
+    let last = new_chapter(&app, &admin, 13.0).await;
+    data(give(&app, &admin, 5).await);
+    assert_eq!(
+        error_code(&unlock(&app, &alice, &last, 4).await),
+        "CONFLICT"
+    );
+    assert_eq!(see(&app, Some(&alice), &c).await["locked"], false);
+    data(give(&app, &admin, 1).await);
+    data(unlock(&app, &alice, &last, 4).await);
+    assert_eq!(coins(&app, &alice).await, (-2, 2));
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn published_chapters_become_paid(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let (admin, _) = shop(&app).await;
+    let old = new_chapter(&app, &admin, 10.0).await;
+    let hold = "mutation($w: ID!, $c: [ID!]!) { holdChapters(workId: $w, chapterIds: $c) }";
+    let v = json!({ "w": WORK, "c": [old] });
+    let r = app.as_user(&admin, hold, v.clone()).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    sell(&app, &admin, json!(null), json!(null)).await;
+
+    let (alice, bruno) = (app.register("alice").await, app.register("bruno").await);
+    sqlx::query(
+        "INSERT INTO reading_history (user_id, work_id, chapter_id, page_number) VALUES ($1::uuid, $2::uuid, $3::uuid, 1)",
+    )
+    .bind(&alice.user_id)
+    .bind(WORK)
+    .bind(&old)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+    assert_eq!(call(&app, &admin, hold, v.clone()).await["holdChapters"], 1);
+    assert_eq!(call(&app, &admin, hold, v).await["holdChapters"], 0);
+    // who had started it goes on; without a price only subscribers read it
+    assert_eq!(see(&app, Some(&alice), &old).await["locked"], false);
+    let seen = see(&app, Some(&bruno), &old).await;
+    assert_eq!(
+        (&seen["locked"], &seen["coins"]),
+        (&json!(true), &json!(null))
+    );
+    assert_eq!(error_code(&unlock(&app, &bruno, &old, 1).await), "CONFLICT");
+    // off: free again
+    data(early(&app, &admin, json!(null), false).await);
+    assert_eq!(see(&app, None, &old).await["locked"], false);
 }

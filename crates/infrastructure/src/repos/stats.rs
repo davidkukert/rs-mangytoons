@@ -22,7 +22,7 @@ pub async fn count_reading<'e>(
          SELECT c.id, {TODAY}, $2, c.work_id, $3::int, $4::int \
          FROM chapters c JOIN works w ON w.id = c.work_id \
          WHERE c.id = $1 AND (NOT $2 OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER} \
-           AND (c.free_at IS NULL OR c.free_at <= now()))) \
+           AND NOT c.held AND (c.free_at IS NULL OR c.free_at <= now()))) \
          ON CONFLICT (chapter_id, day, visitors) DO UPDATE SET \
            reads = reading_days.reads + EXCLUDED.reads, \
            finishes = reading_days.finishes + EXCLUDED.finishes"

@@ -59,18 +59,18 @@ export const WORK_DETAIL = `query WorkDetail($slug: String!) {
     authors { id name } artists { id name }
     volumes { id number title }
     sources { source url }
-    nextRelease { displayNumber scheduledAt freeAt }
+    nextRelease { displayNumber scheduledAt paid freeAt }
     viewer { inLibrary libraryStatus isFavorite notificationsMuted rating canRate progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
   }
 }`
 
-export const CALENDAR = `query Calendar { releaseCalendar(days: 7) { displayNumber scheduledAt freeAt work { ${WORK_CARD} } } }`
+export const CALENDAR = `query Calendar { releaseCalendar(days: 7) { displayNumber scheduledAt paid freeAt work { ${WORK_CARD} } } }`
 
 export const WORK_CHAPTERS = `query WorkChapters($id: ID!, $after: String, $descending: Boolean!) {
   work(id: $id) {
     chapters(first: 50, after: $after, descending: $descending) {
       totalCount pageInfo { hasNextPage endCursor }
-      nodes { ${CHAPTER_REF} number volumeId pageCount publishedAt freeAt readState { pageNumber completed } }
+      nodes { ${CHAPTER_REF} number volumeId pageCount publishedAt paid locked coins freeAt readState { pageNumber completed } }
     }
   }
 }`
@@ -79,7 +79,7 @@ export const FIRST_CHAPTER = `query FirstChapter($id: ID!) { work(id: $id) { cha
 
 export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
   chapter(id: $id) {
-    ${CHAPTER_REF} pageCount freeAt locked
+    ${CHAPTER_REF} pageCount freeAt locked coins
     pages { number image { ${IMAGE} } }
     readState { pageNumber completed }
     previous { ${CHAPTER_REF} }
@@ -96,10 +96,20 @@ export const CHECK_DOWNLOADS = 'query CheckDownloads($ids: [ID!]!) { checkDownlo
 
 // ----- paid access -----
 const PLAN = 'id name days priceCents isActive'
-const ORDER = 'id planName days priceCents status isRenewal checkoutUrl createdAt paidAt canRegret'
-export const OFFER = `query Offer { offer { open test regretDays plans { ${PLAN} } seller { name document address email } } }`
+const ORDER = 'id planName days coins priceCents status isRenewal checkoutUrl createdAt paidAt canRegret'
+export const OFFER = `query Offer { offer { open test regretDays plans { ${PLAN} } packages { id name coins priceCents } seller { name document address email } } }`
 export const MY_SUBSCRIPTION = `query MySubscription { mySubscription { accessUntil renewal { ${PLAN} } orders { ${ORDER} } } }`
 export const BUY = `mutation Buy($p: ID!, $r: Boolean!, $t: Boolean!) { buy(planId: $p, renew: $r, acceptsTerms: $t) { ${ORDER} } }`
+export const BUY_COINS = `mutation BuyCoins($p: ID!, $t: Boolean!) { buyCoins(packageId: $p, acceptsTerms: $t) { ${ORDER} } }`
+export const MY_COINS = `query MyCoins { myCoins { balance { total bought given } orders { ${ORDER} } } }`
+export const MY_BALANCE = 'query MyBalance { myCoins { balance { total } } }'
+export const MY_COIN_ENTRIES = `query MyCoinEntries($after: String) {
+  myCoinEntries(first: 20, after: $after) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { id kind coins note createdAt item displayNumber workTitle }
+  }
+}`
+export const UNLOCK_CHAPTER = 'mutation UnlockChapter($id: ID!, $c: Int!) { unlockChapter(id: $id, coins: $c) { balance { total } } }'
 export const CHECK_ORDER = `mutation CheckOrder($id: ID!) { checkOrder(id: $id) { ${ORDER} } }`
 export const REGRET_ORDER = `mutation RegretOrder($id: ID!) { regretOrder(id: $id) { ${ORDER} } }`
 export const SET_RENEWAL = 'mutation SetRenewal($p: ID) { setRenewal(planId: $p) }'

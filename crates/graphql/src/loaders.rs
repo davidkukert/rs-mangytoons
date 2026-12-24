@@ -370,6 +370,43 @@ impl Loader<ViewerChapterKey> for ViewerLoader {
     }
 }
 
+/// Paid chapters the viewer reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ViewerOpenKey(pub Uuid);
+
+impl Loader<ViewerOpenKey> for ViewerLoader {
+    type Value = ();
+    type Error = LoadError;
+
+    async fn load(&self, keys: &[ViewerOpenKey]) -> Result<HashMap<ViewerOpenKey, ()>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let open = self
+            .app
+            .paid_and_open(self.user_id, &ids)
+            .await
+            .map_err(Arc::new)?;
+        Ok(open.into_iter().map(|id| (ViewerOpenKey(id), ())).collect())
+    }
+}
+
+/// Coins to open a chapter of the work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WorkCoinsKey(pub Uuid);
+
+impl Loader<WorkCoinsKey> for CatalogLoader {
+    type Value = i32;
+    type Error = LoadError;
+
+    async fn load(&self, keys: &[WorkCoinsKey]) -> Result<HashMap<WorkCoinsKey, i32>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let prices = self.app.coin_prices(&ids).await.map_err(Arc::new)?;
+        Ok(prices
+            .into_iter()
+            .map(|(id, coins)| (WorkCoinsKey(id), coins))
+            .collect())
+    }
+}
+
 pub struct Loaders {
     pub catalog: DataLoader<CatalogLoader>,
     pub users: DataLoader<UserLoader>,

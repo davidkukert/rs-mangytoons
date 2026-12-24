@@ -1,8 +1,16 @@
-use application::billing::{Courtesy, Offer, Sale, Subscription, Totals};
+use application::{
+    billing::{Courtesy, Offer, Sale, Subscription, Totals},
+    coins::{CoinEntry, OpenedChapter, Wallet},
+};
 use async_graphql::{SimpleObject, ID};
-use domain::billing::{BillingSettings, Order, Plan, REGRET_DAYS, TERMS_VERSION};
+use domain::billing::{
+    Balance, BillingSettings, CoinPackage, Order, PaidChapters, Plan, REGRET_DAYS, TERMS_VERSION,
+};
 
-use super::enums::OrderStatus;
+use super::{
+    enums::{CoinEntryKind, OrderStatus},
+    pagination::Connection,
+};
 use crate::scalars::{id_of, DateTime};
 
 /// A period of access for a price.
@@ -25,6 +33,153 @@ impl From<Plan> for PlanNode {
             days: p.days,
             price_cents: p.price_cents,
             is_active: p.is_active,
+        }
+    }
+}
+
+/// Coins for a price.
+#[derive(SimpleObject)]
+#[graphql(name = "CoinPackage")]
+pub struct CoinPackageNode {
+    pub id: ID,
+    pub name: String,
+    pub coins: i32,
+    pub price_cents: i32,
+    /// On sale.
+    pub is_active: bool,
+}
+
+impl From<CoinPackage> for CoinPackageNode {
+    fn from(p: CoinPackage) -> Self {
+        Self {
+            id: id_of(p.id),
+            name: p.name,
+            coins: p.coins,
+            price_cents: p.price_cents,
+            is_active: p.is_active,
+        }
+    }
+}
+
+/// Coins of a person. Below zero when the money of a purchase went back after
+/// they were used.
+#[derive(SimpleObject)]
+#[graphql(name = "CoinBalance")]
+pub struct BalanceNode {
+    pub total: i64,
+    pub bought: i64,
+    pub given: i64,
+}
+
+impl From<Balance> for BalanceNode {
+    fn from(b: Balance) -> Self {
+        Self {
+            total: b.total(),
+            bought: b.bought,
+            given: b.given,
+        }
+    }
+}
+
+#[derive(SimpleObject)]
+#[graphql(name = "Wallet")]
+pub struct WalletNode {
+    pub balance: BalanceNode,
+    /// Purchases of coins.
+    pub orders: Vec<OrderNode>,
+}
+
+impl From<Wallet> for WalletNode {
+    fn from(w: Wallet) -> Self {
+        Self {
+            balance: w.balance.into(),
+            orders: w.orders.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// A line of the statement of someone.
+#[derive(SimpleObject)]
+#[graphql(name = "CoinEntry")]
+pub struct CoinEntryNode {
+    pub id: ID,
+    pub kind: CoinEntryKind,
+    /// Below zero when they left.
+    pub coins: i32,
+    pub note: String,
+    pub created_at: DateTime,
+    /// The package, in purchases and refunds.
+    pub item: Option<String>,
+    pub chapter_id: Option<ID>,
+    pub display_number: Option<String>,
+    pub work_title: Option<String>,
+    /// Who of the team made it; only in the panel.
+    pub made_by: Option<String>,
+}
+
+impl From<CoinEntry> for CoinEntryNode {
+    fn from(e: CoinEntry) -> Self {
+        Self {
+            id: id_of(e.id),
+            kind: e.kind.into(),
+            coins: e.coins,
+            note: e.note,
+            created_at: e.created_at,
+            item: e.item,
+            chapter_id: e.chapter_id.map(id_of),
+            display_number: e.chapter_number.map(domain::content::display_number),
+            work_title: e.work_title,
+            made_by: e.made_by,
+        }
+    }
+}
+
+/// What the team sees of the coins of a person.
+#[derive(SimpleObject)]
+pub struct ReaderCoins {
+    pub balance: BalanceNode,
+    pub entries: Connection<CoinEntryNode>,
+}
+
+/// How the new chapters of a work are sold.
+#[derive(SimpleObject)]
+#[graphql(name = "PaidChapters")]
+pub struct PaidChaptersNode {
+    /// Free for everyone after these days (`null`: when someone frees them).
+    pub days: Option<i32>,
+    /// Price of each one (`null`: only for subscribers).
+    pub coins: Option<i32>,
+}
+
+impl From<PaidChapters> for PaidChaptersNode {
+    fn from(p: PaidChapters) -> Self {
+        Self {
+            days: p.days,
+            coins: p.coins,
+        }
+    }
+}
+
+#[derive(SimpleObject)]
+#[graphql(name = "OpenedChapter")]
+pub struct OpenedChapterNode {
+    pub chapter_id: ID,
+    pub work_id: ID,
+    pub work_title: String,
+    pub display_number: String,
+    pub times: i64,
+    pub coins: i64,
+}
+
+impl From<OpenedChapter> for OpenedChapterNode {
+    fn from(c: OpenedChapter) -> Self {
+        Self {
+            chapter_id: id_of(c.chapter_id),
+            work_id: id_of(c.work_id),
+            work_title: c.work_title,
+            display_number: domain::content::display_number(c.number),
+            times: c.times,
+            coins: c.coins,
         }
     }
 }
@@ -53,11 +208,12 @@ impl From<BillingSettings> for Seller {
 #[derive(SimpleObject)]
 #[graphql(name = "Offer")]
 pub struct OfferNode {
-    /// Subscriptions are being sold.
+    /// Subscriptions or coins are being sold.
     pub open: bool,
     /// Payments are pretended: no money moves.
     pub test: bool,
     pub plans: Vec<PlanNode>,
+    pub packages: Vec<CoinPackageNode>,
     pub seller: Option<Seller>,
     pub terms_version: &'static str,
     /// Days to give up and get everything back.
@@ -70,6 +226,7 @@ impl From<Offer> for OfferNode {
             open: o.open,
             test: o.test,
             plans: o.plans.into_iter().map(Into::into).collect(),
+            packages: o.packages.into_iter().map(Into::into).collect(),
             seller: o.seller.map(Into::into),
             terms_version: TERMS_VERSION,
             regret_days: REGRET_DAYS,
@@ -82,8 +239,12 @@ impl From<Offer> for OfferNode {
 #[graphql(name = "Order")]
 pub struct OrderNode {
     pub id: ID,
+    /// Of the plan or the package.
     pub plan_name: String,
+    /// Zero for coins.
     pub days: i32,
+    /// Zero for a plan.
+    pub coins: i32,
     pub price_cents: i32,
     pub status: OrderStatus,
     /// Made by the automatic renewal.
@@ -94,7 +255,8 @@ pub struct OrderNode {
     pub created_at: DateTime,
     pub paid_at: Option<DateTime>,
     pub refunded_at: Option<DateTime>,
-    /// The buyer can still give up and get everything back.
+    /// The buyer can still give up and get everything back. For coins, only
+    /// while all of them are there.
     pub can_regret: bool,
 }
 
@@ -106,6 +268,7 @@ impl From<Order> for OrderNode {
             id: id_of(o.id),
             plan_name: o.plan_name,
             days: o.days,
+            coins: o.coins,
             price_cents: o.price_cents,
             status: o.status.into(),
             is_renewal: o.is_renewal,
@@ -166,6 +329,10 @@ pub struct BillingTotals {
     pub refunded_cents: i64,
     /// Refunds the provider has not done yet.
     pub refunding: i64,
+    /// Coins in the wallets now, still to be used.
+    pub coins: i64,
+    /// Coins used in the last 30 days.
+    pub coins_used: i64,
 }
 
 impl From<Totals> for BillingTotals {
@@ -178,6 +345,8 @@ impl From<Totals> for BillingTotals {
             received_cents: t.received_cents,
             refunded_cents: t.refunded_cents,
             refunding: t.refunding,
+            coins: t.coins,
+            coins_used: t.coins_used,
         }
     }
 }

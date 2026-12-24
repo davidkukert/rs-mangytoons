@@ -104,7 +104,9 @@ export interface ChapterRow {
   publishedAt: string | null
   /** set while a draft waits for its automatic publication */
   scheduledAt: string | null
-  /** until then only subscribers read it */
+  /** not free for everyone (yet) */
+  paid: boolean
+  /** when it will be free, if it is paid and has a date */
   freeAt: string | null
   updatedAt: string
   deletedAt: string | null
