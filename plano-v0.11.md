@@ -2,7 +2,7 @@
 
 **Objetivo:** cada grupo tem página própria, equipe e acesso para enviar os seus capítulos, e o leitor vê e segue quem traduziu.
 
-> **Situação:** aprovado em 2026-12-24, no ar desde 2026-12-24. Falta assinar e oferecer o aplicativo 0.11.0.
+> **Situação:** aprovado em 2026-12-24, concluído em 2026-12-24: site e aplicativo 0.11.0 no ar, testado no celular.
 
 ## Como é hoje
 - Os capítulos não guardam o grupo, e as permissões valem para o site inteiro: quem pode mexer em capítulos mexe em todos.
