@@ -16,7 +16,7 @@ use crate::{
     error::{GqlResult, ResultExt},
     loaders::{
         load_err, ChapterCountKey, FavoriteCountKey, LatestChapterKey, MediaKey, NextReleaseKey,
-        ViewerWorkKey, WorkCreatorsKey, WorkSourcesKey, WorkTermsKey,
+        ViewerWorkKey, WorkCreatorsKey, WorkGroupsKey, WorkSourcesKey, WorkTermsKey,
     },
     resolvers::discovery::ScheduledChapterNode,
     scalars::{id_of, DateTime},
@@ -172,6 +172,17 @@ impl WorkNode {
             .map_err(load_err)?
             .unwrap_or_default();
         Ok(list.into_iter().map(Into::into).collect())
+    }
+    /// Who translated its published chapters, from the one with the most.
+    async fn groups(&self, ctx: &Context<'_>) -> GqlResult<Vec<super::group::GroupNode>> {
+        let list = ctx
+            .loaders()
+            .catalog
+            .load_one(WorkGroupsKey(self.0.id))
+            .await
+            .map_err(load_err)?
+            .unwrap_or_default();
+        Ok(super::group::visible(ctx, list))
     }
     /// Average reader rating (1 to 10); `null` until there are 5 ratings.
     async fn rating_average(&self) -> Option<f64> {

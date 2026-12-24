@@ -176,6 +176,8 @@ export interface WorkRating {
 }
 
 export interface ChapterListItem extends ChapterRef {
+  /** who translated it */
+  groups: { name: string }[]
   number: number
   volumeId: string | null
   pageCount: number
@@ -242,6 +244,8 @@ export interface Order {
 export interface ReaderSubscription { accessUntil: string | null, renewal: Plan | null, orders: Order[] }
 
 export interface ReaderChapter extends ChapterRef {
+  /** who translated it (chapters downloaded before 0.11 don't say) */
+  groups?: { name: string }[]
   /** when a paid chapter will be free, if it has a date */
   freeAt: string | null
   /** to open it for good (null: only subscribers) */

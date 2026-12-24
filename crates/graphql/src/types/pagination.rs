@@ -53,6 +53,7 @@ pub struct PageInfo {
     params(super::delivery::DeliveryProblem)
 ))]
 #[graphql(concrete(name = "CopyrightClaimConnection", params(super::copyright::ClaimNode)))]
+#[graphql(concrete(name = "ScanGroupConnection", params(super::group::GroupNode)))]
 #[graphql(concrete(name = "CreatorConnection", params(super::term::CreatorNode)))]
 #[graphql(concrete(name = "UserConnection", params(super::user::UserNode)))]
 #[graphql(concrete(name = "AuditLogConnection", params(super::audit::AuditLogNode)))]

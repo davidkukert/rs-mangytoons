@@ -54,6 +54,12 @@ onBeforeUnmount(stop)
     >
       Fim de {{ chapterLabel(chapter) }}
     </p>
+    <p
+      v-if="chapter.groups?.length"
+      class="credit"
+    >
+      Traduzido por {{ groupNames(chapter.groups) }}
+    </p>
     <template v-if="chapter.next">
       <div class="next">
         <WorkCover
@@ -144,6 +150,13 @@ onBeforeUnmount(stop)
 
 .eyebrow {
   margin: 0;
+}
+
+.credit {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .next {

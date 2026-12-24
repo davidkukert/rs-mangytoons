@@ -6,6 +6,7 @@ pub mod content;
 pub mod copyright;
 pub mod delivery;
 pub mod enums;
+pub mod group;
 pub mod library;
 pub mod notification;
 pub mod pagination;

@@ -559,3 +559,16 @@ mudar de situação. Ligar exige `takesResponsibility: true` e fica na auditoria
 `setAppMinVersion(version)` (permissão `security.manage`) escolhe o aplicativo Android mais antigo que ainda
 funciona, no máximo a versão da própria API; vazio, todos. `appMinVersion` é pública: o
 aplicativo a consulta antes do login.
+
+## Grupos de tradução
+
+Quem traduz os capítulos. O crédito não dá acesso ao capítulo.
+
+| Operação | Regra |
+| --- | --- |
+| `groups(search, status, first, after)` | por nome; sem `status`, os ativos e os encerrados. Com `status`, `groups.manage` |
+| `group(id \| slug)`, `Chapter.groups`, `Work.groups` | públicos; um grupo suspenso só aparece para `groups.manage` |
+| `works(filter: { groupId })` | obras com capítulo publicado do grupo |
+| `saveGroup(id, input)` | `groups.manage`; o que não for enviado fica vazio. Links só com `https` |
+| `setGroupLogo(id, file)`, `setGroupStatus(id, status, note)` | `groups.manage`; suspender exige um motivo |
+| `creditChapters(chapterIds, groupIds)` | `groups.manage`; troca os créditos de até 500 capítulos por até 5 grupos |

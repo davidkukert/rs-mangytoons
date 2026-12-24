@@ -31,6 +31,7 @@ pub struct WorkFilter {
     pub category_ids: Vec<Uuid>,
     pub tag_ids: Vec<Uuid>,
     pub creator_id: Option<Uuid>,
+    pub group_id: Option<Uuid>,
     pub language: Option<String>,
     /// Administrative filters (require `works.manage`).
     pub publication_statuses: Vec<PublicationStatus>,
@@ -102,6 +103,7 @@ impl App {
             category_ids: filter.category_ids,
             tag_ids: filter.tag_ids,
             creator_id: filter.creator_id,
+            group_id: filter.group_id,
             language: filter.language,
             visibility: Visibility {
                 include_off_air: !filter.publication_statuses.is_empty()

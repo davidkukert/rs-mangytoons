@@ -24,6 +24,7 @@ text_enum! {
         SecurityManage => "security.manage",
         CopyrightManage => "copyright.manage",
         PagesManage => "pages.manage",
+        GroupsManage => "groups.manage",
     }
 }
 

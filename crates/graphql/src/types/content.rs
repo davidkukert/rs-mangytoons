@@ -183,6 +183,17 @@ impl ChapterNode {
             .await
             .map_err(crate::loaders::load_err)
     }
+    /// Who translated it, in the order they were credited.
+    async fn groups(&self, ctx: &Context<'_>) -> GqlResult<Vec<super::group::GroupNode>> {
+        let list = ctx
+            .loaders()
+            .catalog
+            .load_one(crate::loaders::ChapterGroupsKey(self.0.id))
+            .await
+            .map_err(crate::loaders::load_err)?
+            .unwrap_or_default();
+        Ok(super::group::visible(ctx, list))
+    }
     async fn created_at(&self) -> DateTime {
         self.0.created_at
     }

@@ -19,6 +19,7 @@ com o seed de desenvolvimento aplicado.
 | `tests/comments.spec.ts` | comentar, responder, denunciar, palavra proibida, moderar, suspender e desligar; 320 px e axe |
 | `tests/coins.spec.ts` | moedas (exige `PAYMENTS=pretend` na API): pacote e preço por obra no painel, tornar pago um capítulo já publicado, comprar, liberar com confirmação, preço que muda no meio, extrato, moedas da equipe e devolução quando a obra sai; 320 px e axe |
 | `tests/donations.spec.ts` | doações (exige `DONATIONS=pretend` na API): ligar no painel, doar sem conta e sem sair do site, recarregar no meio, agradecimento, e o site sem assinaturas nem moedas; 320 px e axe |
+| `tests/groups.spec.ts` | grupos: criar no painel a 320 px, link errado, imagem, creditar vários capítulos, nome no leitor, suspender; axe nos três temas |
 | `tests/copyright.spec.ts` | direitos autorais (exige `MAILER=file` na API): pedido sem conta a 320 px, link do e-mail, tirar do ar no painel, publicar recusado, contestar, pôr de volta; axe nos três temas |
 | `tests/reports.spec.ts` | relatar um problema no leitor a 320 px, resolver no painel e receber o aviso no sino; axe |
 | `tests/ads.spec.ts` | anúncios próprios no painel: erros do formulário, imagens fora da medida, prévia, pausar, mudar e desligar todos; no leitor, cada lugar, sem mover a página, fim do capítulo, somas, assinante sem anúncios, CSV; rede do Google simulada: painel, aceite, recusa, mudar de ideia e páginas sem o código dela; 320 px e axe |

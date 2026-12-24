@@ -32,6 +32,16 @@ pub enum PublicationStatus {
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::group::GroupStatus")]
+pub enum GroupStatus {
+    Active,
+    /// Nobody sees it, and its people can't work.
+    Suspended,
+    /// Its page stays; nobody works in it anymore.
+    Closed,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(remote = "domain::catalog::ContentRating")]
 pub enum ContentRating {
     Safe,

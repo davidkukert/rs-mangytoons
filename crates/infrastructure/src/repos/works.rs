@@ -67,6 +67,8 @@ pub struct WorkQuery {
     pub category_ids: Vec<Uuid>,
     pub tag_ids: Vec<Uuid>,
     pub creator_id: Option<Uuid>,
+    /// Works with a public chapter of this group.
+    pub group_id: Option<Uuid>,
     pub language: Option<String>,
     pub visibility: Visibility,
     pub sort: WorkSort,
@@ -146,6 +148,15 @@ fn push_filters(qb: &mut QueryBuilder<Postgres>, q: &WorkQuery) {
         qb.push(" AND NOT EXISTS (SELECT 1 FROM work_genres x WHERE x.work_id = w.id AND x.genre_id = ANY(")
             .push_bind(q.without_genre_ids.clone())
             .push("))");
+    }
+    if let Some(group) = q.group_id {
+        qb.push(
+            " AND EXISTS (SELECT 1 FROM chapters gc JOIN chapter_groups cg ON cg.chapter_id = gc.id \
+               JOIN scan_groups g ON g.id = cg.group_id WHERE gc.work_id = w.id AND gc.deleted_at IS NULL \
+               AND gc.publication_status = 'published' AND g.status <> 'suspended' AND g.id = ",
+        )
+        .push_bind(group)
+        .push(")");
     }
     if let Some(creator) = q.creator_id {
         qb.push(" AND EXISTS (SELECT 1 FROM work_creators wc WHERE wc.work_id = w.id AND wc.creator_id = ")

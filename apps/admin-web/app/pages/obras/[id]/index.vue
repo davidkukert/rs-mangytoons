@@ -446,6 +446,12 @@ onMounted(() => {
               @changed="content.refresh"
             />
 
+            <ChapterCredits
+              v-if="can('groups.manage') && !work.deletedAt"
+              :chapters="live"
+              @changed="content.refresh"
+            />
+
             <section class="block">
               <div class="row spread">
                 <h2>Capítulos ({{ live.length }})</h2>
@@ -498,6 +504,10 @@ onMounted(() => {
                   <NuxtLink :to="`/obras/${id}/capitulos/${row.id}`">
                     {{ chapterLabel(row) }}
                   </NuxtLink>
+                  <span
+                    v-if="row.groups?.length"
+                    class="muted"
+                  > · {{ row.groups.map(g => g.name).join(', ') }}</span>
                 </template>
                 <template #cell-volume="{ row }">
                   {{ volumeLabel(row.volumeId) }}

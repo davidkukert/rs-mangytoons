@@ -176,7 +176,7 @@ export const WORK_CONTENT = `query WorkContent($id: ID!, $after: String) {
   work(id: $id) {
     id title slug
     volumes(includeDeleted: true) { id number title deletedAt }
-    chapters(first: 80, after: $after, includeHidden: true) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER} } }
+    chapters(first: 80, after: $after, includeHidden: true) { totalCount pageInfo { hasNextPage endCursor } nodes { ${CHAPTER} groups { id name } } }
   }
 }`
 export const CREATE_VOLUME = 'mutation CreateVolume($w: ID!, $i: VolumeInput!) { createVolume(workId: $w, input: $i) { id } }'
@@ -299,3 +299,16 @@ export const CONTEST_TAKEDOWN = 'mutation ContestTakedown($id: ID!, $t: String!)
 const PAGE_TEXT = 'body updatedAt'
 export const SITE_PAGES = `query SitePages { ABOUT: sitePage(page: ABOUT) { ${PAGE_TEXT} } TERMS: sitePage(page: TERMS) { ${PAGE_TEXT} } PRIVACY: sitePage(page: PRIVACY) { ${PAGE_TEXT} } COPYRIGHT: sitePage(page: COPYRIGHT) { ${PAGE_TEXT} } }`
 export const SAVE_SITE_PAGE = `mutation SaveSitePage($p: SitePage!, $b: String) { saveSitePage(page: $p, body: $b) { ${PAGE_TEXT} } }`
+
+// ----- groups that translate -----
+const GROUP_ROW = 'id slug name status workCount chapterCount'
+const GROUP_FULL = `${GROUP_ROW} description links { label url } donationUrl statusNote logo { url width height }`
+export const GROUPS = `query Groups($q: String!, $s: GroupStatus!, $after: String) {
+  groups(search: $q, status: $s, first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${GROUP_ROW} } }
+}`
+export const GROUP_NAMES = 'query GroupNames($after: String) { groups(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { id name } } }'
+export const GROUP = `query Group($id: ID!) { group(id: $id) { ${GROUP_FULL} } }`
+export const SAVE_GROUP = `mutation SaveGroup($id: ID, $i: GroupInput!) { saveGroup(id: $id, input: $i) { ${GROUP_FULL} } }`
+export const SET_GROUP_STATUS = `mutation SetGroupStatus($id: ID!, $s: GroupStatus!, $n: String!) { setGroupStatus(id: $id, status: $s, note: $n) { ${GROUP_FULL} } }`
+export const SET_GROUP_LOGO = `mutation SetGroupLogo($id: ID!, $f: Upload) { setGroupLogo(id: $id, file: $f) { ${GROUP_FULL} } }`
+export const CREDIT_CHAPTERS = 'mutation CreditChapters($c: [ID!]!, $g: [ID!]!) { creditChapters(chapterIds: $c, groupIds: $g) { id } }'

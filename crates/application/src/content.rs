@@ -1140,7 +1140,13 @@ impl App {
 
     /// Makes and stores the resized copies of a cover or a page. Best effort:
     /// on failure the image keeps only the original (logged).
-    async fn make_copies(&self, media: Uuid, kind: MediaKind, key: &str, bytes: Vec<u8>) -> usize {
+    pub(crate) async fn make_copies(
+        &self,
+        media: Uuid,
+        kind: MediaKind,
+        key: &str,
+        bytes: Vec<u8>,
+    ) -> usize {
         let made = tokio::task::spawn_blocking(move || match kind {
             MediaKind::Page => images::page_copies(&bytes),
             _ => images::resized_copies(&bytes, &images::COVER_WIDTHS),

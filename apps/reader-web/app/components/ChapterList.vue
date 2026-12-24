@@ -188,7 +188,10 @@ function fullDate(iso: string | null) {
               :class="{ read: c.readState?.completed, current: c.id === currentId }"
               :aria-current="c.id === currentId ? 'step' : undefined"
             >
-              <span class="name">{{ chapterLabel(c) }}</span>
+              <span class="name">{{ chapterLabel(c) }}<span
+                v-if="c.groups.length"
+                class="credit"
+              ><span class="sr-only">, traduzido por </span>{{ groupNames(c.groups) }}</span></span>
               <span class="marks">
                 <span
                   v-if="c.id === currentId"
@@ -386,6 +389,13 @@ function fullDate(iso: string | null) {
   min-width: 0;
   font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
+}
+
+.credit {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
 }
 
 .chapter.read .name {

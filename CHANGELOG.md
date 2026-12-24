@@ -5,6 +5,13 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+Grupos de tradução (scanlators).
+
+- **Painel:** nova seção **Grupos**, com nome, imagem, descrição, links e situação (ativo, suspenso ou
+  encerrado). Na obra, dá para creditar muitos capítulos de uma vez, a um ou mais grupos. Permissão
+  nova: `groups.manage`, só do administrador.
+- **Leitor:** a lista e o fim do capítulo dizem quem traduziu.
+
 ## [0.10.1] - 2026-12-24
 
 - **Aplicativo:** as imagens não carregavam na 0.10.0, assinada com o endereço errado. A assinatura agora

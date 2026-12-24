@@ -23,6 +23,7 @@ pub mod discovery;
 pub mod donations;
 pub mod downloads;
 pub mod error;
+pub mod groups;
 pub mod library;
 pub mod notifications;
 pub mod pages;

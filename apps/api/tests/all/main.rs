@@ -21,6 +21,7 @@ mod discovery;
 mod donations;
 mod downloads;
 mod graphql_foundation;
+mod groups;
 mod health;
 mod library;
 mod migrations;

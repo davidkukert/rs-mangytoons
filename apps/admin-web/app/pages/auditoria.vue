@@ -7,7 +7,7 @@ useHead({ title: 'Auditoria — Mangytoons Admin' })
 const api = useApi()
 const route = useRoute()
 
-const ENTITY_TYPES = ['work', 'chapter', 'volume', 'genre', 'category', 'tag', 'creator', 'collection', 'announcement', 'showcase', 'ad', 'user', 'role', 'delivery', 'billing', 'plan', 'order', 'copyright_claim']
+const ENTITY_TYPES = ['work', 'chapter', 'volume', 'genre', 'category', 'tag', 'creator', 'collection', 'announcement', 'showcase', 'ad', 'user', 'role', 'delivery', 'billing', 'plan', 'order', 'copyright_claim', 'group']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const entityType = ref(typeof route.query.entidade === 'string' ? route.query.entidade : '')
 const action = ref('')
@@ -28,6 +28,7 @@ const list = usePagedList<AuditEntry>(async (after) => {
 function entityLink(a: AuditEntry): string | null {
   if (!a.entityId) return null
   if (a.entityType === 'work') return `/obras/${a.entityId}`
+  if (a.entityType === 'group') return `/grupos/${a.entityId}`
   if (a.entityType === 'user') return `/usuarios/${a.entityId}`
   return null
 }

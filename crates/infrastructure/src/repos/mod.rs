@@ -14,6 +14,7 @@ pub mod creators;
 pub mod dashboard;
 pub mod deliveries;
 pub mod downloads;
+pub mod groups;
 pub mod library;
 pub mod notifications;
 pub mod pages;

@@ -70,7 +70,7 @@ export const WORK_CHAPTERS = `query WorkChapters($id: ID!, $after: String, $desc
   work(id: $id) {
     chapters(first: 50, after: $after, descending: $descending) {
       totalCount pageInfo { hasNextPage endCursor }
-      nodes { ${CHAPTER_REF} number volumeId pageCount publishedAt paid locked coins freeAt readState { pageNumber completed } }
+      nodes { ${CHAPTER_REF} number volumeId pageCount publishedAt paid locked coins freeAt groups { name } readState { pageNumber completed } }
     }
   }
 }`
@@ -79,7 +79,7 @@ export const FIRST_CHAPTER = `query FirstChapter($id: ID!) { work(id: $id) { cha
 
 export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
   chapter(id: $id) {
-    ${CHAPTER_REF} pageCount freeAt locked coins
+    ${CHAPTER_REF} pageCount freeAt locked coins groups { name }
     pages { number image { ${IMAGE} } }
     readState { pageNumber completed }
     previous { ${CHAPTER_REF} }

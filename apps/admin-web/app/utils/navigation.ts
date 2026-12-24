@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { BadgeCheck, BookOpen, ChartColumn, Copyright, DatabaseZap, FileText, Flag, GalleryHorizontalEnd, LayoutDashboard, LockKeyhole, Megaphone, PenTool, ScrollText, Send, ShieldCheck, Tags, Users } from 'lucide-vue-next'
+import { BadgeCheck, BookOpen, ChartColumn, Copyright, DatabaseZap, FileText, Flag, GalleryHorizontalEnd, LayoutDashboard, LockKeyhole, Megaphone, PenTool, ScrollText, Send, ShieldCheck, Tags, Users, UsersRound } from 'lucide-vue-next'
 
 /** Sections of the panel and the permission each one requires. */
 export interface NavItem {
@@ -20,6 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/estatisticas', label: 'Estatísticas', icon: ChartColumn, anyOf: ['stats.view'] },
   { to: '/obras', label: 'Obras', icon: BookOpen, group: 'Conteúdo', anyOf: ['works.manage', 'chapters.manage'] },
   { to: '/criadores', label: 'Autores e artistas', icon: PenTool, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
+  { to: '/grupos', label: 'Grupos', icon: UsersRound, group: 'Conteúdo', anyOf: ['groups.manage'] },
   { to: '/taxonomias', label: 'Gêneros, categorias e tags', icon: Tags, group: 'Conteúdo', anyOf: ['taxonomy.manage'] },
   { to: '/vitrine', label: 'Vitrine', icon: GalleryHorizontalEnd, group: 'Conteúdo', anyOf: ['showcase.manage'] },
   { to: '/anuncios', label: 'Anúncios', icon: Megaphone, group: 'Conteúdo', anyOf: ['ads.manage'] },

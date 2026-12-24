@@ -14,6 +14,7 @@ mod dashboard;
 mod deliveries;
 pub(crate) mod discovery;
 mod downloads;
+mod groups;
 mod library;
 mod notifications;
 mod profiles;
@@ -39,6 +40,7 @@ pub struct QueryRoot(
     catalog::CatalogQuery,
     comments::CommentQuery,
     content::ContentQuery,
+    groups::GroupQuery,
     library::LibraryQuery,
     notifications::NotificationQuery,
     profiles::ProfileQuery,
@@ -72,6 +74,7 @@ pub struct MutationRoot(
     discovery::DiscoveryMutation,
     downloads::DownloadsMutation,
     billing::BillingMutation,
+    groups::GroupMutation,
     library::LibraryMutation,
     notifications::NotificationMutation,
     profiles::ProfileMutation,

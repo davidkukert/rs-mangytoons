@@ -110,6 +110,8 @@ export interface ChapterRow {
   freeAt: string | null
   updatedAt: string
   deletedAt: string | null
+  /** who translated it (only in the list of a work) */
+  groups?: Named[]
 }
 
 export interface PageRow { id: string, number: number, image: Image & { contentType: string, byteSize: number } }

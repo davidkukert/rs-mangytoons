@@ -12,6 +12,7 @@ pub mod comment;
 pub mod content;
 pub mod copyright;
 pub mod error;
+pub mod group;
 pub mod identity;
 pub mod library;
 pub mod notification;

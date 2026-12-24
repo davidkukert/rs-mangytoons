@@ -210,6 +210,69 @@ impl Loader<ChapterKey> for CatalogLoader {
     }
 }
 
+/// Who is credited for a chapter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ChapterGroupsKey(pub Uuid);
+
+impl Loader<ChapterGroupsKey> for CatalogLoader {
+    type Value = Vec<domain::group::ScanGroup>;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[ChapterGroupsKey],
+    ) -> Result<HashMap<ChapterGroupsKey, Self::Value>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.groups_of_chapters(&ids).await.map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|(id, list)| (ChapterGroupsKey(id), list))
+            .collect())
+    }
+}
+
+/// Who translated the public chapters of a work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct WorkGroupsKey(pub Uuid);
+
+impl Loader<WorkGroupsKey> for CatalogLoader {
+    type Value = Vec<domain::group::ScanGroup>;
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[WorkGroupsKey],
+    ) -> Result<HashMap<WorkGroupsKey, Self::Value>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.groups_of_works(&ids).await.map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|(id, list)| (WorkGroupsKey(id), list))
+            .collect())
+    }
+}
+
+/// `(works, chapters)` readers see of a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct GroupTotalsKey(pub Uuid);
+
+impl Loader<GroupTotalsKey> for CatalogLoader {
+    type Value = (i64, i64);
+    type Error = LoadError;
+
+    async fn load(
+        &self,
+        keys: &[GroupTotalsKey],
+    ) -> Result<HashMap<GroupTotalsKey, (i64, i64)>, LoadError> {
+        let ids: Vec<Uuid> = keys.iter().map(|k| k.0).collect();
+        let found = self.app.group_totals(&ids).await.map_err(Arc::new)?;
+        Ok(found
+            .into_iter()
+            .map(|(id, t)| (GroupTotalsKey(id), t))
+            .collect())
+    }
+}
+
 pub struct UserLoader {
     app: App,
 }

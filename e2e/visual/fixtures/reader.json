@@ -1522,104 +1522,6 @@
         }
       }
     },
-    "89dc2c7145a1f696a355": {
-      "data": {
-        "chapter": {
-          "id": "0193f000-0000-7000-8000-000000000631",
-          "displayNumber": "1",
-          "title": "Capítulo 1",
-          "pageCount": 6,
-          "readState": null,
-          "next": {
-            "id": "0193f000-0000-7000-8000-000000000632",
-            "displayNumber": "2",
-            "title": "Capítulo 2"
-          },
-          "previous": null,
-          "pages": [
-            {
-              "number": 1,
-              "image": {
-                "url": "https://media.fixture/a19773c8cfca42b2.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 2,
-              "image": {
-                "url": "https://media.fixture/d80a9d9f6b4bd4e0.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 3,
-              "image": {
-                "url": "https://media.fixture/cb4ee730493ed356.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 4,
-              "image": {
-                "url": "https://media.fixture/c937acfffee03ddd.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 5,
-              "image": {
-                "url": "https://media.fixture/8aace938c5b41138.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            },
-            {
-              "number": 6,
-              "image": {
-                "url": "https://media.fixture/85379c4df7dcfd4e.png",
-                "width": 400,
-                "height": 600,
-                "variants": []
-              }
-            }
-          ],
-          "work": {
-            "id": "0193f000-0000-7000-8000-000000000504",
-            "slug": "cafe-na-lua",
-            "title": "Café na Lua",
-            "readingDirection": "RTL",
-            "cover": {
-              "url": "https://media.fixture/fe6360bef5f2ceae.png",
-              "width": 360,
-              "height": 540,
-              "variants": [
-                {
-                  "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
-                  "width": 160
-                },
-                {
-                  "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
-                  "width": 320
-                }
-              ]
-            }
-          },
-          "freeAt": null,
-          "locked": false,
-          "paid": false,
-          "coins": null
-        }
-      }
-    },
     "969363fc5680a1c40c23": {
       "data": {
         "releaseCalendar": [
@@ -1731,7 +1633,123 @@
         ]
       }
     },
-    "01939379a73423171b79": {
+    "594e8a1a1f429fe6c543": {
+      "data": {
+        "sitePage": {
+          "body": "O Mangytoons é uma plataforma para ler mangás, manhwas, manhuas e outros quadrinhos em qualquer tela: no celular, com leitura vertical, ou no computador, página a página.\n\n## O que você encontra aqui\n\n- Catálogo com busca e filtros por tipo, situação e gênero.\n- Biblioteca pessoal, favoritos e histórico de leitura.\n- Progresso salvo e retomado em qualquer dispositivo.\n- Leitura vertical ou paginada, com temas claro, escuro e sépia.\n\n## Conteúdo\n\nPublicamos apenas obras próprias, licenciadas ou com autorização dos autores. Encontrou algo publicado sem autorização? Veja [como denunciar](/termos#denuncias).\n",
+          "updatedAt": null
+        }
+      }
+    },
+    "c3e936252c0d83677569": {
+      "data": {
+        "siteParts": {
+          "sales": true,
+          "donations": false,
+          "donationsTest": false
+        }
+      }
+    },
+    "f7385d30659e8dbf8295": {
+      "data": {
+        "chapter": {
+          "id": "0193f000-0000-7000-8000-000000000631",
+          "displayNumber": "1",
+          "title": "Capítulo 1",
+          "pageCount": 6,
+          "readState": null,
+          "next": {
+            "id": "0193f000-0000-7000-8000-000000000632",
+            "displayNumber": "2",
+            "title": "Capítulo 2"
+          },
+          "previous": null,
+          "pages": [
+            {
+              "number": 1,
+              "image": {
+                "url": "https://media.fixture/a19773c8cfca42b2.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 2,
+              "image": {
+                "url": "https://media.fixture/d80a9d9f6b4bd4e0.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 3,
+              "image": {
+                "url": "https://media.fixture/cb4ee730493ed356.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 4,
+              "image": {
+                "url": "https://media.fixture/c937acfffee03ddd.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 5,
+              "image": {
+                "url": "https://media.fixture/8aace938c5b41138.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            },
+            {
+              "number": 6,
+              "image": {
+                "url": "https://media.fixture/85379c4df7dcfd4e.png",
+                "width": 400,
+                "height": 600,
+                "variants": []
+              }
+            }
+          ],
+          "work": {
+            "id": "0193f000-0000-7000-8000-000000000504",
+            "slug": "cafe-na-lua",
+            "title": "Café na Lua",
+            "readingDirection": "RTL",
+            "cover": {
+              "url": "https://media.fixture/fe6360bef5f2ceae.png",
+              "width": 360,
+              "height": 540,
+              "variants": [
+                {
+                  "url": "https://media.fixture/3f130ff1d81a72b7.jpg",
+                  "width": 160
+                },
+                {
+                  "url": "https://media.fixture/fb4af2a4c887f71d.jpg",
+                  "width": 320
+                }
+              ]
+            }
+          },
+          "freeAt": null,
+          "locked": false,
+          "paid": false,
+          "coins": null,
+          "groups": []
+        }
+      }
+    },
+    "38f6c97c561ebb523ad4": {
       "data": {
         "work": {
           "chapters": {
@@ -1752,7 +1770,8 @@
                 "readState": null,
                 "freeAt": null,
                 "paid": false,
-                "coins": null
+                "coins": null,
+                "groups": []
               },
               {
                 "id": "0193f000-0000-7000-8000-000000000632",
@@ -1765,7 +1784,8 @@
                 "readState": null,
                 "freeAt": null,
                 "paid": false,
-                "coins": null
+                "coins": null,
+                "groups": []
               },
               {
                 "id": "0193f000-0000-7000-8000-000000000631",
@@ -1778,27 +1798,11 @@
                 "readState": null,
                 "freeAt": null,
                 "paid": false,
-                "coins": null
+                "coins": null,
+                "groups": []
               }
             ]
           }
-        }
-      }
-    },
-    "594e8a1a1f429fe6c543": {
-      "data": {
-        "sitePage": {
-          "body": "O Mangytoons é uma plataforma para ler mangás, manhwas, manhuas e outros quadrinhos em qualquer tela: no celular, com leitura vertical, ou no computador, página a página.\n\n## O que você encontra aqui\n\n- Catálogo com busca e filtros por tipo, situação e gênero.\n- Biblioteca pessoal, favoritos e histórico de leitura.\n- Progresso salvo e retomado em qualquer dispositivo.\n- Leitura vertical ou paginada, com temas claro, escuro e sépia.\n\n## Conteúdo\n\nPublicamos apenas obras próprias, licenciadas ou com autorização dos autores. Encontrou algo publicado sem autorização? Veja [como denunciar](/termos#denuncias).\n",
-          "updatedAt": null
-        }
-      }
-    },
-    "c3e936252c0d83677569": {
-      "data": {
-        "siteParts": {
-          "sales": true,
-          "donations": false,
-          "donationsTest": false
         }
       }
     }

@@ -37,6 +37,8 @@ pub struct WorkFilterInput {
     pub tag_ids: Option<Vec<ID>>,
     /// Author or artist.
     pub creator_id: Option<ID>,
+    /// With a published chapter of this group.
+    pub group_id: Option<ID>,
     /// Original language code, e.g. `ja`.
     #[graphql(validator(max_length = 16))]
     pub language: Option<String>,
@@ -73,6 +75,11 @@ impl WorkFilterInput {
                 .creator_id
                 .as_ref()
                 .map(|id| parse_id(id, "creatorId"))
+                .transpose()?,
+            group_id: self
+                .group_id
+                .as_ref()
+                .map(|id| parse_id(id, "groupId"))
                 .transpose()?,
             language: self.language,
             publication_statuses: self
