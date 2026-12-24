@@ -103,6 +103,15 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - O pagamento acontece na página do provedor: nenhum dado bancário passa por aqui.
 - `POST /payments/notice` exige a assinatura do Mercado Pago. Mesmo assim, o aviso só diz
   qual pagamento mudou; valor, situação e pedido são lidos do provedor.
+- `PAYMENTS=solana`: o servidor só conhece o endereço público da carteira e não consegue mover
+  dinheiro. Quem controla a configuração pode trocar o endereço: proteja `deploy/api.env`.
+- O código de cada pedido é aleatório e vai dentro do pagamento, então informar os dados de outra
+  pessoa não dá acesso à compra dela. A conta, a moeda e o valor são lidos dos saldos da
+  transação, e cada transação conta uma vez.
+- A API confia nos servidores de `SOLANA_SERVERS`: um servidor mal-intencionado poderia inventar um
+  pagamento. Use só servidores conhecidos.
+- Pagamentos na rede Solana são públicos, inclusive a carteira de quem pagou. Ela fica guardada em
+  `crypto_transfers`.
 - As páginas de um capítulo de assinante não recebem URL assinada para quem não pode ler.
 - `PAYMENTS=pretend` é recusado em produção.
 - Fontes públicas de dados: o endereço da capa nunca vem do navegador. A API o lê da

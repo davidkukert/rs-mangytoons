@@ -17,6 +17,7 @@ pub mod coins;
 pub mod comments;
 pub mod content;
 pub mod copyright;
+pub mod crypto;
 pub mod dashboard;
 pub mod deliveries;
 pub mod discovery;

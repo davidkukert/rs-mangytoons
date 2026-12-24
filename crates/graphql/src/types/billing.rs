@@ -8,7 +8,7 @@ use domain::billing::{
 };
 
 use super::{
-    enums::{CoinEntryKind, OrderStatus},
+    enums::{CoinEntryKind, CryptoCoin, OrderStatus},
     pagination::Connection,
 };
 use crate::scalars::{id_of, DateTime};
@@ -277,6 +277,40 @@ impl From<Order> for OrderNode {
             created_at: o.created_at,
             paid_at: o.paid_at,
             refunded_at: o.refunded_at,
+        }
+    }
+}
+
+/// How to pay an order in a coin of the Solana network, for some minutes.
+#[derive(SimpleObject)]
+#[graphql(name = "CryptoQuote")]
+pub struct CryptoQuoteNode {
+    pub coin: CryptoCoin,
+    /// The exact amount: no two orders ask for the same one.
+    pub amount: String,
+    /// Arrived already, when it was not enough.
+    pub received: String,
+    /// The wallet of the shop.
+    pub address: String,
+    /// Opens a wallet with everything filled in; also the text of the QR code.
+    /// The code of the order only goes along this way.
+    pub pay_url: String,
+    /// Millionths of real for one coin.
+    pub rate: i64,
+    pub expires_at: DateTime,
+}
+
+impl From<application::crypto::Quote> for CryptoQuoteNode {
+    fn from(q: application::crypto::Quote) -> Self {
+        let text = domain::crypto::coin_text;
+        Self {
+            pay_url: q.pay_url(),
+            coin: q.quote.coin.into(),
+            amount: text(q.quote.amount),
+            received: text(q.received),
+            address: q.quote.wallet,
+            rate: q.quote.rate,
+            expires_at: q.quote.expires_at,
         }
     }
 }

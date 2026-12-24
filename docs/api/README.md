@@ -394,6 +394,8 @@ Débito automático de verdade (Pix Automático) exige que quem recebe tenha CNP
 | `myCoins` / `myCoinEntries` | saldo e compras / extrato |
 | `unlockChapter(id, coins)` | libera um capítulo para sempre; `coins` é o preço que a pessoa viu, e um preço diferente recusa com `CONFLICT` |
 | `checkOrder(id)` | pergunta ao provedor, para quem volta do pagamento |
+| `paymentCoins` | moedas aceitas quando `PAYMENTS=solana`; vazio com outro provedor |
+| `quoteOrder(id, coin)` | preço do pedido em USDC ou USDT por 30 minutos, com o endereço e o `payUrl` que abre a carteira ou vira QR code; repetir devolve o mesmo |
 | `setRenewal(planId)` | nulo desliga |
 | `regretOrder(id)` | até 7 dias depois do pagamento: devolve tudo e encerra o acesso da compra |
 | `Chapter.freeAt` / `Chapter.locked` | quando fica grátis para todos; `locked`: quem pergunta ainda não pode ler, e `pages` vem vazio |
@@ -410,6 +412,18 @@ O provedor avisa em `POST /payments/notice`, com assinatura conferida. O aviso s
 qual pagamento mudou: situação, valor e pedido são sempre lidos do provedor. A cada 30 s
 a API também confere pedidos abertos e devoluções, então um aviso perdido não perde a
 venda. Pagamento repetido, com valor diferente ou de conta excluída é devolvido.
+
+**Com `PAYMENTS=solana`**, não há provedor nem aviso: a API lê a conta da loja na rede Solana
+(a cada 30 s e quando alguém confere um pedido) e guarda tudo o que chega em `crypto_transfers`.
+
+- O `payUrl` segue o padrão Solana Pay: o código do pedido vai dentro do pagamento. Quem digita o
+  endereço à mão é reconhecido pelo valor exato, diferente em cada pedido aberto.
+- Só conta o que é definitivo na rede, na moeda verdadeira e na conta da loja. Falta de até 1% é
+  aceita, e pagamentos em partes são somados.
+- Espera a equipe (`review`) o que vier sem pedido, a menos, a mais, depois do prazo, repetido, em
+  outra moeda ou de conta excluída. Menos de 0,01 é ignorado.
+- Um pedido só expira depois que tudo foi lido, então uma falha da rede não perde a venda.
+- A devolução é manual: a API não tem a chave da carteira. O pedido fica em `REFUNDING`.
 
 ### Direitos autorais
 

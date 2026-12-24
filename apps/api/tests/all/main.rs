@@ -15,6 +15,7 @@ mod catalog_admin;
 mod comments;
 mod content;
 mod copyright;
+mod crypto;
 mod dashboard;
 mod deliveries;
 mod discovery;

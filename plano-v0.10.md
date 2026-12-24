@@ -2,7 +2,7 @@
 
 **Objetivo:** o leitor paga moedas e assinaturas em criptomoeda, e o dinheiro cai direto na sua carteira.
 
-> **Situação:** aprovado em 2026-12-24. Fase 1 concluída com **parada**: o Bitcart sem o plugin não é seguro para USDT e USDC. O Solana Pay passou nos testes locais. Aguardando aprovação para a Fase 2.
+> **Situação:** aprovado em 2026-12-24. Fase 1 concluída com **parada**: o Bitcart sem o plugin não é seguro para USDT e USDC. O Solana Pay passou nos testes locais. Troca aprovada; Fase 2 concluída na API.
 
 ## Decidido
 - Só criptomoeda por enquanto. O código do Pix continua no projeto, desligado.
@@ -29,8 +29,9 @@
 - O código do pedido vai dentro do pagamento. Identificou certo os pagamentos exato, a menos, a mais e em duas partes.
 - **Golpes barrados:** pedido aberto sem pagar, moeda falsa, valor mínimo com o código de outra pessoa e um pagamento só para dois pedidos.
 - Pago à mão, sem o código: aparece na conta da loja, sem pedido.
+- Na Fase 2: o leitor da API leu pagamentos reais da rede em dois servidores públicos, com os mesmos valores.
 - Taxa em transferências reais recentes: menos de R$ 0,01 (só quatro amostras).
-- Falta testar: uma carteira de verdade no celular, a rede real, pagamento atrasado e o valor único como reserva.
+- Falta testar: uma carteira de verdade no celular. Pagamento atrasado e valor único passaram na Fase 2, com a rede simulada.
 
 ## Fase 2: Integração na API
 - Solana Pay como mais um provedor, com os mesmos pedidos e recibos. A API procura na rede o código do pedido e confere moeda, conta de destino e valor. Cada pagamento libera uma vez só, depois de definitivo na rede.

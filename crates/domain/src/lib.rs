@@ -11,6 +11,7 @@ pub mod catalog;
 pub mod comment;
 pub mod content;
 pub mod copyright;
+pub mod crypto;
 pub mod error;
 pub mod identity;
 pub mod library;

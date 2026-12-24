@@ -11,7 +11,9 @@ publish.workspace = true
 argon2.workspace = true
 async-trait.workspace = true
 base64.workspace = true
+bs58.workspace = true
 chrono.workspace = true
+curve25519-dalek.workspace = true
 domain = { workspace = true, features = ["sqlx"] }
 image.workspace = true
 imagesize.workspace = true

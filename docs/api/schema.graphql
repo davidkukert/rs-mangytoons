@@ -967,6 +967,43 @@ input CreatorInput {
 	bio: String
 }
 
+"""
+Coins worth a dollar, in the Solana network.
+"""
+enum CryptoCoin {
+	USDC
+	USDT
+}
+
+"""
+How to pay an order in a coin of the Solana network, for some minutes.
+"""
+type CryptoQuote {
+	coin: CryptoCoin!
+	"""
+	The exact amount: no two orders ask for the same one.
+	"""
+	amount: String!
+	"""
+	Arrived already, when it was not enough.
+	"""
+	received: String!
+	"""
+	The wallet of the shop.
+	"""
+	address: String!
+	"""
+	Opens a wallet with everything filled in; also the text of the QR code.
+	The code of the order only goes along this way.
+	"""
+	payUrl: String!
+	"""
+	Millionths of real for one coin.
+	"""
+	rate: Int!
+	expiresAt: DateTime!
+}
+
 type DailyActivity {
 	"""
 	UTC day, `YYYY-MM-DD`.
@@ -1739,6 +1776,11 @@ type Mutation {
 	person agreed with. Repeating it doesn't charge again.
 	"""
 	unlockChapter(id: ID!, coins: Int!): UnlockResult!
+	"""
+	The price of an open order of the viewer in a coin. Asking again gives
+	the same one while it is good.
+	"""
+	quoteOrder(id: ID!, coin: CryptoCoin!): CryptoQuote!
 	"""
 	Asks the provider whether a purchase of the viewer was paid.
 	"""
@@ -2780,6 +2822,11 @@ type Query {
 	What can be bought, and from whom.
 	"""
 	offer: Offer!
+	"""
+	Coins an order can be paid with, on a page of the reader. None: the
+	payment is elsewhere.
+	"""
+	paymentCoins: [CryptoCoin!]!
 	mySubscription: ReaderSubscription!
 	myCoins: Wallet!
 	"""

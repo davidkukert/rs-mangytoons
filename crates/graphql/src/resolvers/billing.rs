@@ -9,11 +9,11 @@ use crate::{
     types::{
         billing::{
             BalanceNode, BillingSettingsNode, BillingTotals, CoinEntryNode, CoinPackageNode,
-            CourtesyNode, OfferNode, OpenedChapterNode, OrderNode, PaidChaptersNode, PlanNode,
-            ReaderCoins, SaleNode, SubscriptionNode, WalletNode,
+            CourtesyNode, CryptoQuoteNode, OfferNode, OpenedChapterNode, OrderNode,
+            PaidChaptersNode, PlanNode, ReaderCoins, SaleNode, SubscriptionNode, WalletNode,
         },
         content::ChapterNode,
-        enums::OrderStatus,
+        enums::{CryptoCoin, OrderStatus},
         pagination::Connection,
     },
 };
@@ -26,6 +26,13 @@ impl BillingQuery {
     /// What can be bought, and from whom.
     async fn offer(&self, ctx: &Context<'_>) -> GqlResult<OfferNode> {
         Ok(ctx.app().offer().await.gql()?.into())
+    }
+
+    /// Coins an order can be paid with, on a page of the reader. None: the
+    /// payment is elsewhere.
+    async fn payment_coins(&self, ctx: &Context<'_>) -> GqlResult<Vec<CryptoCoin>> {
+        let coins = ctx.app().payment_coins(ctx.actor()).await.gql()?;
+        Ok(coins.into_iter().map(Into::into).collect())
     }
 
     async fn my_subscription(&self, ctx: &Context<'_>) -> GqlResult<SubscriptionNode> {
@@ -230,6 +237,19 @@ impl BillingMutation {
             chapter: ChapterNode(chapter),
             balance: balance.into(),
         })
+    }
+
+    /// The price of an open order of the viewer in a coin. Asking again gives
+    /// the same one while it is good.
+    async fn quote_order(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        coin: CryptoCoin,
+    ) -> GqlResult<CryptoQuoteNode> {
+        let id = parse_id(&id, "id")?;
+        let quote = ctx.app().quote_order(ctx.actor(), id, coin.into()).await;
+        Ok(quote.gql()?.into())
     }
 
     /// Asks the provider whether a purchase of the viewer was paid.

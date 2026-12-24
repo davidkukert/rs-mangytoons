@@ -64,7 +64,7 @@ pub fn money(cents: i32) -> String {
     format!("R$ {},{:02}", cents / 100, cents % 100)
 }
 
-fn provider_error(e: String) -> AppError {
+pub(crate) fn provider_error(e: String) -> AppError {
     tracing::error!(error = %e, "payment provider");
     AppError::Conflict("the payment provider did not answer".into())
 }
@@ -312,6 +312,26 @@ impl App {
             .ok_or(AppError::NotFound("order"))
     }
 
+    /// Gives what was bought. Lock the user first.
+    pub(crate) async fn give_order(
+        &self,
+        tx: &mut infrastructure::db::PgConnection,
+        order: &Order,
+        user: Uuid,
+    ) -> AppResult<()> {
+        if order.coins > 0 {
+            let entry = NewEntry {
+                bought: order.coins,
+                order: Some(order.id),
+                ..Default::default()
+            };
+            repos::coins::add_entry(tx, user, CoinEntryKind::Purchase, entry).await?;
+        } else {
+            repos::billing::add_period(tx, user, order.days, Some(order.id), None, "").await?;
+        }
+        Ok(())
+    }
+
     /// Ends the access or takes the coins, also the ones already used: the
     /// balance may go below zero.
     async fn take_back(
@@ -340,6 +360,10 @@ impl App {
     }
 
     async fn finish_refund(&self, order: &Order) -> AppResult<()> {
+        // the owner of the wallet sends it back, by hand
+        if self.payments.chain().is_some() {
+            return Ok(());
+        }
         let payment = order.payment_ref.as_deref().unwrap_or_default();
         // done by hand at the provider, or by us before a failure here
         let done = matches!(
@@ -372,6 +396,13 @@ impl App {
     }
 
     async fn sync_order(&self, order: &Order) -> AppResult<()> {
+        if self.payments.chain().is_some() {
+            return match self.read_payments().await? {
+                true => Ok(()),
+                // it must not expire before everything is read
+                false => Err(provider_error("not everything was read".into())),
+            };
+        }
         for p in self
             .payments
             .of_order(order.id)
@@ -412,17 +443,7 @@ impl App {
                     tracing::warn!(order = %id, "payment returned: no account or wrong amount");
                     return self.finish_refund(&order).await;
                 };
-                if order.coins > 0 {
-                    let entry = NewEntry {
-                        bought: order.coins,
-                        order: Some(id),
-                        ..Default::default()
-                    };
-                    repos::coins::add_entry(&mut *tx, user, CoinEntryKind::Purchase, entry).await?;
-                } else {
-                    repos::billing::add_period(&mut tx, user, order.days, Some(id), None, "")
-                        .await?;
-                }
+                self.give_order(&mut tx, &order, user).await?;
                 tx.commit().await?;
                 self.receipt(&paid, false).await;
             }
@@ -454,7 +475,7 @@ impl App {
 
     /// Confirms by e-mail, with what the law asks for. Failing is not fatal:
     /// the page shows the same.
-    async fn receipt(&self, order: &Order, refunded: bool) {
+    pub(crate) async fn receipt(&self, order: &Order, refunded: bool) {
         if !self.mailer.available() {
             return;
         }
@@ -518,6 +539,12 @@ impl App {
     /// Asks about unpaid purchases and refunds, makes the next charges and
     /// tells who is about to lose the access. Safe on several instances.
     pub async fn billing_upkeep(&self) -> AppResult<()> {
+        if self.payments.chain().is_some() {
+            // also with no open purchase: someone may pay an old one
+            if let Err(e) = self.read_payments().await {
+                tracing::warn!(error = %e, "payments of the network not read");
+            }
+        }
         if self.payments.available() {
             for order in repos::billing::take_checks(&self.db, BATCH).await? {
                 let done = match order.status {
