@@ -165,8 +165,11 @@ reverse_proxy mangytoons-api:8787
 ```
 
 - SSL/TLS em **Full (strict)**, ou automático.
-- **Bot Fight Mode** vale para o domínio todo e não aceita exceções. Com ele ligado, deixe a API
-  fora do proxy: ele pode bloquear o aplicativo e os avisos do Mercado Pago.
+- **Bot Fight Mode** vale para o domínio todo e não aceita exceções. Em 2026-12-24 ele deixou
+  passar acessos como os do aplicativo e os do Mercado Pago. Se um dia barrar algum (Segurança,
+  "Eventos"), tire a API do proxy; pagamentos sem aviso são conferidos pela própria API.
+- **Regra que bloqueia países:** libere `/.well-known/` (renovação do certificado e aplicativo),
+  `/payments/notice` (Mercado Pago) e os robôs verificados (`cf.client.bot`).
 - `CLOUDFLARE_SCRIPTS=on` no `.env` do deploy deixa funcionar no leitor a verificação contra robôs
   e o Web Analytics. O painel continua sem scripts de fora.
 - Sem IPv6 na rede do Docker, apague os registros AAAA: por eles, todo visitante chega com o mesmo
