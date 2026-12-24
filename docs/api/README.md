@@ -594,3 +594,4 @@ sozinho não dá acesso. O líder só trabalha com a verificação em duas etapa
 | `requestGroup(name, link, note)`, `myGroupRequest` | leitor; só com `siteParts.groupRequests` ligado (`openGroupRequests`, `groups.manage`) |
 | `groupRequests`, `answerGroupRequest(id, accept, answer)` | `groups.manage`; aceitar cria o grupo e torna a pessoa líder |
 | `reportGroup(id, reason, details)`, `groupReports`, `closeGroupReports(id)` | leitor denuncia; `groups.manage` vê (sem saber quem) e encerra |
+| `ScanGroup.takedowns`, `groupsTakenDownAgain` | retiradas por direitos autorais em um ano; a lista traz os grupos ativos com duas ou mais, até `closeGroupReports` |

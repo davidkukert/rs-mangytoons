@@ -53,7 +53,7 @@ export function formatDateTime(iso: string | null | undefined): string {
 /** Answers of the API that people meet in normal use. */
 const KNOWN: Record<string, string> = {
   'works for adults are off': 'As obras adultas estão desativadas. Quem cuida da segurança do site pode liberá-las no painel.',
-  'taken down for copyright': 'Fora do ar por direitos autorais. Só volta com uma nova decisão em “Direitos autorais”.',
+  'taken down for copyright': 'Fora do ar por direitos autorais. Só volta com uma nova decisão da equipe do site.',
   'someone already decided this': 'Outra pessoa já decidiu este pedido. Atualize a página.',
   'it was already contested': 'Este pedido já foi contestado.',
   'this site cannot send e-mails': 'O formulário está fora do ar agora. Use o contato desta página.',

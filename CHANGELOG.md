@@ -20,6 +20,12 @@ Grupos de tradução (scanlators).
 - **Leitor e aplicativo:** lista e página dos grupos, com obras, lançamentos, equipe (só quem escolheu
   aparecer) e links; filtro “Traduzido por” no catálogo; seguir um grupo avisa de cada capítulo novo, uma
   vez só para quem já acompanha a obra; denunciar um grupo.
+- **Direitos autorais:** uma retirada avisa os líderes do grupo e impede que ele envie de novo o mesmo
+  capítulo. Duas ou mais em um ano aparecem em **Grupos → Revisão** para avaliar a suspensão; uma
+  retirada desfeita deixa de contar.
+- **Termos, privacidade e direitos autorais** explicam os grupos: a declaração de autorização, a doação
+  feita fora do site, direto para o grupo, e que não respondemos por sites e links externos. Quem já
+  publicou um texto próprio pelo painel precisa copiar as seções novas.
 - **Pedido de cadastro:** formulário para o leitor pedir um grupo, com fila em **Grupos → Revisão**.
   Começa **desligado**; ligue em “Receber pedidos”.
 - **Leituras do grupo:** o grupo vê as somas dos capítulos dele, nunca quem leu.

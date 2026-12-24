@@ -254,6 +254,12 @@ p {
   white-space: pre-line;
 }
 
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .actions,
 .outside ul {
   display: flex;
@@ -266,12 +272,6 @@ section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-}
-
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .outside a {

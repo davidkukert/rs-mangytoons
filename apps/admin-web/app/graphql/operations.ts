@@ -302,7 +302,7 @@ export const SAVE_SITE_PAGE = `mutation SaveSitePage($p: SitePage!, $b: String) 
 
 // ----- groups that translate -----
 const GROUP_ROW = 'id slug name status workCount chapterCount'
-const GROUP_FULL = `${GROUP_ROW} description links { label url } donationUrl statusNote logo { url width height }`
+const GROUP_FULL = `${GROUP_ROW} description links { label url } donationUrl statusNote takedowns logo { url width height }`
 export const GROUPS = `query Groups($q: String!, $s: GroupStatus!, $after: String) {
   groups(search: $q, status: $s, first: 50, after: $after) { totalCount pageInfo { hasNextPage endCursor } nodes { ${GROUP_ROW} } }
 }`
@@ -345,5 +345,5 @@ export const GROUP_STATS = `query GroupStats($id: ID!, $d: Int!) {
 export const GROUP_REQUESTS = 'query GroupRequests { siteParts { groupRequests } groupRequests { id name link note username createdAt } }'
 export const OPEN_GROUP_REQUESTS = 'mutation OpenGroupRequests($o: Boolean!) { openGroupRequests(open: $o) }'
 export const ANSWER_GROUP_REQUEST = 'mutation AnswerGroupRequest($id: ID!, $y: Boolean!, $a: String!) { answerGroupRequest(id: $id, accept: $y, answer: $a) { id } }'
-export const GROUP_REPORTS = 'query GroupReports { groupReports { reason details createdAt group { id name } } }'
+export const GROUP_REPORTS = 'query GroupReports { groupsTakenDownAgain { id name takedowns } groupReports { reason details createdAt group { id name } } }'
 export const CLOSE_GROUP_REPORTS = 'mutation CloseGroupReports($id: ID!) { closeGroupReports(id: $id) }'

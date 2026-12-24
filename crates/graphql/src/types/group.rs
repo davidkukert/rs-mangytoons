@@ -158,7 +158,7 @@ pub struct WaitingFromGroups {
     pub suggestions: i64,
     /// Groups people asked for.
     pub requests: i64,
-    /// Groups with reports.
+    /// Groups with reports, or with takedowns that repeat.
     pub reports: i64,
 }
 
@@ -445,6 +445,11 @@ impl GroupNode {
             .await
             .gql()?;
         Ok(stats.map(Into::into))
+    }
+    /// Copyright takedowns of its chapters in the last year. `null` for who is
+    /// not in it nor has `groups.manage`.
+    async fn takedowns(&self, ctx: &Context<'_>) -> GqlResult<Option<i64>> {
+        ctx.app().group_strikes(ctx.actor(), self.0.id).await.gql()
     }
     /// Everyone in the group. `null` for who is not in it nor has `groups.manage`.
     async fn team(&self, ctx: &Context<'_>) -> GqlResult<Option<Vec<GroupMemberNode>>> {

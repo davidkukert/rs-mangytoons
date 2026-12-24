@@ -225,3 +225,6 @@ público e, opcionalmente, restringe o painel a redes conhecidas
 - `chapter_declarations` só cresce: cada envio guarda quem declarou ter autorização, o texto exato, o grupo
   e o capítulo, e continua lá se algum deles for apagado. Suspender o grupo cancela os agendamentos dele.
 - O limite de espaço é conferido com a linha do grupo travada, e conta os originais até a limpeza apagá-los.
+- Uma retirada (`decideCopyrightClaim`) conta para cada grupo creditado (`group_strikes`), tira da revisão o
+  que esperava e avisa os líderes sem dizer quem pediu. Pessoas do grupo não criam nem renumeram um capítulo
+  para o número retirado, em nenhum idioma. Desfazer a retirada apaga a contagem.

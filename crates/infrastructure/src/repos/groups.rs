@@ -1041,10 +1041,11 @@ pub async fn waiting_requests<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Vec<G
 
 /// `(requests, reported groups)` that wait.
 pub async fn count_requests<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<(i64, i64)> {
-    sqlx::query_as(
+    sqlx::query_as(AssertSqlSafe(format!(
         "SELECT (SELECT count(*) FROM group_requests WHERE status = 'waiting'), \
-           (SELECT count(DISTINCT group_id) FROM group_reports)",
-    )
+           (SELECT count(*) FROM scan_groups g WHERE EXISTS (SELECT 1 FROM group_reports r WHERE r.group_id = g.id) \
+              OR (g.status = 'active' AND {REPEATED}))"
+    )))
     .fetch_one(db)
     .await
 }
@@ -1074,4 +1075,88 @@ pub async fn link_request<'e>(db: impl PgExecutor<'e>, id: Uuid, group: Uuid) ->
         .execute(db)
         .await
         .map(|_| ())
+}
+
+// ----- takedowns -----------------------------------------------------------------
+
+/// Two or more takedowns in a year, with one nobody looked at yet. For `g`.
+const REPEATED: &str =
+    "(SELECT count(*) >= 2 AND max(k.created_at) > COALESCE(g.strikes_seen_at, '-infinity') \
+    FROM group_strikes k WHERE k.group_id = g.id AND k.created_at > now() - interval '1 year')";
+
+/// Counts a takedown for every group that translated those chapters (the ones
+/// readers saw), and takes them out of the review. Returns the groups.
+pub async fn strike(
+    conn: &mut PgConnection,
+    claim: Uuid,
+    chapters: &[Uuid],
+) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query("DELETE FROM chapter_reviews WHERE state = 'waiting' AND chapter_id = ANY($1)")
+        .bind(chapters)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query_scalar(
+        "INSERT INTO group_strikes (group_id, claim_id) SELECT DISTINCT cg.group_id, $1::uuid FROM chapter_groups cg \
+         JOIN chapters c ON c.id = cg.chapter_id AND c.published_at IS NOT NULL WHERE cg.chapter_id = ANY($2) \
+         ON CONFLICT DO NOTHING RETURNING group_id",
+    )
+    .bind(claim)
+    .bind(chapters)
+    .fetch_all(conn)
+    .await
+}
+
+/// The takedown was undone.
+pub async fn forgive<'e>(db: impl PgExecutor<'e>, claim: Uuid) -> sqlx::Result<()> {
+    sqlx::query("DELETE FROM group_strikes WHERE claim_id = $1")
+        .bind(claim)
+        .execute(db)
+        .await
+        .map(|_| ())
+}
+
+/// Takedowns of the last year.
+pub async fn strikes<'e>(db: impl PgExecutor<'e>, group: Uuid) -> sqlx::Result<i64> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM group_strikes WHERE group_id = $1 AND created_at > now() - interval '1 year'",
+    )
+    .bind(group)
+    .fetch_one(db)
+    .await
+}
+
+/// Active groups to think about suspending.
+pub async fn repeated<'e>(db: impl PgExecutor<'e>) -> sqlx::Result<Vec<ScanGroup>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT {GROUP_COLUMNS} FROM scan_groups g WHERE g.status = 'active' AND {REPEATED} ORDER BY lower(g.name)"
+    )))
+    .fetch_all(db)
+    .await
+}
+
+pub async fn see_strikes<'e>(db: impl PgExecutor<'e>, group: Uuid) -> sqlx::Result<()> {
+    sqlx::query("UPDATE scan_groups SET strikes_seen_at = now() WHERE id = $1")
+        .bind(group)
+        .execute(db)
+        .await
+        .map(|_| ())
+}
+
+/// The chapter with this number is off the air for copyright, or the work is:
+/// it isn't sent again, whatever its language.
+pub async fn number_taken_down<'e>(
+    db: impl PgExecutor<'e>,
+    work: Uuid,
+    number: f64,
+    except: Uuid,
+) -> sqlx::Result<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM works WHERE id = $1 AND taken_down) OR EXISTS \
+           (SELECT 1 FROM chapters WHERE work_id = $1 AND number = $2 AND taken_down AND id <> $3)",
+    )
+    .bind(work)
+    .bind(number)
+    .bind(except)
+    .fetch_one(db)
+    .await
 }

@@ -2140,7 +2140,7 @@ type Mutation {
 	followGroup(id: ID!, follow: Boolean!): ScanGroup!
 	reportGroup(id: ID!, reason: GroupReason!, details: String! = ""): Boolean!
 	"""
-	Everything said of the group was seen to. Requires `groups.manage`.
+	Everything said of the group, and its takedowns, were seen to. Requires `groups.manage`.
 	"""
 	closeGroupReports(id: ID!): Boolean!
 	"""
@@ -3010,6 +3010,11 @@ type Query {
 	"""
 	groupReports: [GroupReport!]!
 	"""
+	Active groups with two or more takedowns in a year, one of them not seen
+	to yet (`closeGroupReports`). Requires `groups.manage`.
+	"""
+	groupsTakenDownAgain: [ScanGroup!]!
+	"""
 	The ones to answer, the oldest first. Requires `groups.manage`.
 	"""
 	groupRequests: [GroupRequest!]!
@@ -3711,6 +3716,11 @@ type ScanGroup {
 	"""
 	stats(days: Int! = 30): GroupStats
 	"""
+	Copyright takedowns of its chapters in the last year. `null` for who is
+	not in it nor has `groups.manage`.
+	"""
+	takedowns: Int
+	"""
 	Everyone in the group. `null` for who is not in it nor has `groups.manage`.
 	"""
 	team: [GroupMember!]
@@ -4291,7 +4301,7 @@ type WaitingFromGroups {
 	"""
 	requests: Int!
 	"""
-	Groups with reports.
+	Groups with reports, or with takedowns that repeat.
 	"""
 	reports: Int!
 }

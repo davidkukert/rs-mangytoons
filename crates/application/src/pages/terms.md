@@ -22,7 +22,7 @@ Não é permitido copiar, redistribuir ou publicar o conteúdo em outros lugares
 
 ## Denúncias
 
-Todo comentário, lista pública e perfil público tem a opção “Denunciar”. Para uma obra, inclusive publicada sem autorização ou que exponha crianças e adolescentes, escreva para o contato acima com o endereço da página e o motivo. Conteúdo que viole direitos de crianças e adolescentes é retirado assim que confirmarmos a denúncia, sem esperar ordem judicial.
+Todo comentário, lista pública, perfil público e grupo de tradução tem a opção “Denunciar”. Para uma obra, inclusive publicada sem autorização ou que exponha crianças e adolescentes, escreva para o contato acima com o endereço da página e o motivo. Conteúdo que viole direitos de crianças e adolescentes é retirado assim que confirmarmos a denúncia, sem esperar ordem judicial.
 
 Quem tiver algo ocultado ou for suspenso pode pedir uma nova avaliação pelo mesmo contato.
 
@@ -43,6 +43,19 @@ Suas listas são privadas até você torná-las públicas, e podem voltar a ser 
 Você pode convidar pessoas para editar uma lista com um link que vale por 7 dias e pode ser cancelado. Os participantes veem o nome de exibição uns dos outros. Quem criou a lista pode remover participantes, e qualquer um pode sair. Uma lista pública aceita comentários, a não ser que quem a criou os desligue.
 
 O perfil público vem desligado. Se você ligar, ele mostra seu nome de exibição, quantas pessoas seguem você e só o que você escolher: um texto curto, suas listas públicas e desde quando lê aqui. E-mail, nome de usuário e histórico de leitura nunca aparecem. Quem você segue e quem você bloqueia só você vê; a pessoa bloqueada não é avisada.
+
+## Grupos de tradução
+
+Parte dos capítulos é enviada por grupos de tradução, com o nome do grupo.
+
+- **Quem envia um capítulo declara que o grupo tem autorização do titular dos direitos** e responde por essa declaração. Guardamos quem declarou, quando e sobre qual capítulo.
+- Podemos recusar, devolver, corrigir ou retirar qualquer capítulo. O que sai do ar por direitos autorais não pode ser enviado de novo, e um grupo com retiradas repetidas pode ser suspenso.
+- **A doação a um grupo é feita fora do site, direto para ele.** Não recebemos, não intermediamos e não devolvemos esse dinheiro. Dúvidas e devoluções são com o grupo.
+- O nome de quem participa só aparece na página do grupo se a pessoa escolher.
+
+## Sites e links externos
+
+As páginas de grupos e de obras podem ter links para outros sites. **Não controlamos esses sites e não nos responsabilizamos pelo conteúdo, pela segurança, pelas vendas nem pelas doações feitas neles.** Lá valem as regras deles. Se um link for enganoso ou perigoso, use “Denunciar” na página do grupo ou fale com a gente: podemos removê-lo.
 
 ## Uso adequado
 

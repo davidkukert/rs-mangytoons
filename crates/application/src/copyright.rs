@@ -6,6 +6,7 @@ use domain::{
     copyright::{
         chapter_ranges, Claim, ClaimRole, ClaimStatus, ANSWER_DAYS, CONFIRM_DAYS, MAX_TEXT,
     },
+    notification::NotificationKind,
     validation::{normalize_email, validate_email, validate_len},
     Permission,
 };
@@ -40,6 +41,10 @@ pub struct ClaimInput {
     /// Under the law, what the request says is true.
     pub declares: bool,
 }
+
+/// What a group reads when something of theirs goes off the air.
+const TAKEN_DOWN: &str =
+    "Não envie de novo. Se o grupo tem autorização, mande as provas para o contato do site.";
 
 impl App {
     /// Keeps the request and sends the link that confirms the e-mail. Only
@@ -238,6 +243,17 @@ impl App {
             let chapters = repos::copyright::take_down(&mut tx, &claim).await?;
             coins_returned =
                 repos::coins::return_unlocks(&mut *tx, &chapters, true, UNLOCK_NOTE).await?;
+            // without who asked for it: the notice only says what went down
+            let subject = match claim.chapters.as_str() {
+                "" => claim.work_title.clone(),
+                list => format!("{} · {list}", claim.work_title),
+            };
+            for group in repos::groups::strike(&mut tx, claim.id, &chapters).await? {
+                let people = repos::groups::to_warn(&mut *tx, group, None).await?;
+                let kind = NotificationKind::GroupTakenDown;
+                repos::groups::notify(&mut *tx, &people, Some(group), kind, &subject, TAKEN_DOWN)
+                    .await?;
+            }
             if let Some(work) = claim.work_id {
                 repos::content::refresh_work_last_chapter(&mut *tx, work).await?;
             }
@@ -288,6 +304,7 @@ impl App {
             repos::copyright::decide(&mut *tx, id, status, answer, actor.user_id, true).await?;
         if bring_back {
             repos::copyright::bring_back(&mut tx, &claim).await?;
+            repos::groups::forgive(&mut *tx, claim.id).await?;
             if let Some(work) = claim.work_id {
                 repos::content::refresh_work_last_chapter(&mut *tx, work).await?;
             }

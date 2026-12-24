@@ -109,6 +109,13 @@ impl GroupQuery {
         Ok(list.into_iter().map(GroupReportNode).collect())
     }
 
+    /// Active groups with two or more takedowns in a year, one of them not seen
+    /// to yet (`closeGroupReports`). Requires `groups.manage`.
+    async fn groups_taken_down_again(&self, ctx: &Context<'_>) -> GqlResult<Vec<GroupNode>> {
+        let list = ctx.app().groups_taken_down_again(ctx.actor()).await.gql()?;
+        Ok(list.into_iter().map(GroupNode).collect())
+    }
+
     /// The ones to answer, the oldest first. Requires `groups.manage`.
     async fn group_requests(&self, ctx: &Context<'_>) -> GqlResult<Vec<GroupRequestNode>> {
         let list = ctx.app().group_requests(ctx.actor()).await.gql()?;
@@ -443,7 +450,7 @@ impl GroupMutation {
         Ok(true)
     }
 
-    /// Everything said of the group was seen to. Requires `groups.manage`.
+    /// Everything said of the group, and its takedowns, were seen to. Requires `groups.manage`.
     async fn close_group_reports(&self, ctx: &Context<'_>, id: ID) -> GqlResult<bool> {
         let id = parse_id(&id, "id")?;
         ctx.app().close_group_reports(ctx.actor(), id).await.gql()?;

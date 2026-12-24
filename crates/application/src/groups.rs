@@ -48,7 +48,7 @@ pub struct Waiting {
     pub chapters: i64,
     pub suggestions: i64,
     pub requests: i64,
-    /// Groups with reports.
+    /// Groups with reports, or with takedowns that repeat.
     pub reports: i64,
 }
 
@@ -910,11 +910,26 @@ impl App {
         Ok(repos::groups::reports(&self.db).await?)
     }
 
-    /// Everything said of a group was seen to.
+    /// Active groups with takedowns that repeat.
+    pub async fn groups_taken_down_again(&self, actor: &Actor) -> AppResult<Vec<ScanGroup>> {
+        actor.require(Permission::GroupsManage)?;
+        Ok(repos::groups::repeated(&self.db).await?)
+    }
+
+    /// Takedowns of the last year, for its people and `groups.manage`.
+    pub async fn group_strikes(&self, actor: &Actor, id: Uuid) -> AppResult<Option<i64>> {
+        if !actor.works_in(id) && !actor.has(Permission::GroupsManage) {
+            return Ok(None);
+        }
+        Ok(Some(repos::groups::strikes(&self.db, id).await?))
+    }
+
+    /// Everything said of a group, and its takedowns, were seen to.
     pub async fn close_group_reports(&self, actor: &Actor, id: Uuid) -> AppResult<()> {
         actor.require(Permission::GroupsManage)?;
         let mut tx = self.db.begin().await?;
         let count = repos::groups::close_reports(&mut *tx, id).await?;
+        repos::groups::see_strikes(&mut *tx, id).await?;
         if count > 0 {
             audit::record(
                 &mut *tx,

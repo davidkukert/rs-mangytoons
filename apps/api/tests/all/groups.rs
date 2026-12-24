@@ -1087,3 +1087,104 @@ async fn a_group_can_be_reported(pool: PgPool) {
     let d = data(app.as_user(&admin, q, json!({})).await);
     assert_eq!(d["groupReports"], json!([]));
 }
+
+// ----- copyright -----------------------------------------------------------------------
+
+const CLAIMED: &str = "INSERT INTO copyright_claims (id, claimant, email, role, holder, work_id, work_title, \
+    chapter_ids, chapters, proof, status, due_at) \
+    SELECT gen_random_uuid(), 'Editora', 'e@example.com', 'holder', 'Editora', w.id, w.title, ARRAY[$1::uuid], '77.5', 'prova', 'open', now() \
+    FROM works w WHERE w.id = $2::uuid RETURNING id";
+const TAKE: &str =
+    "mutation($id: ID!) { decideCopyrightClaim(id: $id, takeDown: true, answer: \"\") { status } }";
+
+async fn claimed(app: &TestApp, admin: &Session, chapter: &str) -> String {
+    let id: uuid::Uuid = sqlx::query_scalar(CLAIMED)
+        .bind(chapter)
+        .bind(WORK)
+        .fetch_one(&app.pool)
+        .await
+        .unwrap();
+    data(app.as_user(admin, TAKE, json!({ "id": id })).await);
+    id.to_string()
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn what_was_taken_down_is_not_sent_again(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let (g, ana, id) = ready(&app, &admin).await;
+    let lead = app.register("lia").await;
+    join(&app, &admin, &g, &lead, "lia", "LEADER").await;
+    data(
+        app.as_user(&admin, LIMITS, json!({ "g": g, "t": true }))
+            .await,
+    );
+    data(
+        app.as_user(&ana, SEND, json!({ "id": id, "a": true }))
+            .await,
+    );
+
+    let first = claimed(&app, &admin, &id).await;
+    let n = notices(&app, &lead).await;
+    assert_eq!(n[0]["kind"], "GROUP_TAKEN_DOWN");
+    assert!(n[0]["subject"].as_str().unwrap().ends_with("· 77.5"));
+    assert!(!n.to_string().contains("Editora"), "not who asked");
+
+    // the same number, by any way
+    let create = "mutation($w: ID!, $g: ID!, $l: String!) { createChapter(workId: $w, groupId: $g, input: { number: 77.5, language: $l }) { id } }";
+    for lang in ["pt-BR", "en"] {
+        let r = app
+            .as_user(&ana, create, json!({ "w": WORK, "g": g, "l": lang }))
+            .await;
+        assert_eq!(error_code(&r), "CONFLICT", "{lang}");
+    }
+    let c = data(new_chapter(&app, &ana, Some(&g), 78.0).await);
+    let other = c["createChapter"]["id"].as_str().unwrap().to_string();
+    let renumber = "mutation($id: ID!) { updateChapter(id: $id, input: { number: 77.5, language: \"en\" }) { id } }";
+    let r = app.as_user(&ana, renumber, json!({ "id": other })).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    for q in [
+        RENAME,
+        "mutation($id: ID!) { deleteChapter(id: $id) { id } }",
+    ] {
+        let r = app.as_user(&ana, q, json!({ "id": id })).await;
+        assert_eq!(error_code(&r), "CONFLICT");
+    }
+
+    // one is not news to the team of the site; two are, until seen to
+    let q = "query($g: ID!) { groupsTakenDownAgain { name takedowns } waitingFromGroups { reports } group(id: $g) { takedowns } }";
+    let see = || app.as_user(&admin, q, json!({ "g": g }));
+    let d = data(see().await);
+    assert_eq!(d["waitingFromGroups"]["reports"], 0);
+    assert_eq!(d["group"]["takedowns"], 1);
+    data(add_page(&app, &ana, &other).await);
+    data(
+        app.as_user(&ana, SEND, json!({ "id": other, "a": true }))
+            .await,
+    );
+    claimed(&app, &admin, &other).await;
+    let d = data(see().await);
+    assert_eq!(
+        d["groupsTakenDownAgain"],
+        json!([{ "name": "Grupo A", "takedowns": 2 }])
+    );
+    assert_eq!(d["waitingFromGroups"]["reports"], 1);
+    let close = "mutation($g: ID!) { closeGroupReports(id: $g) }";
+    data(app.as_user(&admin, close, json!({ "g": g })).await);
+    assert_eq!(data(see().await)["waitingFromGroups"]["reports"], 0);
+
+    // undone: it no longer counts
+    let back = "mutation($id: ID!) { settleCopyrightClaim(id: $id, bringBack: true, answer: \"Autorização conferida.\") { status } }";
+    data(app.as_user(&admin, back, json!({ "id": first })).await);
+    assert_eq!(data(see().await)["group"]["takedowns"], 1);
+    let d = data(
+        app.gql(
+            q.split(" groupsTakenDownAgain { name takedowns } waitingFromGroups { reports }")
+                .collect::<String>()
+                .as_str(),
+            json!({ "g": g }),
+        )
+        .await,
+    );
+    assert_eq!(d["group"]["takedowns"], Value::Null);
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CLOSE_GROUP_REPORTS, GROUP_REPORTS } from '~/graphql/operations'
 
-/** What readers said is wrong with groups, one card for each group. */
+/** What readers said is wrong with groups, and takedowns that repeat: one card for each group. */
 interface Report { reason: string, details: string, createdAt: string, group: { id: string, name: string } | null }
 const REASON: Record<string, string> = {
   LINK: 'Link perigoso ou enganoso',
@@ -11,12 +11,13 @@ const REASON: Record<string, string> = {
 }
 const api = useApi()
 const { refresh } = usePendingCounts()
-const list = useAsync(async () => (await api.request<{ groupReports: Report[] }>(GROUP_REPORTS)).groupReports)
+const list = useAsync(() => api.request<{ groupReports: Report[], groupsTakenDownAgain: { id: string, name: string, takedowns: number }[] }>(GROUP_REPORTS))
 const groups = computed(() => {
-  const by = new Map<string, { id: string, name: string, reports: Report[] }>()
-  for (const r of list.data.value ?? []) {
+  const by = new Map<string, { id: string, name: string, takedowns: number, reports: Report[] }>()
+  for (const g of list.data.value?.groupsTakenDownAgain ?? []) by.set(g.id, { ...g, reports: [] })
+  for (const r of list.data.value?.groupReports ?? []) {
     if (!r.group) continue
-    const g = by.get(r.group.id) ?? { ...r.group, reports: [] }
+    const g = by.get(r.group.id) ?? { ...r.group, takedowns: 0, reports: [] }
     g.reports.push(r)
     by.set(g.id, g)
   }
@@ -26,13 +27,13 @@ const close = (id: string) => withFeedback(async () => {
   await api.request(CLOSE_GROUP_REPORTS, { id })
   await list.refresh()
   void refresh()
-}, 'Denúncias encerradas.')
+}, 'Encerrado.')
 </script>
 
 <template>
   <section aria-labelledby="h-denuncias">
     <h2 id="h-denuncias">
-      Denúncias
+      Denúncias e retiradas
     </h2>
     <StateBlock
       :pending="list.pending.value && !list.data.value"
@@ -43,7 +44,7 @@ const close = (id: string) => withFeedback(async () => {
         v-if="!groups.length"
         class="muted"
       >
-        Nenhum grupo denunciado.
+        Nenhum grupo denunciado ou com retiradas repetidas.
       </p>
       <ul v-else>
         <li
@@ -56,6 +57,9 @@ const close = (id: string) => withFeedback(async () => {
               {{ g.name }}
             </NuxtLink>
           </h3>
+          <p v-if="g.takedowns">
+            <strong>{{ g.takedowns }} retiradas por direitos autorais em um ano.</strong> Avalie suspender o grupo.
+          </p>
           <p
             v-for="(r, i) in g.reports"
             :key="i"
@@ -70,7 +74,7 @@ const close = (id: string) => withFeedback(async () => {
               size="sm"
               @click="close(g.id)"
             >
-              Encerrar<span class="sr-only"> as denúncias de {{ g.name }}</span>
+              Encerrar<span class="sr-only"> o caso de {{ g.name }}</span>
             </UiButton>
           </div>
         </li>

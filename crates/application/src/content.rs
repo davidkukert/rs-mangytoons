@@ -590,6 +590,14 @@ impl App {
         Ok(list.into_iter().map(|c| (c.work_id, c)).collect())
     }
 
+    /// What went off the air for copyright isn't sent again with the same number.
+    async fn not_taken_down(&self, work: Uuid, number: f64, except: Uuid) -> AppResult<()> {
+        if repos::groups::number_taken_down(&self.db, work, number, except).await? {
+            return Err(AppError::Conflict("taken down for copyright".into()));
+        }
+        Ok(())
+    }
+
     async fn validate_chapter_fields(&self, work_id: Uuid, f: &ChapterFields<'_>) -> AppResult<()> {
         let mut errs = domain::error::Validator::new();
         errs.check(
@@ -651,6 +659,9 @@ impl App {
         };
         self.validate_chapter_fields(work_id, &fields).await?;
         let id = domain::new_id();
+        if in_group {
+            self.not_taken_down(work_id, number, id).await?;
+        }
         let mut tx = self.db.begin().await?;
         if let (Some(g), true) = (group, in_group) {
             // one at a time: the count below is right
@@ -718,6 +729,10 @@ impl App {
         };
         self.validate_chapter_fields(before.work_id, &fields)
             .await?;
+        if !actor.has(Permission::ChaptersManage) && fields.number != before.number {
+            self.not_taken_down(before.work_id, fields.number, id)
+                .await?;
+        }
         let mut tx = self.db.begin().await?;
         let before = lock_for_change(&mut tx, actor, id).await?;
         not_deleted(&before)?;

@@ -63,6 +63,8 @@ export interface GroupFull extends GroupRow {
   links: GroupLink[]
   donationUrl: string | null
   statusNote: string | null
+  /** for copyright, in a year */
+  takedowns: number | null
   logo: { url: string, width: number, height: number } | null
 }
 

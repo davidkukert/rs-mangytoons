@@ -29,7 +29,7 @@ const changing = ref(false)
             <UiBadge :tone="GROUP_STATUS[group.status].tone">
               {{ GROUP_STATUS[group.status].label }}
             </UiBadge>
-            {{ group.workCount }} obra(s) · {{ group.chapterCount }} capítulo(s) no ar
+            {{ group.workCount }} obra(s) · {{ group.chapterCount }} capítulo(s) no ar{{ group.takedowns ? ` · ${group.takedowns} retirada(s) por direitos autorais em um ano` : '' }}
           </p>
         </div>
         <UiButton @click="changing = true">
