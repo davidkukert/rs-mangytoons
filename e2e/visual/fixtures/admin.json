@@ -1050,42 +1050,6 @@
         }
       }
     },
-    "1a9e221693d37449b451": {
-      "data": {
-        "me": {
-          "id": "01a29880-1b8d-758d-b3be-801431b98d80",
-          "email": "usuario1@example.local",
-          "username": "operador_e2e",
-          "displayName": "operador_e2e",
-          "permissions": [
-            "admin.access",
-            "audit.read",
-            "billing.manage",
-            "chapters.manage",
-            "comments.moderate",
-            "content.purge",
-            "copyright.manage",
-            "dashboard.read",
-            "media.upload",
-            "reports.manage",
-            "roles.manage",
-            "security.manage",
-            "showcase.manage",
-            "stats.view",
-            "taxonomy.manage",
-            "users.manage",
-            "users.read",
-            "works.manage",
-            "works.publish"
-          ],
-          "roles": [
-            "admin",
-            "reader"
-          ],
-          "needsTwoFactor": false
-        }
-      }
-    },
     "f1023ec9b2437bdd9800": {
       "data": {
         "work": {
@@ -1308,6 +1272,43 @@
           "donations": false,
           "canCharge": true,
           "canDonate": true
+        }
+      }
+    },
+    "c725bffbe59e62c70f77": {
+      "data": {
+        "me": {
+          "id": "01a29880-1b8d-758d-b3be-801431b98d80",
+          "email": "usuario1@example.local",
+          "username": "operador_e2e",
+          "displayName": "operador_e2e",
+          "permissions": [
+            "admin.access",
+            "audit.read",
+            "billing.manage",
+            "chapters.manage",
+            "comments.moderate",
+            "content.purge",
+            "copyright.manage",
+            "dashboard.read",
+            "media.upload",
+            "reports.manage",
+            "roles.manage",
+            "security.manage",
+            "showcase.manage",
+            "stats.view",
+            "taxonomy.manage",
+            "users.manage",
+            "users.read",
+            "works.manage",
+            "works.publish"
+          ],
+          "roles": [
+            "admin",
+            "reader"
+          ],
+          "needsTwoFactor": false,
+          "groups": []
         }
       }
     }

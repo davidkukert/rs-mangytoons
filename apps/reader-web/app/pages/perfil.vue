@@ -279,6 +279,8 @@ async function logoutEverywhere() {
       <MyPeople />
     </section>
 
+    <MyGroups />
+
     <section
       class="card"
       aria-labelledby="h-seguranca"

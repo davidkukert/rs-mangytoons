@@ -1,4 +1,4 @@
-const USER = 'id email username displayName permissions roles needsTwoFactor'
+const USER = 'id email username displayName permissions roles needsTwoFactor groups { role ready group { id name } }'
 const AUTH = `accessToken refreshToken accessTokenExpiresAt refreshTokenExpiresAt user { ${USER} }`
 const IMAGE = 'url width height variants { url width }'
 const WORK_ROW = `id slug title type status publicationStatus offAir updatedAt deletedAt chapterCount synopsisUntranslated cover { ${IMAGE} }`
@@ -183,7 +183,7 @@ export const CREATE_VOLUME = 'mutation CreateVolume($w: ID!, $i: VolumeInput!) {
 export const UPDATE_VOLUME = 'mutation UpdateVolume($id: ID!, $i: VolumeInput!) { updateVolume(id: $id, input: $i) { id } }'
 export const DELETE_VOLUME = 'mutation DeleteVolume($id: ID!) { deleteVolume(id: $id) { id } }'
 export const RESTORE_VOLUME = 'mutation RestoreVolume($id: ID!) { restoreVolume(id: $id) { id } }'
-export const CREATE_CHAPTER = `mutation CreateChapter($w: ID!, $i: ChapterInputGql!) { createChapter(workId: $w, input: $i) { ${CHAPTER} } }`
+export const CREATE_CHAPTER = `mutation CreateChapter($w: ID!, $g: ID, $i: ChapterInputGql!) { createChapter(workId: $w, groupId: $g, input: $i) { ${CHAPTER} } }`
 export const REORDER_CHAPTERS = 'mutation ReorderChapters($w: ID!, $ids: [ID!]!) { reorderChapters(workId: $w, chapterIds: $ids) { id } }'
 
 export const CHAPTER_DETAIL = `query ChapterDetail($id: ID!) {
@@ -311,4 +311,12 @@ export const GROUP = `query Group($id: ID!) { group(id: $id) { ${GROUP_FULL} } }
 export const SAVE_GROUP = `mutation SaveGroup($id: ID, $i: GroupInput!) { saveGroup(id: $id, input: $i) { ${GROUP_FULL} } }`
 export const SET_GROUP_STATUS = `mutation SetGroupStatus($id: ID!, $s: GroupStatus!, $n: String!) { setGroupStatus(id: $id, status: $s, note: $n) { ${GROUP_FULL} } }`
 export const SET_GROUP_LOGO = `mutation SetGroupLogo($id: ID!, $f: Upload) { setGroupLogo(id: $id, file: $f) { ${GROUP_FULL} } }`
+const TEAM = 'team { userId username displayName role joinedAt shown twoFactor }'
+const ASSIGNED = `assignedWorks { id title publicationStatus cover { ${IMAGE} } }`
+export const GROUP_TEAM = `query GroupTeam($id: ID!) { group(id: $id) { id ${TEAM} } }`
+export const GROUP_WORKS = `query GroupWorks($id: ID!) { group(id: $id) { id ${ASSIGNED} } }`
+export const ASSIGN_GROUP_WORKS = `mutation AssignGroupWorks($id: ID!, $w: [ID!]!, $on: Boolean!) { assignGroupWorks(id: $id, workIds: $w, assigned: $on) { id ${ASSIGNED} } }`
+export const INVITE_TO_GROUP = `mutation InviteToGroup($id: ID!, $u: String!, $r: GroupRole!) { inviteToGroup(id: $id, username: $u, role: $r) { id ${TEAM} } }`
+export const SET_GROUP_ROLE = `mutation SetGroupRole($id: ID!, $u: ID!, $r: GroupRole!) { setGroupRole(id: $id, userId: $u, role: $r) { id ${TEAM} } }`
+export const REMOVE_FROM_GROUP = 'mutation RemoveFromGroup($id: ID!, $u: ID) { removeFromGroup(id: $id, userId: $u) }'
 export const CREDIT_CHAPTERS = 'mutation CreditChapters($c: [ID!]!, $g: [ID!]!) { creditChapters(chapterIds: $c, groupIds: $g) { id } }'

@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     context::CtxExt,
-    error::GqlResult,
+    error::{GqlResult, ResultExt},
     loaders::{load_err, ListKey, UserKey},
     scalars::{id_of, DateTime},
 };
@@ -68,6 +68,26 @@ impl NotificationNode {
             .await
             .map_err(load_err)?;
         Ok(user.map(|u| u.display_name))
+    }
+    /// The group the notice is about.
+    async fn group(&self, ctx: &Context<'_>) -> GqlResult<Option<super::group::GroupNode>> {
+        match self.0.group_id {
+            Some(id) => Ok(ctx
+                .app()
+                .get_group(ctx.actor(), id)
+                .await
+                .gql()?
+                .map(super::group::GroupNode)),
+            None => Ok(None),
+        }
+    }
+    /// About a group: the work or chapter, as it was then.
+    async fn subject(&self) -> Option<&str> {
+        Some(self.0.subject.as_str()).filter(|s| !s.is_empty())
+    }
+    /// About a group: what was said of it.
+    async fn note(&self) -> Option<&str> {
+        Some(self.0.note.as_str()).filter(|s| !s.is_empty())
     }
     /// The list the notice is about, while the viewer can open it.
     async fn list(&self, ctx: &Context<'_>) -> GqlResult<Option<ReadingListNode>> {

@@ -1189,6 +1189,51 @@ input GroupLinkInput {
 	url: String!
 }
 
+type GroupMember {
+	userId: ID!
+	username: String!
+	displayName: String!
+	role: GroupRole!
+	"""
+	`null`: hasn't answered the invitation.
+	"""
+	joinedAt: DateTime
+	shown: Boolean!
+	"""
+	Signs in with two steps, as a leader has to.
+	"""
+	twoFactor: Boolean!
+}
+
+"""
+The viewer in a group.
+"""
+type GroupMembership {
+	group: ScanGroup!
+	role: GroupRole!
+	"""
+	`null`: an invitation to answer.
+	"""
+	joinedAt: DateTime
+	"""
+	Appears on the page of the group.
+	"""
+	shown: Boolean!
+	"""
+	Works in it now: joined, the group is active and, for a leader, the
+	sign-in has two steps.
+	"""
+	ready: Boolean!
+}
+
+enum GroupRole {
+	"""
+	Also takes care of the people and the page of the group.
+	"""
+	LEADER
+	MEMBER
+}
+
 enum GroupStatus {
 	ACTIVE
 	"""
@@ -1707,9 +1752,11 @@ type Mutation {
 	deleteVolume(id: ID!): Volume!
 	restoreVolume(id: ID!): Volume!
 	"""
-	Creates a draft chapter at the end of the reading order. Requires `chapters.manage`.
+	Creates a draft chapter at the end of the reading order. Requires
+	`chapters.manage`. With `groupId`, it is credited to that group and
+	enters by its number: for people of the group, in a work it translates.
 	"""
-	createChapter(workId: ID!, input: ChapterInputGql!): Chapter!
+	createChapter(workId: ID!, groupId: ID, input: ChapterInputGql!): Chapter!
 	updateChapter(id: ID!, input: ChapterInputGql!): Chapter!
 	"""
 	Requires `works.publish`; the chapter must have pages.
@@ -1870,7 +1917,8 @@ type Mutation {
 	"""
 	freeChapter(id: ID!): Boolean!
 	"""
-	Creates a group or, with `id`, changes it. Requires `groups.manage`.
+	Creates a group or, with `id`, changes it. Requires `groups.manage`;
+	who leads the group changes all but its name and address.
 	"""
 	saveGroup(id: ID, input: GroupInput!): ScanGroup!
 	"""
@@ -1878,7 +1926,8 @@ type Mutation {
 	"""
 	setGroupStatus(id: ID!, status: GroupStatus!, note: String! = ""): ScanGroup!
 	"""
-	Replaces the picture; without a file, takes it away. Requires `groups.manage`.
+	Replaces the picture; without a file, takes it away. For who leads the
+	group and `groups.manage`.
 	"""
 	setGroupLogo(id: ID!, file: Upload): ScanGroup!
 	"""
@@ -1886,6 +1935,34 @@ type Mutation {
 	groups, nobody is. Requires `groups.manage`.
 	"""
 	creditChapters(chapterIds: [ID!]!, groupIds: [ID!]!): [Chapter!]!
+	"""
+	Invites someone by their username; they answer with
+	`answerGroupInvite`. For who leads the group (members only) and
+	`groups.manage`.
+	"""
+	inviteToGroup(id: ID!, username: String!, role: GroupRole! = MEMBER): ScanGroup!
+	"""
+	Answers an invitation of the viewer.
+	"""
+	answerGroupInvite(id: ID!, accept: Boolean!): Boolean!
+	"""
+	Removes someone or cancels an invitation; without `userId`, the viewer
+	leaves. Who leads removes members; `groups.manage`, anyone.
+	"""
+	removeFromGroup(id: ID!, userId: ID): Boolean!
+	"""
+	Requires `groups.manage`.
+	"""
+	setGroupRole(id: ID!, userId: ID!, role: GroupRole!): ScanGroup!
+	"""
+	Whether the viewer appears on the page of the group.
+	"""
+	showInGroup(id: ID!, shown: Boolean!): Boolean!
+	"""
+	Says which works the group translates: its people only touch chapters
+	of these. Requires `groups.manage`.
+	"""
+	assignGroupWorks(id: ID!, workIds: [ID!]!, assigned: Boolean! = true): ScanGroup!
 	"""
 	Adds the work to the library or changes its status (idempotent).
 	"""
@@ -2199,6 +2276,18 @@ type Notification {
 	"""
 	actor: String
 	"""
+	The group the notice is about.
+	"""
+	group: ScanGroup
+	"""
+	About a group: the work or chapter, as it was then.
+	"""
+	subject: String
+	"""
+	About a group: what was said of it.
+	"""
+	note: String
+	"""
 	The list the notice is about, while the viewer can open it.
 	"""
 	list: ReadingList
@@ -2269,6 +2358,24 @@ enum NotificationKind {
 	The paid access is about to end.
 	"""
 	ACCESS_ENDING
+	"""
+	A group asks the user to join it.
+	"""
+	GROUP_INVITE
+	"""
+	What was decided about a chapter of the user's group.
+	"""
+	GROUP_APPROVED
+	GROUP_RETURNED
+	"""
+	What was decided about a work the group suggested.
+	"""
+	GROUP_WORK_ACCEPTED
+	GROUP_WORK_REFUSED
+	"""
+	Something of the group is off the air for copyright.
+	"""
+	GROUP_TAKEN_DOWN
 }
 
 type NotificationPreference {
@@ -3340,6 +3447,15 @@ type ScanGroup {
 	chapterCount: Int!
 	createdAt: DateTime!
 	"""
+	Everyone in the group. `null` for who is not in it nor has `groups.manage`.
+	"""
+	team: [GroupMember!]
+	"""
+	Works the group translates, by title. `null` for who is not in it nor
+	has `groups.manage`.
+	"""
+	assignedWorks: [Work!]
+	"""
 	Its published chapters, the latest first.
 	"""
 	chapters(first: Int, after: String): ChapterConnection!
@@ -3792,6 +3908,11 @@ type User {
 	email: String!
 	username: String!
 	displayName: String!
+	"""
+	Translation groups the user is in or was invited to. Empty for anyone
+	but the user.
+	"""
+	groups: [GroupMembership!]!
 	status: UserStatus!
 	"""
 	Reader preferences (theme, reading mode...). Free-form JSON object.

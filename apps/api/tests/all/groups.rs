@@ -264,3 +264,349 @@ async fn the_picture_of_a_group(pool: PgPool) {
     let n: i64 = sqlx::query_scalar(live).fetch_one(&app.pool).await.unwrap();
     assert_eq!(n, 0);
 }
+
+// ----- people ------------------------------------------------------------------
+
+const ADD: &str =
+    "mutation($c: ID!, $f: [Upload!]!) { uploadPages(chapterId: $c, files: $f) { id } }";
+
+/// Turns the second step on without going through the codes.
+pub async fn second_step(app: &TestApp, s: &Session) {
+    sqlx::query(
+        "INSERT INTO two_factor (user_id, secret, enabled_at) VALUES ($1::uuid, '\\x00', now())",
+    )
+    .bind(&s.user_id)
+    .execute(&app.pool)
+    .await
+    .unwrap();
+}
+
+/// Puts someone in the group, who accepts.
+pub async fn join(app: &TestApp, by: &Session, group: &str, s: &Session, name: &str, role: &str) {
+    let q = "mutation($g: ID!, $u: String!, $r: GroupRole!) { inviteToGroup(id: $g, username: $u, role: $r) { id } }";
+    data(
+        app.as_user(by, q, json!({ "g": group, "u": name, "r": role }))
+            .await,
+    );
+    let q = "mutation($g: ID!) { answerGroupInvite(id: $g, accept: true) }";
+    data(app.as_user(s, q, json!({ "g": group })).await);
+}
+
+pub async fn assign(app: &TestApp, admin: &Session, group: &str, on: bool) {
+    let q = "mutation($g: ID!, $w: [ID!]!, $a: Boolean!) { assignGroupWorks(id: $g, workIds: $w, assigned: $a) { assignedWorks { id } } }";
+    data(
+        app.as_user(admin, q, json!({ "g": group, "w": [WORK], "a": on }))
+            .await,
+    );
+}
+
+pub async fn new_chapter(app: &TestApp, s: &Session, group: Option<&str>, number: f64) -> Value {
+    let q = "mutation($w: ID!, $g: ID, $n: Float!) { createChapter(workId: $w, groupId: $g, input: { number: $n }) { id position publicationStatus groups { id } } }";
+    app.as_user(s, q, json!({ "w": WORK, "g": group, "n": number }))
+        .await
+}
+
+pub async fn add_page(app: &TestApp, s: &Session, chapter: &str) -> Value {
+    let files = vec![(
+        "variables.f.0".to_string(),
+        "1.png".to_string(),
+        png(300, 400),
+    )];
+    app.upload(
+        Some(&s.access),
+        ADD,
+        json!({ "c": chapter, "f": [null] }),
+        files,
+    )
+    .await
+    .1
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn people_enter_a_group_by_accepting(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let leader = app.register("lider").await;
+    let ana = app.register("ana").await;
+    let outsider = app.register("fora").await;
+    let g = new_group(&app, &admin, "Grupo A").await;
+    let invite = "mutation($g: ID!, $u: String!, $r: GroupRole! = MEMBER) { inviteToGroup(id: $g, username: $u, role: $r) { id } }";
+    let mine = "{ me { needsTwoFactor groups { role joinedAt ready group { name } } } myNotifications { nodes { kind group { name } chapter { id } } } unreadNotificationCount }";
+
+    // only an invitation until the person answers, in the bell
+    data(
+        app.as_user(
+            &admin,
+            invite,
+            json!({ "g": g, "u": "@Lider", "r": "LEADER" }),
+        )
+        .await,
+    );
+    let d = data(app.as_user(&leader, mine, json!({})).await);
+    assert_eq!(d["me"]["groups"][0]["joinedAt"], Value::Null);
+    assert_eq!(d["me"]["groups"][0]["ready"], false);
+    assert_eq!(
+        d["myNotifications"]["nodes"],
+        json!([{ "kind": "GROUP_INVITE", "group": { "name": "Grupo A" }, "chapter": null }])
+    );
+    assert_eq!(d["unreadNotificationCount"], 1);
+    let r = app
+        .as_user(&leader, invite, json!({ "g": g, "u": "ana" }))
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    let answer = "mutation($g: ID!, $a: Boolean!) { answerGroupInvite(id: $g, accept: $a) }";
+    let r = app
+        .as_user(&outsider, answer, json!({ "g": g, "a": true }))
+        .await;
+    assert_eq!(error_code(&r), "NOT_FOUND");
+    data(
+        app.as_user(&leader, answer, json!({ "g": g, "a": true }))
+            .await,
+    );
+
+    // who leads can't do anything before the second step
+    let d = data(app.as_user(&leader, mine, json!({})).await);
+    assert_eq!(d["me"]["needsTwoFactor"], true);
+    assert_eq!(d["me"]["groups"][0]["ready"], false);
+    let r = app
+        .as_user(&leader, invite, json!({ "g": g, "u": "ana" }))
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    second_step(&app, &leader).await;
+    let d = data(app.as_user(&leader, mine, json!({})).await);
+    assert_eq!(d["me"]["needsTwoFactor"], false);
+    assert_eq!(d["me"]["groups"][0]["ready"], true);
+
+    // invites members, not leaders, nor whoever blocked them or doesn't exist
+    let r = app
+        .as_user(
+            &leader,
+            invite,
+            json!({ "g": g, "u": "ana", "r": "LEADER" }),
+        )
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    let r = app
+        .as_user(&leader, invite, json!({ "g": g, "u": "ninguem" }))
+        .await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    sqlx::query("INSERT INTO user_blocks (user_id, blocked_id) VALUES ($1::uuid, $2::uuid)")
+        .bind(&outsider.user_id)
+        .bind(&leader.user_id)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let r = app
+        .as_user(&leader, invite, json!({ "g": g, "u": "fora" }))
+        .await;
+    assert_eq!(error_code(&r), "BAD_USER_INPUT");
+    join(&app, &leader, &g, &ana, "ana", "MEMBER").await;
+    let r = app
+        .as_user(&leader, invite, json!({ "g": g, "u": "ana" }))
+        .await;
+    assert_eq!(error_code(&r), "CONFLICT");
+
+    // the team is for the team
+    let team = "query($g: ID!) { group(id: $g) { team { username role twoFactor } assignedWorks { id } } }";
+    let d = data(app.as_user(&ana, team, json!({ "g": g })).await);
+    assert_eq!(
+        d["group"]["team"],
+        json!([{ "username": "lider", "role": "LEADER", "twoFactor": true }, { "username": "ana", "role": "MEMBER", "twoFactor": false }])
+    );
+    let d = data(app.as_user(&outsider, team, json!({ "g": g })).await);
+    assert_eq!(d["group"], json!({ "team": null, "assignedWorks": null }));
+
+    // the leader writes the page, but not the name; a member writes nothing
+    let input =
+        json!({ "id": g, "i": { "name": "Outro nome", "slug": "outro", "description": "Oi." } });
+    let d = data(app.as_user(&leader, SAVE, input.clone()).await);
+    assert_eq!(
+        (&d["saveGroup"]["name"], &d["saveGroup"]["description"]),
+        (&json!("Grupo A"), &json!("Oi."))
+    );
+    assert_eq!(
+        error_code(&app.as_user(&ana, SAVE, input).await),
+        "FORBIDDEN"
+    );
+    let r = app
+        .as_user(&leader, STATUS, json!({ "id": g, "s": "CLOSED" }))
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+
+    // a member can't remove anyone, but leaves
+    let remove = "mutation($g: ID!, $u: ID) { removeFromGroup(id: $g, userId: $u) }";
+    let r = app
+        .as_user(&ana, remove, json!({ "g": g, "u": leader.user_id }))
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    data(app.as_user(&ana, remove, json!({ "g": g })).await);
+    let d = data(app.as_user(&ana, mine, json!({})).await);
+    assert_eq!(d["me"]["groups"], json!([]));
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn a_group_only_touches_its_own_drafts(pool: PgPool) {
+    let app = TestApp::seeded(pool).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let (ana, bia) = (app.register("ana").await, app.register("bia").await);
+    let a = new_group(&app, &admin, "Grupo A").await;
+    let b = new_group(&app, &admin, "Grupo B").await;
+    join(&app, &admin, &a, &ana, "ana", "MEMBER").await;
+    join(&app, &admin, &b, &bia, "bia", "MEMBER").await;
+    let public = chapters(&app).await;
+
+    // not before the site says which works it translates
+    assert_eq!(
+        error_code(&new_chapter(&app, &ana, Some(&a), 0.5).await),
+        "FORBIDDEN"
+    );
+    assign(&app, &admin, &a, true).await;
+    assign(&app, &admin, &b, true).await;
+    assert_eq!(
+        error_code(&new_chapter(&app, &ana, None, 0.5).await),
+        "FORBIDDEN"
+    );
+    assert_eq!(
+        error_code(&new_chapter(&app, &ana, Some(&b), 0.5).await),
+        "FORBIDDEN"
+    );
+    let c = data(new_chapter(&app, &ana, Some(&a), 0.5).await)["createChapter"].clone();
+    assert_eq!(c["position"], 1, "by its number, before chapter 1");
+    assert_eq!(c["groups"], json!([{ "id": a }]));
+    let id = c["id"].as_str().unwrap().to_string();
+    data(add_page(&app, &ana, &id).await);
+    data(add_page(&app, &ana, &id).await);
+    let see = "query($id: ID!, $w: ID!) { chapter(id: $id) { pages { id } work { title } } work(id: $w) { volumes(includeDeleted: true) { id } chapters(first: 100, includeHidden: true) { nodes { id } } } }";
+    let d = data(app.as_user(&ana, see, json!({ "id": id, "w": WORK })).await);
+    let pages = d["chapter"]["pages"].as_array().unwrap().clone();
+    assert_eq!(pages.len(), 2);
+    let listed = |d: &Value| -> Vec<String> {
+        d["work"]["chapters"]["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(listed(&d)[0], id);
+    assert_eq!(listed(&d).len(), public.len() + 1);
+
+    // nobody else sees it, and the other group doesn't see it in the work
+    let d = data(app.as_user(&bia, see, json!({ "id": id, "w": WORK })).await);
+    assert_eq!(d["chapter"], Value::Null);
+    assert_eq!(listed(&d), public);
+    let r = app
+        .as_user(
+            &app.register("leitor").await,
+            see,
+            json!({ "id": id, "w": WORK }),
+        )
+        .await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+
+    // every way of changing it, for the other group, a reader and nobody
+    let p0 = pages[0]["id"].as_str().unwrap();
+    let p1 = pages[1]["id"].as_str().unwrap();
+    let changes = [
+        (
+            "mutation($id: ID!) { updateChapter(id: $id, input: { title: \"x\" }) { id } }",
+            json!({ "id": id }),
+        ),
+        (
+            "mutation($id: ID!) { deleteChapter(id: $id) { id } }",
+            json!({ "id": id }),
+        ),
+        (
+            "mutation($id: ID!, $p: [ID!]!) { reorderPages(chapterId: $id, pageIds: $p) { id } }",
+            json!({ "id": id, "p": [p1, p0] }),
+        ),
+        (
+            "mutation($id: ID!, $p: [ID!]!) { deletePages(chapterId: $id, pageIds: $p) { id } }",
+            json!({ "id": id, "p": [p1] }),
+        ),
+    ];
+    let staff_only = [
+        ("mutation($id: ID!) { publishChapter(id: $id) { id } }", json!({ "id": id })),
+        ("mutation($id: ID!) { unpublishChapter(id: $id) { id } }", json!({ "id": id })),
+        ("mutation($id: ID!) { scheduleChapter(id: $id, at: \"2099-01-01T00:00:00Z\") { id } }", json!({ "id": id })),
+        ("mutation($c: [ID!]!, $g: [ID!]!) { creditChapters(chapterIds: $c, groupIds: $g) { id } }", json!({ "c": public, "g": [a] })),
+        ("mutation($w: ID!, $c: [ID!]!) { reorderChapters(workId: $w, chapterIds: $c) { id } }", json!({ "w": WORK, "c": public })),
+        ("mutation($w: ID!) { createVolume(workId: $w, input: { number: 9 }) { id } }", json!({ "w": WORK })),
+        ("mutation($w: ID!) { updateWork(id: $w, input: { title: \"x\" }) { id } }", json!({ "w": WORK })),
+        ("mutation($w: ID!) { deleteWork(id: $w) { id } }", json!({ "w": WORK })),
+        ("query($w: ID!) { paidChapters(workId: $w) { days } }", json!({ "w": WORK })),
+        ("mutation($g: ID!, $w: [ID!]!) { assignGroupWorks(id: $g, workIds: $w) { id } }", json!({ "g": a, "w": [WORK] })),
+        ("{ users { totalCount } }", json!({})),
+        ("{ auditLogs { totalCount } }", json!({})),
+        ("{ sales { totalCount } billingTotals { __typename } }", json!({})),
+        ("mutation { saveSitePage(page: ABOUT, body: \"x\") { body } }", json!({})),
+    ];
+    for (q, v) in &changes {
+        for who in [&bia, &app.register(&format!("r{}", q.len())).await] {
+            assert_eq!(
+                error_code(&app.as_user(who, q, v.clone()).await),
+                "FORBIDDEN",
+                "{q}"
+            );
+        }
+    }
+    assert_eq!(error_code(&add_page(&app, &bia, &id).await), "FORBIDDEN");
+    for (q, v) in &staff_only {
+        let r = app.as_user(&ana, q, v.clone()).await;
+        assert_eq!(error_code(&r), "FORBIDDEN", "{q}: {r}");
+    }
+
+    // a chapter of the site, even credited, is not a draft of the group
+    data(
+        app.as_user(&admin, CREDIT, json!({ "c": [public[0]], "g": [a] }))
+            .await,
+    );
+    let rename = "mutation($id: ID!) { updateChapter(id: $id, input: { title: \"x\" }) { id } }";
+    let r = app.as_user(&ana, rename, json!({ "id": public[0] })).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    assert_eq!(
+        error_code(&add_page(&app, &ana, &public[0]).await),
+        "CONFLICT"
+    );
+    let r = app.as_user(&ana, rename, json!({ "id": public[1] })).await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+
+    // its own: reorder, remove, rename, trash and back
+    for (q, v) in [&changes[2], &changes[3], &changes[0], &changes[1]] {
+        data(app.as_user(&ana, q, v.clone()).await);
+    }
+    let restore = "mutation($id: ID!) { restoreChapter(id: $id) { id } }";
+    data(app.as_user(&ana, restore, json!({ "id": id })).await);
+
+    // off the air for copyright: not even its own
+    sqlx::query("UPDATE chapters SET taken_down = true WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+    let r = app.as_user(&ana, rename, json!({ "id": id })).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    sqlx::query("UPDATE chapters SET taken_down = false WHERE id = $1::uuid")
+        .bind(&id)
+        .execute(&app.pool)
+        .await
+        .unwrap();
+
+    // without the work, or suspended, it stops at once
+    assign(&app, &admin, &a, false).await;
+    let r = app.as_user(&ana, rename, json!({ "id": id })).await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    assign(&app, &admin, &a, true).await;
+    data(app.as_user(&ana, rename, json!({ "id": id })).await);
+    data(
+        app.as_user(
+            &admin,
+            STATUS,
+            json!({ "id": a, "s": "SUSPENDED", "n": "Sem autorização." }),
+        )
+        .await,
+    );
+    let r = app.as_user(&ana, rename, json!({ "id": id })).await;
+    assert_eq!(error_code(&r), "FORBIDDEN");
+    assert_eq!(error_code(&add_page(&app, &ana, &id).await), "FORBIDDEN");
+}

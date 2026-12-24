@@ -8,6 +8,8 @@ use crate::{error::Validator, validation::*, DomainError, Timestamp};
 pub const MAX_LINKS: usize = 6;
 /// Groups credited for one chapter.
 pub const MAX_CREDITS: usize = 5;
+/// People of a group, with the ones invited.
+pub const MAX_MEMBERS: usize = 60;
 const MAX_URL: usize = 300;
 
 text_enum! {
@@ -18,6 +20,25 @@ text_enum! {
         /// Its page stays; nobody works in it anymore.
         Closed => "closed",
     }
+}
+
+text_enum! {
+    pub enum GroupRole {
+        /// Also takes care of the people and the page of the group.
+        Leader => "leader",
+        Member => "member",
+    }
+}
+
+/// What a person can do in a group now: only while the group is active and,
+/// for a leader, with the second step of the sign-in on.
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::FromRow))]
+pub struct Seat {
+    pub group_id: Uuid,
+    pub role: GroupRole,
+    /// What the group translates.
+    pub works: Vec<Uuid>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

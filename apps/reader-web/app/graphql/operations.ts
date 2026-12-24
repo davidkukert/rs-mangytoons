@@ -151,7 +151,7 @@ export const MY_NOTIFICATIONS = `query MyNotifications($first: Int!, $after: Str
   unreadNotificationCount
   myNotifications(first: $first, after: $after) {
     totalCount pageInfo { hasNextPage endCursor }
-    nodes { id kind createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } list { id title } commentId actor }
+    nodes { id kind createdAt readAt chapter { ${CHAPTER_REF} number } work { id slug title cover { ${IMAGE} } } list { id title } subject note group { name } commentId actor }
   }
 }`
 export const MARK_NOTIFICATIONS = `mutation MarkNotifications($ids: [ID!]!) { markNotificationsRead(ids: $ids) }`
@@ -284,3 +284,9 @@ export const SITE_PARTS = 'query SiteParts { siteParts { sales donations donatio
 export const START_DONATION = 'mutation StartDonation($c: Int!) { startDonation(amountCents: $c) { reference url } }'
 export const DONATION_PAID = 'query DonationPaid($r: String!) { donationPaid(reference: $r) }'
 export const SITE_PAGE = 'query SitePage($p: SitePage!) { sitePage(page: $p) { body updatedAt } }'
+
+// ----- translation groups -----
+export const MY_GROUPS = 'query MyGroups { me { groups { role joinedAt shown ready group { id name status } } } }'
+export const ANSWER_GROUP_INVITE = 'mutation AnswerGroupInvite($id: ID!, $a: Boolean!) { answerGroupInvite(id: $id, accept: $a) }'
+export const SHOW_IN_GROUP = 'mutation ShowInGroup($id: ID!, $s: Boolean!) { showInGroup(id: $id, shown: $s) }'
+export const LEAVE_GROUP = 'mutation LeaveGroup($id: ID!) { removeFromGroup(id: $id) }'

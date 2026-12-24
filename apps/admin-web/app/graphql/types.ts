@@ -14,6 +14,8 @@ export interface AdminUser {
   roles: string[]
   /** the panel stays closed until the second step is on */
   needsTwoFactor: boolean
+  /** translation groups of the person */
+  groups: { role: 'LEADER' | 'MEMBER', ready: boolean, group: Named }[]
 }
 
 export interface SiteSettings {

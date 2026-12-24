@@ -3,7 +3,7 @@ import { Plus, X } from 'lucide-vue-next'
 import { linkProblem, MAX_LINKS, type GroupFull } from '~/utils/groups'
 
 /** What readers see about a group. */
-const props = defineProps<{ group: GroupFull, busy?: boolean, error?: unknown }>()
+const props = defineProps<{ group: GroupFull, busy?: boolean, error?: unknown, /** who leads doesn't change the name */ leader?: boolean }>()
 const emit = defineEmits<{ save: [input: Record<string, unknown>] }>()
 
 const from = (g: GroupFull) => ({
@@ -49,6 +49,7 @@ async function remove(i: number) {
     @submit.prevent="submit"
   >
     <UiField
+      v-if="!leader"
       v-slot="f"
       label="Nome"
     >
@@ -60,6 +61,7 @@ async function remove(i: number) {
       >
     </UiField>
     <UiField
+      v-if="!leader"
       v-slot="f"
       label="Endereço da página"
       hint="Só letras, números e traços. Mudar quebra os links já compartilhados."

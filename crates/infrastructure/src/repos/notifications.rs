@@ -72,13 +72,15 @@ pub async fn notify_followers<'e>(
 pub(super) fn notices() -> String {
     format!(
     "(SELECT id, user_id, work_id, chapter_id, NULL::uuid AS list_id, NULL::uuid AS thread_id, NULL::uuid AS actor_id, created_at, read_at, in_bell, \
-      'new_chapter' AS kind FROM notifications WHERE user_id = $1 \
+      'new_chapter' AS kind, NULL::uuid AS group_id, '' AS subject, '' AS note FROM notifications WHERE user_id = $1 \
     UNION ALL SELECT id, user_id, work_id, chapter_id, NULL, NULL, NULL, closed_at, notice_read_at, true, \
-      'report_resolved' FROM reports WHERE user_id = $1 AND status = 'resolved' \
+      'report_resolved', NULL, '', '' FROM reports WHERE user_id = $1 AND status = 'resolved' \
         AND closed_at > now() - interval '90 days' \
+    UNION ALL SELECT id, user_id, NULL, NULL, NULL, NULL, NULL, created_at, read_at, true, \
+      kind, group_id, subject, note FROM group_notices WHERE user_id = $1 \
     UNION ALL SELECT o.id, o.user_id, m.work_id, m.chapter_id, COALESCE(o.list_id, m.list_id), m.parent_id, \
       COALESCE(m.user_id, CASE WHEN o.kind = 'new_list' THEN l.user_id END), \
-      o.created_at, o.read_at, o.in_bell, o.kind \
+      o.created_at, o.read_at, o.in_bell, o.kind, NULL, '', '' \
       FROM user_notices o LEFT JOIN comments m ON m.id = o.comment_id \
         LEFT JOIN reading_lists l ON l.id = COALESCE(o.list_id, m.list_id) \
       WHERE o.user_id = $1 AND (o.comment_id IS NULL OR (m.hidden_at IS NULL AND m.deleted_at IS NULL \
@@ -103,7 +105,8 @@ pub async fn list<'e>(
 ) -> sqlx::Result<Vec<Notification>> {
     let notices = notices();
     sqlx::query_as::<_, Notification>(AssertSqlSafe(format!(
-        "SELECT n.id, n.user_id, n.work_id, n.chapter_id, n.list_id, n.thread_id, n.actor_id, n.created_at, n.read_at, n.kind \
+        "SELECT n.id, n.user_id, n.work_id, n.chapter_id, n.list_id, n.thread_id, n.actor_id, n.created_at, n.read_at, n.kind, \
+           n.group_id, n.subject, n.note \
          FROM {notices} n {SHOWN} \
          WHERE n.in_bell AND (n.work_id IS NULL OR ({VISIBLE_WORK} AND {VISIBLE_CHAPTER})) \
            AND ($2::timestamptz IS NULL OR (n.created_at, n.id) < ($2, $3)) \
@@ -150,8 +153,10 @@ pub async fn mark_read<'e>(
            WHERE user_id = $1 AND status = 'resolved' AND notice_read_at IS NULL \
              AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1), \
          o AS (UPDATE user_notices SET read_at = now() \
-           WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING in_bell) \
-         SELECT (SELECT count(*) FROM n WHERE in_bell) + (SELECT count(*) FROM r) + (SELECT count(*) FROM o WHERE in_bell)",
+           WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING in_bell), \
+         g AS (UPDATE group_notices SET read_at = now() \
+           WHERE user_id = $1 AND read_at IS NULL AND ($2::uuid[] IS NULL OR id = ANY($2)) RETURNING 1) \
+         SELECT (SELECT count(*) FROM g) + (SELECT count(*) FROM n WHERE in_bell) + (SELECT count(*) FROM r) + (SELECT count(*) FROM o WHERE in_bell)",
     )
     .bind(user_id)
     .bind(ids)
@@ -182,7 +187,8 @@ pub async fn delete_older_than<'e>(
 ) -> sqlx::Result<u64> {
     let n: i64 = sqlx::query_scalar(
         "WITH n AS (DELETE FROM notifications WHERE created_at < $1 RETURNING 1), \
-         o AS (DELETE FROM user_notices WHERE created_at < $1 RETURNING 1) \
+         o AS (DELETE FROM user_notices WHERE created_at < $1 RETURNING 1), \
+         g AS (DELETE FROM group_notices WHERE created_at < $1) \
          SELECT (SELECT count(*) FROM n) + (SELECT count(*) FROM o)",
     )
     .bind(before)

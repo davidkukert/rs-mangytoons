@@ -56,6 +56,7 @@ não pode usar.
 | `/cargos` | `roles.manage` | cargos e suas permissões; remover permissões ou excluir um cargo pede confirmação |
 | `/assinaturas` | `billing.manage` | vendas e devoluções, planos e preços, moedas (pacotes, carteira de um leitor, capítulos mais liberados), acesso de cortesia, dados de quem vende e o botão que liga as vendas. Os capítulos pagos de cada obra ficam na aba "Volumes e capítulos" dela |
 | `/grupos`, `/grupos/:id` | `groups.manage` | grupos de tradução: busca, criação, textos, links, imagem e situação. Os créditos dos capítulos ficam na obra, em "Volumes e capítulos" |
+| `/meu-grupo`, `/meu-grupo/:id` | pessoa de um grupo ativo | obras liberadas, equipe e, para o líder, a página do grupo. `/meu-grupo/:id/obras/:obra` cria e lista capítulos; o editor (`ChapterEditor`) e a importação (`ChapterImport`) são os mesmos da equipe do site |
 | `/direitos-autorais` | `copyright.manage` | pedidos de retirada, com prazo de 5 dias: tirar do ar, recusar, responder à contestação e pôr de volta. Quem publica vê o aviso e contesta na página da obra |
 | `/paginas` | `pages.manage` | textos de Sobre, Termos de uso, Privacidade e Direitos autorais, com prévia e volta ao original. Títulos, listas, negrito e links em Markdown simples (`UiRichText`), nunca HTML |
 | `/anuncios` | `ads.manage` | anúncios próprios: anunciante, imagens com prévia, link, período, lugares, gêneros e peso; pausar, excluir, desligar todos de uma vez e ver exibições e cliques por dia, com CSV; rede do Google: conta e o que aparece em cada lugar |

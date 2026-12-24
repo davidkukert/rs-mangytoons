@@ -136,17 +136,24 @@ impl ContentMutation {
         ))
     }
 
-    /// Creates a draft chapter at the end of the reading order. Requires `chapters.manage`.
+    /// Creates a draft chapter at the end of the reading order. Requires
+    /// `chapters.manage`. With `groupId`, it is credited to that group and
+    /// enters by its number: for people of the group, in a work it translates.
     async fn create_chapter(
         &self,
         ctx: &Context<'_>,
         work_id: ID,
+        group_id: Option<ID>,
         input: ChapterInputGql,
     ) -> GqlResult<ChapterNode> {
         let wid = parse_id(&work_id, "workId")?;
+        let group = group_id
+            .as_ref()
+            .map(|id| parse_id(id, "groupId"))
+            .transpose()?;
         Ok(ChapterNode(
             ctx.app()
-                .create_chapter(ctx.actor(), wid, input.into_input()?)
+                .create_chapter(ctx.actor(), wid, group, input.into_input()?)
                 .await
                 .gql()?,
         ))

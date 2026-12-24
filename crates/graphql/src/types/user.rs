@@ -1,8 +1,11 @@
-use application::users::{RoleWithPermissions, UserProfile};
+use application::{
+    groups::Membership,
+    users::{RoleWithPermissions, UserProfile},
+};
 use async_graphql::{Context, Json, Object, SimpleObject, ID};
 use domain::{identity::User, Permission};
 
-use super::enums::UserStatus;
+use super::{enums::UserStatus, group::GroupMembershipNode};
 use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
@@ -17,6 +20,7 @@ pub struct UserNode {
     pub permissions: Option<Vec<Permission>>,
     pub roles: Option<Vec<String>>,
     pub needs_two_factor: bool,
+    pub groups: Option<Vec<Membership>>,
 }
 
 impl From<UserProfile> for UserNode {
@@ -26,6 +30,7 @@ impl From<UserProfile> for UserNode {
             permissions: Some(p.permissions),
             roles: Some(p.roles),
             needs_two_factor: p.needs_two_factor,
+            groups: Some(p.groups),
         }
     }
 }
@@ -37,6 +42,7 @@ impl From<User> for UserNode {
             permissions: None,
             roles: None,
             needs_two_factor: false,
+            groups: None,
         }
     }
 }
@@ -54,6 +60,12 @@ impl UserNode {
     }
     async fn display_name(&self) -> &str {
         &self.user.display_name
+    }
+    /// Translation groups the user is in or was invited to. Empty for anyone
+    /// but the user.
+    async fn groups(&self) -> Vec<GroupMembershipNode> {
+        let list = self.groups.iter().flatten();
+        list.cloned().map(GroupMembershipNode).collect()
     }
     async fn status(&self) -> UserStatus {
         self.user.status.into()

@@ -401,6 +401,13 @@ impl App {
                 tracing::warn!(error = %e, "failed to update session activity");
             }
         }
+        if auth.in_groups {
+            match repos::groups::seats(&self.db, auth.user_id).await {
+                Ok(seats) => actor.groups = seats,
+                // without them the person can only read
+                Err(e) => tracing::error!(error = %e, "groups of a user could not be read"),
+            }
+        }
         actor.permissions = auth.permission_set();
         actor.user_id = Some(auth.user_id);
         actor.session_id = Some(auth.session_id);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ADMIN_LOGIN, ADMIN_PASSWORD, ADMIN_URL, READER_URL } from '../env'
-import { apiToken, expectAccessible, gql, png, publishChapter, trackErrors, uniqueName } from '../helpers'
+import { apiToken, expectAccessible, gql, png, publishChapter, registerReader, trackErrors, uniqueName } from '../helpers'
 
 test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is required to open the panel')
 
@@ -96,4 +96,86 @@ test('groups: created in the panel, credited in many chapters, shown to readers'
   await expect(page.getByRole('link', { name: /Capítulo 1/ }).first()).toBeVisible()
   await expect(page.getByText(name)).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('groups: someone is invited, accepts, and works only on what is theirs', async ({ page, browser }) => {
+  test.setTimeout(120_000)
+  const errors = trackErrors(page)
+  const token = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD!)
+  const title = uniqueName('Do grupo ')
+  const { createWork: work } = await gql<{ createWork: { id: string } }>(
+    'mutation($t: String!) { createWork(input: { title: $t, type: MANGA }) { id } }', { t: title }, token)
+  await publishChapter(token, work.id, 2)
+  await gql('mutation($id: ID!) { publishWork(id: $id) { id } }', { id: work.id }, token)
+  const name = uniqueName('Equipe ')
+  const { saveGroup: group } = await gql<{ saveGroup: { id: string } }>('mutation($n: String!) { saveGroup(input: { name: $n }) { id } }', { n: name }, token)
+  const reader = await registerReader()
+
+  // the team of the site chooses the work and invites
+  await page.setViewportSize(PHONE)
+  await signIn(page, ADMIN_LOGIN, ADMIN_PASSWORD!)
+  await page.goto(`${ADMIN_URL}/grupos/${group.id}`)
+  await page.getByRole('button', { name: 'Liberar obras' }).click()
+  await page.getByLabel('Adicionar obra').fill(title)
+  await page.getByRole('button', { name: `Adicionar ${title}` }).click()
+  await expectAccessible(page, 'choosing works')
+  await page.getByRole('button', { name: 'Liberar', exact: true }).click()
+  await expect(page.getByRole('link', { name: title })).toBeVisible()
+  await page.getByLabel('Convidar pelo nome de usuário').fill(reader.login)
+  await page.getByRole('button', { name: 'Convidar' }).click()
+  await expect(page.getByText('Convite enviado', { exact: true })).toBeVisible()
+  await expectAccessible(page, 'group with team')
+  await fits(page)
+
+  // the person can't open the panel before accepting
+  const person = await (await browser.newContext({ viewport: PHONE })).newPage()
+  const personErrors = trackErrors(person)
+  await person.goto(`${ADMIN_URL}/entrar`)
+  await person.getByLabel('E-mail ou usuário').fill(reader.login)
+  await person.getByLabel('Senha', { exact: true }).fill(reader.password)
+  await person.getByRole('button', { name: 'Entrar' }).click()
+  await expect(person.getByText('Esta conta não tem acesso ao painel.')).toBeVisible()
+  await person.goto(`${READER_URL}/entrar`)
+  await person.getByLabel('E-mail ou usuário').fill(reader.login)
+  await person.getByLabel('Senha', { exact: true }).fill(reader.password)
+  await person.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await person.waitForURL(u => !u.pathname.startsWith('/entrar'))
+  await person.goto(`${READER_URL}/notificacoes`)
+  await person.getByRole('link', { name: new RegExp(name) }).click()
+  await expect(person.getByRole('heading', { name: 'Grupos de tradução' })).toBeInViewport()
+  for (const theme of ['light', 'sepia', 'dark']) {
+    await person.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme)
+    await expectAccessible(person, `invitation, ${theme}`)
+  }
+  await person.getByRole('button', { name: `Aceitar o convite de ${name}` }).click()
+  await expect(person.getByText('Você é membro.')).toBeVisible()
+  await fits(person)
+
+  // in the panel, only the group: one work, a draft of its own
+  await signIn(person, reader.login, reader.password)
+  await expect(person.getByRole('heading', { level: 1, name })).toBeVisible()
+  await expect(person.getByRole('tab', { name: 'Página' })).toHaveCount(0)
+  await person.getByRole('link', { name: title }).click()
+  await person.getByLabel('Número').fill('1')
+  await expectAccessible(person, 'work of the group')
+  await fits(person)
+  await person.getByRole('button', { name: 'Criar' }).click()
+  await expect(person.getByRole('heading', { level: 1, name: 'Capítulo 1' })).toBeVisible()
+  await person.locator('input[type=file]').first().setInputFiles({ name: '1.png', mimeType: 'image/png', buffer: png(400, 600, [90, 40, 160]) })
+  await person.getByRole('button', { name: /^Enviar/ }).click()
+  await expect(person.getByRole('heading', { name: 'Páginas (1)' })).toBeVisible()
+  await expect(person.getByRole('button', { name: 'Publicar' })).toHaveCount(0)
+  await expectAccessible(person, 'chapter of the group')
+  await fits(person)
+  await person.goto(`${ADMIN_URL}/obras/${work.id}`)
+  await expect(person.getByRole('heading', { name: 'Sem acesso' })).toBeVisible()
+
+  // removed: the panel closes at once
+  await page.reload()
+  await page.getByRole('button', { name: /^Remover Leitora/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remover' }).click()
+  await expect(page.getByText('Pessoa removida.')).toBeVisible()
+  await person.goto(`${ADMIN_URL}/meu-grupo`)
+  await expect(person.getByRole('heading', { name: 'Sem acesso' })).toBeVisible()
+  expect([...errors, ...personErrors]).toEqual([])
 })

@@ -212,3 +212,13 @@ público e, opcionalmente, restringe o painel a redes conhecidas
 | Auditoria de dependências | Na CI, `cargo audit` e `npm audit --omit=dev --audit-level=high` falham a build. Exceções em `.cargo/audit.toml`, cada uma com justificativa: hoje só o `libsqlite3-sys`, registrado no `Cargo.lock` pelo driver SQLite opcional do SQLx, que não é compilado (o `rsa` saiu com o SQLx 0.9). O `tar` dos frontends é forçado para a versão 8 com `overrides` (a cadeia do Nuxt ainda pede a 7). O `minimatch` do `readdir-glob` (ReDoS, só em ferramentas de build) é forçado para a 11 do mesmo jeito; remover quando o `readdir-glob` atualizar. Avisos que não falham a build: `lru` 0.16 (*unsound* em `LruCache::pop`; vem pelo `dataloader` do async-graphql 7.2, a última versão estável, e o projeto não usa o cache LRU dele; resolve com o async-graphql 8) e `chrono` (sem manutenção; o SQLx só aceita `chrono` ou `time`, então trocar exige mudar os tipos de data de toda a API; reavaliar com o async-graphql 8). |
 | Idade declarada | O site não confere a idade. A Lei 15.211/2025 (ECA Digital) não aceita a autodeclaração para conteúdo impróprio: não publique obras "Adulto" sem uma verificação de idade confiável, a definir com um advogado. |
 | Varredura de conteúdo (malware ou imagens impróprias) | Fora do escopo: o conteúdo vem de operadores autorizados com `media.upload`. |
+
+## Grupos de tradução
+
+- Quem é de um grupo não tem permissão global. `repos::groups::seats` só devolve grupos ativos, e o líder
+  sem verificação em duas etapas não recebe acesso; suspender o grupo, tirar a obra ou remover a pessoa
+  vale no pedido seguinte.
+- `lock_for_change` (`content.rs`) é o único caminho que altera um capítulo: confere de novo dentro da
+  transação. Teste `groups::a_group_only_touches_its_own_drafts` tenta cada operação com outro grupo.
+- A equipe do grupo vê nome e usuário uns dos outros, nunca o e-mail. O nome só aparece na página do grupo
+  se a pessoa escolher.

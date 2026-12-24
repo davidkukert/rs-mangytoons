@@ -86,13 +86,24 @@ pub async fn set_volume_deleted<'e>(
 // ----- chapters --------------------------------------------------------------
 
 /// Chapter visibility filter.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct ChapterVisibility {
     pub include_unpublished: bool,
     pub include_deleted: bool,
+    /// Everything credited to these groups too, whatever its state.
+    pub groups: Vec<Uuid>,
 }
 
-fn visibility_sql(v: ChapterVisibility) -> String {
+fn visibility_sql(v: &ChapterVisibility) -> String {
+    if !v.groups.is_empty() {
+        let ids: Vec<String> = v.groups.iter().map(|g| format!("'{g}'")).collect();
+        return format!(
+            " AND ((c.deleted_at IS NULL AND c.publication_status = 'published') \
+               OR EXISTS (SELECT 1 FROM chapter_groups cg WHERE cg.chapter_id = c.id \
+                 AND cg.group_id = ANY(ARRAY[{}]::uuid[])))",
+            ids.join(",")
+        );
+    }
     let mut s = String::new();
     if !v.include_deleted {
         s.push_str(" AND c.deleted_at IS NULL");
@@ -108,7 +119,7 @@ fn visibility_sql(v: ChapterVisibility) -> String {
 pub async fn chapters_of<'e>(
     db: impl PgExecutor<'e>,
     work_id: Uuid,
-    vis: ChapterVisibility,
+    vis: &ChapterVisibility,
     descending: bool,
     after: Option<(i32, Uuid)>,
     limit: i64,
@@ -139,7 +150,7 @@ pub async fn chapters_of<'e>(
 pub async fn count_chapters<'e>(
     db: impl PgExecutor<'e>,
     work_id: Uuid,
-    vis: ChapterVisibility,
+    vis: &ChapterVisibility,
 ) -> sqlx::Result<i64> {
     sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT count(*) FROM chapters c WHERE c.work_id = $1{}",
@@ -256,7 +267,7 @@ pub async fn set_chapter_schedule<'e>(
 pub async fn neighbour<'e>(
     db: impl PgExecutor<'e>,
     chapter: &Chapter,
-    vis: ChapterVisibility,
+    vis: &ChapterVisibility,
     next: bool,
 ) -> sqlx::Result<Option<Chapter>> {
     let (op, dir) = if next { (">", "ASC") } else { ("<", "DESC") };
@@ -375,6 +386,32 @@ pub async fn reorder_chapters(
     .execute(conn)
     .await
     .map(|_| ())
+}
+
+/// Puts a chapter just created at the end before the first one with a bigger
+/// number, for who can't change the reading order by hand.
+pub async fn place_by_number(conn: &mut PgConnection, ch: Chapter) -> sqlx::Result<Chapter> {
+    let at: Option<i32> = sqlx::query_scalar(
+        "SELECT min(position) FROM chapters WHERE work_id = $1 AND id <> $2 AND deleted_at IS NULL AND number > $3",
+    )
+    .bind(ch.work_id)
+    .bind(ch.id)
+    .bind(ch.number)
+    .fetch_one(&mut *conn)
+    .await?;
+    let Some(at) = at else {
+        return Ok(ch);
+    };
+    sqlx::query(
+        "UPDATE chapters SET position = CASE WHEN id = $2 THEN $3 ELSE position + 1 END \
+         WHERE work_id = $1 AND (id = $2 OR position >= $3)",
+    )
+    .bind(ch.work_id)
+    .bind(ch.id)
+    .bind(at)
+    .execute(conn)
+    .await?;
+    Ok(Chapter { position: at, ..ch })
 }
 
 /// IDs of live chapters of a work.

@@ -41,6 +41,9 @@ impl App {
         if !chapter.is_paid() || actor.has(Permission::ChaptersManage) {
             return Ok(false);
         }
+        if self.group_reach(actor, chapter.id).await?.is_some() {
+            return Ok(false);
+        }
         let Some(user) = actor.user_id else {
             return Ok(true);
         };

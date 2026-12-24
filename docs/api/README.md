@@ -562,7 +562,10 @@ aplicativo a consulta antes do login.
 
 ## Grupos de tradução
 
-Quem traduz os capítulos. O crédito não dá acesso ao capítulo.
+Quem traduz os capítulos. As pessoas do grupo não recebem permissões do site: a cada pedido, a API
+carrega os grupos ativos em que a pessoa trabalha (`Actor.groups`), e cada alteração confere, com o
+capítulo travado, se ele é creditado ao grupo, se a obra está liberada e se é um rascunho. O crédito
+sozinho não dá acesso. O líder só trabalha com a verificação em duas etapas ligada.
 
 | Operação | Regra |
 | --- | --- |
@@ -572,3 +575,9 @@ Quem traduz os capítulos. O crédito não dá acesso ao capítulo.
 | `saveGroup(id, input)` | `groups.manage`; o que não for enviado fica vazio. Links só com `https` |
 | `setGroupLogo(id, file)`, `setGroupStatus(id, status, note)` | `groups.manage`; suspender exige um motivo |
 | `creditChapters(chapterIds, groupIds)` | `groups.manage`; troca os créditos de até 500 capítulos por até 5 grupos |
+| `inviteToGroup(id, username, role)` | líder (só membros) ou `groups.manage`; a pessoa responde com `answerGroupInvite(id, accept)` |
+| `removeFromGroup(id, userId)` | sem `userId`, a própria pessoa sai; o líder remove membros, e `groups.manage`, qualquer um |
+| `setGroupRole(id, userId, role)`, `assignGroupWorks(id, workIds, assigned)` | `groups.manage` |
+| `showInGroup(id, shown)` | cada pessoa decide se aparece na página do grupo; começa desligado |
+| `ScanGroup.team`, `ScanGroup.assignedWorks` | pessoas do grupo e `groups.manage`; para os outros, `null` |
+| `createChapter(workId, groupId, input)` | com `groupId`, para pessoas do grupo numa obra liberada; entra na ordem pelo número |

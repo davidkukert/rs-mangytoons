@@ -26,6 +26,16 @@ text_enum! {
         ProfileRestored => "profile_restored",
         /// The paid access is about to end.
         AccessEnding => "access_ending",
+        /// A group asks the person to join it.
+        GroupInvite => "group_invite",
+        /// What the team of the site decided about a chapter of their group.
+        GroupApproved => "group_approved",
+        GroupReturned => "group_returned",
+        /// About a work their group suggested.
+        GroupWorkAccepted => "group_work_accepted",
+        GroupWorkRefused => "group_work_refused",
+        /// Something of their group is off the air for copyright.
+        GroupTakenDown => "group_taken_down",
     }
 }
 
@@ -81,6 +91,10 @@ pub struct Notification {
     pub thread_id: Option<Uuid>,
     /// Who caused it.
     pub actor_id: Option<Uuid>,
+    pub group_id: Option<Uuid>,
+    /// About a group: the work or chapter, and what was said of it.
+    pub subject: String,
+    pub note: String,
     pub created_at: Timestamp,
     pub read_at: Option<Timestamp>,
 }

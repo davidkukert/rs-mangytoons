@@ -28,6 +28,8 @@ pub struct UserProfile {
     pub permissions: Vec<Permission>,
     /// The panel asks for two-step sign-in, and it isn't on yet.
     pub needs_two_factor: bool,
+    /// The groups the person is in, or was invited to.
+    pub groups: Vec<repos::groups::Membership>,
 }
 
 #[derive(Debug, Clone)]
@@ -88,15 +90,18 @@ impl App {
         let roles = repos::users::role_keys(&self.db, id).await?;
         let mut permissions = repos::users::permissions(&self.db, id).await?;
         permissions.sort_by_key(|p| p.as_str());
-        let needs_two_factor = repos::two_factor::is_missing(&self.db, id).await?;
-        if needs_two_factor {
+        let staff_without = repos::two_factor::is_missing(&self.db, id).await?;
+        if staff_without {
             permissions.clear();
         }
+        let groups = repos::groups::memberships(&self.db, id).await?;
+        let needs_two_factor = staff_without || groups.iter().any(|m| m.needs_two_factor);
         Ok(Some(UserProfile {
             user,
             roles,
             permissions,
             needs_two_factor,
+            groups,
         }))
     }
 

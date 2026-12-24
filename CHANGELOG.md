@@ -11,6 +11,9 @@ Grupos de tradução (scanlators).
   encerrado). Na obra, dá para creditar muitos capítulos de uma vez, a um ou mais grupos. Permissão
   nova: `groups.manage`, só do administrador.
 - **Leitor:** a lista e o fim do capítulo dizem quem traduziu.
+- **Equipe do grupo:** líderes e membros são convidados pelo nome de usuário e aceitam no perfil, com a
+  conta do site. No painel, em **Meu grupo**, criam capítulos nas obras liberadas para o grupo e só mexem
+  nos rascunhos dele. O líder cuida da equipe e da página, e precisa da verificação em duas etapas.
 
 ## [0.10.1] - 2026-12-24
 

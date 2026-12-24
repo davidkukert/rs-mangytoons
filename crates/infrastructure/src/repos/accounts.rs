@@ -39,6 +39,8 @@ pub async fn export<'e>(db: impl PgExecutor<'e>, user: Uuid) -> sqlx::Result<ser
              FROM profiles p WHERE p.user_id = $1)), \
           ('segue', (SELECT jsonb_agg(jsonb_build_object('nome', u.display_name, 'desde', f.created_at) ORDER BY f.created_at) \
              FROM follows f JOIN users u ON u.id = f.user_id WHERE f.follower_id = $1)), \
+          ('grupos_de_traducao', (SELECT jsonb_agg(jsonb_build_object('grupo', g.name, 'papel', m.role, 'desde', m.joined_at, 'aparece_na_pagina', m.shown) ORDER BY m.created_at) \
+             FROM group_members m JOIN scan_groups g ON g.id = m.group_id WHERE m.user_id = $1)), \
           ('bloqueou', (SELECT jsonb_agg(jsonb_build_object('nome', u.display_name, 'desde', b.created_at) ORDER BY b.created_at) \
              FROM user_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = $1)), \
           ('escolhas_de_avisos', (SELECT jsonb_agg(jsonb_build_object('assunto', topic, 'onde', channel, 'ligado', enabled)) \

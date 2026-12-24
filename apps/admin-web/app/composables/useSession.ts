@@ -11,7 +11,10 @@ export function useSession() {
   /** still signed in here, but the server didn't answer who it is */
   const away = useState<boolean>('session-away', () => false)
 
-  const permissions = computed(() => user.value?.permissions ?? [])
+  /** groups where the person can work now */
+  const groups = computed(() => (user.value?.groups ?? []).filter(g => g.ready))
+  /** 'group' is not one of the API: it opens the section of who works in a group */
+  const permissions = computed(() => [...(user.value?.permissions ?? []), ...(groups.value.length ? ['group'] : [])])
   const signedIn = computed(() => !!tokens.value && !!user.value)
   const can = (p: string) => permissions.value.includes(p)
 
@@ -48,12 +51,12 @@ export function useSession() {
     user.value = (await api.request<{ me: AdminUser | null }>(ME)).me
   }
 
-  /** Signs in; accounts without `admin.access` are rejected. */
+  /** Signs in; accounts without `admin.access` or a group are rejected. */
   async function login(login: string, password: string, code?: string) {
     const d = await api.request<{ login: AuthPayload }>(LOGIN, { i: { login, password, code: code || null, device: useDeviceId() } }, { anonymous: true })
     const { user: u, ...t } = d.login
     persistTokens(t)
-    if (!u.permissions.includes('admin.access') && !u.needsTwoFactor) {
+    if (!u.permissions.includes('admin.access') && !u.needsTwoFactor && !u.groups.some(g => g.ready)) {
       await logout()
       throw new ApiError('Esta conta não tem acesso ao painel.', { code: 'NO_ADMIN_ACCESS' })
     }
@@ -72,5 +75,5 @@ export function useSession() {
     user.value = null
   }
 
-  return { user, permissions, signedIn, ready, away, can, init, recover, reload, login, logout }
+  return { user, permissions, groups, signedIn, ready, away, can, init, recover, reload, login, logout }
 }

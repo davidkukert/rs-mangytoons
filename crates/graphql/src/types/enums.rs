@@ -188,6 +188,24 @@ pub enum NotificationKind {
     ProfileRestored,
     /// The paid access is about to end.
     AccessEnding,
+    /// A group asks the user to join it.
+    GroupInvite,
+    /// What was decided about a chapter of the user's group.
+    GroupApproved,
+    GroupReturned,
+    /// What was decided about a work the group suggested.
+    GroupWorkAccepted,
+    GroupWorkRefused,
+    /// Something of the group is off the air for copyright.
+    GroupTakenDown,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(remote = "domain::group::GroupRole")]
+pub enum GroupRole {
+    /// Also takes care of the people and the page of the group.
+    Leader,
+    Member,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

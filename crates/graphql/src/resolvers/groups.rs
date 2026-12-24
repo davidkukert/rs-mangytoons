@@ -7,7 +7,12 @@ use crate::{
     context::CtxExt,
     error::{invalid, GqlResult, ResultExt},
     scalars::{parse_id, parse_ids},
-    types::{content::ChapterNode, enums::GroupStatus, group::GroupNode, pagination::Connection},
+    types::{
+        content::ChapterNode,
+        enums::{GroupRole, GroupStatus},
+        group::GroupNode,
+        pagination::Connection,
+    },
 };
 
 #[derive(Default)]
@@ -107,7 +112,8 @@ pub struct GroupMutation;
 
 #[Object]
 impl GroupMutation {
-    /// Creates a group or, with `id`, changes it. Requires `groups.manage`.
+    /// Creates a group or, with `id`, changes it. Requires `groups.manage`;
+    /// who leads the group changes all but its name and address.
     async fn save_group(
         &self,
         ctx: &Context<'_>,
@@ -135,7 +141,8 @@ impl GroupMutation {
         Ok(GroupNode(group.gql()?))
     }
 
-    /// Replaces the picture; without a file, takes it away. Requires `groups.manage`.
+    /// Replaces the picture; without a file, takes it away. For who leads the
+    /// group and `groups.manage`.
     async fn set_group_logo(
         &self,
         ctx: &Context<'_>,
@@ -163,5 +170,102 @@ impl GroupMutation {
             .credit_chapters(ctx.actor(), &chapters, &groups)
             .await;
         Ok(list.gql()?.into_iter().map(ChapterNode).collect())
+    }
+
+    /// Invites someone by their username; they answer with
+    /// `answerGroupInvite`. For who leads the group (members only) and
+    /// `groups.manage`.
+    async fn invite_to_group(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        #[graphql(validator(max_length = 60))] username: String,
+        #[graphql(default_with = "GroupRole::Member")] role: GroupRole,
+    ) -> GqlResult<GroupNode> {
+        let id = parse_id(&id, "id")?;
+        let group = ctx
+            .app()
+            .invite_to_group(ctx.actor(), id, &username, role.into())
+            .await;
+        Ok(GroupNode(group.gql()?))
+    }
+
+    /// Answers an invitation of the viewer.
+    async fn answer_group_invite(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        accept: bool,
+    ) -> GqlResult<bool> {
+        let id = parse_id(&id, "id")?;
+        ctx.app()
+            .answer_group_invite(ctx.actor(), id, accept)
+            .await
+            .gql()?;
+        Ok(true)
+    }
+
+    /// Removes someone or cancels an invitation; without `userId`, the viewer
+    /// leaves. Who leads removes members; `groups.manage`, anyone.
+    async fn remove_from_group(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        user_id: Option<ID>,
+    ) -> GqlResult<bool> {
+        let id = parse_id(&id, "id")?;
+        let user = match user_id {
+            Some(u) => parse_id(&u, "userId")?,
+            None => ctx.actor().require_user().gql()?,
+        };
+        ctx.app()
+            .remove_from_group(ctx.actor(), id, user)
+            .await
+            .gql()?;
+        Ok(true)
+    }
+
+    /// Requires `groups.manage`.
+    async fn set_group_role(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        user_id: ID,
+        role: GroupRole,
+    ) -> GqlResult<GroupNode> {
+        let (id, user) = (parse_id(&id, "id")?, parse_id(&user_id, "userId")?);
+        let group = ctx
+            .app()
+            .set_group_role(ctx.actor(), id, user, role.into())
+            .await;
+        Ok(GroupNode(group.gql()?))
+    }
+
+    /// Whether the viewer appears on the page of the group.
+    async fn show_in_group(&self, ctx: &Context<'_>, id: ID, shown: bool) -> GqlResult<bool> {
+        let id = parse_id(&id, "id")?;
+        ctx.app()
+            .show_in_group(ctx.actor(), id, shown)
+            .await
+            .gql()?;
+        Ok(shown)
+    }
+
+    /// Says which works the group translates: its people only touch chapters
+    /// of these. Requires `groups.manage`.
+    async fn assign_group_works(
+        &self,
+        ctx: &Context<'_>,
+        id: ID,
+        #[graphql(validator(max_items = 100))] work_ids: Vec<ID>,
+        #[graphql(default = true)] assigned: bool,
+    ) -> GqlResult<GroupNode> {
+        let id = parse_id(&id, "id")?;
+        let works = parse_ids(Some(&work_ids), "workIds")?;
+        let group = ctx
+            .app()
+            .assign_group_works(ctx.actor(), id, &works, assigned)
+            .await;
+        Ok(GroupNode(group.gql()?))
     }
 }

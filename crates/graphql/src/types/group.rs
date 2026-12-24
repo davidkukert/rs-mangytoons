@@ -1,20 +1,81 @@
-use application::PageRequest;
+use application::{
+    groups::{Member, Membership},
+    PageRequest,
+};
 use async_graphql::{Context, Object, SimpleObject, ID};
 use domain::{group::ScanGroup, Permission};
 
 use super::{
     content::{ChapterNode, ImageNode},
-    enums::GroupStatus,
+    enums::{GroupRole, GroupStatus},
     pagination::Connection,
+    work::WorkNode,
 };
 use crate::{
     context::CtxExt,
     error::{GqlResult, ResultExt},
-    loaders::{load_err, GroupTotalsKey, MediaKey},
+    loaders::{load_err, GroupTotalsKey, MediaKey, WorkKey},
     scalars::{id_of, DateTime},
 };
 
 pub struct GroupNode(pub ScanGroup);
+
+pub struct GroupMembershipNode(pub Membership);
+
+/// The viewer in a group.
+#[Object(name = "GroupMembership")]
+impl GroupMembershipNode {
+    async fn group(&self) -> GroupNode {
+        GroupNode(self.0.group.clone())
+    }
+    async fn role(&self) -> GroupRole {
+        self.0.role.into()
+    }
+    /// `null`: an invitation to answer.
+    async fn joined_at(&self) -> Option<DateTime> {
+        self.0.joined_at
+    }
+    /// Appears on the page of the group.
+    async fn shown(&self) -> bool {
+        self.0.shown
+    }
+    /// Works in it now: joined, the group is active and, for a leader, the
+    /// sign-in has two steps.
+    async fn ready(&self) -> bool {
+        self.0.joined_at.is_some()
+            && self.0.group.status == domain::group::GroupStatus::Active
+            && !self.0.needs_two_factor
+    }
+}
+
+pub struct GroupMemberNode(pub Member);
+
+#[Object(name = "GroupMember")]
+impl GroupMemberNode {
+    async fn user_id(&self) -> ID {
+        id_of(self.0.user_id)
+    }
+    async fn username(&self) -> &str {
+        &self.0.username
+    }
+    async fn display_name(&self) -> &str {
+        &self.0.display_name
+    }
+    async fn role(&self) -> GroupRole {
+        self.0.role.into()
+    }
+    /// `null`: hasn't answered the invitation.
+    async fn joined_at(&self) -> Option<DateTime> {
+        self.0.joined_at
+    }
+    async fn shown(&self) -> bool {
+        self.0.shown
+    }
+    /// Signs in with two steps, as a leader has to.
+    async fn two_factor(&self) -> bool {
+        self.0.two_factor
+    }
+}
 
 /// The ones the viewer may see.
 pub fn visible(ctx: &Context<'_>, list: Vec<ScanGroup>) -> Vec<GroupNode> {
@@ -106,6 +167,36 @@ impl GroupNode {
     }
     async fn created_at(&self) -> DateTime {
         self.0.created_at
+    }
+    /// Everyone in the group. `null` for who is not in it nor has `groups.manage`.
+    async fn team(&self, ctx: &Context<'_>) -> GqlResult<Option<Vec<GroupMemberNode>>> {
+        let list = ctx.app().group_team(ctx.actor(), self.0.id).await.gql()?;
+        Ok(list.map(|l| l.into_iter().map(GroupMemberNode).collect()))
+    }
+    /// Works the group translates, by title. `null` for who is not in it nor
+    /// has `groups.manage`.
+    #[graphql(complexity = "50 * child_complexity")]
+    async fn assigned_works(&self, ctx: &Context<'_>) -> GqlResult<Option<Vec<WorkNode>>> {
+        let ids = ctx
+            .app()
+            .group_work_ids(ctx.actor(), self.0.id)
+            .await
+            .gql()?;
+        let Some(ids) = ids else {
+            return Ok(None);
+        };
+        let mut found = ctx
+            .loaders()
+            .catalog
+            .load_many(ids.iter().map(|id| WorkKey(*id)))
+            .await
+            .map_err(load_err)?;
+        Ok(Some(
+            ids.iter()
+                .filter_map(|id| found.remove(&WorkKey(*id)))
+                .map(WorkNode)
+                .collect(),
+        ))
     }
     /// Its published chapters, the latest first.
     #[graphql(complexity = "first.unwrap_or(20).clamp(1, 100) as usize * child_complexity")]

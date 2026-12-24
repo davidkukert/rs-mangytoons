@@ -10,6 +10,18 @@ export const GROUP_STATUS: Record<GroupStatus, { label: string, tone: 'ok' | 'da
 export const MAX_LINKS = 6
 export const MAX_CREDITS = 5
 
+export interface GroupMember {
+  userId: string
+  username: string
+  displayName: string
+  role: 'LEADER' | 'MEMBER'
+  /** null: hasn't answered the invitation */
+  joinedAt: string | null
+  shown: boolean
+  twoFactor: boolean
+}
+export interface GroupWork { id: string, title: string, publicationStatus: string, cover: { url: string, width: number, height: number, variants?: { url: string, width: number }[] | null } | null }
+
 export interface GroupLink { label: string, url: string }
 export interface GroupRow {
   id: string

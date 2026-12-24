@@ -4,7 +4,7 @@ import { groupByDay } from './library'
 
 export interface NotificationItem {
   id: string
-  kind: 'NEW_CHAPTER' | 'REPORT_RESOLVED' | 'COMMENT_REPLY' | 'NEW_LIST' | 'ACCESS_ENDING' | keyof typeof LIST_NOTICE | keyof typeof PROFILE_NOTICE
+  kind: 'NEW_CHAPTER' | 'REPORT_RESOLVED' | 'COMMENT_REPLY' | 'NEW_LIST' | 'ACCESS_ENDING' | keyof typeof LIST_NOTICE | keyof typeof PROFILE_NOTICE | keyof typeof GROUP_NOTICE
   createdAt: string
   readAt: string | null
   chapter: (ChapterRef & { number: number }) | null
@@ -13,6 +13,10 @@ export interface NotificationItem {
   /** the answered comment of the reader, and who answered */
   commentId?: string | null
   actor?: string | null
+  /** the translation group it is about; `subject`: the work or chapter */
+  group?: { name: string } | null
+  subject?: string | null
+  note?: string | null
 }
 
 /** What a moderator decided about a list of the reader. */
@@ -28,6 +32,16 @@ const PROFILE_NOTICE = {
   PROFILE_REFUSED: 'Não aprovado pela moderação: sua página foi desligada.',
   PROFILE_HIDDEN: 'Ocultado pela moderação: só você vê sua página.',
   PROFILE_RESTORED: 'Restaurado pela moderação: sua página está de volta.',
+}
+
+/** What happened in a translation group of the reader. */
+const GROUP_NOTICE = {
+  GROUP_INVITE: 'Convidou você para o grupo de tradução. Responda no seu perfil.',
+  GROUP_APPROVED: 'Capítulo aprovado',
+  GROUP_RETURNED: 'Capítulo devolvido para ajustes',
+  GROUP_WORK_ACCEPTED: 'Obra sugerida aceita',
+  GROUP_WORK_REFUSED: 'Obra sugerida não aceita',
+  GROUP_TAKEN_DOWN: 'Fora do ar por direitos autorais',
 }
 
 /** The page its push message opens (`describe` in deliveries.rs); the others have no message. */
@@ -60,6 +74,10 @@ function toGroup(items: NotificationItem[]): NotificationGroup {
   const n = items[0]!
   if (n.kind in PROFILE_NOTICE) {
     return { key: n.id, title: 'Seu perfil público', cover: null, text: PROFILE_NOTICE[n.kind as keyof typeof PROFILE_NOTICE], to: '/perfil#h-publico', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
+  }
+  if (n.kind in GROUP_NOTICE) {
+    const said = [GROUP_NOTICE[n.kind as keyof typeof GROUP_NOTICE], n.subject, n.note].filter(Boolean).join(': ')
+    return { key: n.id, title: n.group!.name, cover: null, text: said, to: '/perfil#h-grupos', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
   }
   if (n.kind === 'ACCESS_ENDING') {
     return { key: n.id, title: 'Sua assinatura', cover: null, text: 'O acesso termina em breve. Veja como continuar.', to: '/assinatura', unreadIds: n.readAt ? [] : [n.id], createdAt: n.createdAt }
@@ -96,7 +114,7 @@ function toGroup(items: NotificationItem[]): NotificationGroup {
 
 /** Notices (newest first) by local day, then by work. */
 export function groupNotifications(items: NotificationItem[], now = new Date()): { label: string, groups: NotificationGroup[] }[] {
-  const shown = items.filter(i => i.list || i.kind in PROFILE_NOTICE || i.kind === 'ACCESS_ENDING' || (i.work && i.chapter))
+  const shown = items.filter(i => i.list || i.kind in PROFILE_NOTICE || (i.kind in GROUP_NOTICE && i.group) || i.kind === 'ACCESS_ENDING' || (i.work && i.chapter))
   return groupByDay(shown, i => i.createdAt, now).map((day) => {
     const works = new Map<string, NotificationItem[]>()
     for (const i of day.items) {

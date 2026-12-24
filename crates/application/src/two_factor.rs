@@ -111,8 +111,9 @@ impl App {
     }
 
     async fn panel_requires_two_factor(&self, user: Uuid) -> AppResult<bool> {
-        Ok(repos::site::settings(&self.db).await?.two_factor_for_staff
-            && !repos::users::permissions(&self.db, user).await?.is_empty())
+        Ok(repos::groups::leads_any(&self.db, user).await?
+            || (repos::site::settings(&self.db).await?.two_factor_for_staff
+                && !repos::users::permissions(&self.db, user).await?.is_empty()))
     }
 
     async fn check_password(&self, actor: &Actor, password: &str) -> AppResult<User> {

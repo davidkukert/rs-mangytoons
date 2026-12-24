@@ -128,7 +128,7 @@ pub(crate) async fn identify(
 
 /// Reads and parses the body with explicit limits: JSON bodies are capped at
 /// 1 MiB; multipart (uploads) is accepted only from users allowed to upload
-/// media, with per-file and per-request limits.
+/// media and people of a group, with per-file and per-request limits.
 async fn read_request(
     state: &AppState,
     actor: &Actor,
@@ -140,7 +140,7 @@ async fn read_request(
         .as_deref()
         .is_some_and(|c| c.starts_with("multipart/form-data"));
     let request_id = header_str(headers, REQUEST_ID_HEADER.as_str());
-    if multipart && !actor.has(Permission::MediaUpload) {
+    if multipart && !actor.has(Permission::MediaUpload) && actor.groups.is_empty() {
         return Err(error_response(
             StatusCode::FORBIDDEN,
             "FORBIDDEN",

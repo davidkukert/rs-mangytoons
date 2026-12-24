@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use domain::Permission;
+use domain::{
+    group::{GroupRole, Seat},
+    Permission,
+};
 use uuid::Uuid;
 
 use crate::{AppError, AppResult};
@@ -11,6 +14,8 @@ pub struct Actor {
     pub user_id: Option<Uuid>,
     pub session_id: Option<Uuid>,
     pub permissions: HashSet<Permission>,
+    /// The groups the person works in, while they can work.
+    pub groups: Vec<Seat>,
     pub request_id: Option<String>,
     pub ip: Option<String>,
     pub user_agent: Option<String>,
@@ -27,6 +32,25 @@ impl Actor {
 
     pub fn has(&self, permission: Permission) -> bool {
         self.user_id.is_some() && self.permissions.contains(&permission)
+    }
+
+    pub fn group_ids(&self) -> Vec<Uuid> {
+        self.groups.iter().map(|s| s.group_id).collect()
+    }
+
+    pub fn leads(&self, group: Uuid) -> bool {
+        self.groups
+            .iter()
+            .any(|s| s.group_id == group && s.role == GroupRole::Leader)
+    }
+
+    pub fn works_in(&self, group: Uuid) -> bool {
+        self.groups.iter().any(|s| s.group_id == group)
+    }
+
+    /// Whether some group of the person translates the work.
+    pub fn translates(&self, work: Uuid) -> bool {
+        self.groups.iter().any(|s| s.works.contains(&work))
     }
 
     /// Returns the user id or `Unauthenticated`.

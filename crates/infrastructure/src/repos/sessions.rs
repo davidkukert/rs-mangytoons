@@ -44,6 +44,8 @@ pub struct Authenticated {
     pub access_expires_at: DateTime<Utc>,
     pub last_used_at: DateTime<Utc>,
     pub permissions: Vec<String>,
+    /// Works in some group: which ones is asked apart.
+    pub in_groups: bool,
 }
 
 impl Authenticated {
@@ -66,7 +68,8 @@ pub async fn find_by_access_hash<'e>(
            COALESCE((SELECT array_agg(DISTINCT rp.permission_key) FROM user_roles ur \
              JOIN role_permissions rp ON rp.role_id = ur.role_id WHERE ur.user_id = s.user_id \
                AND (NOT (SELECT two_factor_for_staff FROM site_settings) OR EXISTS (SELECT 1 FROM two_factor t \
-                 WHERE t.user_id = s.user_id AND t.enabled_at IS NOT NULL))), '{}') AS permissions \
+                 WHERE t.user_id = s.user_id AND t.enabled_at IS NOT NULL))), '{}') AS permissions, \
+           EXISTS (SELECT 1 FROM group_members gm WHERE gm.user_id = s.user_id AND gm.joined_at IS NOT NULL) AS in_groups \
          FROM sessions s JOIN users u ON u.id = s.user_id \
          WHERE s.access_token_hash = $1 AND s.revoked_at IS NULL \
            AND u.status = 'active' AND u.deleted_at IS NULL",

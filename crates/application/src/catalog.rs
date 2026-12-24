@@ -150,7 +150,9 @@ impl App {
 
     /// Whether the actor may see `work` (published + live, or editorial access).
     pub fn can_view_work(&self, actor: &Actor, work: &Work) -> bool {
-        work.is_publicly_visible() || actor.has(Permission::WorksManage)
+        work.is_publicly_visible()
+            || actor.has(Permission::WorksManage)
+            || (work.deleted_at.is_none() && actor.translates(work.id))
     }
 
     pub async fn get_work(&self, actor: &Actor, id: Uuid) -> AppResult<Option<Work>> {

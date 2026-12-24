@@ -94,6 +94,40 @@ pub struct ScheduledRun {
     pub failed: u64,
 }
 
+/// Locks a chapter that is about to change and checks again, now that nobody
+/// else can change it, whether the actor may: the team of the site always,
+/// a group only its own drafts.
+async fn lock_for_change(conn: &mut PgConnection, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
+    let ch = repos::content::lock_chapter(conn, id).await?;
+    if actor.has(Permission::ChaptersManage) {
+        return ch.ok_or(AppError::NotFound("chapter"));
+    }
+    let reach = repos::groups::reach(&mut *conn, &actor.group_ids(), id).await?;
+    let (Some(ch), Some(reach)) = (ch, reach) else {
+        return Err(AppError::Forbidden);
+    };
+    if reach.taken_down {
+        return Err(AppError::Conflict(
+            "chapter is off the air for copyright".into(),
+        ));
+    }
+    if ch.publication_status != ChapterStatus::Draft || ch.scheduled_at.is_some() {
+        return Err(AppError::Conflict(
+            "the group can only change drafts".into(),
+        ));
+    }
+    Ok(ch)
+}
+
+fn not_deleted(ch: &Chapter) -> AppResult<()> {
+    if ch.deleted_at.is_some() {
+        return Err(AppError::Conflict(
+            "chapter is deleted; restore it first".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Loads and locks a chapter whose publication is about to change.
 async fn lock_for_publishing(
     conn: &mut PgConnection,
@@ -104,11 +138,7 @@ async fn lock_for_publishing(
     let ch = repos::content::lock_chapter(conn, id)
         .await?
         .ok_or(AppError::NotFound("chapter"))?;
-    if ch.deleted_at.is_some() {
-        return Err(AppError::Conflict(
-            "chapter is deleted; restore it first".into(),
-        ));
-    }
+    not_deleted(&ch)?;
     Ok(ch)
 }
 
@@ -183,16 +213,34 @@ impl App {
     fn chapter_visibility(
         &self,
         actor: &Actor,
+        work_id: Uuid,
         include_hidden: bool,
     ) -> AppResult<ChapterVisibility> {
         if include_hidden {
+            if !actor.has(Permission::ChaptersManage) && actor.translates(work_id) {
+                return Ok(ChapterVisibility {
+                    groups: actor.group_ids(),
+                    ..Default::default()
+                });
+            }
             actor.require(Permission::ChaptersManage)?;
             return Ok(ChapterVisibility {
                 include_unpublished: true,
                 include_deleted: true,
+                ..Default::default()
             });
         }
         Ok(ChapterVisibility::default())
+    }
+
+    /// The group through which the actor takes care of a chapter: it is
+    /// credited for it and translates the work.
+    pub(crate) async fn group_reach(&self, actor: &Actor, id: Uuid) -> AppResult<Option<Uuid>> {
+        if actor.groups.is_empty() {
+            return Ok(None);
+        }
+        let found = repos::groups::reach(&self.db, &actor.group_ids(), id).await?;
+        Ok(found.map(|r| r.group_id))
     }
 
     /// Whether `chapter` (and its work) can be read by the actor.
@@ -201,10 +249,11 @@ impl App {
             return Ok(true);
         }
         if chapter.deleted_at.is_some() || chapter.publication_status != ChapterStatus::Published {
-            return Ok(false);
+            return Ok(self.group_reach(actor, chapter.id).await?.is_some());
         }
         let work = repos::works::find_by_id(&self.db, chapter.work_id).await?;
-        Ok(work.is_some_and(|w| w.is_publicly_visible()))
+        Ok(work.is_some_and(|w| w.is_publicly_visible())
+            || self.group_reach(actor, chapter.id).await?.is_some())
     }
 
     async fn work_for_management(
@@ -213,6 +262,10 @@ impl App {
         work_id: Uuid,
     ) -> AppResult<domain::catalog::Work> {
         actor.require(Permission::ChaptersManage)?;
+        self.live_work(work_id).await
+    }
+
+    async fn live_work(&self, work_id: Uuid) -> AppResult<domain::catalog::Work> {
         let work = repos::works::find_by_id(&self.db, work_id)
             .await?
             .ok_or(AppError::NotFound("work"))?;
@@ -224,8 +277,12 @@ impl App {
         Ok(work)
     }
 
+    /// For the team of the site and the group of the chapter. Whoever changes
+    /// it checks again with `lock_for_change`.
     async fn chapter_for_management(&self, actor: &Actor, id: Uuid) -> AppResult<Chapter> {
-        actor.require(Permission::ChaptersManage)?;
+        if self.group_reach(actor, id).await?.is_none() {
+            actor.require(Permission::ChaptersManage)?;
+        }
         repos::content::find_chapter(&self.db, id)
             .await?
             .ok_or(AppError::NotFound("chapter"))
@@ -266,6 +323,10 @@ impl App {
         work_id: Uuid,
         include_deleted: bool,
     ) -> AppResult<Vec<Volume>> {
+        let mut include_deleted = include_deleted;
+        if include_deleted && !actor.has(Permission::ChaptersManage) && actor.translates(work_id) {
+            include_deleted = false;
+        }
         if include_deleted {
             actor.require(Permission::ChaptersManage)?;
         }
@@ -372,7 +433,7 @@ impl App {
     // ----- chapters ------------------------------------------------------------
 
     /// Chapters of a work in reading order. Hidden (draft/deleted) chapters
-    /// require `chapters.manage`.
+    /// require `chapters.manage`; people of a group see the ones of theirs.
     pub async fn list_chapters(
         &self,
         actor: &Actor,
@@ -381,12 +442,13 @@ impl App {
         descending: bool,
         page: PageRequest,
     ) -> AppResult<Page<Chapter>> {
-        let vis = self.chapter_visibility(actor, include_hidden)?;
+        let vis = self.chapter_visibility(actor, work_id, include_hidden)?;
         let size = page.size()?;
         let after = page.cursor::<ChapterCursor>()?.map(|c| (c.0, c.1));
-        let rows = repos::content::chapters_of(&self.db, work_id, vis, descending, after, size + 1)
-            .await?;
-        let total = repos::content::count_chapters(&self.db, work_id, vis).await?;
+        let rows =
+            repos::content::chapters_of(&self.db, work_id, &vis, descending, after, size + 1)
+                .await?;
+        let total = repos::content::count_chapters(&self.db, work_id, &vis).await?;
         Ok(Page::from_rows(
             rows,
             size,
@@ -420,12 +482,12 @@ impl App {
         let vis = if actor.has(Permission::ChaptersManage) {
             ChapterVisibility {
                 include_unpublished: true,
-                include_deleted: false,
+                ..Default::default()
             }
         } else {
             ChapterVisibility::default()
         };
-        Ok(repos::content::neighbour(&self.db, chapter, vis, next).await?)
+        Ok(repos::content::neighbour(&self.db, chapter, &vis, next).await?)
     }
 
     pub async fn public_chapter_counts(&self, work_ids: &[Uuid]) -> AppResult<HashMap<Uuid, i64>> {
@@ -462,13 +524,28 @@ impl App {
         Ok(())
     }
 
+    /// With `group`, it is credited to it, and the people of the group take
+    /// care of it.
     pub async fn create_chapter(
         &self,
         actor: &Actor,
         work_id: Uuid,
+        group: Option<Uuid>,
         input: ChapterInput,
     ) -> AppResult<Chapter> {
-        self.work_for_management(actor, work_id).await?;
+        let in_group = group.is_some_and(|g| actor.works_in(g));
+        if !in_group {
+            actor.require(Permission::ChaptersManage)?;
+            if group.is_some() {
+                actor.require(Permission::GroupsManage)?;
+            }
+        }
+        if let Some(g) = group {
+            if !repos::groups::may_translate(&self.db, g, work_id).await? {
+                return Err(AppError::Forbidden);
+            }
+        }
+        self.live_work(work_id).await?;
         let title = input.title.unwrap_or_default().trim().to_string();
         let language = input
             .language
@@ -487,7 +564,7 @@ impl App {
         self.validate_chapter_fields(work_id, &fields).await?;
         let id = domain::new_id();
         let mut tx = self.db.begin().await?;
-        let ch = repos::content::insert_chapter(&mut tx, id, work_id, &fields, actor.user_id)
+        let mut ch = repos::content::insert_chapter(&mut tx, id, work_id, &fields, actor.user_id)
             .await
             .map_err(|e| {
                 if infrastructure::db::is_unique_violation(&e) {
@@ -496,13 +573,19 @@ impl App {
                     e.into()
                 }
             })?;
+        let mut changes = json!({ "workId": work_id, "number": number, "title": title });
+        if let Some(g) = group {
+            repos::groups::credit(&mut tx, &[id], &[g]).await?;
+            ch = repos::content::place_by_number(&mut tx, ch).await?;
+            changes["groupId"] = json!(g);
+        }
         audit::record(
             &mut *tx,
             actor,
             "chapter.created",
             "chapter",
             Some(id),
-            json!({ "workId": work_id, "number": number, "title": title }),
+            changes,
         )
         .await?;
         tx.commit().await?;
@@ -516,11 +599,7 @@ impl App {
         input: ChapterInput,
     ) -> AppResult<Chapter> {
         let before = self.chapter_for_management(actor, id).await?;
-        if before.deleted_at.is_some() {
-            return Err(AppError::Conflict(
-                "chapter is deleted; restore it first".into(),
-            ));
-        }
+        not_deleted(&before)?;
         let title = input
             .title
             .unwrap_or_else(|| before.title.clone())
@@ -540,6 +619,8 @@ impl App {
         self.validate_chapter_fields(before.work_id, &fields)
             .await?;
         let mut tx = self.db.begin().await?;
+        let before = lock_for_change(&mut tx, actor, id).await?;
+        not_deleted(&before)?;
         let ch = repos::content::update_chapter(&mut *tx, id, &fields, actor.user_id)
             .await
             .map_err(|e| {
@@ -719,6 +800,7 @@ impl App {
             return Ok(before);
         }
         let mut tx = self.db.begin().await?;
+        lock_for_change(&mut tx, actor, id).await?;
         let ch = repos::content::set_chapter_deleted(&mut *tx, id, deleted, actor.user_id)
             .await
             .map_err(|e| {
@@ -784,9 +866,9 @@ impl App {
         tx.commit().await?;
         let vis = ChapterVisibility {
             include_unpublished: true,
-            include_deleted: false,
+            ..Default::default()
         };
-        Ok(repos::content::chapters_of(&self.db, work_id, vis, false, None, 10_000).await?)
+        Ok(repos::content::chapters_of(&self.db, work_id, &vis, false, None, 10_000).await?)
     }
 
     // ----- pages -----------------------------------------------------------------
@@ -915,13 +997,11 @@ impl App {
         files: Vec<UploadFile>,
         expected_count: Option<i32>,
     ) -> AppResult<Vec<PageView>> {
-        actor.require(Permission::MediaUpload)?;
-        let chapter = self.chapter_for_management(actor, chapter_id).await?;
-        if chapter.deleted_at.is_some() {
-            return Err(AppError::Conflict(
-                "chapter is deleted; restore it first".into(),
-            ));
+        if self.group_reach(actor, chapter_id).await?.is_none() {
+            actor.require(Permission::MediaUpload)?;
         }
+        let chapter = self.chapter_for_management(actor, chapter_id).await?;
+        not_deleted(&chapter)?;
         if files.is_empty() || files.len() > MAX_PAGES_PER_UPLOAD {
             return Err(AppError::validation(
                 "files",
@@ -945,9 +1025,7 @@ impl App {
 
         let result: AppResult<()> = async {
             let mut tx = self.db.begin().await?;
-            repos::content::lock_chapter(&mut tx, chapter_id)
-                .await?
-                .ok_or(AppError::NotFound("chapter"))?;
+            not_deleted(&lock_for_change(&mut tx, actor, chapter_id).await?)?;
             let start: i32 = repos::content::page_ids_of(&mut *tx, chapter_id)
                 .await?
                 .len() as i32;
@@ -988,7 +1066,9 @@ impl App {
         ordered_ids: &[Uuid],
     ) -> AppResult<Vec<PageView>> {
         self.chapter_for_management(actor, chapter_id).await?;
-        let mut current = repos::content::page_ids_of(&self.db, chapter_id).await?;
+        let mut tx = self.db.begin().await?;
+        lock_for_change(&mut tx, actor, chapter_id).await?;
+        let mut current = repos::content::page_ids_of(&mut *tx, chapter_id).await?;
         let mut given = ordered_ids.to_vec();
         current.sort();
         given.sort();
@@ -999,7 +1079,6 @@ impl App {
                 "must list every page of the chapter exactly once",
             ));
         }
-        let mut tx = self.db.begin().await?;
         repos::content::renumber_pages(&mut tx, chapter_id, ordered_ids).await?;
         audit::record(
             &mut *tx,
@@ -1027,9 +1106,7 @@ impl App {
             return Err(AppError::validation("pageIds", "provide at least one page"));
         }
         let mut tx = self.db.begin().await?;
-        let chapter = repos::content::lock_chapter(&mut tx, chapter_id)
-            .await?
-            .ok_or(AppError::NotFound("chapter"))?;
+        let chapter = lock_for_change(&mut tx, actor, chapter_id).await?;
         let media = repos::content::delete_pages(&mut tx, chapter_id, page_ids).await?;
         if media.len() != page_ids.len() {
             return Err(AppError::validation(
