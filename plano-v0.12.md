@@ -2,7 +2,7 @@
 
 **Objetivo:** ganhar com anúncios do Adsterra sem dar a eles acesso à conta de quem lê.
 
-> **Situação:** aprovado em 2026-12-25, em andamento. O Adsterra só é ligado depois da resposta deles (Fase 0).
+> **Situação:** Fases 1 a 4 e os textos prontos na `main` em 2026-12-25, desligados. Falta a resposta do Adsterra (Fase 0) para lançar e testar com a rede real.
 
 ## Como é hoje
 - Há anúncios próprios (site e aplicativo) e uma integração com o Google AdSense, desligada e só no site.
