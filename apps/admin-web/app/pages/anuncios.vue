@@ -167,7 +167,7 @@ async function remove(a: AdRow) {
         </template>
       </UiDataTable>
     </StateBlock>
-    <AdsterraPanel />
+    <AadsPanel />
     <AdNetworkPanel />
     <AdResults
       v-model:open="resultsOpen"

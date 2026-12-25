@@ -487,7 +487,7 @@ link; vazios, valem o título e a sinopse.
 
 ### Anúncios
 
-Anúncios próprios do site e, se ligada, uma rede (Google ou Adsterra). `adPlace(app: true)` é a consulta do aplicativo. Menos `adPlace` e `countAd`, tudo exige `ads.manage`, e as mudanças vão para a auditoria.
+Anúncios próprios do site e, se ligada, uma rede (Google ou A-ADS). `adPlace(app: true)` é a consulta do aplicativo. Menos `adPlace` e `countAd`, tudo exige `ads.manage`, e as mudanças vão para a auditoria.
 
 | Operação | O que faz |
 |---|---|
@@ -499,7 +499,7 @@ Anúncios próprios do site e, se ligada, uma rede (Google ou Adsterra). `adPlac
 | `setAdPaused(id, paused)` / `deleteAd(id)` | pausar guarda o cadastro; excluir leva as imagens junto |
 | `adsEnabled` / `setAdsEnabled(enabled)` | liga ou desliga todos de uma vez; começam desligados |
 | `adNetwork` / `saveAdNetwork(input)` | conta do AdSense e, por lugar, `OWN`, `NETWORK` ou `OWN_FIRST` (a rede quando não há próprio). `CHAPTER_END` só aceita `OWN`; na obra, a rede só vai nas de classificação `SAFE` |
-| `adsterra` / `saveAdsterra(input)` | banners da Adsterra: `site`, `app` e, por lugar, as chaves para celular (320x50, ou 300x250 com `phoneTall`) e tela larga (728x90). No site, não funciona junto com o Google (`CONFLICT`) |
+| `aads` / `saveAads(input)` | banners da A-ADS: `site`, `app`, `unit` (o número do bloco, um para tudo) e, por lugar, o que aparece e o tamanho no celular (320x50, ou 300x250 com `phoneTall`); telas largas recebem 728x90. No site, não funciona junto com o Google (`CONFLICT`) |
 
 - Posições: `HOME`, `CATALOG`, `WORK` e `CHAPTER_END`. Não existe posição entre as páginas.
 - Imagens: JPEG, PNG ou WebP sem animação, até 500 KB. Computador: 600 px de largura ou

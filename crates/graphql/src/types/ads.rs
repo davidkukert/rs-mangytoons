@@ -147,33 +147,17 @@ pub struct PlaceAds {
     pub ad: Option<ServedAd>,
     /// It goes before `ad`, but only in a browser and after the person accepts.
     pub network: Option<NetworkUnit>,
-    /// Of Adsterra, also before `ad` and only after the person accepts. Goes in
-    /// a frame of an address of its own.
-    pub banner: Option<BannerSet>,
-}
-
-#[derive(SimpleObject)]
-pub struct BannerSet {
-    pub phone: Banner,
-    /// Without it, wide screens get the other one.
-    pub wide: Option<Banner>,
+    /// Of A-ADS, also before `ad` and only after the person accepts. Goes in
+    /// a frame of their address.
+    pub banner: Option<Banner>,
 }
 
 #[derive(SimpleObject)]
 pub struct Banner {
-    pub key: String,
-    pub width: i32,
-    pub height: i32,
-}
-
-impl From<application::ads::Banner> for Banner {
-    fn from(b: application::ads::Banner) -> Self {
-        Self {
-            key: b.key,
-            width: b.width,
-            height: b.height,
-        }
-    }
+    /// Number of the ad unit.
+    pub unit: String,
+    /// In phones, 300x250; otherwise, 320x50. Wide screens get 728x90.
+    pub phone_tall: bool,
 }
 
 /// An ad unit of the network (Google AdSense).
@@ -254,62 +238,57 @@ impl From<AdNetwork> for domain::ads::AdNetwork {
 }
 
 #[derive(SimpleObject, InputObject)]
-#[graphql(input_name = "BannerPlaceInput")]
-pub struct BannerPlace {
+#[graphql(input_name = "AadsPlaceInput")]
+pub struct AadsPlace {
     pub position: AdPosition,
     pub source: AdSource,
-    /// Key of the banner for phones: 32 digits from 0 to f.
-    #[graphql(validator(max_length = 40))]
-    pub phone_key: Option<String>,
-    /// That banner is 300x250; otherwise, 320x50.
+    /// In phones, 300x250; otherwise, 320x50.
     pub phone_tall: bool,
-    /// Key of the 728x90 banner, for wide screens.
-    #[graphql(validator(max_length = 40))]
-    pub wide_key: Option<String>,
 }
 
-/// Adsterra, only with banners. Off until someone turns it on.
+/// A-ADS, only with banners. Off until someone turns it on.
 #[derive(SimpleObject, InputObject)]
-#[graphql(input_name = "AdsterraInput")]
-pub struct Adsterra {
+#[graphql(input_name = "AadsInput")]
+pub struct Aads {
     /// In the site; not together with Google.
     pub site: bool,
     /// In the Android app.
     pub app: bool,
+    /// Number of the ad unit, up to 12 digits; one serves every place.
+    #[graphql(validator(max_length = 20))]
+    pub unit: Option<String>,
     #[graphql(validator(max_items = 10))]
-    pub places: Vec<BannerPlace>,
+    pub places: Vec<AadsPlace>,
 }
 
-impl From<domain::ads::Adsterra> for Adsterra {
-    fn from(n: domain::ads::Adsterra) -> Self {
-        let place = |p: domain::ads::BannerPlace| BannerPlace {
+impl From<domain::ads::Aads> for Aads {
+    fn from(n: domain::ads::Aads) -> Self {
+        let place = |p: domain::ads::AadsPlace| AadsPlace {
             position: p.position.into(),
             source: p.source.into(),
-            phone_key: p.phone_key,
             phone_tall: p.phone_tall,
-            wide_key: p.wide_key,
         };
         Self {
             site: n.site,
             app: n.app,
+            unit: n.unit,
             places: n.places.into_iter().map(place).collect(),
         }
     }
 }
 
-impl From<Adsterra> for domain::ads::Adsterra {
-    fn from(n: Adsterra) -> Self {
-        let clean = |s: Option<String>| s.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
-        let place = |p: BannerPlace| domain::ads::BannerPlace {
+impl From<Aads> for domain::ads::Aads {
+    fn from(n: Aads) -> Self {
+        let place = |p: AadsPlace| domain::ads::AadsPlace {
             position: p.position.into(),
             source: p.source.into(),
-            phone_key: clean(p.phone_key),
             phone_tall: p.phone_tall,
-            wide_key: clean(p.wide_key),
         };
+        let unit = n.unit.map(|s| s.trim().to_owned());
         Self {
             site: n.site,
             app: n.app,
+            unit: unit.filter(|s| !s.is_empty()),
             places: n.places.into_iter().map(place).collect(),
         }
     }

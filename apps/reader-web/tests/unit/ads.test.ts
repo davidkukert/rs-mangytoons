@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adBox, isNetworkPage, networkSize, bannerFor } from '../../app/utils/ads'
+import { adBox, isNetworkPage, networkSize, bannerSize } from '../../app/utils/ads'
 
 describe('ads', () => {
   it('keeps the room of the image, within the limits', () => {
@@ -22,13 +22,12 @@ describe('ads', () => {
   })
 })
 
-it('takes the banner that fits, and none when the screen is too narrow', () => {
-  const phone = { key: 'a', width: 320, height: 50 }
-  const wide = { key: 'b', width: 728, height: 90 }
-  expect(bannerFor({ phone, wide }, 900, 1280)).toBe(wide)
-  expect(bannerFor({ phone, wide }, 600, 700)).toBe(phone)
-  expect(bannerFor({ phone, wide: null }, 900, 1280)).toBe(phone)
+it('takes the size that fits, and none when the screen is too narrow', () => {
+  const phone = { width: 320, height: 50 }
+  expect(bannerSize(false, 900, 1280)).toEqual({ width: 728, height: 90 })
+  expect(bannerSize(true, 600, 700)).toEqual({ width: 300, height: 250 })
+  expect(bannerSize(false, 600, 700)).toEqual(phone)
   // over the margins of the page
-  expect(bannerFor({ phone, wide }, 288, 320)).toBe(phone)
-  expect(bannerFor({ phone, wide }, 280, 300)).toBeNull()
+  expect(bannerSize(false, 288, 320)).toEqual(phone)
+  expect(bannerSize(false, 280, 300)).toBeNull()
 })

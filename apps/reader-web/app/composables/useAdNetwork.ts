@@ -1,6 +1,6 @@
 /** Each network is asked about on its own. */
-export type Network = 'google' | 'adsterra'
-const KEYS: Record<Network, string> = { google: 'mt.anuncios', adsterra: 'mt.anuncios.adsterra' }
+export type Network = 'google' | 'aads'
+const KEYS: Record<Network, string> = { google: 'mt.anuncios', aads: 'mt.anuncios.aads' }
 type Choice = 'yes' | 'no'
 type Queue = unknown[] & { requestNonPersonalizedAds?: number }
 
@@ -25,13 +25,13 @@ function pageAllows(): boolean {
 }
 
 /** Nothing of a network loads before the person accepts. The code of Google runs in
-    the page; the one of Adsterra, only in a frame (AdBanner). */
+    the page; the one of A-ADS, only in a frame (AdBanner). */
 export function useAdNetwork() {
-  const choices = useState<Record<Network, Choice | null>>('ad-choices', () => ({ google: read('google'), adsterra: read('adsterra') }))
+  const choices = useState<Record<Network, Choice | null>>('ad-choices', () => ({ google: read('google'), aads: read('aads') }))
   /** a page had room for this network: worth asking */
   const offered = useState<Network | null>('ad-offered', () => null)
   /** the one to talk about */
-  const network = computed<Network | null>(() => offered.value ?? (choices.value.adsterra ? 'adsterra' : choices.value.google ? 'google' : null))
+  const network = computed<Network | null>(() => offered.value ?? (choices.value.aads ? 'aads' : choices.value.google ? 'google' : null))
   const choice = computed(() => (network.value ? choices.value[network.value] : null))
   /** asked again, from the footer or the profile */
   const asking = useState('ad-asking', () => false)

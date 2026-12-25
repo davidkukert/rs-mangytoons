@@ -7,7 +7,7 @@ use crate::{
     error::{GqlResult, ResultExt},
     scalars::{parse_id, parse_ids},
     types::ads::{
-        AdDay, AdEvent, AdInput, AdNetwork, AdNode, AdPosition, Adsterra, BannerSet, NetworkUnit,
+        Aads, AdDay, AdEvent, AdInput, AdNetwork, AdNode, AdPosition, Banner, NetworkUnit,
         PlaceAds, ServedAd,
     },
 };
@@ -40,9 +40,9 @@ impl AdQuery {
             .gql()?;
         Ok(PlaceAds {
             ad: p.own.map(ServedAd),
-            banner: p.banner.map(|(phone, wide)| BannerSet {
-                phone: phone.into(),
-                wide: wide.map(Into::into),
+            banner: p.banner.map(|b| Banner {
+                unit: b.unit,
+                phone_tall: b.phone_tall,
             }),
             network: p.network.map(|n| NetworkUnit {
                 client: n.client,
@@ -57,8 +57,8 @@ impl AdQuery {
     }
 
     /// Requires `ads.manage`.
-    async fn adsterra(&self, ctx: &Context<'_>) -> GqlResult<Adsterra> {
-        Ok(ctx.app().adsterra(ctx.actor()).await.gql()?.into())
+    async fn aads(&self, ctx: &Context<'_>) -> GqlResult<Aads> {
+        Ok(ctx.app().aads(ctx.actor()).await.gql()?.into())
     }
 
     /// Results of the last days, oldest first; days without any are left out.
@@ -178,8 +178,8 @@ impl AdMutation {
 
     /// Places left out only have own ads. The reader must also have the address
     /// of the frame (`ADS_DOMAIN`).
-    async fn save_adsterra(&self, ctx: &Context<'_>, input: Adsterra) -> GqlResult<Adsterra> {
-        let n = ctx.app().save_adsterra(ctx.actor(), input.into()).await;
+    async fn save_aads(&self, ctx: &Context<'_>, input: Aads) -> GqlResult<Aads> {
+        let n = ctx.app().save_aads(ctx.actor(), input.into()).await;
         Ok(n.gql()?.into())
     }
 

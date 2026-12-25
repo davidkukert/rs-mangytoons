@@ -31,16 +31,6 @@ case "$CLOUDFLARE_SCRIPTS" in
   ""|on) ;;
   *) echo "CLOUDFLARE_SCRIPTS must be on or empty" >&2; exit 1 ;;
 esac
-# Banners of Adsterra (reader only, optional): the page that shows them, in an
-# address of its own (port 8081), where their code comes from and who may show it
-ADS_ORIGIN="${ADS_ORIGIN:-}" ADSTERRA_ORIGIN="${ADSTERRA_ORIGIN:-}" SITE_ORIGIN="${SITE_ORIGIN:-}"
-if [ -n "$ADS_ORIGIN" ]; then
-  for o in "$ADS_ORIGIN" "$ADSTERRA_ORIGIN" "$SITE_ORIGIN"; do
-    printf '%s' "$o" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?$' || { echo "ADS_ORIGIN, ADSTERRA_ORIGIN and SITE_ORIGIN must be addresses like https://ads.example.com" >&2; exit 1; }
-  done
-  # there, the code of the banners would reach the session of who reads
-  [ "$ADS_ORIGIN" != "$SITE_ORIGIN" ] || { echo "ADS_ORIGIN can't be the address of the reader" >&2; exit 1; }
-fi
 # Address of the API inside the network (reader only, optional): it gives the
 # tags of each page, for search engines and previews of links
 API_INTERNAL_URL="${API_INTERNAL_URL:-}"
@@ -73,7 +63,7 @@ if [ -f /srv/app/release.json ]; then
   mkdir -p "$html/.well-known"
   printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"app.mangytoons.reader","sha256_cert_fingerprints":["%s"]}}]\n' "$cert" > "$html/.well-known/assetlinks.json"
 fi
-find "$html" -name '*.html' -exec sed -i "s#__MANGYTOONS_APP_VERSION__#${app_version}#g; s#__MANGYTOONS_ADS_ORIGIN__#${ADS_ORIGIN}#g" {} +
+find "$html" -name '*.html' -exec sed -i "s#__MANGYTOONS_APP_VERSION__#${app_version}#g" {} +
 
 # origin of the API (scheme://host[:port]) for connect-src
 api_origin=$(printf '%s' "$API_URL" | sed -E 's#^(https?://[^/]+).*#\1#')
@@ -99,8 +89,9 @@ if [ -n "$CLOUDFLARE_SCRIPTS" ]; then
   referrer="same-origin"
   find "$html" -name '*.html' -exec sed -i 's#<meta name="referrer" content="no-referrer">#<meta name="referrer" content="same-origin">#' {} +
 fi
-# the page to pay a donation opens inside the site, and ends in one of the API
-frames="https://checkout.livepix.gg ${api_origin}${ADS_ORIGIN:+ $ADS_ORIGIN}"
+# the page to pay a donation opens inside the site, and ends in one of the API;
+# the banners of A-ADS, when on in the panel, are pages of theirs
+frames="https://checkout.livepix.gg https://acceptable.a-ads.com ${api_origin}"
 csp="default-src 'self'; script-src 'self'${hashes}; style-src 'self'; img-src 'self' data: blob:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin}; font-src 'self'; frame-src ${frames}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 # links of e-mails and invites have a secret in the address: nothing from
@@ -183,29 +174,6 @@ location ~ "^/share/covers/(?<mt_cover>[0-9a-f-]{36})\$" {
 }
 CONF
 fi
-# The page of the banners, open to what they load: nothing else is there.
-: > /tmp/nginx/ads.inc
-if [ -n "$ADS_ORIGIN" ]; then
-  mkdir -p /tmp/ads
-  sed "s#__ADSTERRA_ORIGIN__#${ADSTERRA_ORIGIN}#" /usr/share/mangytoons/ads.html > /tmp/ads/index.html
-  cat > /tmp/nginx/ads.inc <<CONF
-server {
-    listen 8081;
-    server_name _;
-    root /tmp/ads;
-    server_tokens off;
-    location = / {
-        add_header Content-Security-Policy "default-src https: data: blob:; script-src 'unsafe-inline' 'unsafe-eval' https: blob:; style-src 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; frame-ancestors ${SITE_ORIGIN} https://localhost" always;
-        add_header X-Content-Type-Options "nosniff" always;
-        add_header X-Robots-Tag "noindex" always;
-        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
-        add_header Cache-Control "no-cache" always;
-        try_files /index.html =404;
-    }
-    location / { return 404; }
-}
-CONF
-fi
 cat > /tmp/nginx/security-headers.inc <<CONF
 add_header Content-Security-Policy \$mt_csp always;
 add_header X-Content-Type-Options "nosniff" always;
@@ -214,4 +182,4 @@ add_header Referrer-Policy "${referrer}" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 CONF
-echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} ads=${ADS_ORIGIN:-off} cloudflare=${CLOUDFLARE_SCRIPTS:-off} share=${API_INTERNAL_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"
+echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} cloudflare=${CLOUDFLARE_SCRIPTS:-off} share=${API_INTERNAL_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"

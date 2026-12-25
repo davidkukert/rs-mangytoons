@@ -144,24 +144,18 @@ export function networkErrors(n: AdNetwork): { client?: string, places: Partial<
   return out
 }
 
-export interface Adsterra {
+export interface Aads {
   site: boolean
   app: boolean
-  places: { position: AdPosition, source: keyof typeof AD_SOURCES, phoneKey: string | null, phoneTall: boolean, wideKey: string | null }[]
+  unit: string | null
+  places: { position: AdPosition, source: keyof typeof AD_SOURCES, phoneTall: boolean }[]
 }
-/** From the key alone or from the whole code Adsterra gives. */
-export function bannerKey(text: string | null): string | null {
-  const t = text?.trim().toLowerCase() ?? ''
-  return t ? t.match(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/)?.[0] ?? t : null
+/** From the number alone or from the whole code A-ADS gives. */
+export function aadsUnit(text: string | null): string | null {
+  const t = text?.trim() ?? ''
+  return t ? t.match(/data-aa=["']?(\d{1,12})\b/)?.[1] ?? t : null
 }
-export function adsterraErrors(n: Adsterra): Partial<Record<AdPosition, { phone?: string, wide?: string }>> {
-  const out: ReturnType<typeof adsterraErrors> = {}
-  const good = (k: string | null) => /^[0-9a-f]{32}$/.test(k ?? '')
-  const text = 'Cole o código do banner, ou só a chave de 32 letras e números.'
-  for (const p of n.places.filter(p => p.source !== 'OWN')) {
-    const [phone, wide] = [bannerKey(p.phoneKey), bannerKey(p.wideKey)]
-    const e = { ...(!good(phone) && { phone: text }), ...(wide && !good(wide) && { wide: text }) }
-    if (Object.keys(e).length) out[p.position] = e
-  }
-  return out
+export function aadsUnitError(n: Aads): string | undefined {
+  const unit = aadsUnit(n.unit)
+  if (unit ? !/^\d{1,12}$/.test(unit) : n.site || n.app) return 'Cole o código do bloco, ou só o número dele.'
 }

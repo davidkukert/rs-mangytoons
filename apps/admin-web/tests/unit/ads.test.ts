@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adDaysCsv, adErrors, adImageProblem, adState, byDay, byPosition, clickRate, formFromAd, networkErrors, sumOf, type AdDay, adsterraErrors, bannerKey } from '../../app/utils/ads'
+import { adDaysCsv, adErrors, adImageProblem, adState, byDay, byPosition, clickRate, formFromAd, networkErrors, sumOf, type AdDay, aadsUnit, aadsUnitError } from '../../app/utils/ads'
 
 describe('ads', () => {
   it('says whether an ad is showing', () => {
@@ -53,21 +53,18 @@ describe('ads', () => {
   })
 })
 
-describe('adsterra', () => {
-  const key = '0123456789abcdef0123456789abcdef'
-  it('finds the key in the whole code', () => {
-    const code = `<script>atOptions = { 'key' : '${key}', 'format' : 'iframe', 'height' : 50 };</script><script src="https://www.example.com/${key}/invoke.js"></script>`
-    expect(bannerKey(code)).toBe(key)
-    expect(bannerKey(` ${key.toUpperCase()} `)).toBe(key)
-    expect(bannerKey('  ')).toBeNull()
-    expect(bannerKey('abc')).toBe('abc')
+describe('a-ads', () => {
+  it('finds the number in the whole code', () => {
+    expect(aadsUnit('<div id="frame"><iframe data-aa="2448856" src="//acceptable.a-ads.com/2448856/?size=Adaptive"></iframe></div>')).toBe('2448856')
+    expect(aadsUnit(' 2448856 ')).toBe('2448856')
+    expect(aadsUnit('  ')).toBeNull()
+    expect(aadsUnit('abc')).toBe('abc')
   })
-  it('asks for the banner of phones where the network goes', () => {
-    const place = { position: 'HOME' as const, source: 'NETWORK' as const, phoneKey: '', phoneTall: false, wideKey: '' }
-    const errors = (p: object) => adsterraErrors({ site: true, app: false, places: [{ ...place, ...p }] })
-    expect(errors({}).HOME?.phone).toBeTruthy()
-    expect(errors({ phoneKey: key, wideKey: 'x' }).HOME).toEqual({ wide: expect.any(String) })
-    expect(errors({ phoneKey: key })).toEqual({})
-    expect(errors({ source: 'OWN' })).toEqual({})
+  it('asks for the unit before turning on', () => {
+    const problem = (p: object) => aadsUnitError({ site: false, app: false, unit: '', places: [], ...p })
+    expect(problem({})).toBeUndefined()
+    expect(problem({ site: true })).toBeTruthy()
+    expect(problem({ unit: 'abc' })).toBeTruthy()
+    expect(problem({ app: true, unit: '2448856' })).toBeUndefined()
   })
 })

@@ -21,10 +21,10 @@ watch(asking, async (a) => {
   >
     <div>
       <h2 id="h-anuncios-rede">
-        {{ network === 'adsterra' ? 'Anúncios da Adsterra' : 'Anúncios do Google' }}
+        {{ network === 'aads' ? 'Anúncios da A-ADS' : 'Anúncios do Google' }}
       </h2>
-      <p v-if="network === 'adsterra'">
-        Eles ajudam a manter o site. <strong>Aceite só se você tiver 18 anos ou mais.</strong> Se aceitar, a Adsterra e os anunciantes recebem dados como seu IP e podem usar cookies, inclusive para escolher os anúncios. Se recusar, tudo funciona igual. <NuxtLink to="/privacidade#anuncios">Saiba mais</NuxtLink>
+      <p v-if="network === 'aads'">
+        Eles ajudam a manter o site. <strong>Aceite só se você tiver 18 anos ou mais.</strong> Se aceitar, a rede A-ADS e os serviços que ela usa recebem dados como seu IP e podem usar cookies, inclusive para escolher os anúncios. Se recusar, tudo funciona igual. <NuxtLink to="/privacidade#anuncios">Saiba mais</NuxtLink>
       </p>
       <p v-else>
         Eles ajudam a manter o site. Se você aceitar, o Google recebe dados como seu IP e usa cookies para limitar repetições e contar resultados. Os anúncios não são personalizados. Se recusar, o site funciona igual. <NuxtLink to="/privacidade#anuncios">Saiba mais</NuxtLink>
@@ -35,7 +35,7 @@ watch(asking, async (a) => {
         Recusar
       </UiButton>
       <UiButton @click="choose('yes')">
-        {{ network === 'adsterra' ? 'Tenho 18 anos e aceito' : 'Aceitar' }}
+        {{ network === 'aads' ? 'Tenho 18 anos e aceito' : 'Aceitar' }}
       </UiButton>
     </div>
   </section>

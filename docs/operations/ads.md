@@ -1,6 +1,6 @@
 # Redes de anúncios
 
-O site aceita uma rede por vez; o aplicativo, só a Adsterra. As duas vêm desligadas.
+O site aceita uma rede por vez; o aplicativo, só a A-ADS. As duas vêm desligadas.
 
 # Google AdSense
 
@@ -58,44 +58,43 @@ também a CSP, esvazie `ADSENSE_CLIENT` e suba o leitor de novo.
 | Aceitou e o espaço fica vazio | site ainda não aprovado, bloco novo (até uma hora) ou nenhum anúncio disponível; bloqueador de anúncios |
 | Aviso de `ads.txt` no AdSense | `https://<leitor>/ads.txt` precisa mostrar uma linha com `pub-…` |
 
-# Adsterra
+# A-ADS
 
-Só banners, no site e no aplicativo. A Adsterra real ainda não foi testada: os testes usam uma
-rede simulada.
+Só banners, no site e no aplicativo. Ainda não foi ligada de verdade: os testes usam um banner simulado.
+Escolhida em 25/12/2026 no lugar da Adsterra, que proíbe iframe sem autorização escrita. O domínio
+`mangytoons.app` é de 12/12/2026, e eles exigem 3 meses: **só dá para cadastrar a partir de 12/03/2027**.
 
 ## Como funciona
 
-- O código dela roda numa página que só tem o banner (`deploy/web/ads.html`), num endereço próprio
-  (`ADS_DOMAIN`). O leitor a mostra num quadro com `sandbox`: ela não lê a sessão, não muda a página,
-  não baixa arquivos e só abre outra janela com um toque. No aplicativo, o toque abre o navegador, e
-  celulares com um WebView antigo, sem esse isolamento, não mostram os banners.
-- **`ADS_DOMAIN` nunca pode ser o endereço do leitor, do painel ou da API**: isso acabaria com o
-  isolamento.
-- Popunder, Social Bar e Interstitial não são aceitos: rodam na página inteira.
-- Aparece só para quem aceita dizendo ter 18 anos ou mais. O site não guarda a idade de ninguém: vale o
-  que a pessoa diz. Nunca aparece para assinantes, nem em obras que não sejam livres.
+- O banner é uma página deles num quadro com `sandbox`: não lê a sessão, não muda a página, não baixa
+  arquivos e só abre outra janela com um toque. No aplicativo, o toque abre o navegador, e celulares com um
+  WebView antigo, sem esse isolamento, não mostram os banners.
+- Um bloco serve para o site todo. O tamanho é escolhido no painel (celular) e pela tela (728x90 nas largas).
+- Aparece só para quem aceita dizendo ter 18 anos ou mais. O site não guarda a idade de ninguém: vale o que a
+  pessoa diz. Nunca aparece para assinantes, nem em obras que não sejam livres.
+- Eles contam uma visualização por IP por dia em toda a rede. Mais lugares não rendem mais, e eles
+  recomendam no máximo dois por página.
 
 ## Antes de ligar
 
-1. **Autorização por escrito.** Os termos da Adsterra proíbem o banner em iframe sem ela. Peça também para
-   o aplicativo, distribuído fora da Play Store.
-2. **Categorias.** Peça o bloqueio de apostas, conteúdo adulto, namoro, bebidas e cigarro. Sem isso, não ligue:
-   o site promete não aceitar esses anúncios.
-3. **Direitos autorais.** Eles recusam sites que violem direitos de terceiros, e quem publica responde pelos
-   prejuízos.
-4. **Textos.** Se a página "Privacidade" foi editada no painel, copie a parte "Anúncios da Adsterra".
+1. **Releia as regras:** [requisitos](https://help.aads.com/en/article/how-to-create-an-ad-unit-1pqx5hd/) e
+   [termos](https://aads.com/terms-of-service/). Podem ter mudado.
+2. **Pergunte ao suporte** (support@aads.com):
+   - **A verificação.** O robô deles precisa ver o banner na página cadastrada, e aqui ele só aparece depois do
+     aceite. Sem a verificação, nada é contado. Pergunte como fazer nesse caso. Se for preciso, dá para criar uma
+     página só para o robô.
+   - **O aplicativo.** Se o mesmo bloco pode ser usado num APK de fora da Play Store.
+   - **Os IPs do robô**, para liberar no Cloudflare se ele bloquear.
+3. **Direitos autorais.** Quem publica responde pelo conteúdo, e uma denúncia válida pode suspender os ganhos.
+4. **Textos.** Se a página "Privacidade" foi editada no painel, copie a parte "Anúncios da A-ADS".
 
 ## Passo a passo
 
-1. **DNS:** crie `ADS_DOMAIN` (por exemplo, `anuncios.seu-site`), apontando para o servidor.
-2. **Banners:** na Adsterra, crie um banner 320x50 ou 300x250 para cada lugar e, se quiser, um 728x90 para
-   telas largas.
-3. **Servidor:** no `.env` do deploy, preencha `ADS_DOMAIN` e `ADSTERRA_ORIGIN`, o endereço que aparece no
-   código do banner antes de `/…/invoke.js`, com `https://`. Suba o leitor e o proxy. Se a Adsterra trocar esse
-   endereço, troque aqui.
-4. **Painel:** em "Anúncios", "Adsterra", cole o código de cada banner e ligue primeiro só no site.
-5. **Aplicativo:** assine uma versão nova depois do passo 3 (ela pergunta o endereço ao site) e só então
-   ligue nele.
-6. **Confira** numa janela anônima. Não clique nos próprios anúncios.
+1. **Bloco:** na A-ADS, crie um bloco para o endereço do leitor, para computador e celular, e marque para **não**
+   mostrar apostas, conteúdo adulto, bebidas e cigarro. O site promete não aceitar esses anúncios.
+2. **Painel:** em "Anúncios", "A-ADS", cole o código do bloco e ligue primeiro só no site.
+3. **Verificação:** na A-ADS, peça para verificar o código.
+4. **Aplicativo:** ligue só depois da resposta do suporte. Vale nas versões 0.12.0 ou mais novas.
+5. **Confira** numa janela anônima. Não clique nos próprios anúncios.
 
 Para desligar, desmarque no painel: vale na próxima página aberta.

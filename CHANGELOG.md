@@ -5,7 +5,7 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
-- **Anúncios da Adsterra** no site e no aplicativo, desligados até alguém ligar em "Anúncios". São só
+- **Anúncios da A-ADS** no site e no aplicativo, desligados até alguém ligar em "Anúncios". São só
   banners, num quadro de outro endereço que não alcança a conta de quem lê, no início, no catálogo, na
   página da obra e no fim do capítulo. Aparecem só para quem aceita e diz ter 18 anos ou mais. Antes de
   ligar, siga [`docs/operations/ads.md`](docs/operations/ads.md).

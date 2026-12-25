@@ -425,7 +425,7 @@ async function logoutEverywhere() {
         aria-labelledby="h-anuncios"
       >
         <h2 id="h-anuncios">
-          {{ ads.network.value === 'adsterra' ? 'Anúncios da Adsterra' : 'Anúncios do Google' }}
+          {{ ads.network.value === 'aads' ? 'Anúncios da A-ADS' : 'Anúncios do Google' }}
         </h2>
         <p>{{ ads.choice.value === 'yes' ? 'Você aceitou neste navegador.' : ads.choice.value === 'no' ? 'Você recusou neste navegador.' : 'Você ainda não escolheu.' }}</p>
         <UiButton @click="ads.asking.value = true">

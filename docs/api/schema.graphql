@@ -1,4 +1,60 @@
 """
+A-ADS, only with banners. Off until someone turns it on.
+"""
+type Aads {
+	"""
+	In the site; not together with Google.
+	"""
+	site: Boolean!
+	"""
+	In the Android app.
+	"""
+	app: Boolean!
+	"""
+	Number of the ad unit, up to 12 digits; one serves every place.
+	"""
+	unit: String
+	places: [AadsPlace!]!
+}
+
+"""
+A-ADS, only with banners. Off until someone turns it on.
+"""
+input AadsInput {
+	"""
+	In the site; not together with Google.
+	"""
+	site: Boolean!
+	"""
+	In the Android app.
+	"""
+	app: Boolean!
+	"""
+	Number of the ad unit, up to 12 digits; one serves every place.
+	"""
+	unit: String
+	places: [AadsPlaceInput!]!
+}
+
+type AadsPlace {
+	position: AdPosition!
+	source: AdSource!
+	"""
+	In phones, 300x250; otherwise, 320x50.
+	"""
+	phoneTall: Boolean!
+}
+
+input AadsPlaceInput {
+	position: AdPosition!
+	source: AdSource!
+	"""
+	In phones, 300x250; otherwise, 320x50.
+	"""
+	phoneTall: Boolean!
+}
+
+"""
 An ad sold by the site itself, as the panel sees it.
 """
 type Ad {
@@ -185,36 +241,6 @@ type AdminDashboard {
 }
 
 """
-Adsterra, only with banners. Off until someone turns it on.
-"""
-type Adsterra {
-	"""
-	In the site; not together with Google.
-	"""
-	site: Boolean!
-	"""
-	In the Android app.
-	"""
-	app: Boolean!
-	places: [BannerPlace!]!
-}
-
-"""
-Adsterra, only with banners. Off until someone turns it on.
-"""
-input AdsterraInput {
-	"""
-	In the site; not together with Google.
-	"""
-	site: Boolean!
-	"""
-	In the Android app.
-	"""
-	app: Boolean!
-	places: [BannerPlaceInput!]!
-}
-
-"""
 A notice for every reader.
 """
 type Announcement {
@@ -305,51 +331,14 @@ type AuthPayload {
 }
 
 type Banner {
-	key: String!
-	width: Int!
-	height: Int!
-}
-
-type BannerPlace {
-	position: AdPosition!
-	source: AdSource!
 	"""
-	Key of the banner for phones: 32 digits from 0 to f.
+	Number of the ad unit.
 	"""
-	phoneKey: String
+	unit: String!
 	"""
-	That banner is 300x250; otherwise, 320x50.
+	In phones, 300x250; otherwise, 320x50. Wide screens get 728x90.
 	"""
 	phoneTall: Boolean!
-	"""
-	Key of the 728x90 banner, for wide screens.
-	"""
-	wideKey: String
-}
-
-input BannerPlaceInput {
-	position: AdPosition!
-	source: AdSource!
-	"""
-	Key of the banner for phones: 32 digits from 0 to f.
-	"""
-	phoneKey: String
-	"""
-	That banner is 300x250; otherwise, 320x50.
-	"""
-	phoneTall: Boolean!
-	"""
-	Key of the 728x90 banner, for wide screens.
-	"""
-	wideKey: String
-}
-
-type BannerSet {
-	phone: Banner!
-	"""
-	Without it, wide screens get the other one.
-	"""
-	wide: Banner
 }
 
 type BillingSettings {
@@ -1811,7 +1800,7 @@ type Mutation {
 	Places left out only have own ads. The reader must also have the address
 	of the frame (`ADS_DOMAIN`).
 	"""
-	saveAdsterra(input: AdsterraInput!): Adsterra!
+	saveAads(input: AadsInput!): Aads!
 	"""
 	Its images go too. To keep it for later, pause it.
 	"""
@@ -2856,10 +2845,10 @@ type PlaceAds {
 	"""
 	network: NetworkUnit
 	"""
-	Of Adsterra, also before `ad` and only after the person accepts. Goes in
-	a frame of an address of its own.
+	Of A-ADS, also before `ad` and only after the person accepts. Goes in
+	a frame of their address.
 	"""
-	banner: BannerSet
+	banner: Banner
 }
 
 """
@@ -2992,7 +2981,7 @@ type Query {
 	"""
 	Requires `ads.manage`.
 	"""
-	adsterra: Adsterra!
+	aads: Aads!
 	"""
 	Results of the last days, oldest first; days without any are left out.
 	Requires `ads.manage`, like the next ones.

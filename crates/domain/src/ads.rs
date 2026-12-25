@@ -73,9 +73,12 @@ pub struct AdNetwork {
     pub places: Vec<AdPlace>,
 }
 
+fn digits(s: &str) -> bool {
+    s.bytes().all(|b| b.is_ascii_digit())
+}
+
 impl AdNetwork {
     pub fn validate(&self) -> Result<(), DomainError> {
-        let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
         let mut v = Validator::new();
         v.check(
             self.client.as_deref().map_or(!self.enabled, |c| {
@@ -108,47 +111,44 @@ impl AdNetwork {
     }
 }
 
-/// Adsterra: only banners, in a frame that can't reach the page. So it may also
-/// be at the end of a chapter and in the app.
+/// A-ADS: only banners, in a frame that can't reach the page. So it may also be
+/// at the end of a chapter and in the app.
 #[derive(Debug, Clone, Serialize)]
-pub struct Adsterra {
+pub struct Aads {
     pub site: bool,
     pub app: bool,
-    pub places: Vec<BannerPlace>,
+    /// Number of the ad unit; one serves every place and size.
+    pub unit: Option<String>,
+    pub places: Vec<AadsPlace>,
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct BannerPlace {
+pub struct AadsPlace {
     pub position: AdPosition,
     pub source: AdSource,
-    pub phone_key: Option<String>,
-    /// 300x250 instead of 320x50.
+    /// In phones, 300x250 instead of 320x50.
     pub phone_tall: bool,
-    /// 728x90, for wide screens; without it, they get the other one.
-    pub wide_key: Option<String>,
 }
 
-impl Adsterra {
+impl Aads {
     pub fn validate(&self) -> Result<(), DomainError> {
-        let key = |k: &Option<String>| {
-            k.as_deref().is_none_or(|k| {
-                k.len() == 32 && k.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-            })
-        };
         let mut v = Validator::new();
-        for (i, p) in self.places.iter().enumerate() {
-            v.check(
-                !self.places[..i].iter().any(|o| o.position == p.position),
-                "places",
-                "each place only once",
-            );
-            v.check(
-                key(&p.phone_key) && (p.source == AdSource::Own || p.phone_key.is_some()),
-                "phoneKey",
-                "must be the key of the banner",
-            );
-            v.check(key(&p.wide_key), "wideKey", "must be the key of the banner");
-        }
+        v.check(
+            self.unit.as_deref().map_or(!self.site && !self.app, |u| {
+                (1..=12).contains(&u.len()) && digits(u)
+            }),
+            "unit",
+            "must be the number of the ad unit",
+        );
+        v.check(
+            (1..self.places.len()).all(|i| {
+                !self.places[..i]
+                    .iter()
+                    .any(|o| o.position == self.places[i].position)
+            }),
+            "places",
+            "each place only once",
+        );
         v.finish()
     }
 }

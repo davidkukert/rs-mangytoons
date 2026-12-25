@@ -1,32 +1,25 @@
 <script setup lang="ts">
-import { adsOrigin, bannerFor, type Banner, type PlaceAds } from '~/utils/ads'
+import { bannerSize, type PlaceAds } from '~/utils/ads'
 
 /**
- * A banner of Adsterra. Its code runs in a frame from another address: it
- * can't reach this page nor take it elsewhere, only open a window on a click.
+ * A banner of A-ADS: a page of theirs, in a frame. It can't reach this page nor
+ * take it elsewhere, only open a window on a click.
  */
 const props = defineProps<{ banner: NonNullable<PlaceAds['banner']> }>()
 const emit = defineEmits<{ empty: [] }>()
 
 const room = ref<HTMLElement | null>(null)
-const frame = ref<HTMLIFrameElement | null>(null)
-const shown = shallowRef<Banner | null>(null)
+const size = shallowRef<ReturnType<typeof bannerSize>>(null)
 /** wider than its place in a small phone: goes over the margins */
 const over = ref(0)
-const origin = adsOrigin()
-const src = computed(() => shown.value && `${origin}/?k=${shown.value.key}&t=${shown.value.width}x${shown.value.height}`)
+const src = computed(() => size.value && `https://acceptable.a-ads.com/${encodeURIComponent(props.banner.unit)}/?size=${size.value.width}x${size.value.height}`)
 
-function listen(e: MessageEvent) {
-  if (e.source === frame.value?.contentWindow && e.origin === origin && (e.data as { mangytoonsAd?: string } | null)?.mangytoonsAd === 'empty') emit('empty')
-}
 onMounted(() => {
   const width = room.value!.offsetWidth
-  shown.value = bannerFor(props.banner, width, document.documentElement.clientWidth)
-  if (!shown.value) return emit('empty')
-  over.value = Math.max(0, (shown.value.width - width) / 2)
-  window.addEventListener('message', listen)
+  size.value = bannerSize(props.banner.phoneTall, width, document.documentElement.clientWidth)
+  if (!size.value) return emit('empty')
+  over.value = Math.max(0, (size.value.width - width) / 2)
 })
-onBeforeUnmount(() => window.removeEventListener('message', listen))
 </script>
 
 <template>
@@ -34,15 +27,17 @@ onBeforeUnmount(() => window.removeEventListener('message', listen))
     ref="room"
     class="room"
   >
+    <!-- they look for data-aa, and count by site: they get its address, never the page -->
     <iframe
-      v-if="shown && src"
-      ref="frame"
+      v-if="size && src"
       :src="src"
-      :width="shown.width"
-      :height="shown.height"
+      :data-aa="banner.unit"
+      :width="size.width"
+      :height="size.height"
       :style="{ marginInline: `${-over}px` }"
       title="Anúncio"
       loading="lazy"
+      referrerpolicy="strict-origin"
       sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
     />
   </div>

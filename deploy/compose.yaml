@@ -29,8 +29,6 @@ services:
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
       API_DOMAIN: ${API_DOMAIN:?}
       MEDIA_DOMAIN: ${MEDIA_DOMAIN:?}
-      # without it, an address nobody reaches
-      ADS_DOMAIN: ${ADS_DOMAIN:-ads.localhost}
       TLS: ${TLS:?set TLS to an ACME e-mail address or to "internal"}
       ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
       # host:port of the S3 server behind MEDIA_DOMAIN (self-hosted storage)
@@ -79,10 +77,6 @@ services:
       API_URL: https://${API_DOMAIN}${PUBLIC_PORT_SUFFIX:-}/graphql
       MEDIA_ORIGIN: https://${MEDIA_DOMAIN}${PUBLIC_PORT_SUFFIX:-}
       ADSENSE_CLIENT: ${ADSENSE_CLIENT:-}
-      # banners of Adsterra; without ADS_DOMAIN, there is no page for them
-      ADS_ORIGIN: ${ADS_DOMAIN:+https://${ADS_DOMAIN}${PUBLIC_PORT_SUFFIX:-}}
-      ADSTERRA_ORIGIN: ${ADSTERRA_ORIGIN:-}
-      SITE_ORIGIN: https://${READER_DOMAIN}${PUBLIC_PORT_SUFFIX:-}
       CLOUDFLARE_SCRIPTS: ${CLOUDFLARE_SCRIPTS:-}
       API_INTERNAL_URL: http://api:8787
     volumes:

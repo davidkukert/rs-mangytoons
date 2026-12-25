@@ -42,11 +42,11 @@ pub struct NetworkUnit {
     pub slot: String,
 }
 
-/// A banner of Adsterra.
+/// A banner of A-ADS.
 pub struct Banner {
-    pub key: String,
-    pub width: i32,
-    pub height: i32,
+    pub unit: String,
+    /// In phones, 300x250 instead of 320x50.
+    pub phone_tall: bool,
 }
 
 /// With both, the network goes first: the own ad is for who doesn't accept it.
@@ -54,8 +54,7 @@ pub struct Banner {
 pub struct PlaceAds {
     pub own: Option<Ad>,
     pub network: Option<NetworkUnit>,
-    /// For phones and, when there is one, for wide screens.
-    pub banner: Option<(Banner, Option<Banner>)>,
+    pub banner: Option<Banner>,
 }
 
 const ONE_NETWORK: &str = "the site takes one network at a time";
@@ -111,17 +110,10 @@ impl App {
             None
         };
         let banner = repos::ads::banner(&self.db, position, work_slug, in_app).await?;
-        let size = |key, width, height| Banner { key, width, height };
         Ok(PlaceAds {
             banner: banner
                 .filter(|(source, ..)| *source == AdSource::Network || own.is_none())
-                .map(|(_, phone, tall, wide)| {
-                    let phone = match tall {
-                        true => size(phone, 300, 250),
-                        false => size(phone, 320, 50),
-                    };
-                    (phone, wide.map(|k| size(k, 728, 90)))
-                }),
+                .map(|(_, unit, phone_tall)| Banner { unit, phone_tall }),
             network: network
                 .filter(|(source, ..)| *source == AdSource::Network || own.is_none())
                 .map(|(_, client, slot)| NetworkUnit { client, slot }),
@@ -139,7 +131,7 @@ impl App {
         input.validate()?;
         let mut tx = self.db.begin().await?;
         repos::ads::lock(&mut tx).await?;
-        if input.enabled && repos::ads::adsterra(&mut tx).await?.site {
+        if input.enabled && repos::ads::aads(&mut tx).await?.site {
             return Err(AppError::Conflict(ONE_NETWORK.into()));
         }
         let before = repos::ads::network(&mut tx).await?;
@@ -161,12 +153,12 @@ impl App {
         Ok(after)
     }
 
-    pub async fn adsterra(&self, actor: &Actor) -> AppResult<Adsterra> {
+    pub async fn aads(&self, actor: &Actor) -> AppResult<Aads> {
         actor.require(Permission::AdsManage)?;
-        Ok(repos::ads::adsterra(&mut *self.db.acquire().await?).await?)
+        Ok(repos::ads::aads(&mut *self.db.acquire().await?).await?)
     }
 
-    pub async fn save_adsterra(&self, actor: &Actor, input: Adsterra) -> AppResult<Adsterra> {
+    pub async fn save_aads(&self, actor: &Actor, input: Aads) -> AppResult<Aads> {
         actor.require(Permission::AdsManage)?;
         input.validate()?;
         let mut tx = self.db.begin().await?;
@@ -174,13 +166,13 @@ impl App {
         if input.site && repos::ads::network(&mut tx).await?.enabled {
             return Err(AppError::Conflict(ONE_NETWORK.into()));
         }
-        let before = repos::ads::adsterra(&mut tx).await?;
-        repos::ads::set_adsterra(&mut tx, &input).await?;
-        let after = repos::ads::adsterra(&mut tx).await?;
+        let before = repos::ads::aads(&mut tx).await?;
+        repos::ads::set_aads(&mut tx, &input).await?;
+        let after = repos::ads::aads(&mut tx).await?;
         let (b, a) = (json!(before), json!(after));
         if a != b {
             let changes = diff(&b, &a);
-            audit::record(&mut *tx, actor, "ads.adsterra_updated", "ad", None, changes).await?;
+            audit::record(&mut *tx, actor, "ads.aads_updated", "ad", None, changes).await?;
         }
         tx.commit().await?;
         Ok(after)

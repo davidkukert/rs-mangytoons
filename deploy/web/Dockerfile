@@ -31,13 +31,12 @@ RUN apk add --no-cache openssl \
     && rm -f /etc/nginx/conf.d/default.conf \
     && rm -rf /usr/share/nginx/html/*
 COPY deploy/web/site.conf /etc/nginx/conf.d/site.conf
-COPY deploy/web/ads.html /usr/share/mangytoons/ads.html
 COPY deploy/web/entrypoint.sh /docker-entrypoint.d/40-mangytoons.sh
 COPY --from=build --chown=101:101 /site /usr/share/nginx/html
 RUN sed -i 's/\r$//' /docker-entrypoint.d/40-mangytoons.sh /etc/nginx/conf.d/site.conf \
     && chmod 0755 /docker-entrypoint.d/40-mangytoons.sh
 USER 101
-ENV API_URL="" MEDIA_ORIGIN="" ADSENSE_CLIENT="" ADS_ORIGIN="" ADSTERRA_ORIGIN="" SITE_ORIGIN="" CLOUDFLARE_SCRIPTS="" API_INTERNAL_URL=""
-EXPOSE 8080 8081
+ENV API_URL="" MEDIA_ORIGIN="" ADSENSE_CLIENT="" CLOUDFLARE_SCRIPTS="" API_INTERNAL_URL=""
+EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

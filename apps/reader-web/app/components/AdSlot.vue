@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { adBox, adsOrigin, type AdPosition, type PlaceAds } from '~/utils/ads'
+import { adBox, framesAreApart, type AdPosition, type PlaceAds } from '~/utils/ads'
 
 /** An ad, always said to be one. Counted when half of it stays a second on screen. */
 const props = defineProps<{ ads: PlaceAds | null, position: AdPosition }>()
@@ -9,15 +9,15 @@ const { choices, offered, possible } = useAdNetwork()
 
 // the network, for who accepted it; otherwise, or when it has nothing, the own ad
 const network = computed(() => (possible() ? props.ads?.network ?? null : null))
-const banner = computed(() => (adsOrigin() ? props.ads?.banner ?? null : null))
+const banner = computed(() => (framesAreApart() ? props.ads?.banner ?? null : null))
 const empty = ref(false)
 watch(() => props.ads, () => (empty.value = false))
 watchEffect(() => {
-  if (banner.value) offered.value = 'adsterra'
+  if (banner.value) offered.value = 'aads'
   else if (network.value) offered.value = 'google'
 })
 const over = computed(() => empty.value && !!ad.value)
-const showBanner = computed(() => !!banner.value && choices.value.adsterra === 'yes' && !over.value)
+const showBanner = computed(() => !!banner.value && choices.value.aads === 'yes' && !over.value)
 const showNetwork = computed(() => !!network.value && choices.value.google === 'yes' && !over.value)
 
 const box = ref<HTMLElement | null>(null)

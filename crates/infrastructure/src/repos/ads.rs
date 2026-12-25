@@ -1,5 +1,5 @@
 use domain::{
-    ads::{Ad, AdCategory, AdNetwork, AdPlace, AdPosition, AdSource, Adsterra, BannerPlace},
+    ads::{Aads, AadsPlace, Ad, AdCategory, AdNetwork, AdPlace, AdPosition, AdSource},
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
@@ -289,77 +289,67 @@ pub async fn network_unit<'e>(
     .await
 }
 
-/// Position, source, key for phones, whether it is tall, key for wide screens.
-type PlaceRow = (AdPosition, AdSource, Option<String>, bool, Option<String>);
-
-pub async fn adsterra(conn: &mut PgConnection) -> sqlx::Result<Adsterra> {
-    let (site, app) = sqlx::query_as("SELECT adsterra_site, adsterra_app FROM ad_settings")
-        .fetch_one(&mut *conn)
-        .await?;
-    let rows: Vec<PlaceRow> = sqlx::query_as(
-        "SELECT position, source, phone_key, phone_tall, wide_key FROM adsterra_places",
-    )
-    .fetch_all(conn)
-    .await?;
+pub async fn aads(conn: &mut PgConnection) -> sqlx::Result<Aads> {
+    let (site, app, unit) =
+        sqlx::query_as("SELECT aads_site, aads_app, aads_unit FROM ad_settings")
+            .fetch_one(&mut *conn)
+            .await?;
+    let rows: Vec<(AdPosition, AdSource, bool)> =
+        sqlx::query_as("SELECT position, source, phone_tall FROM aads_places")
+            .fetch_all(conn)
+            .await?;
     let places = AdPosition::ALL
         .iter()
-        .map(|p| match rows.iter().find(|r| r.0 == *p) {
-            Some((position, source, phone, tall, wide)) => BannerPlace {
-                position: *position,
-                source: *source,
-                phone_key: phone.clone(),
-                phone_tall: *tall,
-                wide_key: wide.clone(),
-            },
-            None => BannerPlace {
+        .map(|p| {
+            let row = rows.iter().find(|r| r.0 == *p);
+            AadsPlace {
                 position: *p,
-                source: AdSource::Own,
-                phone_key: None,
-                phone_tall: false,
-                wide_key: None,
-            },
+                source: row.map_or(AdSource::Own, |r| r.1),
+                phone_tall: row.is_some_and(|r| r.2),
+            }
         })
         .collect();
-    Ok(Adsterra { site, app, places })
+    Ok(Aads {
+        site,
+        app,
+        unit,
+        places,
+    })
 }
 
-pub async fn set_adsterra(conn: &mut PgConnection, n: &Adsterra) -> sqlx::Result<()> {
-    sqlx::query("UPDATE ad_settings SET adsterra_site = $1, adsterra_app = $2")
+pub async fn set_aads(conn: &mut PgConnection, n: &Aads) -> sqlx::Result<()> {
+    sqlx::query("UPDATE ad_settings SET aads_site = $1, aads_app = $2, aads_unit = $3")
         .bind(n.site)
         .bind(n.app)
+        .bind(&n.unit)
         .execute(&mut *conn)
         .await?;
-    sqlx::query("DELETE FROM adsterra_places")
+    sqlx::query("DELETE FROM aads_places")
         .execute(&mut *conn)
         .await?;
     for p in &n.places {
-        sqlx::query(
-            "INSERT INTO adsterra_places (position, source, phone_key, phone_tall, wide_key) \
-             VALUES ($1, $2, $3, $4, $5)",
-        )
-        .bind(p.position)
-        .bind(p.source)
-        .bind(&p.phone_key)
-        .bind(p.phone_tall)
-        .bind(&p.wide_key)
-        .execute(&mut *conn)
-        .await?;
+        sqlx::query("INSERT INTO aads_places (position, source, phone_tall) VALUES ($1, $2, $3)")
+            .bind(p.position)
+            .bind(p.source)
+            .bind(p.phone_tall)
+            .execute(&mut *conn)
+            .await?;
     }
     Ok(())
 }
 
-/// The banners of a place: what it has, the key for phones, whether that one is
-/// tall, and the key for wide screens. By a work, only when it is for everyone.
+/// The banner of a place: what it has, the ad unit and whether it is tall in
+/// phones. By a work, only when it is for everyone.
 pub async fn banner<'e>(
     db: impl PgExecutor<'e>,
     position: AdPosition,
     work_slug: Option<&str>,
     app: bool,
-) -> sqlx::Result<Option<(AdSource, String, bool, Option<String>)>> {
+) -> sqlx::Result<Option<(AdSource, String, bool)>> {
     sqlx::query_as(AssertSqlSafe(format!(
-        "SELECT p.source, p.phone_key, p.phone_tall, p.wide_key FROM adsterra_places p, ad_settings s \
-         WHERE p.position = $1 AND p.source <> 'own' AND p.phone_key IS NOT NULL AND s.is_enabled \
-           AND CASE WHEN $3 THEN s.adsterra_app ELSE s.adsterra_site AND NOT s.network_enabled END \
+        "SELECT p.source, s.aads_unit, p.phone_tall FROM aads_places p, ad_settings s \
+         WHERE p.position = $1 AND p.source <> 'own' AND s.aads_unit IS NOT NULL AND s.is_enabled \
+           AND CASE WHEN $3 THEN s.aads_app ELSE s.aads_site AND NOT s.network_enabled END \
            AND ($1 NOT IN ('work', 'chapter_end') OR EXISTS (SELECT 1 FROM works w \
                 WHERE w.slug = $2 AND {PUBLIC_WORK} AND w.content_rating = 'safe'))"
     )))

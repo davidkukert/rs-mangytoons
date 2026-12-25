@@ -42,27 +42,10 @@ try {
   assert.match(page.csp, /script-src 'self' 'sha256-/)
   assert.doesNotMatch(page.text, /__MANGYTOONS|<!--#/)
   assert.doesNotMatch(page.csp, /nonce|cloudflare/)
-  assert.match(page.csp, /frame-src https:\/\/checkout\.livepix\.gg https:\/\/api\.example\.com;/, 'donations')
+  assert.match(page.csp, /frame-src https:\/\/checkout\.livepix\.gg https:\/\/acceptable\.a-ads\.com https:\/\/api\.example\.com;/, 'donations and banners')
   // no Android app to offer
   assert.match(page.text, /<meta name="mt-app" content="">/)
   for (const path of ['app/release.json', '.well-known/assetlinks.json']) assert.equal((await get(`${plain}/${path}`)).status, 404)
-
-  // the page of the banners is apart, and only the reader and the app show it
-  assert.match(page.text, /<meta name="mt-ads" content="">/)
-  run('ads', '--read-only', '--tmpfs', '/tmp', '--tmpfs', '/var/cache/nginx', '-p', '127.0.0.1::8080', '-p', '127.0.0.1::8081',
-    ...Object.entries({ API_URL: 'https://api.example.com/graphql', ADS_ORIGIN: 'https://ads.example.com', SITE_ORIGIN: 'https://reader.example.com', ADSTERRA_ORIGIN: 'https://banners.example.net' }).flatMap(([k, v]) => ['-e', `${k}=${v}`]), image)
-  const ads = `http://${docker('port', `${id}-ads`, '8081')}`
-  for (let i = 0; i < 50 && !await fetch(ads).then(r => r.ok, () => false); i++) await wait(200)
-  page = await get(`${ads}/?k=x`)
-  assert.match(page.csp, /frame-ancestors https:\/\/reader\.example\.com https:\/\/localhost$/)
-  assert.match(page.text, /https:\/\/banners\.example\.net\/' \+ key/)
-  assert.doesNotMatch(page.text, /__ADSTERRA/)
-  for (const path of ['index.html', 'entrar', '_nuxt/', 'app/release.json']) assert.equal((await get(`${ads}/${path}`)).status, 404, path)
-  page = await get(`http://${docker('port', `${id}-ads`, '8080')}/`)
-  assert.match(page.csp, /frame-src https:\/\/checkout\.livepix\.gg https:\/\/api\.example\.com https:\/\/ads\.example\.com;/)
-  assert.match(page.csp, /script-src 'self' 'sha256-[^;]*;/)
-  assert.doesNotMatch(page.csp, /banners|unsafe/)
-  assert.match(page.text, /<meta name="mt-ads" content="https:\/\/ads\.example\.com">/)
 
   const proxied = await reader('proxied', { CLOUDFLARE_SCRIPTS: 'on' })
   page = await get(`${proxied}/obras/x`)
