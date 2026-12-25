@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Asks before anything of the ad network loads. Both answers weigh the same. */
-const { choice, offered, asking, choose } = useAdNetwork()
-const show = computed(() => asking.value || (offered.value && !choice.value))
+const { choice, network, offered, asking, choose } = useAdNetwork()
+const show = computed(() => asking.value || (!!offered.value && !choice.value))
 const box = ref<HTMLElement | null>(null)
 // asked for by the person: the keyboard goes there
 watch(asking, async (a) => {
@@ -16,14 +16,17 @@ watch(asking, async (a) => {
     v-if="show"
     ref="box"
     class="consent"
-    aria-labelledby="h-anuncios-google"
+    aria-labelledby="h-anuncios-rede"
     tabindex="-1"
   >
     <div>
-      <h2 id="h-anuncios-google">
-        Anúncios do Google
+      <h2 id="h-anuncios-rede">
+        {{ network === 'adsterra' ? 'Anúncios da Adsterra' : 'Anúncios do Google' }}
       </h2>
-      <p>
+      <p v-if="network === 'adsterra'">
+        Eles ajudam a manter o site. <strong>Aceite só se você tiver 18 anos ou mais.</strong> Se aceitar, a Adsterra e os anunciantes recebem dados como seu IP e podem usar cookies, inclusive para escolher os anúncios. Se recusar, tudo funciona igual. <NuxtLink to="/privacidade#anuncios">Saiba mais</NuxtLink>
+      </p>
+      <p v-else>
         Eles ajudam a manter o site. Se você aceitar, o Google recebe dados como seu IP e usa cookies para limitar repetições e contar resultados. Os anúncios não são personalizados. Se recusar, o site funciona igual. <NuxtLink to="/privacidade#anuncios">Saiba mais</NuxtLink>
       </p>
     </div>
@@ -32,7 +35,7 @@ watch(asking, async (a) => {
         Recusar
       </UiButton>
       <UiButton @click="choose('yes')">
-        Aceitar
+        {{ network === 'adsterra' ? 'Tenho 18 anos e aceito' : 'Aceitar' }}
       </UiButton>
     </div>
   </section>

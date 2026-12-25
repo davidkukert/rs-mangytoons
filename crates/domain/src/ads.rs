@@ -64,7 +64,7 @@ pub struct AdPlace {
     pub slot: Option<String>,
 }
 
-/// Google AdSense: the only one so far.
+/// Google AdSense: its code runs in the page itself.
 #[derive(Debug, Clone, Serialize)]
 pub struct AdNetwork {
     pub enabled: bool,
@@ -103,6 +103,51 @@ impl AdNetwork {
                 "slot",
                 "must be the number of the ad unit",
             );
+        }
+        v.finish()
+    }
+}
+
+/// Adsterra: only banners, in a frame that can't reach the page. So it may also
+/// be at the end of a chapter and in the app.
+#[derive(Debug, Clone, Serialize)]
+pub struct Adsterra {
+    pub site: bool,
+    pub app: bool,
+    pub places: Vec<BannerPlace>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BannerPlace {
+    pub position: AdPosition,
+    pub source: AdSource,
+    pub phone_key: Option<String>,
+    /// 300x250 instead of 320x50.
+    pub phone_tall: bool,
+    /// 728x90, for wide screens; without it, they get the other one.
+    pub wide_key: Option<String>,
+}
+
+impl Adsterra {
+    pub fn validate(&self) -> Result<(), DomainError> {
+        let key = |k: &Option<String>| {
+            k.as_deref().is_none_or(|k| {
+                k.len() == 32 && k.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            })
+        };
+        let mut v = Validator::new();
+        for (i, p) in self.places.iter().enumerate() {
+            v.check(
+                !self.places[..i].iter().any(|o| o.position == p.position),
+                "places",
+                "each place only once",
+            );
+            v.check(
+                key(&p.phone_key) && (p.source == AdSource::Own || p.phone_key.is_some()),
+                "phoneKey",
+                "must be the key of the banner",
+            );
+            v.check(key(&p.wide_key), "wideKey", "must be the key of the banner");
         }
         v.finish()
     }

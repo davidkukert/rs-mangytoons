@@ -55,7 +55,7 @@ Parte dos capítulos é enviada por grupos de tradução, com o nome do grupo.
 
 ## Sites e links externos
 
-As páginas de grupos e de obras podem ter links para outros sites. **Não controlamos esses sites e não nos responsabilizamos pelo conteúdo, pela segurança, pelas vendas nem pelas doações feitas neles.** Lá valem as regras deles. Se um link for enganoso ou perigoso, use “Denunciar” na página do grupo ou fale com a gente: podemos removê-lo.
+As páginas de grupos e de obras e os anúncios podem ter links para outros sites. **Não controlamos esses sites e não nos responsabilizamos pelo conteúdo, pela segurança, pelas vendas nem pelas doações feitas neles.** Lá valem as regras deles. Se um link for enganoso ou perigoso, use “Denunciar” na página do grupo ou fale com a gente: podemos removê-lo.
 
 ## Uso adequado
 

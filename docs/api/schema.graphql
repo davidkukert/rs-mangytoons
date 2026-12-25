@@ -185,6 +185,36 @@ type AdminDashboard {
 }
 
 """
+Adsterra, only with banners. Off until someone turns it on.
+"""
+type Adsterra {
+	"""
+	In the site; not together with Google.
+	"""
+	site: Boolean!
+	"""
+	In the Android app.
+	"""
+	app: Boolean!
+	places: [BannerPlace!]!
+}
+
+"""
+Adsterra, only with banners. Off until someone turns it on.
+"""
+input AdsterraInput {
+	"""
+	In the site; not together with Google.
+	"""
+	site: Boolean!
+	"""
+	In the Android app.
+	"""
+	app: Boolean!
+	places: [BannerPlaceInput!]!
+}
+
+"""
 A notice for every reader.
 """
 type Announcement {
@@ -272,6 +302,54 @@ type AuthPayload {
 	accessTokenExpiresAt: DateTime!
 	refreshTokenExpiresAt: DateTime!
 	user: User!
+}
+
+type Banner {
+	key: String!
+	width: Int!
+	height: Int!
+}
+
+type BannerPlace {
+	position: AdPosition!
+	source: AdSource!
+	"""
+	Key of the banner for phones: 32 digits from 0 to f.
+	"""
+	phoneKey: String
+	"""
+	That banner is 300x250; otherwise, 320x50.
+	"""
+	phoneTall: Boolean!
+	"""
+	Key of the 728x90 banner, for wide screens.
+	"""
+	wideKey: String
+}
+
+input BannerPlaceInput {
+	position: AdPosition!
+	source: AdSource!
+	"""
+	Key of the banner for phones: 32 digits from 0 to f.
+	"""
+	phoneKey: String
+	"""
+	That banner is 300x250; otherwise, 320x50.
+	"""
+	phoneTall: Boolean!
+	"""
+	Key of the 728x90 banner, for wide screens.
+	"""
+	wideKey: String
+}
+
+type BannerSet {
+	phone: Banner!
+	"""
+	Without it, wide screens get the other one.
+	"""
+	wide: Banner
 }
 
 type BillingSettings {
@@ -1730,6 +1808,11 @@ type Mutation {
 	"""
 	saveAdNetwork(input: AdNetworkInput!): AdNetwork!
 	"""
+	Places left out only have own ads. The reader must also have the address
+	of the frame (`ADS_DOMAIN`).
+	"""
+	saveAdsterra(input: AdsterraInput!): Adsterra!
+	"""
 	Its images go too. To keep it for later, pause it.
 	"""
 	deleteAd(id: ID!): Boolean!
@@ -2772,6 +2855,11 @@ type PlaceAds {
 	It goes before `ad`, but only in a browser and after the person accepts.
 	"""
 	network: NetworkUnit
+	"""
+	Of Adsterra, also before `ad` and only after the person accepts. Goes in
+	a frame of an address of its own.
+	"""
+	banner: BannerSet
 }
 
 """
@@ -2891,11 +2979,20 @@ type Query {
 	the place and, on the pages of a work, at the work; never at who is
 	reading.
 	"""
-	adPlace(position: AdPosition!, workSlug: String): PlaceAds!
+	adPlace(		position: AdPosition!,		workSlug: String,
+		"""
+		Asked by the Android app.
+		"""
+		app: Boolean! = false
+	): PlaceAds!
 	"""
 	Requires `ads.manage`.
 	"""
 	adNetwork: AdNetwork!
+	"""
+	Requires `ads.manage`.
+	"""
+	adsterra: Adsterra!
 	"""
 	Results of the last days, oldest first; days without any are left out.
 	Requires `ads.manage`, like the next ones.

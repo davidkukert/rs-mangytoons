@@ -1,5 +1,5 @@
 use domain::{
-    ads::{Ad, AdCategory, AdNetwork, AdPlace, AdPosition, AdSource},
+    ads::{Ad, AdCategory, AdNetwork, AdPlace, AdPosition, AdSource, Adsterra, BannerPlace},
     Timestamp,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgExecutor};
@@ -285,6 +285,87 @@ pub async fn network_unit<'e>(
     )))
     .bind(position)
     .bind(work_slug)
+    .fetch_optional(db)
+    .await
+}
+
+/// Position, source, key for phones, whether it is tall, key for wide screens.
+type PlaceRow = (AdPosition, AdSource, Option<String>, bool, Option<String>);
+
+pub async fn adsterra(conn: &mut PgConnection) -> sqlx::Result<Adsterra> {
+    let (site, app) = sqlx::query_as("SELECT adsterra_site, adsterra_app FROM ad_settings")
+        .fetch_one(&mut *conn)
+        .await?;
+    let rows: Vec<PlaceRow> = sqlx::query_as(
+        "SELECT position, source, phone_key, phone_tall, wide_key FROM adsterra_places",
+    )
+    .fetch_all(conn)
+    .await?;
+    let places = AdPosition::ALL
+        .iter()
+        .map(|p| match rows.iter().find(|r| r.0 == *p) {
+            Some((position, source, phone, tall, wide)) => BannerPlace {
+                position: *position,
+                source: *source,
+                phone_key: phone.clone(),
+                phone_tall: *tall,
+                wide_key: wide.clone(),
+            },
+            None => BannerPlace {
+                position: *p,
+                source: AdSource::Own,
+                phone_key: None,
+                phone_tall: false,
+                wide_key: None,
+            },
+        })
+        .collect();
+    Ok(Adsterra { site, app, places })
+}
+
+pub async fn set_adsterra(conn: &mut PgConnection, n: &Adsterra) -> sqlx::Result<()> {
+    sqlx::query("UPDATE ad_settings SET adsterra_site = $1, adsterra_app = $2")
+        .bind(n.site)
+        .bind(n.app)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("DELETE FROM adsterra_places")
+        .execute(&mut *conn)
+        .await?;
+    for p in &n.places {
+        sqlx::query(
+            "INSERT INTO adsterra_places (position, source, phone_key, phone_tall, wide_key) \
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(p.position)
+        .bind(p.source)
+        .bind(&p.phone_key)
+        .bind(p.phone_tall)
+        .bind(&p.wide_key)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
+/// The banners of a place: what it has, the key for phones, whether that one is
+/// tall, and the key for wide screens. By a work, only when it is for everyone.
+pub async fn banner<'e>(
+    db: impl PgExecutor<'e>,
+    position: AdPosition,
+    work_slug: Option<&str>,
+    app: bool,
+) -> sqlx::Result<Option<(AdSource, String, bool, Option<String>)>> {
+    sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT p.source, p.phone_key, p.phone_tall, p.wide_key FROM adsterra_places p, ad_settings s \
+         WHERE p.position = $1 AND p.source <> 'own' AND p.phone_key IS NOT NULL AND s.is_enabled \
+           AND CASE WHEN $3 THEN s.adsterra_app ELSE s.adsterra_site AND NOT s.network_enabled END \
+           AND ($1 NOT IN ('work', 'chapter_end') OR EXISTS (SELECT 1 FROM works w \
+                WHERE w.slug = $2 AND {PUBLIC_WORK} AND w.content_rating = 'safe'))"
+    )))
+    .bind(position)
+    .bind(work_slug)
+    .bind(app)
     .fetch_optional(db)
     .await
 }

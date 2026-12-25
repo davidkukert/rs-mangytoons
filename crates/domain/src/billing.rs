@@ -21,7 +21,7 @@ text_enum! {
 pub const REGRET_DAYS: i64 = 7;
 /// Version of the original terms (`application/src/pages/terms.md`); change it
 /// with the text. Terms written in the panel use the moment they were saved.
-pub const TERMS_VERSION: &str = "2026-12-24.4";
+pub const TERMS_VERSION: &str = "2026-12-25.1";
 
 /// The parts of the site about money, each turned on in the panel, and who
 /// sells. The seller is optional: readers see what is filled in. Decreto

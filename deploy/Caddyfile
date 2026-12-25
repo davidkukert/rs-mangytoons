@@ -27,6 +27,12 @@
 	reverse_proxy reader:8080
 }
 
+# only the banners of the network, away from the reader (deploy/web/ads.html)
+{$ADS_DOMAIN:ads.localhost} {
+	import common
+	reverse_proxy reader:8081
+}
+
 {$ADMIN_DOMAIN} {
 	import common
 	header X-Robots-Tag noindex

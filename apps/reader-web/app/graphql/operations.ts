@@ -26,7 +26,7 @@ export const COLLECTION = `query Collection($slug: String!) {
   collection(slug: $slug) { id slug title description credit workCount works(first: 100) { ${WORK_CARD} } }
 }`
 const AD_IMAGE = '{ url width height }'
-export const AD = `query AdPlace($p: AdPosition!, $w: String) { adPlace(position: $p, workSlug: $w) { ad { id altText linkUrl image ${AD_IMAGE} mobileImage ${AD_IMAGE} } network { client slot } } }`
+export const AD = `query AdPlace($p: AdPosition!, $w: String, $a: Boolean!) { adPlace(position: $p, workSlug: $w, app: $a) { ad { id altText linkUrl image ${AD_IMAGE} mobileImage ${AD_IMAGE} } network { client slot } banner { phone { key width height } wide { key width height } } } }`
 export const COUNT_READING = 'mutation CountReading($c: ID!, $f: Boolean!) { countReading(chapterId: $c, finished: $f) }'
 export const COUNT_AD = 'mutation CountAd($i: ID!, $p: AdPosition!, $e: AdEvent!) { countAd(id: $i, position: $p, event: $e) }'
 export const ANNOUNCEMENTS = 'query Announcements { announcements { id message tone linkUrl linkLabel endsAt } }'

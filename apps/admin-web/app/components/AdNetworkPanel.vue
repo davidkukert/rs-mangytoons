@@ -45,7 +45,7 @@ async function save() {
       </UiBadge>
     </h2>
     <p class="muted">
-      Só carrega depois que a pessoa aceita, e sempre sem personalização. Quem recusa, e quem usa o aplicativo, vê só os próprios. Não entra na leitura, no login, na conta nem no pagamento, e nas obras só entra nas de classificação livre. O servidor do leitor também precisa da variável <code>ADSENSE_CLIENT</code>.
+      Só carrega depois que a pessoa aceita, e sempre sem personalização. Quem recusa, e quem usa o aplicativo, vê só os próprios. No site, só uma rede fica ligada por vez. Não entra na leitura, no login, na conta nem no pagamento, e nas obras só entra nas de classificação livre. O servidor do leitor também precisa da variável <code>ADSENSE_CLIENT</code>.
     </p>
     <StateBlock
       :pending="pending && !data"

@@ -11,7 +11,7 @@ export function useAds() {
    */
   function adFor(position: AdPosition, workSlug?: string): Promise<PlaceAds | null> {
     const late = new Promise<null>(resolve => setTimeout(() => resolve(null), 1500))
-    const ad = api.request<{ adPlace: PlaceAds }>(AD, { p: position, w: workSlug }).then(d => d.adPlace, () => null)
+    const ad = api.request<{ adPlace: PlaceAds }>(AD, { p: position, w: workSlug, a: isApp() }).then(d => d.adPlace, () => null)
     return Promise.race([ad, late])
   }
 

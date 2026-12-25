@@ -7,7 +7,8 @@ use crate::{
     error::{GqlResult, ResultExt},
     scalars::{parse_id, parse_ids},
     types::ads::{
-        AdDay, AdEvent, AdInput, AdNetwork, AdNode, AdPosition, NetworkUnit, PlaceAds, ServedAd,
+        AdDay, AdEvent, AdInput, AdNetwork, AdNode, AdPosition, Adsterra, BannerSet, NetworkUnit,
+        PlaceAds, ServedAd,
     },
 };
 
@@ -30,14 +31,19 @@ impl AdQuery {
         ctx: &Context<'_>,
         position: AdPosition,
         #[graphql(validator(max_length = 120))] work_slug: Option<String>,
+        #[graphql(default, desc = "Asked by the Android app.")] app: bool,
     ) -> GqlResult<PlaceAds> {
         let p = ctx
             .app()
-            .ad_place(ctx.actor(), position.into(), work_slug.as_deref())
+            .ad_place(ctx.actor(), position.into(), work_slug.as_deref(), app)
             .await
             .gql()?;
         Ok(PlaceAds {
             ad: p.own.map(ServedAd),
+            banner: p.banner.map(|(phone, wide)| BannerSet {
+                phone: phone.into(),
+                wide: wide.map(Into::into),
+            }),
             network: p.network.map(|n| NetworkUnit {
                 client: n.client,
                 slot: n.slot,
@@ -48,6 +54,11 @@ impl AdQuery {
     /// Requires `ads.manage`.
     async fn ad_network(&self, ctx: &Context<'_>) -> GqlResult<AdNetwork> {
         Ok(ctx.app().ad_network(ctx.actor()).await.gql()?.into())
+    }
+
+    /// Requires `ads.manage`.
+    async fn adsterra(&self, ctx: &Context<'_>) -> GqlResult<Adsterra> {
+        Ok(ctx.app().adsterra(ctx.actor()).await.gql()?.into())
     }
 
     /// Results of the last days, oldest first; days without any are left out.
@@ -162,6 +173,13 @@ impl AdMutation {
     /// the network (`ADSENSE_CLIENT` in the reader).
     async fn save_ad_network(&self, ctx: &Context<'_>, input: AdNetwork) -> GqlResult<AdNetwork> {
         let n = ctx.app().save_ad_network(ctx.actor(), input.into()).await;
+        Ok(n.gql()?.into())
+    }
+
+    /// Places left out only have own ads. The reader must also have the address
+    /// of the frame (`ADS_DOMAIN`).
+    async fn save_adsterra(&self, ctx: &Context<'_>, input: Adsterra) -> GqlResult<Adsterra> {
+        let n = ctx.app().save_adsterra(ctx.actor(), input.into()).await;
         Ok(n.gql()?.into())
     }
 

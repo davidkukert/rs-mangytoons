@@ -1,13 +1,15 @@
-const KEY = 'mt.anuncios'
+/** Each network is asked about on its own. */
+export type Network = 'google' | 'adsterra'
+const KEYS: Record<Network, string> = { google: 'mt.anuncios', adsterra: 'mt.anuncios.adsterra' }
 type Choice = 'yes' | 'no'
 type Queue = unknown[] & { requestNonPersonalizedAds?: number }
 
 let script: Promise<boolean> | undefined
 
-/** What the person said about ads of the network, kept in this browser. */
-function read(): Choice | null {
+/** What the person said about ads of a network, kept in this browser. */
+function read(n: Network): Choice | null {
   try {
-    const v = localStorage.getItem(KEY)
+    const v = localStorage.getItem(KEYS[n])
     return v === 'yes' || v === 'no' ? v : null
   }
   catch {
@@ -22,23 +24,29 @@ function pageAllows(): boolean {
   return !s || !!s.nonce
 }
 
-/** Google AdSense: nothing of it loads before the person accepts. */
+/** Nothing of a network loads before the person accepts. The code of Google runs in
+    the page; the one of Adsterra, only in a frame (AdBanner). */
 export function useAdNetwork() {
-  const choice = useState<Choice | null>('ad-choice', read)
-  /** a page had room for the network: worth asking */
-  const offered = useState('ad-offered', () => false)
+  const choices = useState<Record<Network, Choice | null>>('ad-choices', () => ({ google: read('google'), adsterra: read('adsterra') }))
+  /** a page had room for this network: worth asking */
+  const offered = useState<Network | null>('ad-offered', () => null)
+  /** the one to talk about */
+  const network = computed<Network | null>(() => offered.value ?? (choices.value.adsterra ? 'adsterra' : choices.value.google ? 'google' : null))
+  const choice = computed(() => (network.value ? choices.value[network.value] : null))
   /** asked again, from the footer or the profile */
   const asking = useState('ad-asking', () => false)
   const possible = () => !isApp() && pageAllows()
 
   function choose(c: Choice) {
-    choice.value = c
+    const n = network.value
+    if (!n) return
+    choices.value = { ...choices.value, [n]: c }
     asking.value = false
     try {
-      localStorage.setItem(KEY, c)
+      localStorage.setItem(KEYS[n], c)
     }
     catch { /* storage blocked: asked again next time */ }
-    if (c === 'yes') return
+    if (c === 'yes' || n !== 'google') return
     // the cookies it left on this site
     for (const name of ['__gads', '__gpi', '__eoi']) {
       for (const domain of ['', `; domain=.${location.hostname}`]) document.cookie = `${name}=; path=/; max-age=0${domain}`
@@ -67,5 +75,5 @@ export function useAdNetwork() {
   const push = () => (window as unknown as { adsbygoogle: Queue }).adsbygoogle.push({})
   const loaded = () => !!script
 
-  return { choice, offered, asking, possible, choose, load, push, loaded }
+  return { choices, choice, network, offered, asking, possible, choose, load, push, loaded }
 }

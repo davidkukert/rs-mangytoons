@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adDaysCsv, adErrors, adImageProblem, adState, byDay, byPosition, clickRate, formFromAd, networkErrors, sumOf, type AdDay } from '../../app/utils/ads'
+import { adDaysCsv, adErrors, adImageProblem, adState, byDay, byPosition, clickRate, formFromAd, networkErrors, sumOf, type AdDay, adsterraErrors, bannerKey } from '../../app/utils/ads'
 
 describe('ads', () => {
   it('says whether an ad is showing', () => {
@@ -50,5 +50,24 @@ describe('ads', () => {
     expect(adImageProblem(false, png, 2000, 100)).toBeTruthy()
     expect(adImageProblem(false, { type: 'image/gif', size: 1000 }, 970, 250)).toMatch('JPEG')
     expect(adImageProblem(false, { type: 'image/png', size: 600 * 1024 }, 970, 250)).toMatch('600 KB')
+  })
+})
+
+describe('adsterra', () => {
+  const key = '0123456789abcdef0123456789abcdef'
+  it('finds the key in the whole code', () => {
+    const code = `<script>atOptions = { 'key' : '${key}', 'format' : 'iframe', 'height' : 50 };</script><script src="https://www.example.com/${key}/invoke.js"></script>`
+    expect(bannerKey(code)).toBe(key)
+    expect(bannerKey(` ${key.toUpperCase()} `)).toBe(key)
+    expect(bannerKey('  ')).toBeNull()
+    expect(bannerKey('abc')).toBe('abc')
+  })
+  it('asks for the banner of phones where the network goes', () => {
+    const place = { position: 'HOME' as const, source: 'NETWORK' as const, phoneKey: '', phoneTall: false, wideKey: '' }
+    const errors = (p: object) => adsterraErrors({ site: true, app: false, places: [{ ...place, ...p }] })
+    expect(errors({}).HOME?.phone).toBeTruthy()
+    expect(errors({ phoneKey: key, wideKey: 'x' }).HOME).toEqual({ wide: expect.any(String) })
+    expect(errors({ phoneKey: key })).toEqual({})
+    expect(errors({ source: 'OWN' })).toEqual({})
   })
 })

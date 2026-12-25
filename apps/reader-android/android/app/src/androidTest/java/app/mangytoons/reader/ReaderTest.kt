@@ -1,5 +1,7 @@
 package app.mangytoons.reader
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
@@ -15,6 +17,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -137,6 +142,65 @@ class ReaderTest {
                 app.waitFor("location.pathname + location.search + location.hash === '/convite?a=1#abc'")
                 assertEquals("followed once", "{}", app.native("openedAt"))
             }
+        }
+    }
+
+    /** As the banners of a network: a page of another address, whose code nobody here wrote. */
+    @Test
+    fun aFrameReachesNothingAndOnlyATouchLeavesTheApp() {
+        val opened = CopyOnWriteArrayList<String>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Intent.ACTION_VIEW) return null
+                opened += intent.dataString.orEmpty()
+                return Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+            }
+        }
+        val page = """<!doctype html><body style="margin:0">
+            <a href="https://ad.example/x" target="_blank" rel="noopener" style="display:block;height:250px">ad</a><script>
+            parent.postMessage({ frame: [typeof Capacitor, typeof androidBridge].join() }, '*')
+            window.open('https://alone.example/')
+            setTimeout(() => { location.href = 'market://details?id=alone' }, 300)
+            </script>"""
+        // the policy of the app lets frames of the API in: here, nobody else answers there
+        ServerSocket(8787, 5, InetAddress.getByName("127.0.0.1")).use { server ->
+            Thread {
+                while (!server.isClosed) {
+                    runCatching {
+                        server.accept().use {
+                            it.getInputStream().bufferedReader().readLine()
+                            it.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: ${page.toByteArray().size}\r\n\r\n$page".toByteArray())
+                        }
+                    }
+                }
+            }.start()
+            tools.addMonitor(monitor)
+            ActivityScenario.launch(MainActivity::class.java).use { app ->
+                app.waitFor("!!document.querySelector('header .brand')")
+                app.js("""window.addEventListener('message', e => { if (e.data.frame) window.fromFrame = e.data.frame });
+                    var f = document.createElement('iframe'); f.src = 'http://localhost:8787/ad';
+                    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+                    f.style = 'position:fixed;top:100px;left:0;width:300px;height:250px;z-index:9999;border:0';
+                    document.body.append(f); 0""")
+                app.waitFor("window.fromFrame === 'undefined,undefined'")
+                Thread.sleep(2000)
+                assertEquals("nothing opens by itself", emptyList<String>(), opened.toList())
+                assertEquals("\"https://localhost\"", app.js("location.origin"))
+
+                var x = 0
+                var y = 0
+                app.onActivity { a ->
+                    val at = IntArray(2).also { a.bridge.webView.getLocationOnScreen(it) }
+                    val density = a.resources.displayMetrics.density
+                    x = (at[0] + 150 * density).toInt()
+                    y = (at[1] + 200 * density).toInt()
+                }
+                shell("input tap $x $y")
+                repeat(40) { if (opened.isEmpty()) Thread.sleep(250) }
+                assertEquals(listOf("https://ad.example/x"), opened.toList())
+                assertEquals("\"https://localhost\"", app.js("location.origin"))
+            }
+            tools.removeMonitor(monitor)
         }
     }
 

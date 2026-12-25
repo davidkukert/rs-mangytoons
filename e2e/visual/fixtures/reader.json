@@ -808,38 +808,6 @@
         }
       }
     },
-    "514875391fbe1bbc2247": {
-      "data": {
-        "adPlace": {
-          "ad": null,
-          "network": null
-        }
-      }
-    },
-    "c8e114d9d6079b1a52d4": {
-      "data": {
-        "adPlace": {
-          "ad": null,
-          "network": null
-        }
-      }
-    },
-    "29adb3b708ba74a801f7": {
-      "data": {
-        "adPlace": {
-          "ad": null,
-          "network": null
-        }
-      }
-    },
-    "c67f95d90631531b3eed": {
-      "data": {
-        "adPlace": {
-          "ad": null,
-          "network": null
-        }
-      }
-    },
     "f5723850436c5466f3b5": {
       "data": {
         "countReading": true
@@ -1808,6 +1776,42 @@
         ],
         "groups": {
           "nodes": []
+        }
+      }
+    },
+    "cbee335271b91009abce": {
+      "data": {
+        "adPlace": {
+          "ad": null,
+          "network": null,
+          "banner": null
+        }
+      }
+    },
+    "2ee89d5614588c4d81dc": {
+      "data": {
+        "adPlace": {
+          "ad": null,
+          "network": null,
+          "banner": null
+        }
+      }
+    },
+    "c2072c9803742d6a0225": {
+      "data": {
+        "adPlace": {
+          "ad": null,
+          "network": null,
+          "banner": null
+        }
+      }
+    },
+    "0949eba270e8b432a295": {
+      "data": {
+        "adPlace": {
+          "ad": null,
+          "network": null,
+          "banner": null
         }
       }
     }

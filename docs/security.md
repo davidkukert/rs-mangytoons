@@ -130,6 +130,12 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
   terceiros alcança o que o site guarda no navegador, inclusive a sessão de quem entrou.
   Só carrega para quem aceitou, nunca para assinantes. Detalhes em
   [`operations/ads.md`](operations/ads.md).
+- Adsterra, desligada até alguém ligar no painel **e** definir `ADS_DOMAIN`. O código dela roda num
+  quadro de outra origem, com `sandbox` sem `allow-top-navigation` nem `allow-downloads`: não alcança a sessão
+  (guardada na origem do leitor) nem leva a página para outro lugar. A CSP do leitor só ganha esse endereço em
+  `frame-src`. Só o leitor e o aplicativo podem mostrar a página (`frame-ancestors`). No aplicativo, quadros não
+  chamam o código nativo, e nenhuma janela ou outro aplicativo abre sem um toque. **Risco que fica:** o conteúdo
+  do anúncio e o site para onde ele leva.
 - Tags das páginas (`/share/*` na API): mostram só o que um visitante sem conta veria. Os
   textos são escapados, e os dados estruturados não podem fechar a tag `<script>`. O nginx não
   repassa cookies nem cabeçalhos do visitante, e não interpreta o que a API responde.

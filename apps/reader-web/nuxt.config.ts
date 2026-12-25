@@ -26,6 +26,8 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
         // version of the Android app to download here (deploy/web/entrypoint.sh)
         { name: 'mt-app', content: API_URL.startsWith('http') ? process.env.MT_APP_VERSION ?? '' : '__MANGYTOONS_APP_VERSION__' },
+        // address of the page with the banners of the network, if any (deploy/web/ads.html)
+        { name: 'mt-ads', content: API_URL.startsWith('http') ? process.env.MT_ADS_ORIGIN ?? '' : '__MANGYTOONS_ADS_ORIGIN__' },
         { name: 'description', content: 'Leia mangás, manhwas e manhuas.' },
         // updated at runtime to the active theme's background (useTheme)
         { name: 'theme-color', content: '#111113' },

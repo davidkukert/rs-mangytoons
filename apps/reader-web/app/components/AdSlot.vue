@@ -1,19 +1,24 @@
 <script setup lang="ts">
-import { adBox, type AdPosition, type PlaceAds } from '~/utils/ads'
+import { adBox, adsOrigin, type AdPosition, type PlaceAds } from '~/utils/ads'
 
 /** An ad, always said to be one. Counted when half of it stays a second on screen. */
 const props = defineProps<{ ads: PlaceAds | null, position: AdPosition }>()
 const ad = computed(() => props.ads?.ad ?? null)
 const { count } = useAds()
-const { choice, offered, possible } = useAdNetwork()
+const { choices, offered, possible } = useAdNetwork()
 
 // the network, for who accepted it; otherwise, or when it has nothing, the own ad
 const network = computed(() => (possible() ? props.ads?.network ?? null : null))
+const banner = computed(() => (adsOrigin() ? props.ads?.banner ?? null : null))
 const empty = ref(false)
+watch(() => props.ads, () => (empty.value = false))
 watchEffect(() => {
-  if (network.value) offered.value = true
+  if (banner.value) offered.value = 'adsterra'
+  else if (network.value) offered.value = 'google'
 })
-const showNetwork = computed(() => !!network.value && choice.value === 'yes' && !(empty.value && ad.value))
+const over = computed(() => empty.value && !!ad.value)
+const showBanner = computed(() => !!banner.value && choices.value.adsterra === 'yes' && !over.value)
+const showNetwork = computed(() => !!network.value && choices.value.google === 'yes' && !over.value)
 
 const box = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | undefined
@@ -52,7 +57,21 @@ function onClick(e: MouseEvent) {
 
 <template>
   <aside
-    v-if="network && showNetwork"
+    v-if="banner && showBanner"
+    class="promo network"
+    :class="{ empty }"
+    aria-label="Publicidade"
+  >
+    <p aria-hidden="true">
+      Publicidade
+    </p>
+    <AdBanner
+      :banner="banner"
+      @empty="empty = true"
+    />
+  </aside>
+  <aside
+    v-else-if="network && showNetwork"
     class="promo network"
     :class="{ empty }"
     aria-label="Publicidade"

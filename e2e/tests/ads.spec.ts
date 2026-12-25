@@ -301,3 +301,107 @@ test('the network loads only for who accepts, and never on the other pages', asy
   }
   expect(errors).toEqual([])
 })
+
+test('a banner of Adsterra stays in its frame, for adults who accept', async ({ page }) => {
+  const errors = trackErrors(page)
+  const t = await apiToken(ADMIN_LOGIN, ADMIN_PASSWORD)
+  const fields = 'site app places { position source phoneKey phoneTall wideKey }'
+  const { adsterra: before } = await gql<{ adsterra: Record<string, unknown> }>(`{ adsterra { ${fields} } }`, {}, t)
+  const save = (i: unknown) => gql(`mutation($i: AdsterraInput!) { saveAdsterra(input: $i) { ${fields} } }`, { i }, t)
+  const [ads, code] = ['https://ads.example.test', 'https://banners.example.test']
+  const keys = { phone: '0123456789abcdef0123456789abcdef', wide: 'f'.repeat(32), empty: 'e'.repeat(32) }
+  // the page as the web image makes it, and code that tries to leave its frame
+  const frame = (await readFile(new URL('../../deploy/web/ads.html', import.meta.url), 'utf8')).replace('__ADSTERRA_ORIGIN__', code)
+  const asked: string[] = []
+  await page.context().route(`${ads}/**`, r => r.fulfill({ contentType: 'text/html', body: frame }))
+  await page.context().route(`${code}/**`, (r) => {
+    asked.push(r.request().url())
+    if (r.request().url().includes(keys.empty)) return r.abort()
+    return r.fulfill({ contentType: 'text/javascript', body: `
+      const tries = []
+      try { tries.push(top.localStorage.length) } catch { tries.push('no storage') }
+      try { top.location.href = 'https://example.com/' } catch { tries.push('no navigation') }
+      document.body.insertAdjacentHTML('beforeend', '<p id=ad>banner ' + atOptions.key.slice(0, 4) + ' ' + atOptions.width + 'x' + atOptions.height + ' ' + tries.join(', ') + '</p>')` })
+  })
+  // what the web image writes in the page
+  await page.addInitScript((address) => {
+    if (window !== top) return
+    new MutationObserver((_, observer) => {
+      if (!document.head) return
+      observer.disconnect()
+      document.head.append(Object.assign(document.createElement('meta'), { name: 'mt-ads', content: address }))
+    }).observe(document, { childList: true, subtree: true })
+  }, ads)
+  const { createWork: work } = await gql<{ createWork: { id: string, slug: string } }>(
+    'mutation($t: String!) { createWork(input: { title: $t, type: MANGA }) { id slug } }', { t: uniqueName(`${E2E_PREFIX} `) }, t)
+  const chapter = await publishChapter(t, work.id, 1)
+  await gql('mutation($id: ID!) { publishWork(id: $id) { id } }', { id: work.id }, t)
+  const ad = page.getByRole('complementary', { name: 'Publicidade' })
+  const inside = page.frameLocator('iframe[title="Anúncio"]').locator('#ad')
+  const ask = page.getByRole('region', { name: 'Anúncios da Adsterra' })
+  try {
+    await save({ site: false, app: false, places: [] })
+    await signIn(page, '/anuncios')
+    const panel = page.getByRole('region', { name: /^Adsterra/ })
+    for (const name of ['Início', 'Catálogo', 'Fim do capítulo']) await panel.getByRole('group', { name }).getByLabel('O que aparece').selectOption('NETWORK')
+    await panel.getByLabel('Usar no site').check()
+    await panel.getByRole('button', { name: 'Salvar Adsterra' }).click()
+    await expect(panel.getByText(/Cole o código do banner, ou só a chave/)).toHaveCount(3)
+    await expectAccessible(page, 'adsterra')
+    const home = panel.getByRole('group', { name: 'Início' })
+    await home.getByLabel('Banner do celular').fill(`atOptions = { 'key' : '${keys.phone}', 'format' : 'iframe' }`)
+    await home.getByLabel('Banner do computador').fill(keys.wide)
+    await panel.getByRole('group', { name: 'Catálogo' }).getByLabel('Banner do celular').fill(keys.empty)
+    const end = panel.getByRole('group', { name: 'Fim do capítulo' })
+    await end.getByLabel('Banner do celular').fill(keys.phone)
+    await end.getByLabel('Tamanho no celular').selectOption({ label: '300 × 250' })
+    await page.setViewportSize({ width: 320, height: 700 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await panel.getByRole('button', { name: 'Salvar Adsterra' }).click()
+    await confirmDialog(page, 'Tenho a autorização, ligar')
+    await expect(panel.getByText('Só no site', { exact: true })).toBeVisible()
+
+    // nothing before the answer, nor after a no
+    await page.goto(`${READER_URL}/`)
+    await expect(ask).toContainText('18 anos ou mais')
+    await expectAccessible(page, 'adsterra consent')
+    await ask.getByRole('button', { name: 'Recusar' }).click()
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Preferências de anúncios' })).toBeVisible()
+    await expect(ask).toHaveCount(0)
+    expect(asked).toEqual([])
+
+    await page.getByRole('button', { name: 'Preferências de anúncios' }).click()
+    await ask.getByRole('button', { name: 'Tenho 18 anos e aceito' }).click()
+    await ad.scrollIntoViewIfNeeded()
+    await expect(inside).toHaveText('banner ffff 728x90 no storage, no navigation')
+    await expect(page).toHaveURL(`${READER_URL}/`)
+    await expectAccessible(page, 'home with a banner')
+
+    // whole in a small phone, over the margins, and the page doesn't get wider
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.reload()
+    await ad.scrollIntoViewIfNeeded()
+    await expect(inside).toContainText('banner 0123 320x50')
+    expect(await page.locator('iframe[title="Anúncio"]').boundingBox()).toMatchObject({ x: 0, width: 320, height: 50 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    // blocked: the room stays, empty
+    await page.goto(`${READER_URL}/catalogo`)
+    await expect(page.locator('.promo.empty')).toHaveCount(1)
+    await expect(ad).toHaveCount(0)
+
+    // at the end of a chapter, never on the way
+    await page.goto(`${READER_URL}/ler/${chapter}`)
+    await expect(page.locator('[data-page="1"] img')).toBeVisible()
+    await expect(ad).toHaveCount(0)
+    await page.keyboard.press('ArrowLeft')
+    await expect(inside).toContainText('banner 0123 300x250')
+  }
+  finally {
+    await save(before)
+  }
+  expect(errors.filter(e => !/top|navigat|ERR_FAILED|frame/i.test(e))).toEqual([])
+})

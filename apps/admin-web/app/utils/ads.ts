@@ -143,3 +143,25 @@ export function networkErrors(n: AdNetwork): { client?: string, places: Partial<
   }
   return out
 }
+
+export interface Adsterra {
+  site: boolean
+  app: boolean
+  places: { position: AdPosition, source: keyof typeof AD_SOURCES, phoneKey: string | null, phoneTall: boolean, wideKey: string | null }[]
+}
+/** From the key alone or from the whole code Adsterra gives. */
+export function bannerKey(text: string | null): string | null {
+  const t = text?.trim().toLowerCase() ?? ''
+  return t ? t.match(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/)?.[0] ?? t : null
+}
+export function adsterraErrors(n: Adsterra): Partial<Record<AdPosition, { phone?: string, wide?: string }>> {
+  const out: ReturnType<typeof adsterraErrors> = {}
+  const good = (k: string | null) => /^[0-9a-f]{32}$/.test(k ?? '')
+  const text = 'Cole o código do banner, ou só a chave de 32 letras e números.'
+  for (const p of n.places.filter(p => p.source !== 'OWN')) {
+    const [phone, wide] = [bannerKey(p.phoneKey), bannerKey(p.wideKey)]
+    const e = { ...(!good(phone) && { phone: text }), ...(wide && !good(wide) && { wide: text }) }
+    if (Object.keys(e).length) out[p.position] = e
+  }
+  return out
+}

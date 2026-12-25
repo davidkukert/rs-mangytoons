@@ -196,6 +196,8 @@ async fn only_who_manages_ads_sees_or_changes_them(pool: PgPool) {
         "{ ads { id } }".to_string(),
         "{ adsEnabled }".into(),
         "{ adNetwork { enabled } }".into(),
+        "{ adsterra { site } }".into(),
+        "mutation { saveAdsterra(input: { site: false, app: false, places: [] }) { site } }".into(),
         "mutation { saveAdNetwork(input: { enabled: false, places: [] }) { enabled } }".into(),
         format!("mutation {{ setAdPaused(id: \"{id}\", paused: true) {{ id }} }}"),
         "mutation { setAdsEnabled(enabled: false) }".into(),
@@ -476,4 +478,118 @@ async fn the_network_goes_only_where_it_may(pool: PgPool) {
     let give = "mutation { grantCourtesy(username: \"leitora\", days: 30, note: \"\") }";
     data(app.as_user(&admin, give, json!({})).await);
     assert_eq!(at(Some(&reader), "HOME").await, (false, None));
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn banners_go_where_they_may_in_the_site_and_in_the_app(pool: PgPool) {
+    let app = TestApp::seeded(pool.clone()).await;
+    let admin = app.user_with_role("chefe", "admin").await;
+    let set = "mutation($i: AdsterraInput!) { saveAdsterra(input: $i) { site app places { position source phoneKey phoneTall wideKey } } }";
+    let (a, b) = ("0123456789abcdef0123456789abcdef", "f".repeat(32));
+    let place = |p: &str, s: &str, phone: Value, tall: bool, wide: Value| json!({ "position": p, "source": s, "phoneKey": phone, "phoneTall": tall, "wideKey": wide });
+    let home = place("HOME", "NETWORK", json!(a), false, json!(b));
+    for (places, wrong) in [
+        (
+            json!([place("HOME", "NETWORK", Value::Null, false, json!(b))]),
+            "phoneKey",
+        ),
+        (
+            json!([place(
+                "HOME",
+                "OWN",
+                json!("\"><script>"),
+                false,
+                Value::Null
+            )]),
+            "phoneKey",
+        ),
+        (
+            json!([place(
+                "HOME",
+                "NETWORK",
+                json!(a),
+                false,
+                json!("F".repeat(32))
+            )]),
+            "wideKey",
+        ),
+        (json!([home, home]), "places"),
+    ] {
+        let i = json!({ "site": true, "app": false, "places": places });
+        let r = app.as_user(&admin, set, json!({ "i": i })).await;
+        assert_eq!(field(&r), wrong, "{i}");
+    }
+
+    let setup = |site: bool, in_app: bool| {
+        json!({ "i": { "site": site, "app": in_app, "places": [home,
+        place("CATALOG", "OWN_FIRST", json!(a), false, Value::Null), place("CHAPTER_END", "NETWORK", json!(b), true, Value::Null)] } })
+    };
+    for _ in 0..2 {
+        let r = data(app.as_user(&admin, set, setup(true, false)).await);
+        assert_eq!(r["saveAdsterra"]["places"][2]["source"], "OWN");
+    }
+    let logged = "SELECT count(*) FROM audit_logs WHERE action = 'ads.adsterra_updated'";
+    assert_eq!(count(&pool, logged).await, 1);
+
+    // one network at a time in the site, whichever comes first
+    let google = "mutation($e: Boolean!) { saveAdNetwork(input: { enabled: $e, client: \"ca-pub-1234567890123456\", places: [] }) { enabled } }";
+    let r = app.as_user(&admin, google, json!({ "e": true })).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    data(app.as_user(&admin, set, setup(false, true)).await);
+    data(app.as_user(&admin, google, json!({ "e": true })).await);
+    let r = app.as_user(&admin, set, setup(true, true)).await;
+    assert_eq!(error_code(&r), "CONFLICT");
+    data(app.as_user(&admin, google, json!({ "e": false })).await);
+    data(app.as_user(&admin, set, setup(true, false)).await);
+
+    let slug: String = sqlx::query_scalar(
+        "UPDATE works SET content_rating = 'safe' WHERE id = (SELECT id FROM works WHERE publication_status = 'published' LIMIT 1) RETURNING slug",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let q = "query($p: AdPosition!, $w: String, $a: Boolean!) { adPlace(position: $p, workSlug: $w, app: $a) { ad { id } banner { phone { key width height } wide { key width height } } } }";
+    let at = async |who: Option<&Session>, p: &str, in_app: bool| {
+        let v = json!({ "p": p, "w": slug, "a": in_app });
+        let r = app.gql_with(q, v, who.map(|s| s.access.as_str())).await;
+        data(r)["adPlace"]["banner"].clone()
+    };
+    assert_eq!(at(None, "HOME", false).await, Value::Null, "ads are off");
+    let on = "mutation { setAdsEnabled(enabled: true) }";
+    data(app.as_user(&admin, on, json!({})).await);
+    assert_eq!(
+        at(None, "HOME", false).await,
+        json!({ "phone": { "key": a, "width": 320, "height": 50 }, "wide": { "key": b, "width": 728, "height": 90 } })
+    );
+    assert_eq!(
+        at(None, "CHAPTER_END", false).await,
+        json!({ "phone": { "key": b, "width": 300, "height": 250 }, "wide": null })
+    );
+    assert_eq!(at(None, "WORK", false).await, Value::Null);
+    assert_eq!(at(None, "HOME", true).await, Value::Null, "not in the app");
+    data(app.as_user(&admin, set, setup(false, true)).await);
+    assert_eq!(at(None, "HOME", false).await, Value::Null);
+    assert_eq!(at(None, "HOME", true).await["phone"]["key"], a);
+
+    // reading a work that isn't for everyone
+    sqlx::query("UPDATE works SET content_rating = 'suggestive'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(at(None, "CHAPTER_END", true).await, Value::Null);
+
+    let mut i = input();
+    i["positions"] = json!(["CATALOG"]);
+    assert!(at(None, "CATALOG", true).await.is_object());
+    data(save(&app, &admin, None, i, &[("image", png(728, 90))]).await);
+    assert_eq!(
+        at(None, "CATALOG", true).await,
+        Value::Null,
+        "the own one first"
+    );
+
+    let reader = app.register("leitora").await;
+    let give = "mutation { grantCourtesy(username: \"leitora\", days: 30, note: \"\") }";
+    data(app.as_user(&admin, give, json!({})).await);
+    assert_eq!(at(Some(&reader), "HOME", true).await, Value::Null);
 }
