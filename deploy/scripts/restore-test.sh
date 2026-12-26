@@ -13,7 +13,7 @@ src="$(cd "${1:?usage: restore-test.sh BACKUP_DIR}" && pwd)"
 
 name="mangytoons-restore-test-$$"
 pw="$(openssl rand -hex 16)"
-trap 'docker rm -f "$name" > /dev/null 2>&1 || true' EXIT
+trap 'docker rm -f -v "$name" > /dev/null 2>&1 || true' EXIT
 docker run -d --name "$name" -e POSTGRES_PASSWORD="$pw" postgres:16-alpine > /dev/null
 for _ in $(seq 1 60); do docker exec "$name" pg_isready -U postgres > /dev/null 2>&1 && break; sleep 1; done
 sleep 2
