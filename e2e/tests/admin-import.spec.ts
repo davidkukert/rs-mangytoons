@@ -6,6 +6,8 @@ test.skip(!ADMIN_PASSWORD, 'E2E_ADMIN_PASSWORD (or SEED_ADMIN_PASSWORD) is requi
 
 const CHAPTERS = 10
 const PAGES = 20
+/** what the panel sends at once: see `batchFiles` */
+const PAGES_PER_UPLOAD = 10
 /** the width tells which page an image is */
 const pageImage = (chapter: number, page: number) => png(40 + page, 60, [20 * chapter, 90, 160])
 
@@ -61,7 +63,8 @@ test('chapter import: review, connection drops, order and schedule', async ({ pa
   })
   await start.click()
   await expect(page.getByText('Importação concluída.').first()).toBeAttached({ timeout: 45_000 })
-  expect(uploads).toBe(CHAPTERS + 1)
+  // the upload lost is sent again; the one with only the answer lost isn't
+  expect(uploads).toBe(CHAPTERS * PAGES / PAGES_PER_UPLOAD + 1)
 
   const { work: after } = await gql<{ work: { chapters: { nodes: { id: string, number: number, publicationStatus: string, volumeId: string | null }[] } } }>(
     'query($w: ID!) { work(id: $w) { chapters(first: 50, includeHidden: true) { nodes { id number publicationStatus volumeId } } } }', { w: work.id }, token)
