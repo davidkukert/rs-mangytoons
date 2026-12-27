@@ -9,6 +9,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   banners, num quadro de outro endereço que não alcança a conta de quem lê, no início, no catálogo, na
   página da obra e no fim do capítulo. Aparecem só para quem aceita e diz ter 18 anos ou mais. Antes de
   ligar, siga [`docs/operations/ads.md`](docs/operations/ads.md).
+- **Imagens em WebP:** páginas, capas, logos e anúncios enviados são convertidos para WebP, e o arquivo
+  original não fica no site. Páginas e capas também podem ser AVIF, TIFF e BMP. As imagens já publicadas não
+  mudam. Continuam como vieram as animadas, as altas demais para WebP e as que ficariam mais pesadas.
 - **Aplicativo:** nenhuma janela nem outro aplicativo abre sem um toque.
 
 ## [0.11.0] - 2026-12-24

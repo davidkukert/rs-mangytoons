@@ -71,10 +71,10 @@ não pode usar.
   no lugar da antiga (`reorderPages`) e remove a antiga (`deletePages`). Fica
   bloqueado enquanto houver uma nova ordem não salva.
 
-- Aceita JPEG, PNG, WebP e GIF de até 20 MB cada. A verificação no navegador é só
+- Aceita JPEG, PNG, WebP, GIF, AVIF, TIFF e BMP de até 20 MB cada; a API converte para WebP. A verificação no navegador é só
   uma conveniência: a API valida o conteúdo real (assinatura e dimensões).
 - Os arquivos são ordenados pelo nome em ordem natural (`2.png` antes de `10.png`) e
-  enviados em lotes de até 20 arquivos / 60 MB (abaixo de `MAX_UPLOAD_REQUEST_BYTES`)
+  enviados em lotes de até 10 arquivos / 30 MB (a API converte antes de responder, e o Cloudflare espera 100 s)
   pela especificação *GraphQL multipart request*, com barra de progresso (XHR).
 - Cada lote é tudo-ou-nada na API. Se um lote falhar, os já enviados permanecem e a
   fila mantém o restante para tentar de novo.

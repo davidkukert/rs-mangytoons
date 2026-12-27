@@ -199,9 +199,14 @@ Seguem a [GraphQL multipart request spec](https://github.com/jaydenseric/graphql
 campos `operations`, `map` e um campo por arquivo. Requisições multipart só são aceitas de
 usuários autenticados com `media.upload` (senão `403 FORBIDDEN` antes de ler o corpo).
 
-- Tipos aceitos: JPEG, PNG, WebP e GIF, detectados pela **assinatura do arquivo**, nunca
+- Tipos aceitos: JPEG, PNG, WebP, GIF, AVIF, TIFF e BMP, detectados pela **assinatura do arquivo**, nunca
   pelo nome ou `Content-Type` informado (SVG/HTML são rejeitados).
 - Dimensões entre 16 e 32 000 px por lado e no máximo 120 MP.
+- **Conversão:** tudo é guardado em WebP (qualidade 90), e o arquivo enviado não fica. A resposta só vem
+  depois; envie poucos por vez (o painel manda até 10). A rotação da câmera e o perfil de cor são aplicados
+  à imagem. JPEG, PNG e GIF ficam como vieram quando são animados, passam de 16 383 px num lado ou de 64 MP,
+  ou quando o WebP seria mais pesado. AVIF, TIFF e BMP altos demais para WebP viram JPEG; grandes demais
+  para converter são recusados. WebP não é refeito.
 - Validação tudo-ou-nada: se qualquer arquivo for inválido nada é gravado e o erro
   `BAD_USER_INPUT` indica `fields: [{ field: "files.<índice>", message }]`.
 - Arquivo ou requisição acima do limite: HTTP 413 `PAYLOAD_TOO_LARGE`.

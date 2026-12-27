@@ -31,6 +31,9 @@ use crate::{
 pub const MAX_PAGES_PER_UPLOAD: usize = 200;
 pub const MAX_PAGES_PER_CHAPTER: usize = 1000;
 
+/// One image is converted at a time: each may take hundreds of megabytes.
+static CONVERTING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+
 /// An uploaded file as received from the client. Only the bytes are trusted
 /// after inspection; the file name is kept as metadata.
 pub struct UploadFile {
@@ -1014,33 +1017,53 @@ impl App {
         }
     }
 
-    /// Validates every file before storing any of them (all-or-nothing).
-    pub(crate) fn prepare_uploads(
+    /// Validates every file before storing any of them (all-or-nothing), and
+    /// converts them to WebP.
+    pub(crate) async fn prepare_uploads(
         &self,
         files: Vec<UploadFile>,
         key_prefix: &str,
     ) -> AppResult<Vec<(Prepared, Vec<u8>)>> {
         let mut errors = Vec::new();
-        let mut out = Vec::new();
+        let mut inspected = Vec::new();
+        let refused = |i: usize, e: images::ImageError| domain::FieldError {
+            field: format!("files.{i}"),
+            message: e.to_string(),
+        };
         for (i, f) in files.into_iter().enumerate() {
             match images::inspect(&f.bytes, self.settings.media_max_file_bytes) {
-                Ok(info) => {
+                Ok(info) => inspected.push((i, f, info)),
+                Err(e) => errors.push(refused(i, e)),
+            }
+        }
+        if !errors.is_empty() {
+            return Err(AppError::Validation(errors));
+        }
+        let mut out = Vec::new();
+        for (i, f, info) in inspected {
+            // goes along with the work, which goes on if the request is dropped
+            let turn = CONVERTING.acquire().await.map_err(AppError::internal)?;
+            let converted = tokio::task::spawn_blocking(move || {
+                let _turn = turn;
+                images::to_webp(info, f.bytes)
+            })
+            .await
+            .map_err(AppError::internal)?;
+            match converted {
+                Ok((info, bytes)) => {
                     let media_id = domain::new_id();
                     let key = format!("{key_prefix}/{media_id}.{}", info.extension);
                     let prepared = Prepared {
                         media_id,
                         key,
-                        size: f.bytes.len() as i64,
-                        checksum: crypto::sha256_hex(&f.bytes),
+                        size: bytes.len() as i64,
+                        checksum: crypto::sha256_hex(&bytes),
                         filename: clean_filename(f.filename),
                         info,
                     };
-                    out.push((prepared, f.bytes));
+                    out.push((prepared, bytes));
                 }
-                Err(e) => errors.push(domain::FieldError {
-                    field: format!("files.{i}"),
-                    message: e.to_string(),
-                }),
+                Err(e) => errors.push(refused(i, e)),
             }
         }
         if !errors.is_empty() {
@@ -1127,16 +1150,19 @@ impl App {
                 &format!("a chapter holds at most {MAX_PAGES_PER_CHAPTER} pages"),
             ));
         }
-        let bytes: i64 = files.iter().map(|f| f.bytes.len() as i64).sum();
         if let Some(g) = group {
-            // cheap early check; repeated below with the group locked
+            // cheap early check, for a group already full; what the files take is
+            // known once converted, and checked below with the group locked
             let found = repos::groups::find(&self.db, g).await?;
-            check_space(&found, repos::groups::usage(&self.db, g).await?.0 + bytes)?;
+            check_space(&found, repos::groups::usage(&self.db, g).await?.0 + 1)?;
         }
-        let mut prepared = self.prepare_uploads(
-            files,
-            &format!("works/{}/chapters/{}", chapter.work_id, chapter.id),
-        )?;
+        let mut prepared = self
+            .prepare_uploads(
+                files,
+                &format!("works/{}/chapters/{}", chapter.work_id, chapter.id),
+            )
+            .await?;
+        let bytes: i64 = prepared.iter().map(|(p, _)| p.size).sum();
         self.store_all(&mut prepared).await?;
         let keys: Vec<String> = prepared.iter().map(|(p, _)| p.key.clone()).collect();
 
@@ -1273,7 +1299,9 @@ impl App {
         let work = repos::works::find_by_id(&self.db, work_id)
             .await?
             .ok_or(AppError::NotFound("work"))?;
-        let mut prepared = self.prepare_uploads(vec![file], &format!("works/{work_id}/cover"))?;
+        let mut prepared = self
+            .prepare_uploads(vec![file], &format!("works/{work_id}/cover"))
+            .await?;
         let original = prepared[0].1.clone();
         self.store_all(&mut prepared).await?;
         let (p, _) = &prepared[0];

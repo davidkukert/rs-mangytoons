@@ -179,7 +179,7 @@ async function createCreator(ids: 'authorIds' | 'artistIds', name: string) {
 // ----- preview ---------------------------------------------------------------------
 const previewCover = ref<string | null>(null)
 watch(coverFile, (f, _, onCleanup) => {
-  if (!f) {
+  if (!f || !canPreview(f)) {
     previewCover.value = null
     return
   }
@@ -187,7 +187,7 @@ watch(coverFile, (f, _, onCleanup) => {
   previewCover.value = url
   onCleanup(() => URL.revokeObjectURL(url))
 })
-const shownCover = computed(() => previewCover.value ?? (removeCover.value ? null : props.work?.cover?.url ?? null))
+const shownCover = computed(() => previewCover.value ?? (removeCover.value || coverFile.value ? null : props.work?.cover?.url ?? null))
 const genreNames = computed(() => {
   const all = lists.data.value?.genres ?? []
   return form.genreIds.map(id => all.find(g => g.id === id)?.name).filter((n): n is string => !!n)

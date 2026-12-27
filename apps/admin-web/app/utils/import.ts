@@ -3,7 +3,7 @@
  * review. Pure functions; reading the archives is in `zip.ts` and sending
  * them in `import-runner.ts`.
  */
-import { MAX_FILE_BYTES, naturalCompare } from './upload'
+import { MAX_FILE_BYTES, TYPE_BY_EXTENSION, extension, naturalCompare } from './upload'
 
 export const MAX_PAGES = 1000
 
@@ -38,10 +38,6 @@ export interface ImportChapter {
   encrypted: boolean
   included: boolean
 }
-
-const TYPE_BY_EXTENSION: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' }
-
-const extension = (path: string) => /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? ''
 
 /** Files the operating system or reading apps leave in archives: not worth mentioning. */
 export function isSystemFile(path: string): boolean {

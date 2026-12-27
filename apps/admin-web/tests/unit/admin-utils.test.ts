@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { allowedNav, homeFor, navSections, requiredFor, roleSummary, sectionFor } from '../../app/utils/navigation'
-import { batchFiles, buildMultipartFields, checkFiles, naturalCompare } from '../../app/utils/upload'
+import { batchFiles, buildMultipartFields, canPreview, checkFiles, naturalCompare } from '../../app/utils/upload'
 import { orderChanged } from '../../app/utils/reorder'
 import { formatBytes } from '../../app/utils/format'
 
@@ -44,6 +44,13 @@ describe('uploads', () => {
       { name: 'empty.webp', size: 0, type: 'image/webp' },
     ])
     expect(problems.map(p => p.name)).toEqual(['x.svg', 'big.jpg', 'empty.webp'])
+  })
+
+  it('takes what the API converts, even when the system does not know the type', () => {
+    const file = (name: string, type: string) => ({ name, type, size: 10 })
+    expect(checkFiles([file('a.avif', 'image/avif'), file('b.TIF', ''), file('c.bmp', 'image/bmp')])).toEqual([])
+    expect(checkFiles([file('foto.heic', ''), file('semponto', '')]).map(p => p.name)).toEqual(['foto.heic', 'semponto'])
+    expect(['a.png', 'b.TIFF'].map(name => canPreview({ name }))).toEqual([true, false])
   })
 
   it('batches by count and size keeping order', () => {

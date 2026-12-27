@@ -38,7 +38,8 @@ Capturas com o conteúdo fictício do `api seed` (capas e páginas geradas).
 
 ## Pré-requisitos
 
-- Rust estável (1.85+) com `rustfmt` e `clippy`
+- Rust estável (1.98+) com `rustfmt` e `clippy`
+- `nasm`, para compilar o leitor de AVIF (`sudo apt install nasm`)
 - Node.js 22+ e npm 10+
 - Docker com Docker Compose v2
 

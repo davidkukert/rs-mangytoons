@@ -5,13 +5,16 @@ members = ["apps/api", "crates/*"]
 [workspace.package]
 version = "0.11.0"
 edition = "2021"
-rust-version = "1.94"
+rust-version = "1.98"
 license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
 anyhow = "1"
 argon2 = { version = "0.5", features = ["std"] }
+# needs nasm to compile
+avif-decode = { version = "3", default-features = false }
+avif-parse = "2.1"
 async-trait = "0.1"
 async-graphql = { version = "7.2", default-features = false, features = ["chrono", "uuid", "dataloader", "graphiql", "tracing"] }
 async-graphql-axum = "7.2"
@@ -19,13 +22,14 @@ base64 = "0.22"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
 axum = { version = "0.8", features = ["macros"] }
 dotenvy = "0.15"
-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "tiff", "bmp"] }
 imagesize = "0.15"
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 png = "0.18"
 rand = "0.8"
 ring = "0.17"
 lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "smtp-transport", "pool", "tokio1", "tokio1-rustls", "rustls", "ring", "webpki-roots"] }
+moxcms = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 rusty-s3 = "0.10"
 sha2 = "0.10"

@@ -87,7 +87,16 @@ async fn only_subscribers_and_only_where_allowed(pool: PgPool) {
         .unwrap();
     assert!(can(&app, &ana).await);
     let (status, size) = page(&app, Some(&ana), &chapter, 1).await;
-    assert!(status == 200 && size == crate::common::png(40, 60).len());
+    // the file kept, which isn't the one sent
+    let kept: i64 = sqlx::query_scalar(
+        "SELECT m.byte_size FROM pages p JOIN media m ON m.id = p.media_id \
+         WHERE p.chapter_id = $1::uuid AND p.page_number = 1",
+    )
+    .bind(&chapter)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((status, size as i64), (200, kept));
     assert_eq!(page(&app, Some(&ana), &chapter, 999).await.0, 404);
     let nobody = "0193f000-0000-7000-8000-00000000dead";
     let c = check(&app, &ana, &[&chapter, nobody]).await;

@@ -67,7 +67,7 @@ async function addFiles(list: FileList | null | undefined) {
     try {
       const found = chaptersFromArchive(file.name, await readArchive(file), { volumes: volumes.value })
       if (found.some(c => c.pages.length)) added.push(...found)
-      else fileProblems.value.push(`${file.name}: nenhuma imagem JPEG, PNG, WebP ou GIF${found.some(c => c.ignored.some(p => /\.(cbz|zip)$/i.test(p))) ? ' (há arquivos compactados dentro dele: extraia-os e envie-os diretamente)' : ''}`)
+      else fileProblems.value.push(`${file.name}: nenhuma imagem ${ACCEPTED_NAMES}${found.some(c => c.ignored.some(p => /\.(cbz|zip)$/i.test(p))) ? ' (há arquivos compactados dentro dele: extraia-os e envie-os diretamente)' : ''}`)
     }
     catch {
       fileProblems.value.push(`${file.name}: não foi possível ler (arquivo corrompido ou não é um ZIP)`)

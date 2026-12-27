@@ -70,9 +70,13 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 
 - **Imagens:** são validadas pelo conteúdo (assinatura e dimensões), não pela
   extensão ou pelo `Content-Type` enviado:
-  - formatos aceitos: JPEG, PNG, WebP e GIF;
+  - formatos aceitos: JPEG, PNG, WebP, GIF, AVIF, TIFF e BMP;
   - cada lado entre 16 e 32 000 px;
   - no máximo 120 MP.
+
+  Depois são convertidas para WebP, uma por vez e com teto de memória. Os metadados da imagem convertida
+  (como o local da foto) se perdem. O AVIF é lido por um decodificador em Rust que usa trechos em assembly
+  (`rav1d`); o tamanho é conferido antes, e um arquivo danificado é recusado.
 
   O envio é tudo-ou-nada, e os objetos já gravados são removidos se o lote falhar.
 - **Mídia:** fica num bucket privado e só é acessível por URL assinada (SigV4) e

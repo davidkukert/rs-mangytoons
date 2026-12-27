@@ -465,7 +465,9 @@ impl App {
             tx.commit().await?;
             return Ok(group);
         };
-        let mut prepared = self.prepare_uploads(vec![file], &format!("groups/{id}/logo"))?;
+        let mut prepared = self
+            .prepare_uploads(vec![file], &format!("groups/{id}/logo"))
+            .await?;
         let original = prepared[0].1.clone();
         self.store_all(&mut prepared).await?;
         let (p, _) = &prepared[0];

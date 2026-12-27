@@ -203,7 +203,11 @@ impl App {
         Ok(repos::ads::days(&self.db, id, days.clamp(1, 366)).await?)
     }
 
-    fn prepare_ad_image(&self, file: UploadFile, mobile: bool) -> AppResult<(Prepared, Vec<u8>)> {
+    async fn prepare_ad_image(
+        &self,
+        file: UploadFile,
+        mobile: bool,
+    ) -> AppResult<(Prepared, Vec<u8>)> {
         let field = if mobile { "mobileImage" } else { "image" };
         let info = images::inspect(&file.bytes, MAX_IMAGE_BYTES)
             .map_err(|e| AppError::validation(field, &e.to_string()))?;
@@ -214,7 +218,8 @@ impl App {
             ));
         }
         check_image(mobile, info.width, info.height)?;
-        self.prepare_uploads(vec![file], "ads")?
+        self.prepare_uploads(vec![file], "ads")
+            .await?
             .pop()
             .ok_or_else(|| AppError::validation(field, "missing upload"))
     }
@@ -228,14 +233,14 @@ impl App {
             ));
         }
         let mut files = Vec::new();
-        let image = input
-            .image
-            .map(|f| self.prepare_ad_image(f, false))
-            .transpose()?;
-        let mobile = input
-            .mobile_image
-            .map(|f| self.prepare_ad_image(f, true))
-            .transpose()?;
+        let image = match input.image {
+            Some(f) => Some(self.prepare_ad_image(f, false).await?),
+            None => None,
+        };
+        let mobile = match input.mobile_image {
+            Some(f) => Some(self.prepare_ad_image(f, true).await?),
+            None => None,
+        };
         let new_image = image.as_ref().map(|(p, _)| p.media_id);
         let new_mobile = mobile.as_ref().map(|(p, _)| p.media_id);
         files.extend(image);

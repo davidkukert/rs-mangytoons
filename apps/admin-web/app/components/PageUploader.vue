@@ -2,7 +2,7 @@
 import { CircleAlert, CircleCheck, Upload } from 'lucide-vue-next'
 import { UPLOAD_PAGES } from '~/graphql/operations'
 import type { PageRow } from '~/graphql/types'
-import { ACCEPT_ATTR, batchFiles, checkFiles, naturalCompare, perFileProgress, type FileProblem } from '~/utils/upload'
+import { ACCEPT_ATTR, ACCEPTED_NAMES, batchFiles, checkFiles, naturalCompare, perFileProgress, type FileProblem } from '~/utils/upload'
 
 /**
  * Page upload: drop or pick images, they are sorted by name and sent in
@@ -132,7 +132,7 @@ const pct = (i: Item) => Math.round((i.sent / (i.file.size || 1)) * 100)
         >
       </label>
       <p class="hint">
-        JPEG, PNG, WebP ou GIF, até 20 MB cada. Os arquivos são ordenados pelo nome (001, 002, …) e entram no fim do capítulo.
+        {{ ACCEPTED_NAMES }}, até 20 MB cada; o site converte para WebP. Os arquivos são ordenados pelo nome (001, 002, …) e entram no fim do capítulo.
       </p>
     </div>
 
@@ -185,7 +185,7 @@ const pct = (i: Item) => Math.round((i.sent / (i.file.size || 1)) * 100)
                 aria-hidden="true"
               /> falhou
             </template>
-            <template v-else-if="i.state === 'sending'">{{ pct(i) }}%</template>
+            <template v-else-if="i.state === 'sending'">{{ pct(i) < 100 ? `${pct(i)}%` : 'convertendo' }}</template>
             <template v-else>na fila</template>
           </span>
         </li>

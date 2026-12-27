@@ -28,13 +28,13 @@ describe('chapter names', () => {
 describe('archives', () => {
   it('makes one chapter of a CBZ, in natural order and without system files', () => {
     const [c, ...rest] = chaptersFromArchive('Obra 04.cbz', [
-      entry('b/10.jpg'), entry('b/2.jpg'), entry('a/1.PNG'), entry('__MACOSX/a/._1.png'), entry('ComicInfo.xml'), entry('b/11.avif'),
+      entry('b/10.jpg'), entry('b/2.jpg'), entry('a/1.PNG'), entry('__MACOSX/a/._1.png'), entry('ComicInfo.xml'), entry('b/11.heic'),
     ], { volumes })
     expect(rest).toEqual([])
     expect(c!.number).toBe('4')
     expect(c!.pages.map(p => p.name)).toEqual(['1.PNG', '2.jpg', '10.jpg'])
     expect(c!.pages[0]!.type).toBe('image/png')
-    expect(c!.ignored).toEqual(['b/11.avif'])
+    expect(c!.ignored).toEqual(['b/11.heic'])
   })
 
   it('makes one chapter per folder of a ZIP and finds the volume above it', () => {
@@ -132,7 +132,7 @@ describe('runner', () => {
     const s = server([null, null, 'after', 'before', 'before', 'before', 'before'])
     const progress: ImportProgress = { chapterId: null, sent: 0 }
     await expect(importChapter(s.api, target, pages, progress, () => {})).rejects.toThrow('rede')
-    expect(progress).toEqual({ chapterId: 'c1', sent: 40 })
+    expect(progress).toEqual({ chapterId: 'c1', sent: 20 })
     await importChapter(s.api, target, pages, progress, () => {})
     expect(s.pages).toEqual(names)
     expect(s.chapters).toEqual(['c1'])

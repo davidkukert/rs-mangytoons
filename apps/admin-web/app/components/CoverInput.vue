@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ImagePlus, RotateCcw, Trash2 } from 'lucide-vue-next'
-import { ACCEPT_ATTR, checkFiles } from '~/utils/upload'
+import { ACCEPT_ATTR, ACCEPTED_NAMES, canPreview, checkFiles } from '~/utils/upload'
 import { coverCrop } from '~/utils/work-form'
 
 /**
@@ -23,7 +23,7 @@ const preview = ref<string | null>(null)
 const size = ref<{ w: number, h: number } | null>(null)
 watch(file, (f, _, onCleanup) => {
   size.value = null
-  if (!f) {
+  if (!f || !canPreview(f)) {
     preview.value = null
     return
   }
@@ -32,7 +32,7 @@ watch(file, (f, _, onCleanup) => {
   onCleanup(() => URL.revokeObjectURL(url))
 }, { immediate: true })
 
-const shown = computed(() => preview.value ?? (removed.value ? null : props.current?.url ?? null))
+const shown = computed(() => preview.value ?? (removed.value || file.value ? null : props.current?.url ?? null))
 const crop = computed(() => (size.value ? coverCrop(size.value.w, size.value.h) : 'ok'))
 
 function take(list: FileList | null | undefined) {
@@ -92,7 +92,7 @@ function undo() {
           :size="28"
           aria-hidden="true"
         />
-        <span>{{ removed ? 'A capa será removida ao salvar' : 'Arraste uma imagem para cá' }}</span>
+        <span>{{ file ? 'Sem prévia para TIFF' : removed ? 'A capa será removida ao salvar' : 'Arraste uma imagem para cá' }}</span>
       </div>
     </div>
     <p
@@ -138,7 +138,7 @@ function undo() {
       </UiButton>
     </div>
     <p class="hint">
-      Proporção 2:3 (ex.: 800 × 1200 px). JPEG, PNG, WebP ou GIF até 20 MB.
+      Proporção 2:3 (ex.: 800 × 1200 px). {{ ACCEPTED_NAMES }} até 20 MB; o site converte para WebP.
     </p>
   </div>
 </template>

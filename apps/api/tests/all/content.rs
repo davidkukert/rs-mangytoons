@@ -79,7 +79,7 @@ async fn editor_uploads_pages_and_publishes_chapter(pool: PgPool) {
     assert_eq!(pages.len(), 3);
     assert_eq!(pages[0]["number"], 1);
     assert_eq!(pages[2]["image"]["width"], 42);
-    assert_eq!(pages[0]["image"]["contentType"], "image/png");
+    assert_eq!(pages[0]["image"]["contentType"], "image/webp");
     assert!(pages[0]["image"]["url"]
         .as_str()
         .unwrap()

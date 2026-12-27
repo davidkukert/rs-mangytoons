@@ -4,8 +4,16 @@
  */
 import { ApiError } from '#web-core/graphql'
 
-export const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-export const ACCEPT_ATTR = ACCEPTED_TYPES.join(',')
+/** What the API takes, by extension: it converts everything to WebP. */
+export const TYPE_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+  avif: 'image/avif', tif: 'image/tiff', tiff: 'image/tiff', bmp: 'image/bmp',
+}
+export const ACCEPTED_TYPES = [...new Set(Object.values(TYPE_BY_EXTENSION))]
+export const ACCEPTED_NAMES = 'JPEG, PNG, WebP, GIF, AVIF, TIFF ou BMP'
+// some systems don't know the type of the less common ones
+export const ACCEPT_ATTR = [...ACCEPTED_TYPES, ...Object.keys(TYPE_BY_EXTENSION).map(e => `.${e}`)].join(',')
+export const extension = (path: string) => /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? ''
 export const MAX_FILE_BYTES = 20 * 1024 * 1024
 
 export interface UploadItem {
@@ -24,6 +32,9 @@ export function buildMultipartFields(query: string, variables: Record<string, un
   return { operations: JSON.stringify({ query, variables }), map: JSON.stringify(map) }
 }
 
+/** No browser but Safari shows a TIFF; the site gets it converted. */
+export const canPreview = (f: { name: string }) => TYPE_BY_EXTENSION[extension(f.name)] !== 'image/tiff'
+
 /** Orders names like a person would: 2.png before 10.png. */
 export function naturalCompare(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
@@ -38,15 +49,18 @@ export interface FileProblem {
 export function checkFiles(files: { name: string, size: number, type: string }[], maxBytes = MAX_FILE_BYTES): FileProblem[] {
   const problems: FileProblem[] = []
   for (const f of files) {
-    if (!ACCEPTED_TYPES.includes(f.type)) problems.push({ name: f.name, reason: 'formato não suportado (use JPEG, PNG, WebP ou GIF)' })
+    if (!ACCEPTED_TYPES.includes(f.type || TYPE_BY_EXTENSION[extension(f.name)] || '')) problems.push({ name: f.name, reason: `formato não suportado (use ${ACCEPTED_NAMES})` })
     else if (f.size > maxBytes) problems.push({ name: f.name, reason: `maior que ${Math.round(maxBytes / 1024 / 1024)} MB` })
     else if (f.size === 0) problems.push({ name: f.name, reason: 'arquivo vazio' })
   }
   return problems
 }
 
-/** Splits files into ordered batches limited by count and total size. */
-export function batchFiles<T extends { size: number }>(files: T[], maxCount = 20, maxBytes = 60 * 1024 * 1024): T[][] {
+/**
+ * Splits files into ordered batches limited by count and total size. Small
+ * ones: the API converts each image before answering, and the proxy waits 100 s.
+ */
+export function batchFiles<T extends { size: number }>(files: T[], maxCount = 10, maxBytes = 30 * 1024 * 1024): T[][] {
   const batches: T[][] = []
   let current: T[] = []
   let bytes = 0
