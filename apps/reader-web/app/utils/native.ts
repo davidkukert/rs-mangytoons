@@ -6,7 +6,7 @@ interface Bridge {
   isNativePlatform?: () => boolean
   nativePromise?: (plugin: string, method: string, options?: object) => Promise<unknown>
 }
-const bridge = () => (window as { Capacitor?: Bridge }).Capacitor
+const bridge = () => import.meta.server ? undefined : (window as { Capacitor?: Bridge }).Capacitor
 
 export const isApp = () => bridge()?.isNativePlatform?.() === true
 

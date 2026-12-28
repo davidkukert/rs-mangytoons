@@ -143,6 +143,9 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 - Tags das páginas (`/share/*` na API): mostram só o que um visitante sem conta veria. Os
   textos são escapados, e os dados estruturados não podem fechar a tag `<script>`. O nginx não
   repassa cookies nem cabeçalhos do visitante, e não interpreta o que a API responde.
+- Páginas desenhadas no servidor (serviço `pages`, opcional): sempre como as vê quem não tem conta. O nginx não
+  repassa cookies nem token, só o IP, para o limite de pedidos. O cookie `mt_in` diz apenas que o navegador tem uma
+  conta e não dá acesso a nada: forjá-lo só troca a página pronta pela SPA. Obras adultas não são desenhadas.
 - Downloads: cada página passa pela API, que confere a assinatura e a permissão da obra.
   O prazo de 30 dias e a exclusão são feitos pelo navegador: impedem o uso comum, não
   quem altera o próprio navegador. Não há DRM.

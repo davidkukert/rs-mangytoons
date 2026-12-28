@@ -23,6 +23,7 @@ partir de [`deploy/`](../../deploy). O ambiente de desenvolvimento continua no
 |--------|--------|-------------|
 | `mangytoons-api` | `apps/api/Dockerfile` | distroless, usuário sem privilégios, `api healthcheck` embutido; também executa `migrate`, `bootstrap-admin`, `media-gc` e `media-variants` |
 | `mangytoons-reader` | `deploy/web/Dockerfile` (`APP=reader-web`) | nginx sem root; `API_URL` injetada na inicialização; CSP calculada a partir do HTML gerado; `MEDIA_ORIGIN` (se definida) entra na CSP e vira `preconnect` para as capas; `ADSENSE_CLIENT` (opcional) abre a CSP para o AdSense em três páginas e cria o `/ads.txt`; `API_INTERNAL_URL` (opcional, já definida no Compose) é o endereço interno da API, que dá as tags de cada página, o `sitemap.xml` e o `robots.txt` |
+| `mangytoons-reader`, com `mangytoons-pages` | a mesma | serviço `pages`, opcional: desenha as páginas públicas (Node, sem privilégios, só leitura) |
 | `mangytoons-admin` | `deploy/web/Dockerfile` (`APP=admin-web`) | igual ao leitor |
 
 A **mesma imagem** roda em staging e produção. O que muda é só a configuração
@@ -146,6 +147,24 @@ os termos prometem avisar antes de uma mudança importante. Para usar a rede do 
    adequados. Contas de pessoas não devem ficar com o cargo `admin`.
 6. **Smoke test:** veja abaixo.
 7. **Observabilidade:** opcional, com `docker compose --profile observability up -d`.
+
+### Páginas públicas desenhadas no servidor (opcional)
+
+O serviço `pages` entrega início, catálogo e obras já prontos para quem não entrou na conta
+([ADR 0009](../decisions/0009-paginas-publicas-no-servidor.md)). Usa a imagem do leitor e até 384 MB
+de memória: confira antes com `free -m`. Ele nunca fica exposto; só o `reader` fala com ele.
+
+1. Em `deploy/.env`, defina `PAGES_URL=http://pages:3000` e acrescente `pages` a `COMPOSE_PROFILES`,
+   junto dos perfis já usados (ou some `--profile pages` ao comando de sempre).
+2. `docker compose up -d`
+3. `curl -sI https://leitor.example.com/ | grep -i x-mt-page` mostra `drawn`. Sem essa linha, o
+   leitor está mandando a SPA: veja `docker compose logs pages`.
+
+**Desligar:** esvazie `PAGES_URL` e rode `docker compose up -d reader`. O site volta à SPA; depois,
+`docker compose stop pages`. Se o serviço cair sozinho, isso já acontece sem nenhuma ação.
+
+O proxy da frente precisa mandar `X-Forwarded-For` ao leitor (o Caddy desta stack manda): é por ele
+que o limite de pedidos da API vale para cada visitante, e não para todos juntos.
 
 ### Servidor que já tem um proxy nas portas 80 e 443
 

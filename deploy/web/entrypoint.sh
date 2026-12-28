@@ -38,6 +38,14 @@ case "$API_INTERNAL_URL" in
   *[!A-Za-z0-9.:/_-]*) echo "API_INTERNAL_URL contains invalid characters" >&2; exit 1 ;;
 esac
 
+# Address of the server that draws the public pages, the same image with another
+# command (reader only, optional, needs API_INTERNAL_URL). Without it, or when it
+# fails, those pages are the app like the others
+PAGES_URL="${PAGES_URL:-}"
+case "$PAGES_URL" in
+  *[!A-Za-z0-9.:/_-]*) echo "PAGES_URL contains invalid characters" >&2; exit 1 ;;
+esac
+
 # The image is read-only at run time: work on a copy in /tmp (tmpfs).
 html=/tmp/site
 rm -rf "$html" && cp -r /usr/share/nginx/html "$html"
@@ -109,7 +117,7 @@ if [ -n "$ADSENSE_CLIENT" ]; then
   # Only where ads of the network go (isNetworkPage in the reader): signing in,
   # the account, buying and reading keep the closed policy.
   find "$html" -name '*.html' -exec sed -i -E 's#<script#<script nonce="__MANGYTOONS_NONCE__"#g; s#<link rel="modulepreload"#<link nonce="__MANGYTOONS_NONCE__" rel="modulepreload"#g' {} +
-  open="default-src 'self'; script-src 'nonce-\$request_id' 'strict-dynamic' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin} https:; frame-src https:; font-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  open="default-src 'self'; script-src 'nonce-\$request_id' 'strict-dynamic' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin} https:; frame-src https: ${api_origin}; font-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
   pages='"~^/(catalogo|obras/[^/?]+)?/?(\?|$)"'
   cat > /tmp/nginx/policy.inc <<CONF
 map \$request_uri \$mt_csp { default "${csp}"; ${secret} ${pages} "${open}"; }
@@ -174,6 +182,65 @@ location ~ "^/share/covers/(?<mt_cover>[0-9a-f-]{36})\$" {
 }
 CONF
 fi
+if [ -n "$API_INTERNAL_URL" ] && [ -n "$PAGES_URL" ]; then
+  build=$(grep -oE 'buildId:"[^"]*"' "$html/200.html" | head -1 | cut -d'"' -f2)
+  # what was done above to the files, in the pages that come from the other server
+  {
+    echo "sub_filter_once off;"
+    echo "sub_filter \"__MANGYTOONS_API_URL__\" \"${API_URL}\";"
+    echo "sub_filter \"__MANGYTOONS_APP_VERSION__\" \"${app_version}\";"
+    if [ -n "$MEDIA_ORIGIN" ]; then
+      echo "sub_filter \"__MANGYTOONS_MEDIA_ORIGIN__\" \"${MEDIA_ORIGIN}\";"
+    else
+      echo "sub_filter '<link rel=\"preconnect\" href=\"__MANGYTOONS_MEDIA_ORIGIN__\">' '';"
+    fi
+    [ -z "$CLOUDFLARE_SCRIPTS" ] || echo "sub_filter '<meta name=\"referrer\" content=\"no-referrer\">' '<meta name=\"referrer\" content=\"same-origin\">';"
+    if [ -n "$ADSENSE_CLIENT" ]; then
+      echo 'sub_filter "<script" "<script nonce=\"$mt_nonce\"";'
+      echo 'sub_filter "<link rel=\"modulepreload\"" "<link nonce=\"$mt_nonce\" rel=\"modulepreload\"";'
+    else
+      echo 'sub_filter "<script" "<script nonce=\"\"";'
+    fi
+    # the nonce and the tags are of one visit only
+    printf 'ssi on;\nssi_silent_errors on;\netag off;\nif_modified_since off;\n'
+  } > /tmp/nginx/drawn.inc
+  echo "proxy_cache_path /tmp/nginx/pages keys_zone=pages:2m max_size=50m inactive=10m use_temp_path=off;" >> /tmp/nginx/policy.inc
+  cat >> /tmp/nginx/share.inc <<CONF
+location ~ "^/(catalogo|obras/[^/]+)?/?\$" {
+    recursive_error_pages on;
+    error_page 418 = @drawn;
+    # who has an account gets the app: there is nothing of theirs in a drawn page
+    if (\$cookie_mt_in) { rewrite ^ /200.html last; }
+    # the filters of the catalog: too many different pages to draw and keep
+    if (\$request_uri ~ "^/catalogo/?\?.") { rewrite ^ /200.html last; }
+    return 418;
+}
+location @drawn {
+    include /tmp/nginx/security-headers.inc;
+    include /tmp/nginx/drawn.inc;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Mt-Page "drawn" always;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header X-Powered-By;
+    proxy_set_header X-Mt-Build "${build}";
+    # each visitor has a limit of requests in the API
+    proxy_set_header X-Forwarded-For \$http_x_forwarded_for;
+    # the answer has to come plain, to be changed here
+    proxy_set_header Accept-Encoding "";
+    proxy_cache pages;
+    proxy_cache_key \$mt_path;
+    # never an old page: a chapter may have come out, or a work been taken down
+    proxy_cache_use_stale off;
+    proxy_cache_background_update off;
+    proxy_read_timeout 3s;
+    proxy_intercept_errors on;
+    recursive_error_pages on;
+    error_page 400 404 429 500 502 503 504 =200 /200.html;
+    set \$mt_pages ${PAGES_URL%/};
+    proxy_pass \$mt_pages\$mt_path;
+}
+CONF
+fi
 cat > /tmp/nginx/security-headers.inc <<CONF
 add_header Content-Security-Policy \$mt_csp always;
 add_header X-Content-Type-Options "nosniff" always;
@@ -182,4 +249,4 @@ add_header Referrer-Policy "${referrer}" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 CONF
-echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} cloudflare=${CLOUDFLARE_SCRIPTS:-off} share=${API_INTERNAL_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"
+echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} cloudflare=${CLOUDFLARE_SCRIPTS:-off} share=${API_INTERNAL_URL:-off} pages=${PAGES_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"

@@ -11,6 +11,8 @@ export function useSiteParts() {
   const parts = useState<SiteParts>('site-parts', () => ({ sales: false, donations: false, donationsTest: false, groups: false, groupRequests: false }))
   const known = useState('site-parts-known', () => false)
   const api = useApi()
+  // on the server, a variable of the module would be of every visit
+  if (import.meta.server) return { parts, known }
   asked ??= api.request<{ siteParts: SiteParts }>(SITE_PARTS, {}, { anonymous: true })
     .then((d) => {
       parts.value = d.siteParts

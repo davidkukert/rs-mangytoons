@@ -43,7 +43,7 @@ export function useDownloads() {
   /** why the line stopped, for the person */
   const paused = useState<string>('downloads-paused', () => '')
   /** end of the subscription, as last seen online */
-  const accessUntil = useState<string | null>('downloads-access', () => localStorage.getItem(ACCESS))
+  const accessUntil = useState<string | null>('downloads-access', () => (import.meta.client ? localStorage.getItem(ACCESS) : null))
   const total = computed(() => items.value.reduce((n, d) => n + d.size, 0))
 
   const has = (id: string) => items.value.some(d => d.id === id)

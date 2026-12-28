@@ -8,8 +8,11 @@ const { count } = useAds()
 const { choices, offered, possible } = useAdNetwork()
 
 // the network, for who accepted it; otherwise, or when it has nothing, the own ad
-const network = computed(() => (possible() ? props.ads?.network ?? null : null))
-const banner = computed(() => (framesAreApart() ? props.ads?.banner ?? null : null))
+// the choice is of this browser: the page of the server doesn't know it
+const here = ref(false)
+onMounted(() => (here.value = true))
+const network = computed(() => (here.value && possible() ? props.ads?.network ?? null : null))
+const banner = computed(() => (here.value && framesAreApart() ? props.ads?.banner ?? null : null))
 const empty = ref(false)
 watch(() => props.ads, () => (empty.value = false))
 watchEffect(() => {

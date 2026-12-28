@@ -16,7 +16,7 @@ Guardamos só o necessário, e cada dado tem um motivo:
 
 Também somamos quantas vezes cada capítulo é lido por dia, com ou sem conta. São só somas, que não dizem quem leu; para não contar duas vezes, o seu navegador lembra, até o dia seguinte, o que já contou.
 
-Não vendemos seus dados e, sem você aceitar, não usamos cookies nem rastreadores de publicidade (veja [Anúncios](#anuncios)). No seu navegador ou aplicativo ficam só a sessão, suas preferências, a leitura ainda não enviada e os capítulos que você baixar.
+Não vendemos seus dados e, sem você aceitar, não usamos cookies nem rastreadores de publicidade (veja [Anúncios](#anuncios)). No seu navegador ou aplicativo ficam só a sessão, um cookie que diz apenas que ali há uma conta, suas preferências, a leitura ainda não enviada e os capítulos que você baixar.
 
 ## Proteção e visitas
 

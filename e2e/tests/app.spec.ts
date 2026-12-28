@@ -42,7 +42,10 @@ async function built(page: Page, how: { appVersion?: string, offers?: string }) 
     document.addEventListener('readystatechange', () => {
       if (document.readyState !== 'interactive') return
       if (how.appVersion) (window as unknown as { __NUXT__: { config: { public: { appVersion: string } } } }).__NUXT__.config.public.appVersion = how.appVersion
-      if (how.offers) document.head.append(Object.assign(document.createElement('meta'), { name: 'mt-app', content: how.offers }))
+      if (!how.offers) return
+      // the web image leaves an empty one
+      document.querySelector('meta[name="mt-app"]')?.remove()
+      document.head.append(Object.assign(document.createElement('meta'), { name: 'mt-app', content: how.offers }))
     })
   }, how)
 }

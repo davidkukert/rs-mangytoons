@@ -3,6 +3,7 @@
 //   node deploy/web/test.mjs mangytoons-reader:test
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,9 +28,9 @@ async function reader(name, env, from = image) {
   }
   throw new Error(`${name} did not start: ${docker('logs', `${id}-${name}`)}`)
 }
-async function get(url) {
-  const res = await fetch(url)
-  return { status: res.status, csp: res.headers.get('content-security-policy') ?? '', type: res.headers.get('content-type'), text: await res.text() }
+async function get(url, headers = {}) {
+  const res = await fetch(url, { headers })
+  return { drawn: res.headers.get('x-mt-page') === 'drawn', status: res.status, csp: res.headers.get('content-security-policy') ?? '', type: res.headers.get('content-type'), text: await res.text() }
 }
 const title = html => html.match(/<title>(.*?)<\/title>/)?.[1]
 
@@ -68,7 +69,7 @@ try {
   assert.equal((await get(`${offering}/app/mangytoons-1.2.3.apk`)).type, 'application/vnd.android.package-archive')
   assert.equal((await fetch(`${offering}/app/release.json`)).headers.get('access-control-allow-origin'), '*')
 
-  run('api', '--network-alias', 'api', 'node:22-alpine', 'node', '--input-type=module', '-e', readFileSync(new URL('./fake-api.mjs', import.meta.url), 'utf8'))
+  run('api', '--network-alias', 'api', '-p', '127.0.0.1::8787', 'node:22-alpine', 'node', '--input-type=module', '-e', readFileSync(new URL('./fake-api.mjs', import.meta.url), 'utf8'))
   await wait(1500)
   const full = await reader('full', { API_INTERNAL_URL: 'http://api:8787', ADSENSE_CLIENT: 'ca-pub-1234567890123456' })
   page = await get(`${full}/obras/x?a=1&b=2`)
@@ -94,9 +95,72 @@ try {
   assert.equal((await get(`${full}/ads.txt`)).text.trim(), 'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0')
   assert.equal((await get(`${full}/share/covers/0193f000-0000-7000-8000-000000000501`)).text, 'cover 0193f000-0000-7000-8000-000000000501')
 
+  // the public pages, drawn by another container of this same image
+  const pages = (...args) => run('pages', '--network-alias', 'pages', '-p', '127.0.0.1::3000', '--read-only', '--tmpfs', '/tmp', '-m', '384m', '-e', 'API_INTERNAL_URL=http://api:8787', '--entrypoint', '/usr/local/bin/mangytoons-pages', ...args, image)
+  const stop = (name) => {
+    docker('stop', '-t', '0', `${id}-${name}`)
+    started.splice(started.indexOf(name), 1)
+  }
+  const withPages = { API_INTERNAL_URL: 'http://api:8787', PAGES_URL: 'http://pages:3000' }
+  const site = await reader('site', withPages)
+  page = await get(`${site}/obras/x`)
+  assert.ok(!page.drawn && page.status === 200 && page.text.includes('spa-shell'), 'without the other server, the app')
+  pages()
+  for (let i = 0; i < 50 && !(await get(`${site}/obras/w${i}`)).drawn; i++) await wait(200)
+  page = await get(`${site}/obras/x?utm_source=y`, { 'x-forwarded-for': '203.0.113.9' })
+  assert.ok(page.drawn)
+  assert.match(page.text, /<h1[^>]*>\s*obra x\s*</)
+  assert.equal(title(page.text), 'page /obras/x')
+  assert.equal(page.text.match(/<title>/g).length, 1)
+  assert.doesNotMatch(page.text, /__MANGYTOONS|<!--#/)
+  assert.match(page.text, /<link rel="preconnect" href="https:\/\/media\.example\.com">/)
+  // text of a work is only text
+  assert.ok(!page.text.includes('<i style'))
+  assert.match(page.text, /&lt;!--# echo/)
+  // the policy refuses the attribute, and takes every script by its hash
+  assert.doesNotMatch(page.text.replace(/<script[\s\S]*?<\/script>/g, ''), /<[a-z][^<>]* style="/)
+  assert.match(page.text, / data-style="/)
+  const allowed = (html, csp) => {
+    for (const [, attributes, body] of html.matchAll(/<script([^>]*)>([^<]*)<\/script>/g)) {
+      if (/ src=|application\/(ld\+)?json/.test(attributes)) continue
+      const hash = createHash('sha256').update(body).digest('base64')
+      assert.ok(csp.includes(`'sha256-${hash}'`), `not in the policy: ${body.slice(0, 80)}`)
+    }
+  }
+  allowed(page.text, page.csp)
+  assert.equal((await fetch(`http://${docker('port', `${id}-api`, '8787')}/asked?slug=x`).then(r => r.text())), '203.0.113.9', 'the API knows who asked')
+  for (const path of ['', 'catalogo']) assert.ok((await get(`${site}/${path}`)).drawn, path)
+  // these are the app: an account, filters, works for adults, no answer from the API, other pages
+  assert.ok(!(await get(`${site}/obras/x`, { cookie: 'mt_in=1' })).drawn)
+  for (const path of ['catalogo?genero=1', 'obras/adulta', 'obras/error', 'entrar', 'ler/1']) {
+    page = await get(`${site}/${path}`)
+    assert.ok(!page.drawn && page.status === 200 && page.text.includes('spa-shell'), path)
+    assert.doesNotMatch(page.text, /obra adulta|c-w160/)
+  }
+
+  const ads = await reader('ads', { ...withPages, ADSENSE_CLIENT: 'ca-pub-1234567890123456', CLOUDFLARE_SCRIPTS: 'on' })
+  page = await get(`${ads}/obras/x`)
+  assert.ok(page.drawn)
+  const drawnNonce = page.csp.match(/'nonce-([0-9a-f]{32})'/)[1]
+  // the data of the API's tags aside, every script has the nonce
+  for (const [tag] of page.text.matchAll(/<script(?! data-share)[^>]*>/g)) assert.ok(tag.includes(`nonce="${drawnNonce}"`), tag)
+  assert.match(page.text, /<meta name="referrer" content="same-origin">/)
+  assert.notEqual((await get(`${ads}/obras/x`)).csp, page.csp, 'kept, but with a new nonce')
+  const cloud = await reader('cloud', { ...withPages, CLOUDFLARE_SCRIPTS: 'on', MEDIA_ORIGIN: '' })
+  page = await get(`${cloud}/obras/x`)
+  assert.ok(page.drawn)
+  assert.doesNotMatch(page.text, /__MANGYTOONS/)
+  allowed(page.text, page.csp)
+
+  // of another build, its files would not be here
+  const other = await fetch(`http://${docker('port', `${id}-pages`, '3000')}/obras/x`, { headers: { 'x-mt-build': 'other' } })
+  assert.equal(other.status, 503)
+  stop('pages')
+  page = await get(`${site}/obras/new`)
+  assert.ok(!page.drawn && page.status === 200 && page.text.includes('spa-shell'), 'it went away')
+
   // the API goes away: known pages stay as they were, others have the site's tags
-  docker('stop', '-t', '0', `${id}-api`)
-  started.splice(started.indexOf('api'), 1)
+  stop('api')
   const before = Date.now()
   page = await get(`${full}/obras/other`)
   assert.equal(title(page.text), 'Mangytoons')

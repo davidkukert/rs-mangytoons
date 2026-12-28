@@ -5,6 +5,15 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- **Início, catálogo e obras abrem mais rápido** para quem não entrou na conta: um serviço novo, `pages`,
+  entrega essas páginas já prontas. No teste com 4G lento, a parte principal da tela apareceu em cerca de 1,9 s,
+  contra 5 s. Vem desligado: veja [`docs/operations/deploy.md`](docs/operations/deploy.md). Se ele falhar, o site
+  funciona como antes.
+- **Privacidade:** o texto padrão cita um cookie que diz apenas que o navegador tem uma conta.
+- **Link para o aplicativo Android:** quem tocava nele no rodapé lia que o aplicativo ainda não estava disponível, mesmo
+  com ele no site. Só recarregando a página aparecia.
+- **Visitas da Cloudflare:** com `CLOUDFLARE_SCRIPTS=on`, o navegador volta a enviar a origem que a contagem precisa.
+
 ## [0.12.0] - 2026-12-28
 
 Imagens em WebP, backups menores e anúncios da A-ADS, que saem desligados. Uma migração aditiva, sem

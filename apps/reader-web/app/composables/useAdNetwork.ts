@@ -8,6 +8,7 @@ let script: Promise<boolean> | undefined
 
 /** What the person said about ads of a network, kept in this browser. */
 function read(n: Network): Choice | null {
+  if (import.meta.server) return null
   try {
     const v = localStorage.getItem(KEYS[n])
     return v === 'yes' || v === 'no' ? v : null
@@ -35,7 +36,7 @@ export function useAdNetwork() {
   const choice = computed(() => (network.value ? choices.value[network.value] : null))
   /** asked again, from the footer or the profile */
   const asking = useState('ad-asking', () => false)
-  const possible = () => !isApp() && pageAllows()
+  const possible = () => import.meta.client && !isApp() && pageAllows()
 
   function choose(c: Choice) {
     const n = network.value

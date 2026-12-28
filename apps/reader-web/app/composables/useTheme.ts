@@ -17,11 +17,13 @@ export const THEME_LABEL: Record<ThemePreference, string> = {
 }
 
 function stored(): ThemePreference {
+  if (import.meta.server) return DEFAULT
   const value = localStorage.getItem(KEY) as ThemePreference | null
   return value && PREFERENCES.includes(value) ? value : DEFAULT
 }
 
 function systemTheme(): Theme {
+  if (import.meta.server) return 'dark'
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 

@@ -21,6 +21,7 @@ export function isOlder(a: string, b: string): boolean {
 
 /** Version offered by this site, told in the page itself; empty when there is none. */
 export function offeredApp(): string {
+  if (import.meta.server) return ''
   const v = document.querySelector<HTMLMetaElement>('meta[name="mt-app"]')?.content ?? ''
   return /^\d/.test(v) ? v : ''
 }

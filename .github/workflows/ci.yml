@@ -127,7 +127,7 @@ jobs:
       - run: node deploy/web/test.mjs mangytoons-reader:test
 
   e2e:
-    name: End-to-end and accessibility (${{ matrix.shard }}/3)
+    name: End-to-end and accessibility${{ matrix.pages == 'drawn' && ', drawn pages' || '' }} (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     needs: [rust, web]
     timeout-minutes: 30
@@ -137,6 +137,11 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
+        # app: the static site; drawn: the web image, with the server that draws
+        # the public pages (docs/decisions/0009)
+        pages: [app, drawn]
+    env:
+      E2E_READER_URL: ${{ matrix.pages == 'drawn' && 'http://localhost:8080' || 'http://localhost:3000' }}
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
@@ -170,22 +175,37 @@ jobs:
           # the load smoke test (rate limiting has its own integration tests)
           # TRUST_PROXY: accounts created by the test helpers come from addresses
           # of their own (e2e/helpers.ts), since the sign-in limits are per IP
-          RATE_LIMIT_PER_MINUTE=0 TRUST_PROXY=true nohup ./target/debug/api serve > api.log 2>&1 &
+          READER_PUBLIC_URL="$E2E_READER_URL" CORS_ALLOWED_ORIGINS="$E2E_READER_URL,http://localhost:3001,https://localhost" \
+            RATE_LIMIT_PER_MINUTE=0 TRUST_PROXY=true nohup ./target/debug/api serve > api.log 2>&1 &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/ready && break; sleep 1; done
       - name: Build and serve the frontends
         env:
           # include the design system gallery (/_ui) for the axe and visual tests
           NUXT_UI_GALLERY: '1'
         run: |
-          for app in reader-web admin-web; do (cd apps/$app && npm ci && npm run generate); done
+          for app in ${{ matrix.pages == 'app' && 'reader-web' || '' }} admin-web; do (cd apps/$app && npm ci && npm run generate); done
           # once before the two start, which would download it at the same time
           npx --yes serve@14 --version
-          nohup npx --yes serve@14 -s -l 3000 apps/reader-web/.output/public > reader.log 2>&1 &
+          if [ "${{ matrix.pages }}" = app ]; then
+            nohup npx --yes serve@14 -s -l 3000 apps/reader-web/.output/public > reader.log 2>&1 &
+          else
+            docker build -f deploy/web/Dockerfile --build-arg APP=reader-web -t mangytoons-reader:test .
+            image="--network host --read-only --tmpfs /tmp -e API_INTERNAL_URL=http://127.0.0.1:8787"
+            # the tests change things and look at once: no page is kept
+            docker run -d --name pages $image -e PAGES_KEEP_SECONDS=0 --entrypoint mangytoons-pages mangytoons-reader:test
+            docker run -d --name reader $image -e API_URL=http://localhost:8787/graphql -e MEDIA_ORIGIN=http://127.0.0.1:59000 \
+              -e PAGES_URL=http://127.0.0.1:3000 -e ADSENSE_CLIENT=ca-pub-1234567890123456 mangytoons-reader:test
+          fi
           nohup npx --yes serve@14 -s -l 3001 apps/admin-web/.output/public > admin.log 2>&1 &
-          for port in 3000 3001; do
+          for port in "${E2E_READER_URL##*:}" 3001; do
             for i in $(seq 1 90); do curl -fs http://localhost:$port > /dev/null && break; sleep 1; done
             curl -fsS http://localhost:$port > /dev/null || { cat reader.log admin.log; exit 1; }
           done
+          if [ "${{ matrix.pages }}" = drawn ]; then
+            # otherwise the app would be tested again, without anyone noticing
+            for i in $(seq 1 30); do curl -fsSI "$E2E_READER_URL/" | grep -qi '^x-mt-page: drawn' && break; sleep 1; done
+            curl -fsSI "$E2E_READER_URL/" | grep -i '^x-mt-page: drawn' || { docker logs pages; docker logs reader; exit 1; }
+          fi
       - name: Run Playwright
         working-directory: e2e
         env:
@@ -197,17 +217,17 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test --shard=${{ matrix.shard }}/3
       - name: Visual regression (Playwright container, recorded data)
-        if: matrix.shard == 3
+        if: matrix.shard == 3 && matrix.pages == 'app'
         run: bash e2e/scripts/visual.sh
       - name: Smoke load test (catalog)
-        if: matrix.shard == 3
+        if: matrix.shard == 3 && matrix.pages == 'app'
         run: node scripts/load-test.mjs --scenario catalog --concurrency 8 --duration 10
       - if: failure()
         run: tail -n 200 api.log || true
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.pages }}-${{ matrix.shard }}
           path: e2e/playwright-report
           retention-days: 7
       - uses: actions/upload-artifact@v4
