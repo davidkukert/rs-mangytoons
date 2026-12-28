@@ -5,7 +5,15 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.12.3] - 2026-12-28
+
+Páginas prontas mais rápidas e dois consertos visuais. Sem migrações nem configuração obrigatória. O aplicativo
+continua na 0.12.0: nada muda para quem o usa.
+
 - **Aviso já fechado:** em aparelho lento, ele ainda aparecia por um instante ao abrir as páginas prontas.
+- **Capas mais cedo nas páginas prontas:** a página vai comprimida até o proxy, os estilos não são mais baixados em
+  dobro, e as capas não são baixadas de novo na primeira visita.
+- **Cor do título em "Entrar":** ficava errada para quem chegava ali a partir de uma página pronta.
 
 ## [0.12.2] - 2026-12-28
 
@@ -896,7 +904,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.12.2...HEAD
+[Não publicado]: ../../compare/v0.12.3...HEAD
+[0.12.3]: ../../compare/v0.12.2...v0.12.3
 [0.12.2]: ../../compare/v0.12.1...v0.12.2
 [0.12.1]: ../../compare/v0.12.0...v0.12.1
 [0.12.0]: ../../compare/v0.11.0...v0.12.0

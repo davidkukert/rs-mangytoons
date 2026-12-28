@@ -39,6 +39,8 @@ test.describe('installable reader (PWA)', () => {
     await page.reload()
     await expect(page.getByRole('link', { name: /Mangytoons/ }).first()).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible()
+    // with its styles: a page drawn by the server doesn't need these files, and still keeps them
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--surface-2'))).not.toBe('')
     await context.setOffline(false)
   })
 })
