@@ -84,6 +84,16 @@ async fn an_ad_is_created_changed_paused_and_deleted(pool: PgPool) {
     assert_eq!(r["saveAd"]["image"]["width"], 728);
     assert_eq!(r["saveAd"]["mobileImage"], Value::Null);
     assert_eq!(count(&pool, gone).await, 2);
+    // the collection never takes an image still in use, whatever its mark says
+    sqlx::query("UPDATE media SET deleted_at = now() - interval '30 days'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(app.app.collect_media_garbage(7).await.unwrap(), 2);
+    sqlx::query("UPDATE media SET deleted_at = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
 
     // paused stays paused when changed
     let pause =
@@ -112,7 +122,7 @@ async fn an_ad_is_created_changed_paused_and_deleted(pool: PgPool) {
         error_code(&app.as_user(&admin, del, json!({ "id": id })).await),
         "NOT_FOUND"
     );
-    assert_eq!(count(&pool, gone).await, 3);
+    assert_eq!(count(&pool, gone).await, 1); // the other two were collected
     let logged: Vec<String> =
         sqlx::query_scalar("SELECT action FROM audit_logs WHERE entity_type = 'ad' ORDER BY id")
             .fetch_all(&pool)

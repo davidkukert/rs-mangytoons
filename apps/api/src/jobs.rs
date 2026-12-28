@@ -11,6 +11,7 @@ const DELIVER_EVERY: Duration = Duration::from_secs(10);
 const BILLING_EVERY: Duration = Duration::from_secs(30);
 const COPIES_EVERY: Duration = Duration::from_secs(5);
 const CLEAN_EVERY: Duration = Duration::from_secs(60 * 60);
+const COLLECT_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Deletes old notifications and access records every [`CLEAN_EVERY`], until the sender side of
 /// `stop` is dropped.
@@ -29,6 +30,33 @@ pub async fn clean_notifications(state: AppState, mut stop: watch::Receiver<()>)
         }
         if let Err(e) = state.app.forget_old_access().await {
             tracing::error!(error = %e, "could not delete old access records");
+        }
+    }
+}
+
+/// Deletes from the storage the images erased more than `media_gc_days` ago, every
+/// [`COLLECT_EVERY`] and right away, until the sender side of `stop` is dropped.
+pub async fn collect_media(state: AppState, mut stop: watch::Receiver<()>) {
+    let days = state.config.media_gc_days;
+    if days == 0 {
+        return;
+    }
+    let mut tick = tokio::time::interval(COLLECT_EVERY);
+    tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            _ = stop.changed() => return,
+            _ = tick.tick() => {}
+        }
+        // can stop halfway: what is left goes in the next run
+        let run = tokio::select! {
+            _ = stop.changed() => return,
+            run = state.app.collect_media_garbage(days) => run,
+        };
+        match run {
+            Ok(0) => {}
+            Ok(removed) => tracing::info!(removed, days, "media garbage collected"),
+            Err(e) => tracing::error!(error = %e, "could not collect the erased media"),
         }
     }
 }

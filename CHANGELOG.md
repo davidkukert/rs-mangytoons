@@ -16,6 +16,13 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
   pesados. A conversão para WebP ficou mais rápida (um lote grande caiu de 26 para 16 segundos no teste) e, se ainda
   assim demorar demais, o painel divide o lote sozinho.
 - **Aplicativo:** nenhuma janela nem outro aplicativo abre sem um toque.
+- **Backups bem menores:** cada backup continua completo, mas as imagens que já estavam no anterior não
+  ocupam espaço de novo. 14 backups passam a ocupar mais ou menos uma cópia das imagens. Os antigos
+  continuam restaurando.
+- **Imagens apagadas saem do servidor sozinhas** 7 dias depois, uma vez por dia. Antes, só rodando
+  `media-gc`. Configuração nova e opcional: `MEDIA_GC_DAYS` (`0` desliga). A primeira limpeza acontece
+  quando a API sobe.
+- `offsite.sh fetch` de um backup que não é o mais novo traz também as imagens apagadas depois dele.
 
 ## [0.11.0] - 2026-12-24
 

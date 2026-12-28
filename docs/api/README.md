@@ -218,9 +218,9 @@ usuários autenticados com `media.upload` (senão `403 FORBIDDEN` antes de ler o
 - Arquivo ou requisição acima do limite: HTTP 413 `PAYLOAD_TOO_LARGE`.
 - Chaves no storage: `works/<obra>/chapters/<capítulo>/<mídia>.<ext>` e
   `works/<obra>/cover/<mídia>.<ext>`; o banco guarda tamanho, dimensões e SHA-256.
-- Páginas/capas removidas são marcadas como excluídas; `api media-gc [DIAS]` apaga do
-  storage as mídias excluídas há mais de `DIAS` (padrão 7) e não referenciadas,
-  junto com as cópias reduzidas.
+- Páginas/capas removidas são marcadas como excluídas. Uma vez por dia, a API apaga do
+  storage as excluídas há mais de `MEDIA_GC_DAYS` dias (padrão 7; `0` desliga) e não
+  referenciadas, junto com as cópias reduzidas. `api media-gc [DIAS]` faz o mesmo na hora.
 - Capas ganham cópias JPEG reduzidas no envio (160, 320 e 640 px de largura, só as
   menores que o original), em `works/<obra>/cover/<mídia>-w<largura>.jpg`.
   `Image.variants { url width height }` as lista; use com
