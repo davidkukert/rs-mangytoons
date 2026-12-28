@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.12.0] - 2026-12-28
+
+Imagens em WebP e anúncios da A-ADS, que saem desligados. Uma migração aditiva, sem configuração
+obrigatória.
+
 - **Anúncios da A-ADS** no site e no aplicativo, desligados até alguém ligar em "Anúncios". São só
   banners, num quadro de outro endereço que não alcança a conta de quem lê, no início, no catálogo, na
   página da obra e no fim do capítulo. Aparecem só para quem aceita e diz ter 18 anos ou mais. Antes de
@@ -853,7 +858,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.11.0...HEAD
+[Não publicado]: ../../compare/v0.12.0...HEAD
+[0.12.0]: ../../compare/v0.11.0...v0.12.0
 [0.11.0]: ../../compare/v0.10.1...v0.11.0
 [0.10.1]: ../../compare/v0.10.0...v0.10.1
 [0.10.0]: ../../compare/v0.9.0...v0.10.0

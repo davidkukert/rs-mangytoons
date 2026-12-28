@@ -176,8 +176,7 @@ impl AdMutation {
         Ok(n.gql()?.into())
     }
 
-    /// Places left out only have own ads. The reader must also have the address
-    /// of the frame (`ADS_DOMAIN`).
+    /// Places left out only have own ads.
     async fn save_aads(&self, ctx: &Context<'_>, input: Aads) -> GqlResult<Aads> {
         let n = ctx.app().save_aads(ctx.actor(), input.into()).await;
         Ok(n.gql()?.into())
