@@ -8,6 +8,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - **As páginas já prontas não pulam mais ao abrir:** o aviso da equipe e o botão "Começar a ler" chegam com a
   página, e a fonte de espera ocupa o mesmo espaço da definitiva.
 - **Primeira imagem mais cedo:** os estilos dessas páginas vêm dentro delas, sem esperar por outros arquivos.
+- **Alertas do servidor no Telegram:** `deploy/scripts/alerts.sh`, pelo cron, avisa quando o site, um serviço, o
+  disco, a memória ou o backup têm problema, e quando voltam ao normal. Sem contêiner novo e sem dados de leitores.
+  Só funciona depois de configurado: veja [`docs/operations/deploy.md`](docs/operations/deploy.md).
 
 ## [0.12.1] - 2026-12-28
 
