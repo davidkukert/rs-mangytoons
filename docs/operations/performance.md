@@ -80,6 +80,29 @@ Por isso as páginas usam WebP. Um capítulo de 20 páginas cai de 3,4 MB para 2
 de tela densa; o ganho vem nas mais largas que 1080 px. Aqui as cópias ocupam 59% a mais no
 armazenamento; uma cópia de 540 px foi descartada, porque quase nenhuma tela a usaria.
 
+## Conversão das imagens enviadas
+
+Medida em dezembro de 2026 num processador de servidor de 2,1 GHz, em modo release, com páginas
+**geradas** (degradês, traços e ruído), porque o repositório não tem páginas reais. As imagens são
+convertidas uma de cada vez, com qualidade 90. O "esforço" é o `method` da libwebp: 4 é o padrão dela e
+2 é o que a API usa (`CONVERT_EFFORT`).
+
+| Página | Esforço 4 | Esforço 2 | Peso, de 4 para 2 | PSNR, de 4 para 2 |
+|--------|----------:|----------:|------------------:|------------------:|
+| 800 × 10 000, colorida | 1,09 s | 0,56 s | −1% | 32,2 → 32,1 dB |
+| 1600 × 16 000, colorida | 10,8 s | 2,3 s | +1% | 32,5 → 32,5 dB |
+| 800 × 12 000, preto e branco | 1,47 s | 0,75 s | +7% | 47,9 → 47,1 dB |
+
+Os tempos são só da compressão; abrir um JPEG desses leva de 0,1 a 0,2 s. A VPS pode ser mais lenta: conte com
+isso ao mudar o tamanho dos lotes do painel ou `UPLOAD_CONVERT_SECS`.
+
+Envios inteiros pela API, na mesma máquina, antes e depois da mudança:
+
+| Envio | Antes | Depois |
+|-------|-------|--------|
+| 4 páginas (1,6 MB) numa conexão lenta, 45 s de envio | cortado aos 30 s (408), nada guardado | guardado, resposta em 45 s |
+| 10 páginas de 1600 × 16 000 (24 MB), envio imediato | resposta em 26,5 s | resposta em 16,2 s |
+
 ## Cache
 
 | O quê | Onde | Invalidação |

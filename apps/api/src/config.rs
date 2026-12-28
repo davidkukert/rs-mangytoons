@@ -94,6 +94,8 @@ pub struct Config {
     pub storage: StorageConfig,
     pub media_url_ttl_secs: u64,
     pub media_max_file_bytes: usize,
+    /// How long the images of one upload may take to convert.
+    pub upload_convert_secs: u64,
     pub max_upload_request_bytes: usize,
     /// Days an erased image stays in the storage before the API deletes it (0: never).
     pub media_gc_days: i32,
@@ -475,6 +477,14 @@ impl Config {
                 reason: "must be at least MEDIA_MAX_FILE_BYTES".into(),
             });
         }
+        // the proxy gives up at about 100 s, and what comes after takes some too
+        let upload_convert_secs: u64 = parse_or(src, "UPLOAD_CONVERT_SECS", 60)?;
+        if upload_convert_secs > 80 {
+            return Err(ConfigError::Invalid {
+                name: "UPLOAD_CONVERT_SECS",
+                reason: "must be between 0 and 80".into(),
+            });
+        }
 
         let media_gc_days: i32 = parse_or(src, "MEDIA_GC_DAYS", 7)?;
         if !(0..=3650).contains(&media_gc_days) {
@@ -502,6 +512,7 @@ impl Config {
             storage,
             media_url_ttl_secs,
             media_max_file_bytes,
+            upload_convert_secs,
             max_upload_request_bytes,
             media_gc_days,
             app_env,

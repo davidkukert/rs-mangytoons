@@ -151,6 +151,7 @@ pub async fn build_state_with(
         reader_public_url: config.reader_public_url.clone(),
         media_url_ttl: Duration::from_secs(config.media_url_ttl_secs),
         media_max_file_bytes: config.media_max_file_bytes,
+        upload_convert_time: Duration::from_secs(config.upload_convert_secs),
         two_factor_key,
         ..Default::default()
     };

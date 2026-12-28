@@ -29,6 +29,7 @@ fn clone_err(e: &AppError) -> AppError {
         AppError::RateLimited { retry_after_secs } => AppError::RateLimited {
             retry_after_secs: *retry_after_secs,
         },
+        AppError::UploadTooSlow => AppError::UploadTooSlow,
         AppError::Internal(m) => AppError::Internal(m.clone()),
     }
 }

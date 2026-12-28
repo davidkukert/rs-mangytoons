@@ -1,9 +1,14 @@
 //! GraphQL HTTP endpoint: builds the per-request actor, executes the
 //! operation and normalizes error extensions.
 
-use std::{net::SocketAddr, time::Instant};
+use std::{
+    future::Future,
+    net::SocketAddr,
+    time::{Duration, Instant},
+};
 
 use application::{auth::TokenProblem, Actor};
+use async_graphql::futures_util::StreamExt;
 use async_graphql::http::MultipartOptions;
 use async_graphql::{
     http::GraphiQLSource, ErrorExtensionValues, Response as GqlResponse, ServerError,
@@ -16,7 +21,20 @@ use axum::{
 };
 use domain::Permission;
 
-use crate::{http::REQUEST_ID_HEADER, state::AppState};
+use crate::{
+    http::{REQUEST_ID_HEADER, REQUEST_TIMEOUT},
+    state::AppState,
+};
+
+/// An upload is given up when nothing arrives for this long, never for being
+/// slow: only who may upload gets that far.
+const UPLOAD_STALLED: Duration = Duration::from_secs(60);
+/// The whole body of an upload, however steadily it trickles in.
+const UPLOAD_RECEIVED: Duration = Duration::from_secs(30 * 60);
+/// From the last byte of an upload to the answer. Proxies give up at 100 s
+/// (Cloudflare), so ours has to come first. The conversion of the images stops
+/// well before: see `UPLOAD_CONVERT_SECS`.
+const UPLOAD_ANSWERED: Duration = Duration::from_secs(95);
 
 pub async fn graphiql(State(state): State<AppState>) -> Response {
     if !state.config.graphql_introspection {
@@ -35,6 +53,42 @@ pub async fn graphiql(State(state): State<AppState>) -> Response {
 }
 
 pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
+    let request_id = header_str(req.headers(), REQUEST_ID_HEADER.as_str()).map(str::to_owned);
+    if is_multipart(req.headers()) {
+        // each step has its own limit
+        return answer(state, req).await;
+    }
+    within(REQUEST_TIMEOUT, request_id.as_deref(), answer(state, req))
+        .await
+        .unwrap_or_else(|timed_out| timed_out)
+}
+
+fn is_multipart(headers: &HeaderMap) -> bool {
+    header_str(headers, header::CONTENT_TYPE.as_str())
+        .is_some_and(|c| c.starts_with("multipart/form-data"))
+}
+
+/// The result of `work`, or the answer to a request that took too long.
+async fn within<T>(
+    limit: Duration,
+    request_id: Option<&str>,
+    work: impl Future<Output = T>,
+) -> Result<T, Response> {
+    tokio::time::timeout(limit, work)
+        .await
+        .map_err(|_| timed_out(request_id))
+}
+
+fn timed_out(request_id: Option<&str>) -> Response {
+    error_response(
+        StatusCode::REQUEST_TIMEOUT,
+        "TIMEOUT",
+        "the request took too long",
+        request_id,
+    )
+}
+
+async fn answer(state: AppState, req: Request) -> Response {
     let started = Instant::now();
     let headers = req.headers().clone();
     let request_id = header_str(&headers, REQUEST_ID_HEADER.as_str()).map(str::to_owned);
@@ -81,7 +135,15 @@ pub async fn graphql(State(state): State<AppState>, req: Request) -> Response {
         .unwrap_or_else(|| "anonymous".into());
     let gql_request = graphql::prepare_request(&state.app, gql_request, actor);
 
-    let mut response = state.schema.execute(gql_request).await;
+    let run = state.schema.execute(gql_request);
+    let mut response = if is_multipart(&headers) {
+        match within(UPLOAD_ANSWERED, request_id.as_deref(), run).await {
+            Ok(r) => r,
+            Err(resp) => return resp,
+        }
+    } else {
+        run.await
+    };
     normalize_errors(&mut response, request_id.as_deref());
     state.metrics.record_graphql(response.errors.len());
 
@@ -136,9 +198,7 @@ async fn read_request(
     req: Request,
 ) -> Result<async_graphql::Request, Response> {
     let content_type = header_str(headers, header::CONTENT_TYPE.as_str()).map(str::to_owned);
-    let multipart = content_type
-        .as_deref()
-        .is_some_and(|c| c.starts_with("multipart/form-data"));
+    let multipart = is_multipart(headers);
     let request_id = header_str(headers, REQUEST_ID_HEADER.as_str());
     if multipart && !actor.has(Permission::MediaUpload) && actor.groups.is_empty() {
         return Err(error_response(
@@ -154,9 +214,11 @@ async fn read_request(
     } else {
         crate::http::MAX_JSON_BODY_BYTES
     };
-    let bytes = match axum::body::to_bytes(req.into_body(), limit).await {
+    let received = read_body(req.into_body(), limit, UPLOAD_STALLED);
+    let bytes = match within(UPLOAD_RECEIVED, request_id, received).await? {
         Ok(b) => b,
-        Err(_) => {
+        Err(BodyProblem::Stalled) => return Err(timed_out(request_id)),
+        Err(BodyProblem::Unusable) => {
             return Err(error_response(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 "PAYLOAD_TOO_LARGE",
@@ -170,7 +232,7 @@ async fn read_request(
         .max_num_files(200);
     async_graphql::http::receive_body(
         content_type,
-        async_graphql::futures_util::io::Cursor::new(bytes.to_vec()),
+        async_graphql::futures_util::io::Cursor::new(bytes),
         opts,
     )
     .await
@@ -183,6 +245,34 @@ async fn read_request(
         };
         error_response(status, code, &e.to_string(), request_id)
     })
+}
+
+#[derive(Debug, PartialEq)]
+enum BodyProblem {
+    /// Nothing arrived for too long.
+    Stalled,
+    /// Over the limit, or cut.
+    Unusable,
+}
+
+async fn read_body(
+    body: axum::body::Body,
+    limit: usize,
+    stalled: Duration,
+) -> Result<Vec<u8>, BodyProblem> {
+    let mut chunks = body.into_data_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = tokio::time::timeout(stalled, chunks.next())
+        .await
+        .map_err(|_| BodyProblem::Stalled)?
+    {
+        let chunk = chunk.map_err(|_| BodyProblem::Unusable)?;
+        if bytes.len() + chunk.len() > limit {
+            return Err(BodyProblem::Unusable);
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }
 
 fn error_response(
@@ -264,4 +354,42 @@ pub fn client_ip(
         }
     }
     peer.map(|p| p.ip().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_graphql::futures_util::stream;
+    use axum::body::{Body, Bytes};
+
+    const STALLED: Duration = Duration::from_millis(300);
+
+    /// Four pieces of ten bytes, `gap` apart.
+    fn slow_body(gap: Duration) -> Body {
+        Body::from_stream(stream::unfold(0, move |sent| async move {
+            if sent == 4 {
+                return None;
+            }
+            tokio::time::sleep(gap).await;
+            Some((
+                Ok::<_, std::io::Error>(Bytes::from_static(&[7; 10])),
+                sent + 1,
+            ))
+        }))
+    }
+
+    #[tokio::test]
+    async fn a_slow_body_is_read_to_the_end_and_a_stalled_one_is_not() {
+        // longer in all than it may stand still
+        let slow = slow_body(STALLED / 3);
+        assert_eq!(read_body(slow, 40, STALLED).await, Ok(vec![7; 40]));
+        assert_eq!(
+            read_body(slow_body(STALLED * 3), 40, STALLED).await,
+            Err(BodyProblem::Stalled)
+        );
+        assert_eq!(
+            read_body(slow_body(Duration::ZERO), 39, STALLED).await,
+            Err(BodyProblem::Unusable)
+        );
+    }
 }

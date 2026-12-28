@@ -17,6 +17,9 @@ configuração obrigatória. **Faça um backup antes de atualizar:** a API passa
 - **Imagens em WebP:** páginas, capas, logos e anúncios enviados são convertidos para WebP, e o arquivo
   original não fica no site. Páginas e capas também podem ser AVIF, TIFF e BMP. As imagens já publicadas não
   mudam. Continuam como vieram as animadas, as altas demais para WebP e as que ficariam mais pesadas.
+- **Envio de páginas:** a API não corta mais o envio aos 30 segundos, o que atingia conexões lentas e lotes
+  pesados. A conversão para WebP ficou mais rápida (um lote grande caiu de 26 para 16 segundos no teste) e, se ainda
+  assim demorar demais, o painel divide o lote sozinho.
 - **Aplicativo:** nenhuma janela nem outro aplicativo abre sem um toque.
 - **Backups bem menores:** cada backup continua completo, mas as imagens que já estavam no anterior não
   ocupam espaço de novo. 14 backups passam a ocupar mais ou menos uma cópia das imagens. Os antigos

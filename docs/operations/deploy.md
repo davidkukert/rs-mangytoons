@@ -292,7 +292,8 @@ São três migrações aditivas: cópias das páginas, busca tolerante (usa a ex
 versão mínima do aplicativo. O Compose do leitor passa a montar a pasta `APP_DIR` (`./app`), onde
 fica o aplicativo Android a oferecer. Vazia, nada muda no site.
 
-A 0.12 traz uma migração aditiva. Atualize a API antes ou junto dos frontends; o aplicativo 0.11.0 já
+A 0.12 traz uma migração aditiva. Atualize a API e os frontends juntos: o painel novo divide o envio de páginas
+quando a API avisa que ele demorou demais. O aplicativo 0.11.0 já
 instalado continua funcionando.
 
 - **Imagens apagadas:** ao subir, a API apaga de vez do storage as excluídas há mais de 7 dias. **Faça o backup
@@ -304,7 +305,8 @@ instalado continua funcionando.
 - **Privacidade e termos:** se os textos do site foram editados no painel, eles continuam como estão. Antes de
   ligar a A-ADS, copie do texto original a parte "Anúncios da A-ADS" e a mudança em "Sites e links externos".
 - **Imagens em WebP:** só as enviadas a partir de agora mudam, e o original não fica guardado. A conversão usa
-  bastante processador durante o envio, uma imagem por vez.
+  bastante processador durante o envio, uma imagem por vez, e pode levar até `UPLOAD_CONVERT_SECS` (opcional,
+  padrão 60) por pedido.
 
 Num rollback para a 0.11, as imagens convertidas continuam abrindo, e a configuração da A-ADS fica guardada e
 volta com a 0.12. As imagens que a limpeza apagou só voltam do backup.
