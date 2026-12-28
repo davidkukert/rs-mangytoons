@@ -295,6 +295,10 @@ fica o aplicativo Android a oferecer. Vazia, nada muda no site.
 A 0.12 traz uma migração aditiva. Atualize a API antes ou junto dos frontends; o aplicativo 0.11.0 já
 instalado continua funcionando.
 
+- **Imagens apagadas:** ao subir, a API apaga de vez do storage as excluídas há mais de 7 dias. **Faça o backup
+  antes.** Para não apagar nada, ponha `MEDIA_GC_DAYS=0` em `api.env` antes de atualizar.
+- **Backups:** o script novo vem com a pasta `deploy/`, não com as imagens. Confira se o disco dos backups aceita
+  *hard links* ("Backups", abaixo).
 - **Anúncios da A-ADS:** saem desligados, no site e no aplicativo. Não ligue antes de seguir
   [`ads.md`](ads.md).
 - **Privacidade e termos:** se os textos do site foram editados no painel, eles continuam como estão. Antes de
@@ -303,7 +307,7 @@ instalado continua funcionando.
   bastante processador durante o envio, uma imagem por vez.
 
 Num rollback para a 0.11, as imagens convertidas continuam abrindo, e a configuração da A-ADS fica guardada e
-volta com a 0.12.
+volta com a 0.12. As imagens que a limpeza apagou só voltam do backup.
 
 A 0.11 traz cinco migrações aditivas e nenhuma variável de ambiente nova. Atualize a API antes ou
 junto dos frontends; o aplicativo 0.10.1 já instalado continua funcionando, sem as páginas dos grupos.
@@ -386,7 +390,7 @@ Se algo falhar, a saída de erro é diferente de zero. O script não imprime seg
 | O quê | Como | Frequência sugerida |
 |-------|------|---------------------|
 | Banco | `pg_dump` em formato custom (`database.dump`), verificado com `pg_restore --list` | diária, e antes de todo deploy |
-| Mídia | cópia completa do bucket para `media/` (`rclone`, transferida por `tar` sem *bind mounts*) | diária |
+| Mídia | cópia completa do bucket em `media/`; só as imagens novas são baixadas e ocupam espaço | diária |
 | Integridade | `SHA256SUMS` de todos os arquivos | a cada backup |
 
 ```bash
@@ -405,21 +409,34 @@ deploy/scripts/offsite.sh fetch /srv/volta                  # traz o mais novo d
 deploy/scripts/restore-test.sh /srv/volta                   # e prova que ele restaura
 ```
 
-Guarda 30 dias (`OFFSITE_KEEP`). Imagens apagadas do site vão para `removed/` pelo mesmo tempo.
+**Espaço:** cada backup é uma pasta completa, que restaura sozinha, mas uma imagem que já estava no
+anterior é um *hard link* para ela. Guardar 14 backups ocupa mais ou menos uma cópia das imagens, mais
+as que foram apagadas nesse período. Os arquivos do anterior são conferidos por MD5 com o bucket, e um
+que tenha se estragado é baixado de novo. Para isso:
+
+- a pasta precisa estar num disco com *hard links* (ext4, xfs, btrfs); sem eles, cada backup volta a
+  ocupar uma cópia inteira, e o script avisa;
+- não edite arquivos dentro de um backup, porque os outros usam o mesmo arquivo. Apagar um backup
+  inteiro é seguro;
+- ao copiar a pasta para outra máquina, use `rsync -aH`, que preserva os links;
+- os backups feitos até a 0.11 são cópias inteiras e saem conforme a retenção. Para liberar o espaço
+  antes, rode uma vez `BACKUP_KEEP=3 deploy/scripts/backup.sh …`, que apaga os mais antigos.
+
+A cópia externa guarda 30 dias (`OFFSITE_KEEP`). Imagens apagadas do site vão para `removed/` pelo mesmo tempo.
 O bucket não recebe `deploy/.env` nem `deploy/api.env`: guarde-os à parte.
 
 - Os scripts leem `deploy/api.env` e funcionam tanto com serviços gerenciados
   quanto com os auto-hospedados (entram na rede da stack quando ela existe).
   Precisam apenas de `bash`, Docker, `tar`, `sha256sum` e `openssl` no host.
-- Para buckets grandes, prefira a replicação ou o versionamento do provedor (ou
-  `rclone sync` para um destino persistente) em vez de cópias completas diárias.
 - Copie os backups para **fora do host**, por exemplo um bucket em outra região,
   com retenção e versionamento.
 - Com banco gerenciado, mantenha também o PITR do provedor. O `pg_dump` serve como
   cópia lógica independente.
 - Os objetos de mídia são imutáveis: cada envio gera uma chave nova. Um bucket com
-  versionamento já protege contra exclusões acidentais. O `media-gc` só apaga
-  mídias excluídas há mais de N dias.
+  versionamento já protege contra exclusões acidentais. A API apaga
+  sozinha do storage, uma vez por dia e ao iniciar, as imagens excluídas há mais de
+  `MEDIA_GC_DAYS` dias (padrão 7; `0` desliga). As de obras na lixeira não contam: só
+  as removidas de vez. `docker compose run --rm migrate media-gc [DIAS]` faz o mesmo na hora.
 
 ### Teste de restauração
 

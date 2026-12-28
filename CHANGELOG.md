@@ -7,8 +7,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [0.12.0] - 2026-12-28
 
-Imagens em WebP e anúncios da A-ADS, que saem desligados. Uma migração aditiva, sem configuração
-obrigatória.
+Imagens em WebP, backups menores e anúncios da A-ADS, que saem desligados. Uma migração aditiva, sem
+configuração obrigatória. **Faça um backup antes de atualizar:** a API passa a apagar imagens de vez.
 
 - **Anúncios da A-ADS** no site e no aplicativo, desligados até alguém ligar em "Anúncios". São só
   banners, num quadro de outro endereço que não alcança a conta de quem lê, no início, no catálogo, na
@@ -18,6 +18,13 @@ obrigatória.
   original não fica no site. Páginas e capas também podem ser AVIF, TIFF e BMP. As imagens já publicadas não
   mudam. Continuam como vieram as animadas, as altas demais para WebP e as que ficariam mais pesadas.
 - **Aplicativo:** nenhuma janela nem outro aplicativo abre sem um toque.
+- **Backups bem menores:** cada backup continua completo, mas as imagens que já estavam no anterior não
+  ocupam espaço de novo. 14 backups passam a ocupar mais ou menos uma cópia das imagens. Os antigos
+  continuam restaurando.
+- **Imagens apagadas saem do servidor sozinhas** 7 dias depois, uma vez por dia. Antes, só rodando
+  `media-gc`. Configuração nova e opcional: `MEDIA_GC_DAYS` (`0` desliga). A primeira limpeza acontece
+  quando a API sobe.
+- `offsite.sh fetch` de um backup que não é o mais novo traz também as imagens apagadas depois dele.
 
 ## [0.11.0] - 2026-12-24
 
