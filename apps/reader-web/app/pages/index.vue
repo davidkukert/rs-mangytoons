@@ -23,7 +23,7 @@ const { data, error, pending, refresh } = useAsync(
     const [home, promo] = await Promise.all([api.request<HomeData>(HOME, { signedIn: signedIn.value }), adFor('HOME')])
     return { ...home, promo }
   },
-  { watch: [signedIn] },
+  { watch: [signedIn], key: 'home' },
 )
 
 const continueItems = computed(() =>

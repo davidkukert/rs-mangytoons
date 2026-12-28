@@ -13,8 +13,10 @@ const { adFor } = useAds()
 const { loaded } = useAdNetwork()
 const detail = useAsync(async () => {
   const [d, promo] = await Promise.all([api.request<{ work: WorkDetail | null }>(WORK_DETAIL, { slug: slug.value }), adFor('WORK', slug.value)])
+  // works for adults show nothing outside the app: the browser asks for them
+  if (import.meta.server && d.work?.contentRating === 'MATURE') throw new Error('not drawn here')
   return { ...d, promo }
-}, { watch: [slug, signedIn] })
+}, { watch: [slug, signedIn], key: `work:${slug.value}` })
 const work = computed(() => detail.data.value?.work ?? null)
 useHead(() => ({ title: work.value ? `${work.value.title} — Mangytoons` : 'Obra — Mangytoons' }))
 
@@ -29,7 +31,7 @@ let startFailed = false
 watch(work, async (w) => {
   startTarget.value = null
   resume.value = null
-  if (!w) return
+  if (!w || import.meta.server) return
   const target = resumeTarget(w.viewer?.progress)
   if (target) {
     startTarget.value = target.chapter.id

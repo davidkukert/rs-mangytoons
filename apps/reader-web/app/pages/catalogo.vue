@@ -82,13 +82,16 @@ const promoReady = adFor('CATALOG')
 
 const first = useAsync(async () => {
   const [d, ad] = await Promise.all([api.request<{ works: Connection<WorkCard> }>(CATALOG, { filter: filter.value, sort: sort.value }), promoReady])
-  promo.value = ad
-  works.value = d.works.nodes
-  total.value = d.works.totalCount
-  cursor.value = d.works.pageInfo.endCursor
-  hasMore.value = d.works.pageInfo.hasNextPage
-  return true
-}, { watch: [filter, sort] })
+  return { ad, page: d.works }
+}, { watch: [filter, sort], key: `catalog:${route.fullPath}` })
+watch(first.data, (d) => {
+  if (!d) return
+  promo.value = d.ad
+  works.value = [...d.page.nodes]
+  total.value = d.page.totalCount
+  cursor.value = d.page.pageInfo.endCursor
+  hasMore.value = d.page.pageInfo.hasNextPage
+}, { immediate: true, flush: 'sync' })
 
 const moreError = ref<unknown>(null)
 async function loadMore() {
@@ -410,6 +413,17 @@ function onFiltersButton() {
 .layout.with-sidebar {
   grid-template-columns: 17rem minmax(0, 1fr);
   align-items: start;
+}
+
+/* a page drawn by the server doesn't know the screen: on a phone, no sidebar from the start */
+@media (width < 1024px) {
+  .layout.with-sidebar {
+    grid-template-columns: none;
+  }
+
+  .layout.with-sidebar .sidebar {
+    display: none;
+  }
 }
 
 .sidebar {

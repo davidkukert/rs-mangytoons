@@ -12,11 +12,27 @@ const API_ORIGIN = API_URL.startsWith('http') ? new URL(API_URL).origin : API_UR
 const MEDIA_PRECONNECT = API_URL.startsWith('http') ? [] : [{ rel: 'preconnect' as const, href: '__MANGYTOONS_MEDIA_ORIGIN__' }]
 const THEME_BOOT = `(function(){var t='dark';try{t=localStorage.getItem('mt.theme')||t}catch(e){}if(['light','dark','sepia'].indexOf(t)!==-1)document.documentElement.dataset.theme=t;else if(t!=='system')document.documentElement.dataset.theme='dark'})()`
 
+// Prototype: with NUXT_SSR=1 the public pages leave the server already drawn, as
+// seen by who isn't signed in; everything else stays a SPA.
+const SSR = process.env.NUXT_SSR === '1'
+
 export default defineNuxtConfig({
   extends: ['../../packages/ui'],
   modules: ['@nuxt/eslint'],
   // Static SPA: the app only talks to the GraphQL API (see ADR 0005).
-  ssr: false,
+  ssr: SSR,
+  // the policy (CSP) has no 'unsafe-inline': styles stay in files
+  ...(SSR
+    ? {
+        features: { inlineStyles: false },
+        routeRules: {
+          '/**': { ssr: false },
+          '/': { ssr: true },
+          '/catalogo': { ssr: true },
+          '/obras/**': { ssr: true },
+        },
+      }
+    : {}),
   devtools: { enabled: false },
   app: {
     head: {
@@ -51,6 +67,8 @@ export default defineNuxtConfig({
   },
   css: ['~/assets/main.css'],
   runtimeConfig: {
+    // NUXT_API_INTERNAL_URL: the API from inside the server's network (SSR only)
+    apiInternalUrl: '',
     public: {
       // Overridden by NUXT_PUBLIC_API_URL
       apiUrl: 'http://localhost:8787/graphql',
@@ -66,7 +84,11 @@ export default defineNuxtConfig({
   alias: { '#web-core': webCore },
   devServer: { port: 3000 },
   compatibilityDate: '2026-12-01',
-  nitro: process.env.NITRO_OUTPUT_DIR ? { output: { dir: process.env.NITRO_OUTPUT_DIR } } : undefined,
+  nitro: {
+    ...(process.env.NITRO_OUTPUT_DIR ? { output: { dir: process.env.NITRO_OUTPUT_DIR } } : {}),
+    // the SPA of every other page, and of these when the server of pages fails
+    ...(SSR ? { prerender: { routes: ['/200.html'], crawlLinks: false } } : {}),
+  },
   vite: { server: { fs: { allow: [webCore] } } },
   typescript: { strict: true },
   eslint: {

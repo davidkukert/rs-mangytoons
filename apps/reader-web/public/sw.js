@@ -64,12 +64,14 @@ async function staleWhileRevalidate(request, event) {
   return refresh
 }
 
-async function networkFirstPage(request) {
+async function networkFirstPage(request, event) {
   try {
     const response = await fetch(request)
     if (response.ok) {
-      const cache = await caches.open(SHELL)
-      await cache.put(SHELL_KEY, response.clone())
+      // not the page itself: it may have been drawn by the server, for one address
+      event.waitUntil(fetch('/200.html').then(async (shell) => {
+        if (shell.ok) await (await caches.open(SHELL)).put(SHELL_KEY, shell)
+      }).catch(() => undefined))
     }
     return response
   }
@@ -88,7 +90,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return // API and signed media: untouched
   if (url.pathname.startsWith('/app/')) return // the Android app to download
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirstPage(request))
+    event.respondWith(networkFirstPage(request, event))
   }
   else if (url.pathname.startsWith('/_nuxt/')) {
     event.respondWith(cacheFirst(request))

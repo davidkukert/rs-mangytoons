@@ -4,6 +4,9 @@ const { signedIn } = useSession()
 const { parts } = useSiteParts()
 const { choice, offered, asking } = useAdNetwork()
 const app = !isApp() && offeredApp()
+// only this browser knows it, not the server that may have drawn the page
+const here = ref(false)
+onMounted(() => (here.value = true))
 const year = new Date().getFullYear()
 </script>
 
@@ -33,7 +36,7 @@ const year = new Date().getFullYear()
           to="/grupos"
         >Grupos de tradução</NuxtLink>
         <NuxtLink
-          v-if="app"
+          v-if="here && app"
           to="/aplicativo"
         >Aplicativo Android</NuxtLink>
       </nav>
@@ -74,7 +77,7 @@ const year = new Date().getFullYear()
         <NuxtLink to="/direitos-autorais">Direitos autorais</NuxtLink>
         <NuxtLink to="/termos#contato">Contato e denúncias</NuxtLink>
         <button
-          v-if="choice || offered"
+          v-if="here && (choice || offered)"
           type="button"
           class="btn btn-link"
           @click="asking = true"

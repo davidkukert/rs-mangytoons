@@ -38,6 +38,13 @@ case "$API_INTERNAL_URL" in
   *[!A-Za-z0-9.:/_-]*) echo "API_INTERNAL_URL contains invalid characters" >&2; exit 1 ;;
 esac
 
+# Address of the server that draws the public pages (prototype, optional):
+# without it, or when it fails, those pages are the SPA like the others
+SSR_URL="${SSR_URL:-}"
+case "$SSR_URL" in
+  *[!A-Za-z0-9.:/_-]*) echo "SSR_URL contains invalid characters" >&2; exit 1 ;;
+esac
+
 # The image is read-only at run time: work on a copy in /tmp (tmpfs).
 html=/tmp/site
 rm -rf "$html" && cp -r /usr/share/nginx/html "$html"
@@ -140,6 +147,10 @@ if [ -n "$API_INTERNAL_URL" ]; then
   tags=$(grep -oE '<title>[^<]*</title>|<meta name="description"[^>]*>' "$html/200.html" | tr -d '\n')
   printf '%s' "$tags" > /tmp/nginx/head.html
   find "$html" -name '*.html' -exec sed -i -E 's#<meta name="description"[^>]*>##; s#<title>[^<]*</title>#<!--\# include virtual="/__head" -->#' {} +
+  # prototype: the first screen, where the page has room for it
+  if [ -n "${FIRST_SCREEN:-}" ]; then
+    find "$html" -name '*.html' -exec sed -i 's#<div class="spa-first"></div>#<div class="spa-first container"><!--\# include virtual="/__first" --></div>#' {} +
+  fi
   echo "ssi on; ssi_silent_errors on;" >> /tmp/nginx/html.inc
   dns=$(awk '/^nameserver/ { print ($2 ~ /:/) ? "[" $2 "]" : $2; exit }' /etc/resolv.conf)
   mkdir -p /tmp/nginx/cache
@@ -164,6 +175,14 @@ location = /__head {
     proxy_intercept_errors on;
     error_page 400 404 408 429 500 502 503 504 =200 /__head_plain;
 }
+location = /__first {
+    internal;
+    proxy_cache_key "first \$request_uri";
+    proxy_pass \$mt_api/share/first?path=\$mt_path;
+    proxy_intercept_errors on;
+    error_page 400 404 408 429 500 502 503 504 =200 /__none;
+}
+location = /__none { internal; default_type text/html; return 200 ""; }
 location = /__head_plain { internal; default_type text/html; alias /tmp/nginx/head.html; }
 location = /sitemap.xml { proxy_cache_key sitemap; proxy_read_timeout 20s; proxy_pass \$mt_api/share/sitemap.xml; }
 location = /robots.txt { proxy_cache_key robots; proxy_pass \$mt_api/share/robots.txt; }
@@ -171,6 +190,52 @@ location ~ "^/share/covers/(?<mt_cover>[0-9a-f-]{36})\$" {
     proxy_cache_key \$mt_cover;
     proxy_read_timeout 10s;
     proxy_pass \$mt_api/share/covers/\$mt_cover;
+}
+CONF
+fi
+if [ -n "$API_INTERNAL_URL" ] && [ -n "$SSR_URL" ]; then
+  # the scripts of a drawn page have no nonce yet
+  nonce=""
+  [ -z "$ADSENSE_CLIENT" ] || nonce="__MANGYTOONS_NONCE__"
+  cat >> /tmp/nginx/policy.inc <<CONF
+proxy_cache_path /tmp/nginx/pages keys_zone=pages:2m max_size=100m inactive=10m use_temp_path=off;
+CONF
+  cat >> /tmp/nginx/share.inc <<CONF
+location ~ "^/(catalogo|obras/[^/]+)?/?\$" {
+    recursive_error_pages on;
+    # who has an account gets the SPA: there is nothing of theirs in a drawn page
+    error_page 418 = @drawn;
+    error_page 419 = @spa;
+    if (\$cookie_mt_in) { return 419; }
+    return 418;
+}
+location @spa {
+    include /tmp/nginx/security-headers.inc;
+    include /tmp/nginx/html.inc;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Mt-Page spa always;
+    rewrite ^ /200.html break;
+}
+location @drawn {
+    include /tmp/nginx/security-headers.inc;
+    include /tmp/nginx/html.inc;
+    sub_filter "<script" "<script nonce=\"${nonce:+\$mt_nonce}\"";
+    sub_filter_once off;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Mt-Page "drawn \$upstream_cache_status" always;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header X-Powered-By;
+    proxy_cache pages;
+    proxy_cache_key \$request_uri;
+    # never an old page: a chapter may have come out, or a work been taken down
+    proxy_cache_use_stale off;
+    proxy_cache_background_update off;
+    proxy_read_timeout 3s;
+    proxy_intercept_errors on;
+    recursive_error_pages on;
+    error_page 500 502 503 504 = @spa;
+    set \$mt_ssr ${SSR_URL%/};
+    proxy_pass \$mt_ssr\$request_uri;
 }
 CONF
 fi

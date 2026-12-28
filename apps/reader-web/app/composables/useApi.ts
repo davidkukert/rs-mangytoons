@@ -10,6 +10,11 @@ export function useTokens() {
 
 /** Shared GraphQL client with automatic token renewal. */
 export function useApi(): ApiClient {
+  // on the server, a client for each visit and never with an account
+  if (import.meta.server) {
+    const c = useRuntimeConfig()
+    return createApiClient({ url: c.apiInternalUrl || c.public.apiUrl, getSession: () => null, setSession: () => undefined })
+  }
   if (client) return client
   const config = useRuntimeConfig()
   const tokens = useTokens()
@@ -28,5 +33,15 @@ export function useApi(): ApiClient {
       localStorage.removeItem('mt.user')
     },
   })
+  // prototype: the first answers may come in the page (see first-answers.ts)
+  const asks = client.request
+  const mine = client
+  client = {
+    ...mine,
+    request: <T>(query: string, variables?: Record<string, unknown>, ro?: Parameters<ApiClient['request']>[2]) => {
+      const given = tokens.value ? undefined : takeFirstAnswer<T>(query, variables)
+      return given === undefined ? asks<T>(query, variables, ro) : Promise.resolve(given)
+    },
+  }
   return client
 }
