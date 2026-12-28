@@ -34,9 +34,15 @@ test('a page drawn by the server opens with everything in place', async ({ page 
     }
     // closed once, it doesn't show up again, not even for a moment
     await page.getByRole('button', { name: 'Fechar aviso' }).click()
-    await page.reload()
-    expect(await shifts(page), 'after closing the notice').toBeLessThan(0.02)
-    await expect(page.getByText(message)).toHaveCount(0)
+    // on a slow device, which paints the page before it is all there
+    const slow = await page.context().newCDPSession(page)
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await slow.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 90_000 })
+    for (let i = 0; i < 3; i++) {
+      await page.goto(READER_URL)
+      expect(await shifts(page), 'after closing the notice').toBeLessThan(0.02)
+      await expect(page.getByText(message)).toHaveCount(0)
+    }
   }
   finally {
     await gql('mutation($id: ID!) { deleteAnnouncement(id: $id) }', { id: notice.id }, token)
