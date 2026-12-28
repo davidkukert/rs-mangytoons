@@ -193,7 +193,7 @@ jobs:
             image="--network host --read-only --tmpfs /tmp -e API_INTERNAL_URL=http://127.0.0.1:8787"
             # the tests change things and look at once: no page is kept
             docker run -d --name pages $image -e PAGES_KEEP_SECONDS=0 --entrypoint mangytoons-pages mangytoons-reader:test
-            docker run -d --name reader $image -e API_URL=http://127.0.0.1:8787/graphql -e MEDIA_ORIGIN=http://127.0.0.1:59000 \
+            docker run -d --name reader $image -e API_URL=http://localhost:8787/graphql -e MEDIA_ORIGIN=http://127.0.0.1:59000 \
               -e PAGES_URL=http://127.0.0.1:3000 -e ADSENSE_CLIENT=ca-pub-1234567890123456 mangytoons-reader:test
           fi
           nohup npx --yes serve@14 -s -l 3001 apps/admin-web/.output/public > admin.log 2>&1 &
