@@ -68,8 +68,8 @@
   --sidebar-active-fg: light-dark(#fff, #fff);
 
   /* ---- typography ---- */
-  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter on Arial', 'Inter on Roboto', system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage on Arial', 'Bricolage on Roboto', system-ui, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', consolas, monospace;
   --text-2xs: 0.6875rem;
   --text-xs: 0.75rem;

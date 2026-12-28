@@ -231,7 +231,7 @@ reverse_proxy mangytoons-api:8787
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.12.0/:0.12.1/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.12.1/:0.12.2/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -329,6 +329,15 @@ instalado continua funcionando.
 
 Num rollback para a 0.11, as imagens convertidas continuam abrindo, e a configuração da A-ADS fica guardada e
 volta com a 0.12. As imagens que a limpeza apagou só voltam do backup.
+
+A 0.12.2 não traz migração nem variável obrigatória.
+
+- **Páginas desenhadas no servidor:** com elas ligadas, `reader` e `pages` precisam estar na mesma versão. Atualize os
+  dois juntos, senão as páginas podem abrir sem estilos.
+- **Aplicativo:** não precisa de versão nova. O site continua oferecendo a 0.12.0. **Não ponha 0.12.2 como versão
+  mínima no painel.**
+
+O rollback para a 0.12.1 é só voltar as tags, também nos dois serviços juntos.
 
 A 0.12.1 não traz migração nem variável obrigatória.
 

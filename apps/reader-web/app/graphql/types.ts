@@ -138,6 +138,8 @@ export interface ScheduledChapter {
 
 export interface WorkDetail extends WorkCard {
   nextRelease: Omit<ScheduledChapter, 'work'> | null
+  /** only the first one */
+  chapters: { nodes: { id: string }[] }
   altTitles: string[]
   synopsis: string
   releaseYear: number | null
