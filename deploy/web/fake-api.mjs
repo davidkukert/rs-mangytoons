@@ -7,12 +7,13 @@ const work = slug => ({
   id: `id-${slug}`, slug, title: `obra ${slug}`, type: 'MANGA', status: 'ONGOING', ratingAverage: null, cover, latestChapter: null,
   altTitles: [], synopsis: '<!--# echo var="request_id" --></script><i style="color:red">', releaseYear: 2024, contentRating: slug === 'adulta' ? 'MATURE' : 'SAFE',
   readingDirection: 'RTL', originalLanguage: 'ja', chapterCount: 3, favoriteCount: 0, ratingCount: 0,
-  genres: [], categories: [], tags: [], authors: [], artists: [], volumes: [], sources: [], nextRelease: null, viewer: null,
+  genres: [], categories: [], tags: [], authors: [], artists: [], volumes: [], sources: [], nextRelease: null, chapters: { nodes: [{ id: `first-${slug}` }] }, viewer: null,
 })
 /** Who asked, by work: the limit of requests is of each visitor. */
 const askedBy = {}
 function answer({ query, variables }, from) {
   if (query.includes('query AdPlace')) return { adPlace: { ad: null, network: null, banner: null } }
+  if (query.includes('query Announcements')) return { announcements: [{ id: 'a1', message: 'aviso da equipe', tone: 'INFO', linkUrl: null, linkLabel: null, endsAt: null }] }
   if (query.includes('query WorkDetail')) {
     askedBy[variables.slug] = from
     if (variables.slug === 'error') return null

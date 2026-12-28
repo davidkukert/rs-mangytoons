@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Bell, BellOff, BookmarkCheck, BookmarkPlus, CalendarDays, Heart, ListPlus, Share2, Star } from 'lucide-vue-next'
-import { ADD_FAVORITE, FIRST_CHAPTER, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, SET_MUTED, WORK_DETAIL } from '~/graphql/operations'
+import { ADD_FAVORITE, GENRE_WORKS, REMOVE_FAVORITE, REMOVE_LIBRARY, SET_LIBRARY, SET_MUTED, WORK_DETAIL } from '~/graphql/operations'
 import { releaseDate, releaseIn } from '~/utils/calendar'
-import { resumeTarget, type ChapterRef, type LibraryStatus, type WorkCard, type WorkDetail, type WorkRating } from '~/graphql/types'
+import { resumeTarget, type LibraryStatus, type WorkCard, type WorkDetail, type WorkRating } from '~/graphql/types'
 
 const api = useApi()
 const route = useRoute()
@@ -21,32 +21,11 @@ const work = computed(() => detail.data.value?.work ?? null)
 useHead(() => ({ title: work.value ? `${work.value.title} — Mangytoons` : 'Obra — Mangytoons' }))
 
 // reading entry point: resume, or first chapter
-const startTarget = ref<string | null>(null)
-const resume = ref<ChapterRef | null>(null)
+const resume = computed(() => resumeTarget(work.value?.viewer?.progress)?.chapter ?? null)
+const startTarget = computed(() => resume.value?.id ?? work.value?.chapters.nodes[0]?.id ?? null)
 // the code of the ad network doesn't stay on works that aren't for everyone
 watch(work, (w) => {
   if (w && w.contentRating !== 'SAFE' && loaded()) location.reload()
-})
-let startFailed = false
-watch(work, async (w) => {
-  startTarget.value = null
-  resume.value = null
-  if (!w || import.meta.server) return
-  const target = resumeTarget(w.viewer?.progress)
-  if (target) {
-    startTarget.value = target.chapter.id
-    resume.value = target.chapter
-    return
-  }
-  await findStart(w.id)
-}, { immediate: true })
-async function findStart(id: string) {
-  const d = await api.request<{ work: { chapters: { nodes: { id: string }[] } } }>(FIRST_CHAPTER, { id }).catch(() => null)
-  startFailed = !d
-  if (work.value?.id === id) startTarget.value = d?.work.chapters.nodes[0]?.id ?? null
-}
-useReturn(() => {
-  if (startFailed && work.value) void findStart(work.value.id)
 })
 
 // library / favorite actions (optimistic, reverted on failure)

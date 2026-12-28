@@ -184,6 +184,11 @@ A simulação carrega a página sem freio e calcula o resto, por isso mostra pou
   apagaria o da pessoa.
 - A CSP recusa `style="…"`: `server/plugins/drawn.ts` troca por `data-style`, e um script de uma
   linha os aplica antes da primeira pintura.
+- Os estilos vão dentro da página, com um nonce posto pelo nginx, e os `<link>` deles ficam no fim do corpo.
+  Juntar tudo num arquivo só foi testado e atrasou a primeira imagem na tela.
+- O que aparece na primeira tela precisa vir com a página: o que chega depois empurra o resto. O teste
+  `e2e/tests/shifts.spec.ts` mede isso. As fontes de espera (`fonts.css`) têm a largura das definitivas; se
+  trocar uma fonte, meça de novo.
 - Para testar: `node deploy/web/test.mjs` com a imagem. O servidor de desenvolvimento só usa a SPA.
 
 ## App instalável (PWA)

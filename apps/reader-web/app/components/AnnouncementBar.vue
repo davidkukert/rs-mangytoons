@@ -8,21 +8,26 @@ const KEY = 'mangytoons.avisos-fechados'
 const REFRESH_MS = 10 * 60_000
 
 const api = useApi()
+// drawn with the page: coming later, it would push everything down. Without the
+// notices the site works the same: a failure is not shown
 const list = ref<Announcement[]>([])
+const { data, refresh } = useAsync(
+  () => api.request<{ announcements: Announcement[] }>(ANNOUNCEMENTS).catch(() => null),
+  { key: 'announcements' },
+)
+watch(data, d => d && (list.value = d.announcements), { immediate: true, flush: 'sync' })
 const dismissed = ref<string[]>([])
 const now = ref(Date.now())
 const current = computed(() => currentAnnouncement(list.value, dismissed.value, now.value))
 
-let loadedAt = 0
-async function load() {
+let loadedAt = now.value
+function load() {
   loadedAt = Date.now()
   now.value = loadedAt
-  // without the notices the site works the same: a failure is not shown
-  const d = await api.request<{ announcements: Announcement[] }>(ANNOUNCEMENTS).catch(() => null)
-  if (d) list.value = d.announcements
+  void refresh()
 }
 function onVisible() {
-  if (document.visibilityState === 'visible' && Date.now() - loadedAt > REFRESH_MS) void load()
+  if (document.visibilityState === 'visible' && Date.now() - loadedAt > REFRESH_MS) load()
 }
 
 function dismiss(id: string) {
@@ -46,7 +51,6 @@ onMounted(() => {
   catch {
     // storage blocked
   }
-  void load()
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
@@ -55,6 +59,8 @@ onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible
 <template>
   <section
     v-if="current"
+    :key="current.id"
+    :data-notice="current.id"
     class="notice"
     :class="{ warning: current.tone === 'WARNING' }"
     aria-label="Aviso da equipe"

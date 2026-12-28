@@ -40,3 +40,88 @@
   src: url('../fonts/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
+
+/*
+ * Until the fonts arrive: the ones of the device, in the size of ours, so the lines
+ * break in the same places. Measured on a text in Portuguese at 400 and 700.
+ * Computers and iPhones have Arial; Android, Roboto.
+ */
+@font-face {
+  font-family: 'Inter on Arial';
+  font-weight: 100 500;
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 105.9%;
+  ascent-override: 91.4%;
+  descent-override: 22.8%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter on Arial';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 101.5%;
+  ascent-override: 95.5%;
+  descent-override: 23.8%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter on Roboto';
+  font-weight: 100 500;
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 106.9%;
+  ascent-override: 90.6%;
+  descent-override: 22.6%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Inter on Roboto';
+  font-weight: 600 900;
+  src: local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 108.2%;
+  ascent-override: 89.5%;
+  descent-override: 22.3%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Bricolage on Arial';
+  font-weight: 100 500;
+  src: local('Arial'), local('ArialMT');
+  size-adjust: 103.9%;
+  ascent-override: 89.5%;
+  descent-override: 26.0%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Bricolage on Arial';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT');
+  size-adjust: 100.8%;
+  ascent-override: 92.2%;
+  descent-override: 26.8%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Bricolage on Roboto';
+  font-weight: 100 500;
+  src: local('Roboto'), local('Roboto-Regular');
+  size-adjust: 104.8%;
+  ascent-override: 88.7%;
+  descent-override: 25.8%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Bricolage on Roboto';
+  font-weight: 600 900;
+  src: local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 107.6%;
+  ascent-override: 86.5%;
+  descent-override: 25.1%;
+  line-gap-override: 0%;
+}

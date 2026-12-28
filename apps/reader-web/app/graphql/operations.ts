@@ -60,6 +60,7 @@ export const WORK_DETAIL = `query WorkDetail($slug: String!) {
     volumes { id number title }
     sources { source url }
     nextRelease { displayNumber scheduledAt paid freeAt }
+    chapters(first: 1) { nodes { id } }
     viewer { inLibrary libraryStatus isFavorite notificationsMuted rating canRate progress { pageNumber completed chapter { ${CHAPTER_REF} next { ${CHAPTER_REF} } } } }
   }
 }`
@@ -74,8 +75,6 @@ export const WORK_CHAPTERS = `query WorkChapters($id: ID!, $after: String, $desc
     }
   }
 }`
-
-export const FIRST_CHAPTER = `query FirstChapter($id: ID!) { work(id: $id) { chapters(first: 1) { nodes { id } } } }`
 
 export const READER_CHAPTER = `query ReaderChapter($id: ID!) {
   chapter(id: $id) {

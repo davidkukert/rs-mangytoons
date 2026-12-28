@@ -117,6 +117,19 @@ try {
   // text of a work is only text
   assert.ok(!page.text.includes('<i style'))
   assert.match(page.text, /&lt;!--# echo/)
+  // nothing of the first screen comes later and pushes the rest
+  assert.match(page.text, /data-notice="a1"[\s\S]*aviso da equipe/)
+  assert.match(page.text, /href="\/ler\/first-x"/)
+  // the styles come inside, with the nonce of this visit, and no file holds the page
+  const styled = ({ text, csp }) => {
+    const nonce = csp.match(/style-src 'self' 'nonce-([0-9a-f]{32})';/)[1]
+    const tags = text.match(/<style[^>]*>/g)
+    assert.ok(tags.length > 3 && tags.every(tag => tag === `<style nonce="${nonce}">`), String(tags))
+    assert.doesNotMatch(text.split('</head>')[0], /rel="stylesheet"|url\(["']?\.\//)
+    assert.match(text.split('</head>')[1], /<link rel="stylesheet" href="\/_nuxt\//)
+    return nonce
+  }
+  assert.notEqual(styled(page), styled(await get(`${site}/obras/x`)), 'kept, but with a new nonce')
   // the policy refuses the attribute, and takes every script by its hash
   assert.doesNotMatch(page.text.replace(/<script[\s\S]*?<\/script>/g, ''), /<[a-z][^<>]* style="/)
   assert.match(page.text, / data-style="/)

@@ -24,8 +24,9 @@ const THEME_BOOT = `(function(){var t='dark';try{t=localStorage.getItem('mt.them
 // With NUXT_SSR=1 (the web image) there is also a server that draws the public pages,
 // as seen by who isn't signed in; everything else stays a SPA. See ADR 0009.
 // In a drawn page the styles of single elements come as `data-style` (server/plugins):
-// the policy refuses the attribute. Same rules as THEME_BOOT.
-const STYLES_BOOT = `document.querySelectorAll('[data-style]').forEach(function(e){e.style.cssText=e.dataset.style;e.removeAttribute('data-style')})`
+// the policy refuses the attribute. And the notice of the team already closed here
+// (AnnouncementBar) goes away before the first paint. Same rules as THEME_BOOT.
+const STYLES_BOOT = `document.querySelectorAll('[data-style]').forEach(function(e){e.style.cssText=e.dataset.style;e.removeAttribute('data-style')});try{var n=document.querySelector('[data-notice]');n.hidden=JSON.parse(localStorage.getItem('mangytoons.avisos-fechados')).indexOf(n.dataset.notice)!==-1}catch(e){}`
 const SSR = process.env.NUXT_SSR === '1'
 
 export default defineNuxtConfig({

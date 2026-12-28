@@ -97,9 +97,9 @@ test('highlights, collections and notices, from the panel to the home page', asy
   await expect(page).toHaveURL(/\/catalogo$/)
   await bar.getByRole('button', { name: 'Fechar aviso' }).click()
   await expect(bar).toBeHidden()
-  const loaded = page.waitForResponse(r => r.request().postData()?.includes('query Announcements') === true)
   await page.reload()
-  await loaded
+  // the notices come in the page, when the server draws it, or are asked by the app
+  await page.waitForLoadState('networkidle')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Catálogo')
   await expect(bar).toBeHidden()
 

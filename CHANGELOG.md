@@ -5,6 +5,10 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- **As páginas já prontas não pulam mais ao abrir:** o aviso da equipe e o botão "Começar a ler" chegam com a
+  página, e a fonte de espera ocupa o mesmo espaço da definitiva.
+- **Primeira imagem mais cedo:** os estilos dessas páginas vêm dentro delas, sem esperar por outros arquivos.
+
 ## [0.12.1] - 2026-12-28
 
 Correções no site e as páginas públicas desenhadas no servidor, que saem desligadas. Sem migrações nem

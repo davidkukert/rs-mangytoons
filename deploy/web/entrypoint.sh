@@ -100,7 +100,10 @@ fi
 # the page to pay a donation opens inside the site, and ends in one of the API;
 # the banners of A-ADS, when on in the panel, are pages of theirs
 frames="https://checkout.livepix.gg https://acceptable.a-ads.com ${api_origin}"
-csp="default-src 'self'; script-src 'self'${hashes}; style-src 'self'; img-src 'self' data: blob:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin}; font-src 'self'; frame-src ${frames}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+# the drawn pages bring their styles inside, with a nonce new on every visit
+styles=""
+if [ -n "$API_INTERNAL_URL" ] && [ -n "$PAGES_URL" ]; then styles=" 'nonce-\$request_id'"; fi
+csp="default-src 'self'; script-src 'self'${hashes}; style-src 'self'${styles}; img-src 'self' data: blob:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin}; font-src 'self'; frame-src ${frames}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 # links of e-mails and invites have a secret in the address: nothing from
 # outside runs where they open
@@ -187,6 +190,7 @@ if [ -n "$API_INTERNAL_URL" ] && [ -n "$PAGES_URL" ]; then
   # what was done above to the files, in the pages that come from the other server
   {
     echo "sub_filter_once off;"
+    echo 'sub_filter "<style" "<style nonce=\"$request_id\"";'
     echo "sub_filter \"__MANGYTOONS_API_URL__\" \"${API_URL}\";"
     echo "sub_filter \"__MANGYTOONS_APP_VERSION__\" \"${app_version}\";"
     if [ -n "$MEDIA_ORIGIN" ]; then
