@@ -2,7 +2,7 @@
 
 **Objetivo:** ganhar com anúncios de uma rede sem dar a ela acesso à conta de quem lê.
 
-> **Situação:** código pronto na `main` em 2026-12-25, desligado. Ligar só a partir de **12/03/2027**, quando o domínio completa os 3 meses que a A-ADS exige.
+> **Situação:** código pronto na `main` em 2026-12-25, desligado. A 0.12.0 sai antes, com os anúncios desligados: faltam a tag, a VPS e o aplicativo assinado. Ligar só a partir de **12/03/2027**, quando o domínio completa os 3 meses que a A-ADS exige.
 
 ## O que mudou no plano
 O plano começou com o Adsterra. Os termos dele proíbem o banner em iframe sem autorização escrita, e o código direto na página alcançaria a sessão de quem lê. Em 25/12/2026, a escolha passou para a A-ADS, que já entrega o banner em iframe.
@@ -21,7 +21,7 @@ O plano começou com o Adsterra. Os termos dele proíbem o banner em iframe sem 
 3. Ligar no site, conferir, e só depois no aplicativo.
 
 ## Falta para lançar a versão
-- Número de versão, imagens, VPS e aplicativo assinado. Pode sair antes de março, desligado, ou junto com outras novidades.
+- Tag, imagens, VPS e aplicativo assinado. Decidido em 2026-12-28: sai antes de março, com os anúncios desligados.
 
 ## Riscos
 - **Direitos autorais:** quem publica responde pelo conteúdo. Uma denúncia válida pode suspender os ganhos.
