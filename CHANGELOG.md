@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.12.1] - 2026-12-28
+
+Correções no site e as páginas públicas desenhadas no servidor, que saem desligadas. Sem migrações nem
+configuração obrigatória. O aplicativo continua na 0.12.0: nada muda para quem o usa.
+
 - **Início, catálogo e obras abrem mais rápido** para quem não entrou na conta: um serviço novo, `pages`,
   entrega essas páginas já prontas. No teste com 4G lento, a parte principal da tela apareceu em cerca de 1,9 s,
   contra 5 s. Vem desligado: veja [`docs/operations/deploy.md`](docs/operations/deploy.md). Se ele falhar, o site
@@ -877,7 +882,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.12.0...HEAD
+[Não publicado]: ../../compare/v0.12.1...HEAD
+[0.12.1]: ../../compare/v0.12.0...v0.12.1
 [0.12.0]: ../../compare/v0.11.0...v0.12.0
 [0.11.0]: ../../compare/v0.10.1...v0.11.0
 [0.10.1]: ../../compare/v0.10.0...v0.10.1
