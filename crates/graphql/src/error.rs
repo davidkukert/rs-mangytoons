@@ -2,7 +2,7 @@
 //!
 //! Every error carries `extensions.code`:
 //! `BAD_USER_INPUT`, `UNAUTHENTICATED`, `TWO_FACTOR_REQUIRED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`,
-//! `RATE_LIMITED`, `INTERNAL_SERVER_ERROR` and `GRAPHQL_VALIDATION_FAILED`
+//! `RATE_LIMITED`, `UPLOAD_TOO_SLOW`, `INTERNAL_SERVER_ERROR` and `GRAPHQL_VALIDATION_FAILED`
 //! (parse/validation errors, added by the HTTP layer).
 
 use application::AppError;
@@ -34,6 +34,9 @@ pub fn to_gql(err: AppError) -> Error {
                 e.set("code", "RATE_LIMITED");
                 e.set("retryAfter", retry_after_secs);
             })
+        }
+        AppError::UploadTooSlow => {
+            Error::new(err.to_string()).extend_with(|_, e| e.set("code", "UPLOAD_TOO_SLOW"))
         }
         AppError::Internal(detail) => {
             // Never leak internals to clients; details are logged.

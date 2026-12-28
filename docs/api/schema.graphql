@@ -1997,9 +1997,11 @@ type Mutation {
 	"""
 	reorderChapters(workId: ID!, chapterIds: [ID!]!): [Chapter!]!
 	"""
-	Appends pages (multipart upload, in order). JPEG, PNG, WebP or GIF;
-	the real file type, size and dimensions are validated. Requires
-	`chapters.manage` and `media.upload`.
+	Appends pages (multipart upload, in order). JPEG, PNG, WebP, GIF, AVIF,
+	TIFF or BMP, converted to WebP before the answer; the real file type,
+	size and dimensions are validated. Requires `chapters.manage` and
+	`media.upload`. Fails with `UPLOAD_TOO_SLOW`, keeping nothing, when the
+	images take too long to convert: send fewer at a time.
 	With `expectedPageCount`, fails with `CONFLICT` unless the chapter has
 	exactly that many pages, so a request can be repeated safely when its
 	response was lost.

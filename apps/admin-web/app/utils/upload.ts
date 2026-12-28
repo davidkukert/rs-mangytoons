@@ -56,11 +56,27 @@ export function checkFiles(files: { name: string, size: number, type: string }[]
   return problems
 }
 
+/** Images sent at once. Less, until the page is closed, when the API needs too long for them. */
+export class Pace {
+  constructor(public files = 10) {}
+
+  /** After the API refused `sent` images: false if there is nothing left to split. */
+  slowDown(sent: number): boolean {
+    if (sent <= 1) return false
+    this.files = Math.min(this.files, Math.floor(sent / 2))
+    return true
+  }
+}
+export const pace = new Pace()
+
+/** The API kept nothing: the images would take too long to convert together. */
+export const isTooSlow = (e: unknown) => e instanceof ApiError && e.code === 'UPLOAD_TOO_SLOW'
+
 /**
  * Splits files into ordered batches limited by count and total size. Small
  * ones: the API converts each image before answering, and the proxy waits 100 s.
  */
-export function batchFiles<T extends { size: number }>(files: T[], maxCount = 10, maxBytes = 30 * 1024 * 1024): T[][] {
+export function batchFiles<T extends { size: number }>(files: T[], maxCount = pace.files, maxBytes = 30 * 1024 * 1024): T[][] {
   const batches: T[][] = []
   let current: T[] = []
   let bytes = 0

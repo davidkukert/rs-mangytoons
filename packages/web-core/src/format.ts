@@ -76,6 +76,8 @@ const KNOWN: Record<string, string> = {
   'another group has this name or address': 'Já existe um grupo com este nome.',
   '10 suggestions already wait for an answer': 'O grupo já tem 10 sugestões esperando resposta.',
   'it was already answered': 'Esta sugestão já foi respondida. Atualize a página.',
+  'the request took too long': 'A resposta demorou demais. Confira sua conexão e tente de novo.',
+  'the images take too long to convert; send fewer at a time': 'O servidor demorou demais para converter a imagem. Tente de novo em instantes.',
   'the order was not paid': 'Esta compra não está paga.',
 }
 
@@ -88,7 +90,7 @@ export function errorMessage(e: unknown): string {
       case 'SERVICE_UNAVAILABLE':
         return 'O serviço está indisponível no momento. Tente novamente em instantes.'
       case 'TIMEOUT':
-        return (e as unknown as Error).message
+        return KNOWN[(e as unknown as Error).message] ?? (e as unknown as Error).message
       case 'RATE_LIMITED':
         return 'Muitas tentativas. Aguarde um pouco e tente novamente.'
       case 'UNAUTHENTICATED':

@@ -12,6 +12,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 - **Imagens em WebP:** páginas, capas, logos e anúncios enviados são convertidos para WebP, e o arquivo
   original não fica no site. Páginas e capas também podem ser AVIF, TIFF e BMP. As imagens já publicadas não
   mudam. Continuam como vieram as animadas, as altas demais para WebP e as que ficariam mais pesadas.
+- **Envio de páginas:** a API não corta mais o envio aos 30 segundos, o que atingia conexões lentas e lotes
+  pesados. A conversão para WebP ficou mais rápida (um lote grande caiu de 26 para 16 segundos no teste) e, se ainda
+  assim demorar demais, o painel divide o lote sozinho.
 - **Aplicativo:** nenhuma janela nem outro aplicativo abre sem um toque.
 
 ## [0.11.0] - 2026-12-24

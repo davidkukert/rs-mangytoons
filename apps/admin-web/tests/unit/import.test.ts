@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chapterIssues, chaptersFromArchive, orderAfterImport, parseChapterName, scheduleTimes, sortChapters, type ArchiveEntry, type ImportPage } from '../../app/utils/import'
+import { ApiError } from '#web-core/graphql'
+import { Pace } from '../../app/utils/upload'
 import { importChapter, type ImportApi, type ImportProgress } from '../../app/utils/import-runner'
 
 const entry = (path: string, size = 10): ArchiveEntry => ({ path, size, encrypted: false, read: async type => new Blob(['x'], { type }) })
@@ -126,6 +128,29 @@ describe('runner', () => {
     expect(s.chapters).toEqual(['c1'])
     expect(s.pages).toEqual(names)
     expect(progress.sent).toBe(50)
+  })
+
+  it('sends fewer at a time when the API needs too long, and keeps that pace', async () => {
+    const s = server([])
+    const sizes: number[] = []
+    const send = s.api.send
+    s.api.send = async (c, files, expected, p) => {
+      sizes.push(files.length)
+      if (files.length > 3) throw new ApiError('slow', { code: 'UPLOAD_TOO_SLOW' })
+      await send(c, files, expected, p)
+    }
+    const pace = new Pace()
+    await importChapter(s.api, target, pages, { chapterId: null, sent: 0 }, () => {}, pace)
+    expect(s.pages).toEqual(names)
+    expect(sizes.slice(0, 4)).toEqual([10, 5, 2, 2])
+    expect(pace.files).toBe(2)
+    // one image can't be split
+    s.api.send = async () => {
+      throw new ApiError('slow', { code: 'UPLOAD_TOO_SLOW' })
+    }
+    s.pages.length = 0
+    await expect(importChapter(s.api, target, pages, { chapterId: 'c1', sent: 0 }, () => {}, pace)).rejects.toThrow('slow')
+    expect(pace.files).toBe(1)
   })
 
   it('gives up after a few attempts and continues later from where it stopped', async () => {

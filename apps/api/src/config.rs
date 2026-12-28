@@ -94,6 +94,8 @@ pub struct Config {
     pub storage: StorageConfig,
     pub media_url_ttl_secs: u64,
     pub media_max_file_bytes: usize,
+    /// How long the images of one upload may take to convert.
+    pub upload_convert_secs: u64,
     pub max_upload_request_bytes: usize,
     /// Requests per minute and client IP accepted on `/graphql` (0 disables).
     pub rate_limit_per_minute: u32,
@@ -473,6 +475,14 @@ impl Config {
                 reason: "must be at least MEDIA_MAX_FILE_BYTES".into(),
             });
         }
+        // the proxy gives up at about 100 s, and what comes after takes some too
+        let upload_convert_secs: u64 = parse_or(src, "UPLOAD_CONVERT_SECS", 60)?;
+        if upload_convert_secs > 80 {
+            return Err(ConfigError::Invalid {
+                name: "UPLOAD_CONVERT_SECS",
+                reason: "must be between 0 and 80".into(),
+            });
+        }
 
         let rate_limit_per_minute: u32 = parse_or(src, "RATE_LIMIT_PER_MINUTE", 600)?;
         let metrics_token = src
@@ -492,6 +502,7 @@ impl Config {
             storage,
             media_url_ttl_secs,
             media_max_file_bytes,
+            upload_convert_secs,
             max_upload_request_bytes,
             app_env,
             graphql_introspection,
