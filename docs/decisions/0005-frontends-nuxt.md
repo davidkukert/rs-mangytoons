@@ -16,4 +16,5 @@ diferentes.
 
 ## Consequências
 - Sem SSR, páginas públicas não são pré-renderizadas para SEO no MVP
-  (evolução possível: SSR apenas para rotas públicas do leitor).
+  (evolução feita no [ADR 0009](0009-paginas-publicas-no-servidor.md): SSR opcional, apenas
+  para rotas públicas do leitor).

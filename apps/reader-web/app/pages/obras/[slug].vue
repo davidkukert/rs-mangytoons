@@ -13,7 +13,7 @@ const { adFor } = useAds()
 const { loaded } = useAdNetwork()
 const detail = useAsync(async () => {
   const [d, promo] = await Promise.all([api.request<{ work: WorkDetail | null }>(WORK_DETAIL, { slug: slug.value }), adFor('WORK', slug.value)])
-  // works for adults show nothing outside the app: the browser asks for them
+  // works for adults show nothing to who only reads the HTML: this page isn't drawn
   if (import.meta.server && d.work?.contentRating === 'MATURE') throw new Error('not drawn here')
   return { ...d, promo }
 }, { watch: [slug, signedIn], key: `work:${slug.value}` })
@@ -308,9 +308,10 @@ const similarWorks = computed(() => similar.data.value?.works ?? [])
               :size="16"
               aria-hidden="true"
             />
+            <!-- the server writes these in its own time zone and the browser corrects them -->
             <span>
-              Próximo capítulo ({{ work.nextRelease.displayNumber }}) <strong>{{ releaseIn(work.nextRelease.scheduledAt) }}</strong>:
-              {{ releaseDate(work.nextRelease.scheduledAt) }}<template v-if="work.nextRelease.paid"> para assinantes</template><template v-if="work.nextRelease.freeAt">; para todos, {{ releaseDate(work.nextRelease.freeAt) }}</template>.
+              Próximo capítulo ({{ work.nextRelease.displayNumber }}) <strong data-allow-mismatch="text">{{ releaseIn(work.nextRelease.scheduledAt) }}</strong>:
+              <span data-allow-mismatch="text">{{ releaseDate(work.nextRelease.scheduledAt) }}</span><template v-if="work.nextRelease.paid"> para assinantes</template><template v-if="work.nextRelease.freeAt">; para todos, <span data-allow-mismatch="text">{{ releaseDate(work.nextRelease.freeAt) }}</span></template>.
               <NuxtLink to="/calendario">Calendário</NuxtLink>
             </span>
           </p>

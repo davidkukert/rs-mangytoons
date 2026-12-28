@@ -38,11 +38,12 @@ case "$API_INTERNAL_URL" in
   *[!A-Za-z0-9.:/_-]*) echo "API_INTERNAL_URL contains invalid characters" >&2; exit 1 ;;
 esac
 
-# Address of the server that draws the public pages (prototype, optional):
-# without it, or when it fails, those pages are the SPA like the others
-SSR_URL="${SSR_URL:-}"
-case "$SSR_URL" in
-  *[!A-Za-z0-9.:/_-]*) echo "SSR_URL contains invalid characters" >&2; exit 1 ;;
+# Address of the server that draws the public pages, the same image with another
+# command (reader only, optional, needs API_INTERNAL_URL). Without it, or when it
+# fails, those pages are the app like the others
+PAGES_URL="${PAGES_URL:-}"
+case "$PAGES_URL" in
+  *[!A-Za-z0-9.:/_-]*) echo "PAGES_URL contains invalid characters" >&2; exit 1 ;;
 esac
 
 # The image is read-only at run time: work on a copy in /tmp (tmpfs).
@@ -147,10 +148,6 @@ if [ -n "$API_INTERNAL_URL" ]; then
   tags=$(grep -oE '<title>[^<]*</title>|<meta name="description"[^>]*>' "$html/200.html" | tr -d '\n')
   printf '%s' "$tags" > /tmp/nginx/head.html
   find "$html" -name '*.html' -exec sed -i -E 's#<meta name="description"[^>]*>##; s#<title>[^<]*</title>#<!--\# include virtual="/__head" -->#' {} +
-  # prototype: the first screen, where the page has room for it
-  if [ -n "${FIRST_SCREEN:-}" ]; then
-    find "$html" -name '*.html' -exec sed -i 's#<div class="spa-first"></div>#<div class="spa-first container"><!--\# include virtual="/__first" --></div>#' {} +
-  fi
   echo "ssi on; ssi_silent_errors on;" >> /tmp/nginx/html.inc
   dns=$(awk '/^nameserver/ { print ($2 ~ /:/) ? "[" $2 "]" : $2; exit }' /etc/resolv.conf)
   mkdir -p /tmp/nginx/cache
@@ -175,14 +172,6 @@ location = /__head {
     proxy_intercept_errors on;
     error_page 400 404 408 429 500 502 503 504 =200 /__head_plain;
 }
-location = /__first {
-    internal;
-    proxy_cache_key "first \$request_uri";
-    proxy_pass \$mt_api/share/first?path=\$mt_path;
-    proxy_intercept_errors on;
-    error_page 400 404 408 429 500 502 503 504 =200 /__none;
-}
-location = /__none { internal; default_type text/html; return 200 ""; }
 location = /__head_plain { internal; default_type text/html; alias /tmp/nginx/head.html; }
 location = /sitemap.xml { proxy_cache_key sitemap; proxy_read_timeout 20s; proxy_pass \$mt_api/share/sitemap.xml; }
 location = /robots.txt { proxy_cache_key robots; proxy_pass \$mt_api/share/robots.txt; }
@@ -193,49 +182,62 @@ location ~ "^/share/covers/(?<mt_cover>[0-9a-f-]{36})\$" {
 }
 CONF
 fi
-if [ -n "$API_INTERNAL_URL" ] && [ -n "$SSR_URL" ]; then
-  # the scripts of a drawn page have no nonce yet
-  nonce=""
-  [ -z "$ADSENSE_CLIENT" ] || nonce="__MANGYTOONS_NONCE__"
-  cat >> /tmp/nginx/policy.inc <<CONF
-proxy_cache_path /tmp/nginx/pages keys_zone=pages:2m max_size=100m inactive=10m use_temp_path=off;
-CONF
+if [ -n "$API_INTERNAL_URL" ] && [ -n "$PAGES_URL" ]; then
+  build=$(grep -oE 'buildId:"[^"]*"' "$html/200.html" | head -1 | cut -d'"' -f2)
+  # what was done above to the files, in the pages that come from the other server
+  {
+    echo "sub_filter_once off;"
+    echo "sub_filter \"__MANGYTOONS_API_URL__\" \"${API_URL}\";"
+    echo "sub_filter \"__MANGYTOONS_APP_VERSION__\" \"${app_version}\";"
+    if [ -n "$MEDIA_ORIGIN" ]; then
+      echo "sub_filter \"__MANGYTOONS_MEDIA_ORIGIN__\" \"${MEDIA_ORIGIN}\";"
+    else
+      echo "sub_filter '<link rel=\"preconnect\" href=\"__MANGYTOONS_MEDIA_ORIGIN__\">' '';"
+    fi
+    [ -z "$CLOUDFLARE_SCRIPTS" ] || echo "sub_filter '<meta name=\"referrer\" content=\"no-referrer\">' '<meta name=\"referrer\" content=\"same-origin\">';"
+    if [ -n "$ADSENSE_CLIENT" ]; then
+      echo 'sub_filter "<script" "<script nonce=\"$mt_nonce\"";'
+      echo 'sub_filter "<link rel=\"modulepreload\"" "<link nonce=\"$mt_nonce\" rel=\"modulepreload\"";'
+    else
+      echo 'sub_filter "<script" "<script nonce=\"\"";'
+    fi
+    # the nonce and the tags are of one visit only
+    printf 'ssi on;\nssi_silent_errors on;\netag off;\nif_modified_since off;\n'
+  } > /tmp/nginx/drawn.inc
+  echo "proxy_cache_path /tmp/nginx/pages keys_zone=pages:2m max_size=50m inactive=10m use_temp_path=off;" >> /tmp/nginx/policy.inc
   cat >> /tmp/nginx/share.inc <<CONF
 location ~ "^/(catalogo|obras/[^/]+)?/?\$" {
     recursive_error_pages on;
-    # who has an account gets the SPA: there is nothing of theirs in a drawn page
     error_page 418 = @drawn;
-    error_page 419 = @spa;
-    if (\$cookie_mt_in) { return 419; }
+    # who has an account gets the app: there is nothing of theirs in a drawn page
+    if (\$cookie_mt_in) { rewrite ^ /200.html last; }
+    # the filters of the catalog: too many different pages to draw and keep
+    if (\$request_uri ~ "^/catalogo/?\?.") { rewrite ^ /200.html last; }
     return 418;
-}
-location @spa {
-    include /tmp/nginx/security-headers.inc;
-    include /tmp/nginx/html.inc;
-    add_header Cache-Control "no-cache" always;
-    add_header X-Mt-Page spa always;
-    rewrite ^ /200.html break;
 }
 location @drawn {
     include /tmp/nginx/security-headers.inc;
-    include /tmp/nginx/html.inc;
-    sub_filter "<script" "<script nonce=\"${nonce:+\$mt_nonce}\"";
-    sub_filter_once off;
+    include /tmp/nginx/drawn.inc;
     add_header Cache-Control "no-cache" always;
-    add_header X-Mt-Page "drawn \$upstream_cache_status" always;
+    add_header X-Mt-Page "drawn" always;
     proxy_hide_header Cache-Control;
     proxy_hide_header X-Powered-By;
+    proxy_set_header X-Mt-Build "${build}";
+    # each visitor has a limit of requests in the API
+    proxy_set_header X-Forwarded-For \$http_x_forwarded_for;
+    # the answer has to come plain, to be changed here
+    proxy_set_header Accept-Encoding "";
     proxy_cache pages;
-    proxy_cache_key \$request_uri;
+    proxy_cache_key \$mt_path;
     # never an old page: a chapter may have come out, or a work been taken down
     proxy_cache_use_stale off;
     proxy_cache_background_update off;
     proxy_read_timeout 3s;
     proxy_intercept_errors on;
     recursive_error_pages on;
-    error_page 500 502 503 504 = @spa;
-    set \$mt_ssr ${SSR_URL%/};
-    proxy_pass \$mt_ssr\$request_uri;
+    error_page 400 404 429 500 502 503 504 =200 /200.html;
+    set \$mt_pages ${PAGES_URL%/};
+    proxy_pass \$mt_pages\$mt_path;
 }
 CONF
 fi
@@ -247,4 +249,4 @@ add_header Referrer-Policy "${referrer}" always;
 add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 CONF
-echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} cloudflare=${CLOUDFLARE_SCRIPTS:-off} share=${API_INTERNAL_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"
+echo "mangytoons: API_URL=${API_URL} media=${MEDIA_ORIGIN:-none} adsense=${ADSENSE_CLIENT:-off} cloudflare=${CLOUDFLARE_SCRIPTS:-off} share=${API_INTERNAL_URL:-off} pages=${PAGES_URL:-off} app=${app_version:-off} inline-script-hashes=$(echo "$hashes" | wc -w)"

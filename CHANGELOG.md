@@ -5,6 +5,12 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- **Início, catálogo e obras abrem mais rápido** para quem não entrou na conta: um serviço novo, `pages`,
+  entrega essas páginas já prontas. No teste com 4G lento, a parte principal da tela apareceu em cerca de 1,9 s,
+  contra 5 s. Vem desligado: veja [`docs/operations/deploy.md`](docs/operations/deploy.md). Se ele falhar, o site
+  funciona como antes.
+- **Privacidade:** o texto padrão cita um cookie que diz apenas que o navegador tem uma conta.
+
 - **Anúncios da A-ADS** no site e no aplicativo, desligados até alguém ligar em "Anúncios". São só
   banners, num quadro de outro endereço que não alcança a conta de quem lê, no início, no catálogo, na
   página da obra e no fim do capítulo. Aparecem só para quem aceita e diz ter 18 anos ou mais. Antes de

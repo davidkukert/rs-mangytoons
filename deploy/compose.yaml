@@ -79,9 +79,29 @@ services:
       ADSENSE_CLIENT: ${ADSENSE_CLIENT:-}
       CLOUDFLARE_SCRIPTS: ${CLOUDFLARE_SCRIPTS:-}
       API_INTERNAL_URL: http://api:8787
+      # http://pages:3000 with the profile `pages`; empty: every page is the app
+      PAGES_URL: ${PAGES_URL:-}
     volumes:
       # the Android app to download; empty: the site doesn't offer it
       - ${APP_DIR:-./app}:/srv/app:ro
+
+  # Draws the public pages of the reader for who isn't signed in (optional). When
+  # it is off, the reader sends the app. Always the image of the reader.
+  pages:
+    image: ${READER_IMAGE:-mangytoons-reader:latest}
+    <<: *hardening
+    profiles: [pages]
+    read_only: true
+    tmpfs: ["/tmp"]
+    entrypoint: ["/usr/local/bin/mangytoons-pages"]
+    mem_limit: 384m
+    environment:
+      API_INTERNAL_URL: http://api:8787
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
 
   admin:
     image: ${ADMIN_IMAGE:-mangytoons-admin:latest}

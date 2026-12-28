@@ -8,13 +8,24 @@ export function useTokens() {
   return useState<StoredSession | null>('tokens', () => (import.meta.client ? loadSession(localStorage) : null))
 }
 
+/**
+ * On the server: one for each visit, never with an account. It says who asked for
+ * the page, so that the limit of requests of the API is of each visitor.
+ */
+function serverApi(): ApiClient {
+  const config = useRuntimeConfig()
+  const from = useRequestHeader('x-forwarded-for')
+  return createApiClient({
+    url: config.apiInternalUrl || config.public.apiUrl,
+    getSession: () => null,
+    setSession: () => undefined,
+    fetchImpl: (url, init) => fetch(url, { ...init, headers: { ...init?.headers as Record<string, string>, ...(from ? { 'x-forwarded-for': from } : {}) } }),
+  })
+}
+
 /** Shared GraphQL client with automatic token renewal. */
 export function useApi(): ApiClient {
-  // on the server, a client for each visit and never with an account
-  if (import.meta.server) {
-    const c = useRuntimeConfig()
-    return createApiClient({ url: c.apiInternalUrl || c.public.apiUrl, getSession: () => null, setSession: () => undefined })
-  }
+  if (import.meta.server) return serverApi()
   if (client) return client
   const config = useRuntimeConfig()
   const tokens = useTokens()
@@ -33,15 +44,5 @@ export function useApi(): ApiClient {
       localStorage.removeItem('mt.user')
     },
   })
-  // prototype: the first answers may come in the page (see first-answers.ts)
-  const asks = client.request
-  const mine = client
-  client = {
-    ...mine,
-    request: <T>(query: string, variables?: Record<string, unknown>, ro?: Parameters<ApiClient['request']>[2]) => {
-      const given = tokens.value ? undefined : takeFirstAnswer<T>(query, variables)
-      return given === undefined ? asks<T>(query, variables, ro) : Promise.resolve(given)
-    },
-  }
   return client
 }

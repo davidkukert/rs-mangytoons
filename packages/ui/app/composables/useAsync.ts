@@ -3,7 +3,7 @@ import type { WatchSource } from 'vue'
 /**
  * Small async-state helper: data, error, pending and refresh. Tries again by itself on return.
  * `key`: on a page drawn by the server, the answer is asked there and comes in the page.
- * Without it, or if the server gets an error, the browser asks.
+ * Without it, the browser asks. If the server gets no answer, it doesn't draw the page.
  */
 export function useAsync<T>(fn: () => Promise<T>, opts: { watch?: WatchSource[], immediate?: boolean, key?: string } = {}) {
   const data = ref<T | null>(null) as Ref<T | null>
@@ -34,13 +34,9 @@ export function useAsync<T>(fn: () => Promise<T>, opts: { watch?: WatchSource[],
     if (app && key) {
       onServerPrefetch(async () => {
         await refresh()
-        if (error.value) {
-          error.value = null
-          pending.value = true
-        }
-        else {
-          app.payload.data[key] = data.value
-        }
+        // half a page would be kept and given to others: the web server sends the app instead
+        if (error.value) throw createError({ statusCode: 503, statusMessage: 'Not drawn', fatal: true })
+        app.payload.data[key] = data.value
       })
     }
     return { data, error, pending, refresh }

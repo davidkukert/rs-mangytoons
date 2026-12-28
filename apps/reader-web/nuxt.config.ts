@@ -12,8 +12,11 @@ const API_ORIGIN = API_URL.startsWith('http') ? new URL(API_URL).origin : API_UR
 const MEDIA_PRECONNECT = API_URL.startsWith('http') ? [] : [{ rel: 'preconnect' as const, href: '__MANGYTOONS_MEDIA_ORIGIN__' }]
 const THEME_BOOT = `(function(){var t='dark';try{t=localStorage.getItem('mt.theme')||t}catch(e){}if(['light','dark','sepia'].indexOf(t)!==-1)document.documentElement.dataset.theme=t;else if(t!=='system')document.documentElement.dataset.theme='dark'})()`
 
-// Prototype: with NUXT_SSR=1 the public pages leave the server already drawn, as
-// seen by who isn't signed in; everything else stays a SPA.
+// With NUXT_SSR=1 (the web image) there is also a server that draws the public pages,
+// as seen by who isn't signed in; everything else stays a SPA. See ADR 0009.
+// In a drawn page the styles of single elements come as `data-style` (server/plugins):
+// the policy refuses the attribute. Same rules as THEME_BOOT.
+const STYLES_BOOT = `document.querySelectorAll('[data-style]').forEach(function(e){e.style.cssText=e.dataset.style;e.removeAttribute('data-style')})`
 const SSR = process.env.NUXT_SSR === '1'
 
 export default defineNuxtConfig({
@@ -62,6 +65,7 @@ export default defineNuxtConfig({
         // theme); same rules as useTheme. Single line, without "<": the web
         // image hashes inline scripts for its CSP (deploy/web/entrypoint.sh).
         { innerHTML: THEME_BOOT },
+        ...(SSR ? [{ innerHTML: STYLES_BOOT, tagPosition: 'bodyClose' as const }] : []),
       ],
     },
   },

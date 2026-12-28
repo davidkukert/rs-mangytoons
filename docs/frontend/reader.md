@@ -1,6 +1,6 @@
 # Leitor (apps/reader-web)
 
-SPA Nuxt (`ssr: false`) que conversa **somente** com a API GraphQL. Não acessa banco
+SPA Nuxt que conversa **somente** com a API GraphQL. Não acessa banco
 nem storage diretamente: as imagens chegam como URLs assinadas e temporárias emitidas
 pela API.
 
@@ -160,12 +160,31 @@ Lighthouse 12, celular (4G lento simulado e CPU 4×), build local, dezembro de 2
 | Obra | 75–78 | 100 | 100 | 4,4–4,5 s | 0 |
 | Catálogo | 80–82 | 100 | 100 | 4,1 s | 0–0,02 |
 
-A meta de desempenho ≥ 90 não é atingida: numa SPA (ADR 0005) a capa só é pedida
-depois de baixar e executar o app (~130 KB gzip) e de a consulta GraphQL voltar,
-e o Lighthouse simulado soma essa cadeia. Na medição sem simulação a primeira
-pintura sai em ~0,25 s e o LCP em ~1,6 s. Chegar a 90 exige pré-renderizar as
-páginas públicas (SSR ou geração estática com dados), uma mudança de arquitetura
-ainda não decidida.
+Esses números são da SPA, em que a capa só é pedida depois de baixar e executar o app (~130 KB
+gzip) e de a consulta GraphQL voltar.
+
+### Páginas desenhadas no servidor
+
+Com `PAGES_URL` ([ADR 0009](../decisions/0009-paginas-publicas-no-servidor.md)), início, catálogo
+sem filtros e obras chegam prontos para quem não entrou na conta. Medianas do protótipo, em celular,
+com a imagem web e o seed de desenvolvimento, dezembro de 2026:
+
+| Tela | 4G lento aplicado: SPA | Desenhada | 4G lento simulado: SPA | Desenhada |
+|------|-----------:|-----------:|-----------:|-----------:|
+| Início | 72 (LCP 5,1 s) | 95 (1,8 s) | 85 | 87 |
+| Obra | 76 (5,3 s) | 95 (1,9 s) | 88 | 89 |
+| Catálogo | 78 (4,8 s) | 97 (1,9 s) | 90 | 91 |
+
+A simulação carrega a página sem freio e calcula o resto, por isso mostra pouco ganho.
+
+- `useAsync(fn, { key })` pede os dados no servidor e os leva na página. Sem `key`, quem pede é o
+  navegador. Se a API não responder, a página não é desenhada e vai a SPA.
+- A página do servidor não conhece a conta, o tema nem a escolha sobre anúncios. O que for só do
+  navegador entra na lista de `plugins/00-of-this-browser.client.ts`, ou o valor vazio do servidor
+  apagaria o da pessoa.
+- A CSP recusa `style="…"`: `server/plugins/drawn.ts` troca por `data-style`, e um script de uma
+  linha os aplica antes da primeira pintura.
+- Para testar: `node deploy/web/test.mjs` com a imagem. O servidor de desenvolvimento só usa a SPA.
 
 ## App instalável (PWA)
 
@@ -177,7 +196,7 @@ carregamento (em desenvolvimento, como `/sw.js?dev`, só com o push):
 |--------|------------|
 | `/_nuxt/*` (com hash) | cache primeiro; guarda os 120 mais recentes |
 | ícones, fontes, manifesto | do cache, atualizando em segundo plano |
-| navegação | rede primeiro; sem rede, a última casca do app |
+| navegação | rede primeiro; sem rede, a última casca do app (`/200.html`, guardada a cada visita) |
 | API, mídia (outras origens) | não interceptados: nada de dados do usuário nem URLs assinadas no cache |
 
 Um deploy novo é percebido na próxima navegação (o HTML vem da rede e aponta
