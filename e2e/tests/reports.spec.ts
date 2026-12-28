@@ -72,8 +72,11 @@ test('a reported problem, from the reader to the queue and back', async ({ page,
   const notice = page.getByRole('main').getByRole('link', { name: new RegExp(title) })
   await expect(notice).toContainText('Corrigido: Capítulo 1')
   await expectAccessible(page, 'notice of a resolved report')
+  // marked as read while the chapter opens: leaving before the answer would cancel it
+  const marked = page.waitForResponse(r => !!r.request().postData()?.includes('MarkNotifications'))
   await notice.click()
   await expect(page.getByAltText('Página 1 de 1')).toBeVisible()
+  await marked
   await page.goto(`${READER_URL}/notificacoes`)
   await expect(notice).not.toContainText('Não lida')
   expect(errors).toEqual([])
