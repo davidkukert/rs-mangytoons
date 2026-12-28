@@ -1,6 +1,6 @@
 //! Volumes, chapters, pages and media uploads.
 
-use crate::common::{data, error_code, png, Session, TestApp};
+use crate::common::{data, error_code, png, test_config_with, Session, TestApp};
 use serde_json::{json, Value};
 use sqlx::PgPool;
 
@@ -185,6 +185,36 @@ async fn uploads_are_validated_and_all_or_nothing(pool: PgPool) {
         .await;
     assert_eq!(status, 413, "{res}");
     assert_eq!(error_code(&res), "PAYLOAD_TOO_LARGE");
+}
+
+#[sqlx::test(migrator = "infrastructure::MIGRATOR")]
+async fn an_upload_out_of_time_keeps_nothing_and_one_image_always_goes(pool: PgPool) {
+    infrastructure::seed::seed_catalog(&pool).await.unwrap();
+    let app = TestApp::with_config(pool, test_config_with(&[("UPLOAD_CONVERT_SECS", "0")])).await;
+    let editor = app.user_with_role("editor1", "editor").await;
+    let id = create_chapter(&app, &editor, WORK, 4.0).await;
+
+    let (status, res) = app
+        .upload(
+            Some(&editor.access),
+            UPLOAD,
+            json!({ "c": id, "files": [null, null] }),
+            files(2),
+        )
+        .await;
+    assert_eq!(status, 200, "{res}");
+    assert_eq!(error_code(&res), "UPLOAD_TOO_SLOW");
+    assert_eq!(app.storage.len(), 0);
+
+    let (_, res) = app
+        .upload(
+            Some(&editor.access),
+            UPLOAD,
+            json!({ "c": id, "files": [null] }),
+            files(1),
+        )
+        .await;
+    assert_eq!(data(res)["uploadPages"].as_array().unwrap().len(), 1);
 }
 
 #[sqlx::test(migrator = "infrastructure::MIGRATOR")]

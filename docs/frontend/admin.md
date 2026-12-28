@@ -76,6 +76,8 @@ não pode usar.
 - Os arquivos são ordenados pelo nome em ordem natural (`2.png` antes de `10.png`) e
   enviados em lotes de até 10 arquivos / 30 MB (a API converte antes de responder, e o Cloudflare espera 100 s)
   pela especificação *GraphQL multipart request*, com barra de progresso (XHR).
+- Se a API responder `UPLOAD_TOO_SLOW` (imagens grandes demais para converter juntas), o painel repete o
+  lote com metade das imagens e segue nesse ritmo até a página ser fechada.
 - Cada lote é tudo-ou-nada na API. Se um lote falhar, os já enviados permanecem e a
   fila mantém o restante para tentar de novo.
 - Antes de cada envio o token é renovado se estiver perto de expirar.

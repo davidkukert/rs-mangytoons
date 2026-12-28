@@ -2,7 +2,7 @@
 import { CircleAlert, CircleCheck, Upload } from 'lucide-vue-next'
 import { UPLOAD_PAGES } from '~/graphql/operations'
 import type { PageRow } from '~/graphql/types'
-import { ACCEPT_ATTR, ACCEPTED_NAMES, batchFiles, checkFiles, naturalCompare, perFileProgress, type FileProblem } from '~/utils/upload'
+import { ACCEPT_ATTR, ACCEPTED_NAMES, batchFiles, checkFiles, isTooSlow, naturalCompare, pace, perFileProgress, type FileProblem } from '~/utils/upload'
 
 /**
  * Page upload: drop or pick images, they are sorted by name and sent in
@@ -60,7 +60,8 @@ async function send() {
   sending.value = true
   let sentFiles = 0
   try {
-    for (const batch of batchFiles(queue.map(i => i.file))) {
+    while (sentFiles < queue.length) {
+      const batch = batchFiles(queue.slice(sentFiles).map(i => i.file))[0]!
       const batchItems = queue.slice(sentFiles, sentFiles + batch.length)
       batchItems.forEach((i) => {
         i.state = 'sending'
@@ -84,10 +85,12 @@ async function send() {
         emit('uploaded', d.uploadPages)
       }
       catch (e) {
+        const again = isTooSlow(e) && pace.slowDown(batch.length)
         batchItems.forEach((i) => {
-          i.state = 'error'
+          i.state = again ? 'waiting' : 'error'
           i.sent = 0
         })
+        if (again) continue
         throw e
       }
       sentFiles += batch.length

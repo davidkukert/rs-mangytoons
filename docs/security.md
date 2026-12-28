@@ -64,7 +64,7 @@ escolha é que o token fica no `localStorage`, exposto a um eventual XSS. Mitiga
 | Multipart | só para `media.upload`; `MAX_UPLOAD_REQUEST_BYTES` (padrão 256 MiB), `MEDIA_MAX_FILE_BYTES` por arquivo (padrão 20 MiB) |
 | Profundidade / complexidade | 15 / 2000; `first` limitado a 100 |
 | Introspecção e GraphiQL | desligados em produção |
-| Timeout por requisição | 30 s (408) |
+| Timeout por requisição | 30 s (408). No multipart, já autenticado e com permissão: 60 s sem chegar nada, 30 min de envio e 95 s para responder |
 | Limite global | `RATE_LIMIT_PER_MINUTE` por IP em `/graphql` (padrão 600, 429 + `Retry-After`) |
 | Limites por operação | login (IP e conta), cadastro, redefinição de senha, refresh, troca de senha, segunda etapa (10 por hora por conta), comentários (10 a cada 5 minutos por conta), relatos e denúncias (20 por hora por conta) |
 

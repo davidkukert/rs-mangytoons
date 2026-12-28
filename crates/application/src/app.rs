@@ -31,6 +31,8 @@ pub struct Settings {
     pub media_url_ttl: Duration,
     /// Maximum accepted size of one uploaded image.
     pub media_max_file_bytes: usize,
+    /// Past this, an upload stops converting its images and is refused.
+    pub upload_convert_time: Duration,
     /// Without it, nobody can turn on the sign-in in two steps.
     pub two_factor_key: Option<Arc<TwoFactorKey>>,
 }
@@ -45,6 +47,7 @@ impl Default for Settings {
             reader_public_url: "http://localhost:3000".into(),
             media_url_ttl: Duration::from_secs(3600),
             media_max_file_bytes: 20 * 1024 * 1024,
+            upload_convert_time: Duration::from_secs(60),
             two_factor_key: None,
         }
     }

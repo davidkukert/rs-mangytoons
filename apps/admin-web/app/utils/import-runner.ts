@@ -1,6 +1,6 @@
 /** Sends one reviewed chapter, resuming after failures without duplicating pages. */
 import type { ImportPage } from './import'
-import { batchFiles } from './upload'
+import { batchFiles, isTooSlow, pace as sharedPace } from './upload'
 
 export interface ImportTarget {
   number: number
@@ -38,6 +38,7 @@ export async function importChapter(
   progress: ImportProgress,
   /** pages sent, with a fraction for the batch on its way */
   onProgress: (pages: number) => void,
+  pace = sharedPace,
 ): Promise<void> {
   /** Repeats `step` after connection failures; `step` must check what was already done. */
   async function persist<T>(step: () => Promise<T>): Promise<T> {
@@ -68,13 +69,13 @@ export async function importChapter(
 
   while (progress.sent < pages.length) {
     onProgress(progress.sent)
-    const batch = batchFiles(pages.slice(progress.sent))[0]!
+    const batch = batchFiles(pages.slice(progress.sent), pace.files)[0]!
     const start = progress.sent
     // one batch in memory at a time
     const files: { name: string, blob: Blob }[] = []
     for (const p of batch) files.push({ name: p.name, blob: await p.read() })
     let doubt = false
-    await persist(async () => {
+    const send = () => persist(async () => {
       if (doubt && await api.pageCount(id) === start + batch.length) return
       try {
         await api.send(id, files, start, (loaded, total) => onProgress(start + (total ? loaded / total : 0) * batch.length))
@@ -86,6 +87,13 @@ export async function importChapter(
         throw e
       }
     })
+    try {
+      await send()
+    }
+    catch (e) {
+      if (isTooSlow(e) && pace.slowDown(batch.length)) continue
+      throw e
+    }
     progress.sent = start + batch.length
   }
   onProgress(progress.sent)

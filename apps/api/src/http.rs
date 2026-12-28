@@ -25,6 +25,8 @@ pub const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
 
 pub const REQUEST_ID_HEADER: HeaderName = HeaderName::from_static("x-request-id");
 
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
 pub fn router(state: AppState) -> Router {
     let cors = cors_layer(&state.config.cors_allowed_origins);
 
@@ -47,6 +49,11 @@ pub fn router(state: AppState) -> Router {
             "/donations/pretend",
             get(donations::pretend_page).post(donations::pretend_pay),
         )
+        .route_layer(TimeoutLayer::with_status_code(
+            axum::http::StatusCode::REQUEST_TIMEOUT,
+            REQUEST_TIMEOUT,
+        ))
+        // keeps its own time: an upload takes as long as the connection needs
         .route(
             "/graphql",
             get(graphql_http::graphiql).post(graphql_http::graphql),
@@ -87,10 +94,6 @@ pub fn router(state: AppState) -> Router {
         .layer(SetResponseHeaderLayer::overriding(
             header::REFERRER_POLICY,
             HeaderValue::from_static("no-referrer"),
-        ))
-        .layer(TimeoutLayer::with_status_code(
-            axum::http::StatusCode::REQUEST_TIMEOUT,
-            Duration::from_secs(30),
         ))
         .layer(PropagateRequestIdLayer::new(REQUEST_ID_HEADER))
         .layer(

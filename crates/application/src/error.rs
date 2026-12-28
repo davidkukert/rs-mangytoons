@@ -19,6 +19,10 @@ pub enum AppError {
     Conflict(String),
     #[error("too many requests, retry in {retry_after_secs}s")]
     RateLimited { retry_after_secs: u64 },
+    /// The images take too long to convert: nothing was kept, and fewer at a
+    /// time would do.
+    #[error("the images take too long to convert; send fewer at a time")]
+    UploadTooSlow,
     #[error("internal error")]
     Internal(String),
 }
