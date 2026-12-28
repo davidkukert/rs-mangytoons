@@ -126,6 +126,15 @@ jobs:
       - run: docker build -f deploy/web/Dockerfile --build-arg APP=reader-web -t mangytoons-reader:test .
       - run: node deploy/web/test.mjs mangytoons-reader:test
 
+  server-scripts:
+    name: Server scripts (alerts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: shellcheck -S warning -e SC1090,SC1091 deploy/scripts/alerts.sh
+      - run: node --test deploy/scripts/alerts.test.mjs
+
   e2e:
     name: End-to-end and accessibility${{ matrix.pages == 'drawn' && ', drawn pages' || '' }} (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest

@@ -529,8 +529,41 @@ node scripts/smoke.mjs ...
   - tarefa de publicação agendada parada há mais de 5 min;
   - reinício da API.
 
-  Configure o Alertmanager (ou o equivalente do seu provedor) para enviar os
-  alertas a e-mail ou chat.
+  Essas regras precisam do perfil `observability` e de um Alertmanager (ou o equivalente do seu
+  provedor) para chegar a alguém. Num servidor pequeno, prefira os alertas no Telegram, abaixo.
+
+### Alertas no Telegram
+
+[`alerts.sh`](../../deploy/scripts/alerts.sh) roda pelo cron a cada 5 minutos e não usa contêiner nem
+banco. Avisa quando algo quebra, lembra uma vez por dia enquanto continuar e avisa quando resolve:
+
+- site, painel, API (com banco e storage) ou imagens fora do ar, vistos pelo endereço público;
+- serviço do Docker parado com erro, reiniciando sem parar ou *unhealthy*;
+- disco acima de 85% ou menos de 7% de memória livre;
+- backup, ou cópia fora do servidor, com mais de 26 horas;
+- com `METRICS_TOKEN` em `api.env`, o que as regras do Prometheus veem: erros 5xx, lentidão, erros de
+  GraphQL, limite de pedidos, conexões do banco, capítulo agendado e reinício da API.
+
+Um problema só vira alerta se continuar 45 segundos depois. Às 9h chega um resumo sem som: **um dia sem
+ele quer dizer que o servidor inteiro parou**, o que nenhum programa dentro dele consegue avisar. As mensagens
+levam só nomes de serviços e números, nunca logs, endereços IP ou dados de leitores.
+
+Para ligar:
+
+1. No Telegram, abra o [@BotFather](https://t.me/BotFather), envie `/newbot` e escolha um nome e um usuário
+   terminado em `bot`. Ele mostra o token, que é uma senha: não o envie a ninguém.
+2. No servidor, rode `deploy/scripts/alerts.sh setup`, cole o token e abra o endereço que aparecer. O script
+   descobre o seu chat, guarda tudo em `deploy/alerts.env` (permissão `600`, fora do git) e envia um teste.
+3. Em `deploy/alerts.env`, preencha `BACKUP_DIR` com a pasta dos backups. Confira com
+   `deploy/scripts/alerts.sh status`, que mostra o que ele vê e não envia nada.
+4. Crie `/etc/cron.d/mangytoons-alerts`, com o caminho do repositório no servidor:
+
+   ```cron
+   */5 * * * * root /opt/rs-mangytoons/deploy/scripts/alerts.sh check 2>&1 | logger -t mangytoons-alerts
+   ```
+
+Para parar, apague esse arquivo. Se o token vazar, envie `/revoke` ao @BotFather e rode `setup` de novo.
+Ao desligar um serviço de propósito, use `docker compose rm -sf SERVIÇO`: só parado, ele pode virar alerta.
 
 ### Incidentes
 

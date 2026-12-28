@@ -5,6 +5,10 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- **Alertas do servidor no Telegram:** `deploy/scripts/alerts.sh`, pelo cron, avisa quando o site, um serviço, o
+  disco, a memória ou o backup têm problema, e quando voltam ao normal. Sem contêiner novo e sem dados de leitores.
+  Só funciona depois de configurado: veja [`docs/operations/deploy.md`](docs/operations/deploy.md).
+
 ## [0.12.1] - 2026-12-28
 
 Correções no site e as páginas públicas desenhadas no servidor, que saem desligadas. Sem migrações nem
