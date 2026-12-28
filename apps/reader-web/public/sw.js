@@ -70,7 +70,8 @@ async function networkFirstPage(request, event) {
     if (response.ok) {
       // not the page itself: it may have been drawn by the server, for one address
       event.waitUntil(fetch('/200.html').then(async (shell) => {
-        if (shell.ok) await (await caches.open(SHELL)).put(SHELL_KEY, shell)
+        // a server may redirect to /200, and browsers refuse a redirected answer for a page: a copy isn't one
+        if (shell.ok) await (await caches.open(SHELL)).put(SHELL_KEY, new Response(shell.body, { headers: shell.headers }))
       }).catch(() => undefined))
     }
     return response
