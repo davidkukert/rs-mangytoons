@@ -24,9 +24,11 @@ const THEME_BOOT = `(function(){var t='dark';try{t=localStorage.getItem('mt.them
 // With NUXT_SSR=1 (the web image) there is also a server that draws the public pages,
 // as seen by who isn't signed in; everything else stays a SPA. See ADR 0009.
 // In a drawn page the styles of single elements come as `data-style` (server/plugins):
-// the policy refuses the attribute. And the notice of the team already closed here
-// (AnnouncementBar) goes away before the first paint. Same rules as THEME_BOOT.
-const STYLES_BOOT = `document.querySelectorAll('[data-style]').forEach(function(e){e.style.cssText=e.dataset.style;e.removeAttribute('data-style')});try{var n=document.querySelector('[data-notice]');n.hidden=JSON.parse(localStorage.getItem('mangytoons.avisos-fechados')).indexOf(n.dataset.notice)!==-1}catch(e){}`
+// the policy refuses the attribute. Same rules as THEME_BOOT.
+const STYLES_BOOT = `document.querySelectorAll('[data-style]').forEach(function(e){e.style.cssText=e.dataset.style;e.removeAttribute('data-style')})`
+// And the notice of the team already closed here (AnnouncementBar) is hidden as soon as it
+// arrives: a slow device paints the top of the page before the end of it is read.
+const NOTICE_BOOT = `(function(){try{var c=JSON.parse(localStorage.getItem('mangytoons.avisos-fechados'))||[];if(c.length){var o=new MutationObserver(function(){var n=document.querySelector('[data-notice]');if(n){n.hidden=c.indexOf(n.dataset.notice)!==-1;o.disconnect()}});o.observe(document,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',function(){o.disconnect()})}}catch(e){}})()`
 const SSR = process.env.NUXT_SSR === '1'
 
 export default defineNuxtConfig({
@@ -68,7 +70,7 @@ export default defineNuxtConfig({
         // theme); same rules as useTheme. Single line, without "<": the web
         // image hashes inline scripts for its CSP (deploy/web/entrypoint.sh).
         { innerHTML: THEME_BOOT },
-        ...(SSR ? [{ innerHTML: STYLES_BOOT, tagPosition: 'bodyClose' as const }] : []),
+        ...(SSR ? [{ innerHTML: NOTICE_BOOT }, { innerHTML: STYLES_BOOT, tagPosition: 'bodyClose' as const }] : []),
       ],
     },
   },

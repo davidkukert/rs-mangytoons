@@ -5,6 +5,8 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- **Aviso já fechado:** em aparelho lento, ele ainda aparecia por um instante ao abrir as páginas prontas.
+
 ## [0.12.2] - 2026-12-28
 
 Páginas prontas sem pulos ao abrir e alertas do servidor no Telegram. Sem migrações nem configuração
