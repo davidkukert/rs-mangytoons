@@ -231,7 +231,7 @@ reverse_proxy mangytoons-api:8787
 ```bash
 cd deploy
 scripts/backup.sh                                   # 1. backup
-sed -i 's/:0.10.0/:0.11.0/' .env                      # 2. novas tags (ou só a da app alterada)
+sed -i 's/:0.11.0/:0.12.0/' .env                      # 2. novas tags (ou só a da app alterada)
 docker compose pull                                 # 3. baixa as imagens
 docker compose up -d                                # 4. migrate → api → frontends
 docker compose ps && node scripts/smoke.mjs ...     # 5. verificação
@@ -310,6 +310,25 @@ São três migrações aditivas: cópias das páginas, busca tolerante (usa a ex
 `fuzzystrmatch`, que já vem com o PostgreSQL; em banco gerenciado, confira se é permitida) e a
 versão mínima do aplicativo. O Compose do leitor passa a montar a pasta `APP_DIR` (`./app`), onde
 fica o aplicativo Android a oferecer. Vazia, nada muda no site.
+
+A 0.12 traz uma migração aditiva. Atualize a API e os frontends juntos: o painel novo divide o envio de páginas
+quando a API avisa que ele demorou demais. O aplicativo 0.11.0 já
+instalado continua funcionando.
+
+- **Imagens apagadas:** ao subir, a API apaga de vez do storage as excluídas há mais de 7 dias. **Faça o backup
+  antes.** Para não apagar nada, ponha `MEDIA_GC_DAYS=0` em `api.env` antes de atualizar.
+- **Backups:** o script novo vem com a pasta `deploy/`, não com as imagens. Confira se o disco dos backups aceita
+  *hard links* ("Backups", abaixo).
+- **Anúncios da A-ADS:** saem desligados, no site e no aplicativo. Não ligue antes de seguir
+  [`ads.md`](ads.md).
+- **Privacidade e termos:** se os textos do site foram editados no painel, eles continuam como estão. Antes de
+  ligar a A-ADS, copie do texto original a parte "Anúncios da A-ADS" e a mudança em "Sites e links externos".
+- **Imagens em WebP:** só as enviadas a partir de agora mudam, e o original não fica guardado. A conversão usa
+  bastante processador durante o envio, uma imagem por vez, e pode levar até `UPLOAD_CONVERT_SECS` (opcional,
+  padrão 60) por pedido.
+
+Num rollback para a 0.11, as imagens convertidas continuam abrindo, e a configuração da A-ADS fica guardada e
+volta com a 0.12. As imagens que a limpeza apagou só voltam do backup.
 
 A 0.11 traz cinco migrações aditivas e nenhuma variável de ambiente nova. Atualize a API antes ou
 junto dos frontends; o aplicativo 0.10.1 já instalado continua funcionando, sem as páginas dos grupos.
