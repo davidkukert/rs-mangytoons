@@ -231,6 +231,10 @@ location @drawn {
     proxy_set_header X-Forwarded-For \$http_x_forwarded_for;
     # the answer has to come plain, to be changed here
     proxy_set_header Accept-Encoding "";
+    # and leaves compressed: Caddy gives up on a page that starts with a small piece, as with SSI
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_comp_level 6;
     proxy_cache pages;
     proxy_cache_key \$mt_path;
     # never an old page: a chapter may have come out, or a work been taken down

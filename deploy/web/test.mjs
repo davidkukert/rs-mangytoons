@@ -126,10 +126,15 @@ try {
     const tags = text.match(/<style[^>]*>/g)
     assert.ok(tags.length > 3 && tags.every(tag => tag === `<style nonce="${nonce}">`), String(tags))
     assert.doesNotMatch(text.split('</head>')[0], /rel="stylesheet"|url\(["']?\.\//)
-    assert.match(text.split('</head>')[1], /<link rel="stylesheet" href="\/_nuxt\//)
+    // there for the app to find, not to download again
+    assert.match(text.split('</head>')[1], /<link disabled rel="stylesheet" href="\/_nuxt\//)
+    assert.doesNotMatch(text, /<link rel="stylesheet"/)
     return nonce
   }
   assert.notEqual(styled(page), styled(await get(`${site}/obras/x`)), 'kept, but with a new nonce')
+  // compressed also behind the proxy, which doesn't do it by itself (fetch() can't say what came)
+  const sent = execFileSync('curl', ['-s', '-o', '/dev/null', '-D', '-', '-H', 'Accept-Encoding: gzip', '-H', 'Via: 2.0 Caddy', `${site}/obras/x`], { encoding: 'utf8' })
+  assert.match(sent, /content-encoding: gzip/i)
   // the policy refuses the attribute, and takes every script by its hash
   assert.doesNotMatch(page.text.replace(/<script[\s\S]*?<\/script>/g, ''), /<[a-z][^<>]* style="/)
   assert.match(page.text, / data-style="/)

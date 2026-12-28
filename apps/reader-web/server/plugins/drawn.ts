@@ -30,15 +30,15 @@ export default defineNitroPlugin((nitro) => {
     // the tags of the page come from the API
     html.head = html.head.map(h => h.replace(/<title>[^<]*<\/title>/, '<!--# include virtual="/__head" -->').replace(/<meta name="description"[^>]*>/, ''))
     if (FILES) {
-      // the styles come inside the page, which shows up without waiting for more files. These
-      // go to the end: the app looks for them there, and the next pages find them in the browser
+      // the styles come inside the page, which shows up without waiting for more files. The app
+      // still looks for the links before it loads a style: `disabled` ones are there, but not downloaded
       const later: string[] = []
       html.head = await Promise.all(html.head.map(async (h) => {
         const links = [...h.matchAll(/<link rel="stylesheet" href="(\/_nuxt\/[\w.-]+\.css)"[^>]*>/g)]
         const found = await Promise.all(links.map(l => sheet(l[1]!)))
         return links.reduce((all, [link], i) => {
           if (found[i] == null) return all
-          later.push(link)
+          later.push(link.replace('<link ', '<link disabled '))
           return all.replace(link, () => `<style>${found[i]}</style>`)
         }, h)
       }))

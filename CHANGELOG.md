@@ -6,6 +6,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 ## [Não publicado]
 
 - **Aviso já fechado:** em aparelho lento, ele ainda aparecia por um instante ao abrir as páginas prontas.
+- **Capas mais cedo nas páginas prontas:** a página vai comprimida até o proxy, os estilos não são mais baixados em
+  dobro, e as capas não são baixadas de novo na primeira visita.
+- **Cor do título em "Entrar":** ficava errada para quem chegava ali a partir de uma página pronta.
 
 ## [0.12.2] - 2026-12-28
 
