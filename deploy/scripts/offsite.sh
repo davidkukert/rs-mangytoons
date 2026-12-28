@@ -58,6 +58,7 @@ case "$action" in
         done
       done
       rclone size "$OFF"' < /dev/null
+    touch "$dir/.offsite"   # alerts.sh looks at its date
     log "done"
     ;;
   fetch)
