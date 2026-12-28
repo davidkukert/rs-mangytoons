@@ -4,12 +4,21 @@ import { fileURLToPath } from 'node:url'
 const webCore = fileURLToPath(new URL('../../packages/web-core/src', import.meta.url))
 
 const API_URL = process.env.NUXT_PUBLIC_API_URL ?? 'http://localhost:8787/graphql'
-// In the web image the URL is a placeholder replaced at start-up, so keep the
-// whole value (a preconnect only uses its origin).
-const API_ORIGIN = API_URL.startsWith('http') ? new URL(API_URL).origin : API_URL
-// Covers come from the storage origin: the web image fills this in from
-// MEDIA_ORIGIN at start-up, or drops the tag (deploy/web/entrypoint.sh).
-const MEDIA_PRECONNECT = API_URL.startsWith('http') ? [] : [{ rel: 'preconnect' as const, href: '__MANGYTOONS_MEDIA_ORIGIN__' }]
+const IN_IMAGE = !API_URL.startsWith('http')
+// Tags with what the web image only knows at start-up (deploy/web/entrypoint.sh). They
+// go straight to the HTML (server/plugins/site-head.ts): in `app.head` the browser would
+// write them again as they were built, over what the web server put in.
+const SITE_HEAD = [
+  // signed media URLs and reset tokens must not leak through Referer
+  '<meta name="referrer" content="no-referrer">',
+  // version of the Android app to download here
+  `<meta name="mt-app" content="${IN_IMAGE ? '__MANGYTOONS_APP_VERSION__' : process.env.MT_APP_VERSION ?? ''}">`,
+  // the first GraphQL request leaves right after the app starts; a preconnect only
+  // uses the origin, so the placeholder can stand for the whole address
+  `<link rel="preconnect" href="${IN_IMAGE ? API_URL : new URL(API_URL).origin}" crossorigin="anonymous">`,
+  // covers come from the storage: filled in from MEDIA_ORIGIN, or dropped
+  ...(IN_IMAGE ? ['<link rel="preconnect" href="__MANGYTOONS_MEDIA_ORIGIN__">'] : []),
+].join('')
 const THEME_BOOT = `(function(){var t='dark';try{t=localStorage.getItem('mt.theme')||t}catch(e){}if(['light','dark','sepia'].indexOf(t)!==-1)document.documentElement.dataset.theme=t;else if(t!=='system')document.documentElement.dataset.theme='dark'})()`
 
 // With NUXT_SSR=1 (the web image) there is also a server that draws the public pages,
@@ -43,22 +52,15 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'pt-BR' },
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        // version of the Android app to download here (deploy/web/entrypoint.sh)
-        { name: 'mt-app', content: API_URL.startsWith('http') ? process.env.MT_APP_VERSION ?? '' : '__MANGYTOONS_APP_VERSION__' },
         { name: 'description', content: 'Leia mangás, manhwas e manhuas.' },
         // updated at runtime to the active theme's background (useTheme)
         { name: 'theme-color', content: '#111113' },
-        // signed media URLs and reset tokens must not leak through Referer
-        { name: 'referrer', content: 'no-referrer' },
       ],
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
         { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'manifest', href: '/manifest.webmanifest' },
-        // the first GraphQL request leaves right after the app starts
-        { rel: 'preconnect', href: API_ORIGIN, crossorigin: 'anonymous' },
-        ...MEDIA_PRECONNECT,
       ],
       script: [
         // apply the saved theme before the first paint (no flash of the OS
@@ -73,6 +75,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     // NUXT_API_INTERNAL_URL: the API from inside the server's network (SSR only)
     apiInternalUrl: '',
+    siteHead: SITE_HEAD,
     public: {
       // Overridden by NUXT_PUBLIC_API_URL
       apiUrl: 'http://localhost:8787/graphql',

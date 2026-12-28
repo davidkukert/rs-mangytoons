@@ -117,7 +117,7 @@ if [ -n "$ADSENSE_CLIENT" ]; then
   # Only where ads of the network go (isNetworkPage in the reader): signing in,
   # the account, buying and reading keep the closed policy.
   find "$html" -name '*.html' -exec sed -i -E 's#<script#<script nonce="__MANGYTOONS_NONCE__"#g; s#<link rel="modulepreload"#<link nonce="__MANGYTOONS_NONCE__" rel="modulepreload"#g' {} +
-  open="default-src 'self'; script-src 'nonce-\$request_id' 'strict-dynamic' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin} https:; frame-src https:; font-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  open="default-src 'self'; script-src 'nonce-\$request_id' 'strict-dynamic' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:${MEDIA_ORIGIN:+ $MEDIA_ORIGIN}; connect-src 'self' ${api_origin} https:; frame-src https: ${api_origin}; font-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
   pages='"~^/(catalogo|obras/[^/?]+)?/?(\?|$)"'
   cat > /tmp/nginx/policy.inc <<CONF
 map \$request_uri \$mt_csp { default "${csp}"; ${secret} ${pages} "${open}"; }

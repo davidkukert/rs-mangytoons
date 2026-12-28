@@ -21,10 +21,13 @@ async function signIn(page: Page, login: string, password: string) {
 /** Leaves for another app and comes back. */
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 
+// with a filter, the catalog never comes drawn by the server
+const CATALOG = `${READER_URL}/catalogo?ordem=POPULAR`
+
 test('a connection that hangs is given up, and can be tried again', async ({ page }) => {
   await page.clock.install()
   const back = await hang(page, 'Catalog')
-  await page.goto(`${READER_URL}/catalogo`)
+  await page.goto(CATALOG)
   await expect(page.getByRole('main').getByText('Carregando…').or(page.locator('[aria-busy=true], .ui-skeleton').first()).first()).toBeVisible()
   await page.clock.runFor(21_000)
   const main = page.getByRole('main')
@@ -45,7 +48,7 @@ test('a known account opens without waiting for a server that hangs', async ({ p
 
 test('what failed loads by itself when the person comes back', async ({ page }) => {
   await page.route('**/graphql', r => r.abort())
-  await page.goto(`${READER_URL}/catalogo`)
+  await page.goto(CATALOG)
   const main = page.getByRole('main')
   await expect(main.getByText('Serviço indisponível').first()).toBeVisible()
   await page.unroute('**/graphql')
