@@ -90,6 +90,9 @@ pub fn is_animated(bytes: &[u8]) -> bool {
 }
 
 const CONVERT_QUALITY: f32 = 90.0;
+/// From 0 to 6. The default of libwebp, 4, takes two to four times longer than
+/// this one for about the same weight and look (docs/operations/performance.md).
+const CONVERT_EFFORT: i32 = 2;
 /// Without loss takes many times longer: only for images up to this size.
 const LOSSLESS_MAX_PIXELS: u64 = 10_000_000;
 
@@ -147,8 +150,16 @@ pub fn to_webp(info: ImageInfo, bytes: Vec<u8>) -> Result<(ImageInfo, Vec<u8>), 
 
 fn encode_webp(img: &image::DynamicImage, lossless: bool) -> Result<Vec<u8>, ImageError> {
     let (w, h) = (img.width(), img.height());
+    let mut config = webp::WebPConfig::new().map_err(|_| ImageError::Unreadable)?;
+    config.quality = CONVERT_QUALITY;
+    if lossless {
+        config.lossless = 1;
+        config.alpha_compression = 0;
+    } else {
+        config.method = CONVERT_EFFORT;
+    }
     let encode = |e: webp::Encoder| {
-        e.encode_simple(lossless, CONVERT_QUALITY)
+        e.encode_advanced(&config)
             .map(|m| m.to_vec())
             .map_err(|_| ImageError::Unreadable)
     };

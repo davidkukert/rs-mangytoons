@@ -649,7 +649,9 @@ pub async fn garbage_media<'e>(
     sqlx::query_as::<_, Media>(AssertSqlSafe(format!(
         "SELECT {MEDIA_COLUMNS} FROM media m WHERE m.deleted_at < now() - make_interval(days => $1) \
          AND NOT EXISTS (SELECT 1 FROM pages p WHERE p.media_id = m.id) \
-         AND NOT EXISTS (SELECT 1 FROM works w WHERE w.cover_media_id = m.id) LIMIT $2"
+         AND NOT EXISTS (SELECT 1 FROM works w WHERE w.cover_media_id = m.id) \
+         AND NOT EXISTS (SELECT 1 FROM ads a WHERE m.id IN (a.image_id, a.mobile_image_id)) \
+         AND NOT EXISTS (SELECT 1 FROM scan_groups g WHERE g.logo_media_id = m.id) LIMIT $2"
     )))
     .bind(days)
     .bind(limit)

@@ -94,7 +94,11 @@ pub struct Config {
     pub storage: StorageConfig,
     pub media_url_ttl_secs: u64,
     pub media_max_file_bytes: usize,
+    /// How long the images of one upload may take to convert.
+    pub upload_convert_secs: u64,
     pub max_upload_request_bytes: usize,
+    /// Days an erased image stays in the storage before the API deletes it (0: never).
+    pub media_gc_days: i32,
     /// Requests per minute and client IP accepted on `/graphql` (0 disables).
     pub rate_limit_per_minute: u32,
     /// Bearer token required by `/metrics`. Without it the endpoint is only
@@ -473,6 +477,22 @@ impl Config {
                 reason: "must be at least MEDIA_MAX_FILE_BYTES".into(),
             });
         }
+        // the proxy gives up at about 100 s, and what comes after takes some too
+        let upload_convert_secs: u64 = parse_or(src, "UPLOAD_CONVERT_SECS", 60)?;
+        if upload_convert_secs > 80 {
+            return Err(ConfigError::Invalid {
+                name: "UPLOAD_CONVERT_SECS",
+                reason: "must be between 0 and 80".into(),
+            });
+        }
+
+        let media_gc_days: i32 = parse_or(src, "MEDIA_GC_DAYS", 7)?;
+        if !(0..=3650).contains(&media_gc_days) {
+            return Err(ConfigError::Invalid {
+                name: "MEDIA_GC_DAYS",
+                reason: "must be between 0 (never) and 3650".into(),
+            });
+        }
 
         let rate_limit_per_minute: u32 = parse_or(src, "RATE_LIMIT_PER_MINUTE", 600)?;
         let metrics_token = src
@@ -492,7 +512,9 @@ impl Config {
             storage,
             media_url_ttl_secs,
             media_max_file_bytes,
+            upload_convert_secs,
             max_upload_request_bytes,
+            media_gc_days,
             app_env,
             graphql_introspection,
             trust_proxy,
@@ -667,6 +689,15 @@ mod tests {
         assert!(
             Config::from_source(&[DB, S3E, S3B, S3A, S3S, ("MEDIA_URL_TTL_SECONDS", "5")]).is_err()
         );
+    }
+
+    #[test]
+    fn media_gc_days() {
+        let with = |days| Config::from_source(&[DB, S3E, S3B, S3A, S3S, ("MEDIA_GC_DAYS", days)]);
+        let default = Config::from_source(&[DB, S3E, S3B, S3A, S3S]).unwrap();
+        assert_eq!(default.media_gc_days, 7);
+        assert_eq!(with("0").unwrap().media_gc_days, 0);
+        assert!(with("-1").is_err());
     }
 
     #[test]

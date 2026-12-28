@@ -1018,7 +1018,9 @@ impl App {
     }
 
     /// Validates every file before storing any of them (all-or-nothing), and
-    /// converts them to WebP.
+    /// converts them to WebP. A single image is always converted; the others
+    /// only while there is time, so that the answer comes before the proxy
+    /// gives up.
     pub(crate) async fn prepare_uploads(
         &self,
         files: Vec<UploadFile>,
@@ -1039,10 +1041,14 @@ impl App {
         if !errors.is_empty() {
             return Err(AppError::Validation(errors));
         }
+        let deadline = tokio::time::Instant::now() + self.settings.upload_convert_time;
         let mut out = Vec::new();
         for (i, f, info) in inspected {
             // goes along with the work, which goes on if the request is dropped
             let turn = CONVERTING.acquire().await.map_err(AppError::internal)?;
+            if i > 0 && tokio::time::Instant::now() >= deadline {
+                return Err(AppError::UploadTooSlow);
+            }
             let converted = tokio::task::spawn_blocking(move || {
                 let _turn = turn;
                 images::to_webp(info, f.bytes)

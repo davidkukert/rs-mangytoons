@@ -28,6 +28,8 @@ Formato padrão GraphQL, sempre com `extensions.code`:
 | `NOT_FOUND` | Recurso inexistente ou invisível para o usuário. |
 | `CONFLICT` | Duplicidade (slug, número de capítulo...) ou estado incompatível. |
 | `RATE_LIMITED` | Limite de tentativas; `extensions.retryAfter` em segundos. |
+| `UPLOAD_TOO_SLOW` | As imagens de um envio demoram demais para converter. Nada foi guardado: envie menos por vez. |
+| `TIMEOUT` | A requisição passou do tempo (HTTP 408). Uma mudança pode ter sido feita: confira antes de repetir. |
 | `INTERNAL_SERVER_ERROR` | Falha inesperada; detalhes apenas nos logs. |
 | `GRAPHQL_VALIDATION_FAILED` | Erro de sintaxe, campo inexistente, tipo inválido, limites. |
 
@@ -70,7 +72,7 @@ O cursor codifica a ordenação usada; reutilizá-lo com outra ordenação gera
 | Itens em filtros de lista | 10–20 por campo |
 | Busca textual | 200 caracteres |
 | Requisições por IP em `/graphql` | `RATE_LIMIT_PER_MINUTE` (600/min); excedente recebe **429** com `Retry-After` e `extensions.code = "RATE_LIMITED"` |
-| Tempo por requisição | 30 s |
+| Tempo por requisição | 30 s; no upload multipart, veja [Uploads](#uploads) |
 
 Respostas não devem ser guardadas em cache (`Cache-Control: no-store`): incluem dados
 do usuário e URLs assinadas. Detalhes de segurança e cabeçalhos em
@@ -203,18 +205,22 @@ usuários autenticados com `media.upload` (senão `403 FORBIDDEN` antes de ler o
   pelo nome ou `Content-Type` informado (SVG/HTML são rejeitados).
 - Dimensões entre 16 e 32 000 px por lado e no máximo 120 MP.
 - **Conversão:** tudo é guardado em WebP (qualidade 90), e o arquivo enviado não fica. A resposta só vem
-  depois; envie poucos por vez (o painel manda até 10). A rotação da câmera e o perfil de cor são aplicados
+  depois; envie poucos por vez (o painel manda até 10). Passados `UPLOAD_CONVERT_SECS` (60) segundos de
+  conversão, o envio é recusado com `UPLOAD_TOO_SLOW` e nada é guardado; uma imagem sozinha nunca é recusada
+  por isso. A rotação da câmera e o perfil de cor são aplicados
   à imagem. JPEG, PNG e GIF ficam como vieram quando são animados, passam de 16 383 px num lado ou de 64 MP,
   ou quando o WebP seria mais pesado. AVIF, TIFF e BMP altos demais para WebP viram JPEG; grandes demais
   para converter são recusados. WebP não é refeito.
+- **Tempo:** o envio dos arquivos pode levar o que a conexão precisar, até 30 minutos, e só é encerrado se
+  ficar 60 s sem chegar nada. Depois do último byte, a resposta sai em até 95 s.
 - Validação tudo-ou-nada: se qualquer arquivo for inválido nada é gravado e o erro
   `BAD_USER_INPUT` indica `fields: [{ field: "files.<índice>", message }]`.
 - Arquivo ou requisição acima do limite: HTTP 413 `PAYLOAD_TOO_LARGE`.
 - Chaves no storage: `works/<obra>/chapters/<capítulo>/<mídia>.<ext>` e
   `works/<obra>/cover/<mídia>.<ext>`; o banco guarda tamanho, dimensões e SHA-256.
-- Páginas/capas removidas são marcadas como excluídas; `api media-gc [DIAS]` apaga do
-  storage as mídias excluídas há mais de `DIAS` (padrão 7) e não referenciadas,
-  junto com as cópias reduzidas.
+- Páginas/capas removidas são marcadas como excluídas. Uma vez por dia, a API apaga do
+  storage as excluídas há mais de `MEDIA_GC_DAYS` dias (padrão 7; `0` desliga) e não
+  referenciadas, junto com as cópias reduzidas. `api media-gc [DIAS]` faz o mesmo na hora.
 - Capas ganham cópias JPEG reduzidas no envio (160, 320 e 640 px de largura, só as
   menores que o original), em `works/<obra>/cover/<mídia>-w<largura>.jpg`.
   `Image.variants { url width height }` as lista; use com

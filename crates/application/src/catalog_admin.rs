@@ -127,6 +127,7 @@ pub fn error_code(e: &AppError) -> &'static str {
         AppError::NotFound(_) => "NOT_FOUND",
         AppError::Conflict(_) => "CONFLICT",
         AppError::RateLimited { .. } => "RATE_LIMITED",
+        AppError::UploadTooSlow => "UPLOAD_TOO_SLOW",
         AppError::Internal(_) => "INTERNAL_SERVER_ERROR",
     }
 }

@@ -151,6 +151,7 @@ pub async fn build_state_with(
         reader_public_url: config.reader_public_url.clone(),
         media_url_ttl: Duration::from_secs(config.media_url_ttl_secs),
         media_max_file_bytes: config.media_max_file_bytes,
+        upload_convert_time: Duration::from_secs(config.upload_convert_secs),
         two_factor_key,
         ..Default::default()
     };
@@ -184,7 +185,8 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     let cleaning = tokio::spawn(jobs::clean_notifications(state.clone(), stopped.clone()));
     let delivering = tokio::spawn(jobs::deliver_notices(state.clone(), stopped.clone()));
     let billing = tokio::spawn(jobs::keep_billing(state.clone(), stopped.clone()));
-    let copying = tokio::spawn(jobs::make_page_copies(state.clone(), stopped));
+    let copying = tokio::spawn(jobs::make_page_copies(state.clone(), stopped.clone()));
+    let collecting = tokio::spawn(jobs::collect_media(state.clone(), stopped));
     axum::serve(
         listener,
         http::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -193,7 +195,7 @@ pub async fn serve(state: state::AppState) -> anyhow::Result<()> {
     .await?;
     // let a run in progress finish before exiting
     drop(stop);
-    let _ = tokio::join!(publishing, cleaning, delivering, billing, copying);
+    let _ = tokio::join!(publishing, cleaning, delivering, billing, copying, collecting);
     Ok(())
 }
 
