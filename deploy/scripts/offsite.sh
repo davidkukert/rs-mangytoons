@@ -66,7 +66,15 @@ case "$action" in
     export STAMP="${3:-$(offsite 'rclone lsf --dirs-only "$OFF/db"' < /dev/null | tr -d / | sort | tail -1)}"
     [ -n "$STAMP" ] || die "nothing there yet"
     log "bringing $STAMP"
-    offsite 'mkdir -p /b/media && rclone copy "$OFF/db/$STAMP" /b && rclone copy "$OFF/media" /b/media && tar -C /b -c .' < /dev/null | tar -x -C "$dest"
+    offsite '
+      mkdir -p /b/media
+      rclone copy "$OFF/db/$STAMP" /b
+      rclone copy "$OFF/media" /b/media
+      # images erased from the site after that backup, which its database still has
+      rclone lsf --dirs-only "$OFF/removed" 2> /dev/null | tr -d / | while read -r s; do
+        [ "$s" \< "$STAMP" ] || rclone copy --ignore-existing "$OFF/removed/$s" /b/media
+      done
+      tar -C /b -c .' < /dev/null | tar -x -C "$dest"
     [ -s "$dest/database.dump" ] || die "there is no backup $STAMP"
     ( cd "$dest" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS )
     log "ready in $dest"
