@@ -5,6 +5,11 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+## [0.12.2] - 2026-12-28
+
+Páginas prontas sem pulos ao abrir e alertas do servidor no Telegram. Sem migrações nem configuração
+obrigatória. O aplicativo continua na 0.12.0: nada muda para quem o usa.
+
 - **As páginas já prontas não pulam mais ao abrir:** o aviso da equipe e o botão "Começar a ler" chegam com a
   página, e a fonte de espera ocupa o mesmo espaço da definitiva.
 - **Primeira imagem mais cedo:** os estilos dessas páginas vêm dentro delas, sem esperar por outros arquivos.
@@ -889,7 +894,8 @@ Primeira versão (MVP).
 - CI com testes Rust e frontends, auditoria de dependências, E2E e
   acessibilidade.
 
-[Não publicado]: ../../compare/v0.12.1...HEAD
+[Não publicado]: ../../compare/v0.12.2...HEAD
+[0.12.2]: ../../compare/v0.12.1...v0.12.2
 [0.12.1]: ../../compare/v0.12.0...v0.12.1
 [0.12.0]: ../../compare/v0.11.0...v0.12.0
 [0.11.0]: ../../compare/v0.10.1...v0.11.0
