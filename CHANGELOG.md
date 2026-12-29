@@ -5,6 +5,9 @@ projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
 ## [Não publicado]
 
+- **Tifaploy:** `api serve --migrate` aplica as migrações antes de abrir, para servidores sem um job separado. O guia
+  está em [`docs/operations/tifaploy.md`](docs/operations/tifaploy.md).
+
 ## [0.12.3] - 2026-12-28
 
 Páginas prontas mais rápidas e dois consertos visuais. Sem migrações nem configuração obrigatória. O aplicativo

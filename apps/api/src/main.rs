@@ -4,7 +4,7 @@
 use anyhow::Context;
 use api::{build_state, config::Config, connect_db, serve, telemetry};
 
-const USAGE: &str = "usage: api [serve | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | media-variants | export-schema | generate-push-key | generate-two-factor-key | reset-two-factor EMAIL | healthcheck]";
+const USAGE: &str = "usage: api [serve [--migrate] | migrate | migrate-down [VERSION] | seed | bootstrap-admin EMAIL | media-gc [DAYS] | media-variants | export-schema | generate-push-key | generate-two-factor-key | reset-two-factor EMAIL | healthcheck]";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -39,7 +39,20 @@ async fn main() -> anyhow::Result<()> {
     let db = connect_db(&config)?;
 
     match command {
-        "serve" => serve(build_state(config, db).await?).await,
+        "serve" => {
+            // For servers without a separate job for the migrations (Tifaploy).
+            match args.get(1).map(String::as_str) {
+                None => {}
+                Some("--migrate") => {
+                    infrastructure::db::migrate(&db)
+                        .await
+                        .context("migration failed")?;
+                    tracing::info!("migrations applied");
+                }
+                Some(other) => anyhow::bail!("unknown option '{other}'. {USAGE}"),
+            }
+            serve(build_state(config, db).await?).await
+        }
         "migrate" => {
             infrastructure::db::migrate(&db)
                 .await

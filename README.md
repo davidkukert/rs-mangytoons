@@ -71,7 +71,7 @@ Leitor: [`docs/frontend/reader.md`](docs/frontend/reader.md). Painel:
 [`docs/frontend/admin.md`](docs/frontend/admin.md). Aplicativo Android:
 [`docs/frontend/android.md`](docs/frontend/android.md).
 
-Comandos da API: `serve` (padrão), `migrate`, `migrate-down [versão]` (fora de
+Comandos da API: `serve` (padrão; com `--migrate`, aplica as migrações antes), `migrate`, `migrate-down [versão]` (fora de
 produção), `seed` (fora de produção), `generate-push-key` e
 `generate-two-factor-key` (chaves para o arquivo de ambiente), `reset-two-factor EMAIL`
 (desliga as duas etapas de uma conta), `media-gc [dias]` (remove do storage mídias

@@ -2,7 +2,7 @@
 
 Este guia cobre a implantação de produção (e de staging, com as mesmas regras) a
 partir de [`deploy/`](../../deploy). O ambiente de desenvolvimento continua no
-`compose.yaml` da raiz.
+`compose.yaml` da raiz. Para rodar no Tifaploy, veja [`tifaploy.md`](tifaploy.md).
 
 ## Visão geral
 
@@ -214,7 +214,7 @@ reverse_proxy mangytoons-api:8787
 
 ## Migrações no deploy
 
-- As migrações são **sempre** executadas pelo job `migrate`, com a imagem da nova
+- Nesta stack, as migrações são **sempre** executadas pelo job `migrate`, com a imagem da nova
   versão, antes da API subir. Elas rodam numa transação e falham sem aplicar nada
   pela metade. O SQLx registra o checksum de cada migração: uma migração já
   aplicada que tenha sido alterada impede a execução.
